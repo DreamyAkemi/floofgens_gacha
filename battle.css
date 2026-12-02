@@ -176,9 +176,10 @@
 .action-panel{position:relative;max-width:1180px;margin:26px auto 0;padding:14px 14px 10px 205px;min-height:150px;background:var(--paper-2);border:3px double var(--brown-2);box-shadow:3px 4px 0 #3b261455}
 .actions{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
 /* the portrait is cut off by the panel on the left and bottom only; head and ears may pop out on top and right */
-.actor{position:absolute;z-index:1;left:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:0;width:215px;pointer-events:none;clip-path:inset(-400px -400px 0 0)}
-.actor-art{display:block;width:100%;height:auto;filter:drop-shadow(2px 3px 2px #3b261466)}
-.actor-name{margin-top:-8px;z-index:1;padding:2px 14px;background:var(--brown);color:var(--cream);font:small-caps 800 15px var(--serif);
+.actor{position:absolute;z-index:1;left:0;bottom:0;width:210px;pointer-events:none;clip-path:inset(-400px -400px 0 0)}
+/* the art is drawn bigger than the slot and pushed into the corner, so the panel masks its left and bottom edges */
+.actor-art{display:block;width:276px;max-width:none;height:auto;margin:0 0 -34px -36px;filter:drop-shadow(2px 3px 2px #3b261466)}
+.actor-name{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);white-space:nowrap;z-index:1;padding:2px 14px;background:var(--brown);color:var(--cream);font:small-caps 800 15px var(--serif);
   clip-path:polygon(0 0,100% 0,calc(100% - 8px) 50%,100% 100%,0 100%,8px 50%)}
 .ability-row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .ability{position:relative;overflow:hidden;width:176px;display:flex;align-items:center;gap:10px;text-align:left;
