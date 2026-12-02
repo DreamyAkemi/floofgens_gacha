@@ -100,5 +100,6 @@ SSR / SR / R means how rare to pull, not how strong.
 - Enemies: up to 5 on screen (cards shrink to fit). Allies: always 3.
 - Summons: shown as small round icons on the side of their summoner. The slot exists on each ally card; the engine does not support summons yet.
 - Action row: the active character's portrait sits in the bottom-left corner of the board, cut off by the board edges; ability cards (with a Basic / Skill / Ultimate tag, type icon and faint element icon) to its right; the description sits on a soft dark pill under them.
+- Layout: the board is drawn on a fixed 1600x900 stage (same 16:9 shape as the table picture, so nothing is squashed) and scaled to fit the window. Phones held upright get a "turn your device" note. SP coins sit centred between the party and the abilities.
 - Battle log: chat box beside the party, one line per action with a tiny face crop (red icon for enemies).
 - Art assets: data/ui-assets.js lists every piece; the CSS falls back to a plain look when one is set to null.

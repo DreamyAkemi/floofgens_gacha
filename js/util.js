@@ -13,7 +13,9 @@ FG.fitText = (el, minPx = 10) => {
   let size = parseFloat(cs.fontSize);
   const range = document.createRange();
   range.selectNodeContents(el);
-  while (size > minPx && range.getBoundingClientRect().width > avail) {
+  // the board is scaled with a transform, so measured widths must be converted back to layout pixels
+  const k = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1;
+  while (size > minPx && range.getBoundingClientRect().width / k > avail) {
     size -= 0.5;
     el.style.fontSize = `${size}px`;
   }

@@ -29,7 +29,8 @@
 
   const buildBoard = () => {
     root().innerHTML = `
-      <div class="table">
+      <div class="rotate-note">Please turn your device sideways to play.</div>
+      <div class="stage-box" id="stage-box"><div class="table">
         <div class="table-top">
           <span class="ribbon" id="wave-label"></span>
           <span class="hint">Right-click abilities, enemy moves and characters for details</span>
@@ -37,11 +38,12 @@
         </div>
         <div class="row enemies" id="enemy-row"></div>
         <div class="mat">
-          <div class="mat-sp"><span class="mat-label">SP</span><span id="sp-pips"></span></div>
+          <div class="mat-spacer"></div>
           <div class="mat-banner" id="banner"></div>
           <div class="mat-spacer"></div>
         </div>
         <div class="row allies" id="ally-row"></div>
+        <div class="sp-row"><span class="mat-label">SP</span><span id="sp-pips"></span></div>
         <div class="action-band">
           <div class="chat" id="chat" title="Battle log"></div>
           <div class="action-panel">
@@ -50,7 +52,7 @@
           </div>
         </div>
         <div class="result" id="result" hidden></div>
-      </div>`;
+      </div></div>`;
     cards = {};
     for (const a of S.allies) {
       const card = FG.makeCard(a);
@@ -60,6 +62,7 @@
     }
     buildEnemyRow();
     chatSay({ system: `Wave 1: ${S.enemies.map(e => e.name).join(", ")}` });
+    fitStage();
     fitNames();
     FG.$("fast-btn").onclick = e => { fast = !fast; e.target.classList.toggle("on", fast); };
     FG.$("leave-btn").onclick = () => FG.showSetup();
@@ -87,7 +90,21 @@
     document.querySelectorAll("#battle-board .fcard-name").forEach(el => FG.fitText(el, 9));
     FG.fitText(FG.$("banner"), 13);
   };
-  addEventListener("resize", () => { if (!FG.$("battle-board").hidden) fitNames(); });
+  // The board is drawn at a fixed 1600x900 and scaled to the space available (see .table in battle.css).
+  const STAGE_W = 1600, STAGE_H = 900;
+  const fitStage = () => {
+    const box = FG.$("stage-box");
+    if (!box || FG.$("battle-board").hidden) return;
+    const availW = box.parentElement.clientWidth;
+    const availH = innerHeight - box.getBoundingClientRect().top - 12;
+    const s = Math.max(0.3, Math.min(availW / STAGE_W, availH / STAGE_H, 1.5));
+    box.style.width = `${STAGE_W * s}px`;
+    box.style.height = `${STAGE_H * s}px`;
+    box.firstElementChild.style.setProperty("--s", s);
+  };
+  const refit = () => { fitStage(); if (!FG.$("battle-board").hidden) fitNames(); };
+  addEventListener("resize", refit);
+  addEventListener("orientationchange", refit);
   const setBanner = text => { FG.$("banner").textContent = text; FG.fitText(FG.$("banner"), 13); };
 
   // ---- chat-style battle log ----

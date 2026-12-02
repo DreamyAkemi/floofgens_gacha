@@ -77,3 +77,6 @@ h1{font-size:25px}
 .buff{font-size:12px;padding:5px 8px;border-radius:5px;margin:4px 0;background:#2a3445;border-left:3px solid #3b475a}
 .buff.good{border-left-color:#9fe6ff}.buff.bad{border-left-color:#ffb0b0}
 .buff b{margin-right:4px}
+
+/* phones held sideways: give the whole width to the battle board (turn the phone upright to get the menu back) */
+@media(orientation:landscape) and (max-height:520px){body:has(#battle-board:not([hidden])) aside{display:none}body:has(#battle-board:not([hidden])) main{margin-left:0;padding:0 8px}}
