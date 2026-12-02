@@ -5,7 +5,7 @@ const data = [
     "image": "assets/portraits/bob.webp",
     "rarity": "SR",
     "element": "Earth",
-    "role": "Healer",
+    "role": "Support",
     "overview": ""
   },
   {
@@ -101,7 +101,7 @@ const data = [
     "image": "assets/portraits/netchicken.webp",
     "rarity": "SR",
     "element": "Fire",
-    "role": "Healer",
+    "role": "Support",
     "overview": ""
   },
   {
@@ -109,7 +109,7 @@ const data = [
     "image": "assets/portraits/oarebt.webp",
     "rarity": "SR",
     "element": "Light",
-    "role": "Healer",
+    "role": "Support",
     "overview": ""
   },
   {

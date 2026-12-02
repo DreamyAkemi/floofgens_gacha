@@ -44,6 +44,8 @@ Flavour "classes" (e.g. knight, witch) are separate, cosmetic, and do not affect
 
 ## Rarity
 SSR / SR / R means how rare to pull, not how strong.
+- SR: community characters. SSR: staff characters.
+- R: generic characters, to be added later.
 
 ## Open questions
 - Role names: Fighter / Mage / Support / Tank / Saboteur are placeholders for now.
