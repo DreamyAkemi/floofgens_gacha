@@ -18,10 +18,11 @@ FG.createAlly = (c, slot) => {
   };
 };
 
-FG.createEnemy = (id, slot) => {
+// Ids are `enemy<slot>` in wave 1 and `enemy<slot>w<wave>` after, so a new wave never reuses an id.
+FG.createEnemy = (id, slot, wave = 0) => {
   const def = FG.enemies[id];
   return {
-    id: `enemy${slot}`, side: "enemy", name: def.name, slot, defId: id,
+    id: wave === 0 ? `enemy${slot}` : `enemy${slot}w${wave}`, side: "enemy", name: def.name, slot, defId: id,
     weaknesses: def.weaknesses.slice(), role: "Enemy",
     stats: Object.assign({}, def.stats), hp: def.stats.hp, maxHp: def.stats.hp,
     alive: true, energy: 0, effects: [], moves: def.moves, moveIndex: 0, intent: null,
@@ -35,6 +36,7 @@ FG.startBattle = (characters, encounter, seed = 1) => {
     encounter, waveIndex: 0, enemies: [],
     sp: B().startSp, round: 1, active: 0,
     phase: "player", result: null, log: [],
+    events: [],   // structured events (damage, heal, ...) the UI replays; see emit()
   };
   spawnWave(state);
   state.active = firstLivingAlly(state);
@@ -43,11 +45,14 @@ FG.startBattle = (characters, encounter, seed = 1) => {
 };
 
 const spawnWave = state => {
-  state.enemies = state.encounter.waves[state.waveIndex].map((id, i) => FG.createEnemy(id, i));
+  state.enemies = state.encounter.waves[state.waveIndex].map((id, i) => FG.createEnemy(id, i, state.waveIndex));
   log(state, `Wave ${state.waveIndex + 1}: ${state.enemies.map(e => e.name).join(", ")}`);
+  emit(state, { type: "wave", index: state.waveIndex });
 };
 
 const log = (state, text) => state.log.push(text);
+// Events: act, damage, heal, effect, down, wave, end. Damage/heal carry hpAfter so a UI can replay HP changes.
+const emit = (state, event) => state.events.push(event);
 const firstLivingAlly = state => state.allies.findIndex(a => a.alive);
 
 // ---- abilities available to the active character ----
@@ -107,6 +112,7 @@ const resolveTargets = (state, caster, ability, targetId) => {
 
 const useAbility = (state, caster, ability, targets) => {
   log(state, `${caster.name} uses ${ability.name}`);
+  emit(state, { type: "act", casterId: caster.id, name: ability.name });
   for (const target of targets) {
     if (ability.damageType) dealDamage(state, caster, ability, target);
     for (const effect of ability.effects || []) {
@@ -126,11 +132,13 @@ const dealDamage = (state, caster, ability, target) => {
   target.effects = target.effects.filter(e => e.type !== "shield" || e.value > 0);
   target.hp = Math.max(0, target.hp - remaining);
   log(state, `  ${target.name} takes ${remaining} ${element} damage${weak ? " (weakness!)" : ""}`);
+  emit(state, { type: "damage", targetId: target.id, amount: remaining, weak, element, hpAfter: target.hp });
   if (target.side === "ally") target.energy = cap(target.energy + B().energyOnHit, B().energyMax);
   if (target.hp === 0) {
     target.alive = false;
     target.effects = [];
     log(state, `  ${target.name} is down`);
+    emit(state, { type: "down", targetId: target.id });
   }
 };
 
@@ -142,17 +150,29 @@ const applyEffect = (state, caster, target, effect) => {
     const healed = Math.min(amount, target.maxHp - target.hp);
     target.hp += healed;
     log(state, `  ${target.name} heals ${healed}`);
+    emit(state, { type: "heal", targetId: target.id, amount: healed, hpAfter: target.hp });
   } else if (effect.type === "shield") {
     const scale = effect.scale || "def";
     const value = Math.round(effect.power / 100 * FG.currentStat(caster, scale));
     target.effects.push({ type: "shield", value, turns: effect.duration });
     log(state, `  ${target.name} gains a ${value} shield`);
+    emit(state, { type: "effect", targetId: target.id, label: "Shield", good: true });
   } else {
     // statMod, damageDealt, damageTaken, taunt
     target.effects.push({ type: effect.type, stat: effect.stat, element: effect.element,
       value: effect.value || 0, turns: effect.duration });
-    log(state, `  ${target.name}: ${effect.type}${effect.stat ? " " + effect.stat : ""} ${effect.value || ""}`.trimEnd());
+    const { label } = effectLabel(effect);
+    log(state, `  ${target.name}: ${label}${effect.duration ? ` (${effect.duration} turn${effect.duration > 1 ? "s" : ""})` : ""}`);
+    emit(state, { type: "effect", targetId: target.id, ...effectLabel(effect) });
   }
+};
+
+const effectLabel = e => {
+  const up = e.value > 0;
+  if (e.type === "taunt") return { label: "Taunt", good: true };
+  if (e.type === "statMod") return { label: `${e.stat.toUpperCase()} ${up ? "▲" : "▼"}`, good: up };
+  if (e.type === "damageDealt") return { label: `DMG ${up ? "▲" : "▼"}`, good: up };
+  return up ? { label: "Vulnerable", good: false } : { label: "Guard", good: true };   // damageTaken
 };
 
 // Effects last for a number of the owner's own turns.
@@ -174,6 +194,7 @@ const afterAction = state => {
 const checkOutcome = state => {
   if (!living(state.allies).length) {
     state.phase = "lost"; state.result = "lost"; log(state, "Defeat");
+    emit(state, { type: "end", result: "lost" });
     return true;
   }
   if (!living(state.enemies).length) {
@@ -183,6 +204,7 @@ const checkOutcome = state => {
       startRound(state);
     } else {
       state.phase = "won"; state.result = "won"; log(state, "Victory");
+      emit(state, { type: "end", result: "won" });
     }
     return true;
   }
@@ -247,3 +269,4 @@ const planIntents = state => {
   }
 };
 FG.planIntents = planIntents;
+FG.findTaunter = state => enemyTaunter(state);   // for the UI: who is forcing single-target attacks

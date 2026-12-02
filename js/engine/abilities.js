@@ -81,3 +81,23 @@ FG.getKit = c => {
     ultimate: c.ultimate || fallback.ultimate,
   };
 };
+
+// Plain-English summary of an ability, used when it has no hand-written description.
+FG.describeAbility = a => {
+  const who = { enemy: "one enemy", allEnemies: "all enemies", ally: "one ally", allAllies: "all allies", self: "self" }[a.target];
+  const turns = e => (e.duration === 1 ? "1 turn" : `${e.duration} turns`);
+  const pct = v => `${v > 0 ? "+" : ""}${Math.round(v * 100)}%`;
+  const parts = [];
+  if (a.damageType) parts.push(`${a.power}% ${a.damageType} damage to ${who}`);
+  for (const e of a.effects || []) {
+    if (e.type === "heal") parts.push(`Heals ${e.power}% ${(e.scale || "matk").toUpperCase()}`);
+    else if (e.type === "shield") parts.push(`Shield of ${e.power}% ${(e.scale || "def").toUpperCase()} for ${turns(e)}`);
+    else if (e.type === "statMod") parts.push(`${e.stat.toUpperCase()} ${pct(e.value)} for ${turns(e)}`);
+    else if (e.type === "damageDealt") parts.push(`Damage dealt ${pct(e.value)} for ${turns(e)}`);
+    else if (e.type === "damageTaken") parts.push(`Damage taken ${pct(e.value)}${e.element ? " from " + e.element : ""} for ${turns(e)}`);
+    else if (e.type === "taunt") parts.push(`Taunts for ${turns(e)}`);
+  }
+  let text = parts.join(". ");
+  if (!a.damageType && who) text += ` (${who})`;
+  return text;
+};

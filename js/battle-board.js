@@ -1,0 +1,257 @@
+// The battle board: enemies on top, party at the bottom, a felt mat with skill points between them.
+// The engine finishes each action instantly; this file replays its events step by step.
+(() => {
+  let S = null;                 // engine state
+  let team = [], encounter = null;
+  let shownEnemies = [];        // the enemy row currently on screen (can lag behind S during a wave change)
+  let view = { hp: {}, down: {} };
+  let cards = {};               // unit id -> card element
+  let pendingKey = null;        // ability waiting for a target
+  let busy = false;
+  let fast = false;
+
+  const root = () => FG.$("battle-board");
+  const sleep = ms => new Promise(r => setTimeout(r, fast ? ms / 5 : ms));
+  const unitsById = () => Object.fromEntries([...S.allies, ...shownEnemies, ...S.enemies].map(u => [u.id, u]));
+
+  FG.startBoard = (chosenTeam, enc) => {
+    team = chosenTeam; encounter = enc;
+    S = FG.startBattle(team, enc, Math.floor(Math.random() * 1e6));
+    shownEnemies = S.enemies;
+    pendingKey = null; busy = false;
+    FG.$("battle-setup").hidden = true;
+    root().hidden = false;
+    buildBoard();
+    syncView();
+    refreshAll();
+  };
+
+  const buildBoard = () => {
+    root().innerHTML = `
+      <div class="table">
+        <div class="table-top">
+          <span id="wave-label"></span>
+          <span><button class="btn small" id="fast-btn">⏩ Fast</button> <button class="btn small" id="leave-btn">Leave battle</button></span>
+        </div>
+        <div class="row enemies" id="enemy-row"></div>
+        <div class="mat">
+          <div class="mat-sp"><span class="mat-label">SKILL POINTS</span><span id="sp-pips"></span></div>
+          <div class="mat-banner" id="banner"></div>
+          <div class="mat-log" id="log"></div>
+        </div>
+        <div class="row allies" id="ally-row"></div>
+        <div class="actions" id="actions"></div>
+        <div class="ability-desc" id="ability-desc"></div>
+        <div class="result" id="result" hidden></div>
+      </div>`;
+    cards = {};
+    for (const a of S.allies) {
+      const card = FG.makeCard(a);
+      card.onclick = () => onCardClick(a.id);
+      cards[a.id] = card;
+      FG.$("ally-row").append(card);
+    }
+    buildEnemyRow();
+    FG.$("fast-btn").onclick = e => { fast = !fast; e.target.classList.toggle("on", fast); };
+    FG.$("leave-btn").onclick = () => FG.showSetup();
+  };
+
+  const buildEnemyRow = () => {
+    const row = FG.$("enemy-row");
+    row.innerHTML = "";
+    for (const e of shownEnemies) {
+      const slot = document.createElement("div");
+      slot.className = "enemy-slot";
+      slot.innerHTML = '<div class="intent"></div>';
+      const card = FG.makeCard(e);
+      card.onclick = () => onCardClick(e.id);
+      cards[e.id] = card;
+      slot.append(card);
+      row.append(slot);
+    }
+  };
+
+  const syncView = () => {
+    view = { hp: {}, down: {} };
+    for (const u of [...S.allies, ...shownEnemies]) { view.hp[u.id] = u.hp; view.down[u.id] = !u.alive; }
+  };
+
+  // ---- drawing ----
+
+  const refreshAll = () => {
+    const playing = S.phase === "player";
+    FG.$("wave-label").textContent =
+      `Wave ${S.waveIndex + 1} of ${encounter.waves.length}  ·  Round ${S.round}`;
+    for (const u of [...S.allies, ...shownEnemies]) {
+      FG.updateCard(cards[u.id], u, view);
+      cards[u.id].classList.toggle("active", playing && u === S.allies[S.active]);
+      cards[u.id].classList.remove("targetable");
+    }
+    drawIntents();
+    FG.$("sp-pips").innerHTML = Array.from({ length: FG.BATTLE.maxSp }, (_, i) =>
+      `<i class="pip ${i < S.sp ? "full" : ""}"></i>`).join("");
+    FG.$("log").innerHTML = S.log.slice(-7).map(l => `<div>${FG.escapeText(l)}</div>`).join("");
+    FG.$("log").scrollTop = 1e6;
+    drawActions();
+    if (!busy) FG.$("banner").textContent = playing ? `${S.allies[S.active].name}'s turn` : "";
+    if (!playing) showResult();
+  };
+
+  const drawIntents = () => {
+    const taunter = FG.findTaunter(S);
+    for (const e of shownEnemies) {
+      const box = cards[e.id].parentElement.querySelector(".intent");
+      if (!e.alive || !e.intent || !S.enemies.includes(e)) { box.innerHTML = ""; continue; }
+      const { move } = e.intent;
+      let targets;
+      if (move.target === "allEnemies") targets = null;
+      else if (taunter) targets = [taunter];
+      else targets = e.intent.targetIds.map(id => S.allies.find(a => a.id === id)).filter(t => t && t.alive);
+      const who = !targets ? "everyone" : targets.length ? targets.map(t => t.name).join(", ") : "?";
+      const danger = targets && targets.some(t => t.weakness === move.element);
+      box.className = `intent ${danger ? "danger" : ""}`;
+      box.innerHTML = `${FG.elementIcon(move.element)}<span><b>${FG.escapeText(move.name)}</b> → ${FG.escapeText(who)}${danger ? " ⚠" : ""}</span>`;
+      box.title = `${move.name}: ${FG.describeAbility({ ...move, target: move.target })}${danger ? " — hits a weakness!" : ""}`;
+    }
+  };
+
+  const drawActions = () => {
+    const box = FG.$("actions");
+    if (S.phase !== "player") { box.innerHTML = ""; FG.$("ability-desc").textContent = ""; return; }
+    const unit = S.allies[S.active];
+    const actions = FG.getActions(S);
+    const labels = { basic: "Basic", ultimate: "Ultimate" };
+    box.innerHTML = `<div class="actor"><img src="${unit.char.image}" alt=""><b>${FG.escapeText(unit.name)}</b></div>` +
+      actions.map(({ key, ability, usable }, i) => {
+        const cost = key === "ultimate" ? "ULT"
+          : ability.spGain ? `+${ability.spGain} SP` : `${ability.cost || 0} SP`;
+        const energyFill = key === "ultimate" ? `<i class="ult-fill" style="width:${100 * unit.energy / FG.BATTLE.energyMax}%"></i>` : "";
+        return `<button class="ability ${key} ${key === pendingKey ? "pending" : ""}" data-key="${key}" ${usable && !busy ? "" : "disabled"}>
+          ${energyFill}<span class="a-kind">${labels[key] || "Skill"} · ${i + 1}</span>
+          <span class="a-name">${FG.escapeText(ability.name)}</span><span class="a-cost">${cost}</span></button>`;
+      }).join("");
+    const describe = key => {
+      const a = actions.find(x => x.key === key);
+      FG.$("ability-desc").textContent = a ? `${a.ability.name}: ${a.ability.description || FG.describeAbility(a.ability)}${a.usable ? "" : "  (" + a.reason + ")"}` : "";
+    };
+    describe(pendingKey || "basic");
+    box.querySelectorAll(".ability").forEach(b => {
+      b.onclick = () => onAbility(b.dataset.key);
+      b.onmouseenter = b.onfocus = () => describe(b.dataset.key);
+      b.onmouseleave = () => describe(pendingKey || "basic");
+    });
+  };
+
+  // ---- choosing an action ----
+
+  const onAbility = key => {
+    if (busy || S.phase !== "player") return;
+    const entry = FG.getActions(S).find(a => a.key === key);
+    if (!entry || !entry.usable) return;
+    const kind = entry.ability.target;
+    if (kind === "enemy" || kind === "ally") {
+      const pool = kind === "enemy" ? S.enemies : S.allies;
+      const alive = pool.filter(u => u.alive);
+      if (alive.length === 1) return perform(key, alive[0].id);      // only one choice
+      pendingKey = pendingKey === key ? null : key;
+      markTargets(entry);
+    } else perform(key);
+  };
+
+  const markTargets = entry => {
+    for (const id in cards) cards[id].classList.remove("targetable");
+    if (pendingKey) {
+      const pool = entry.ability.target === "enemy" ? S.enemies : S.allies;
+      for (const u of pool.filter(u => u.alive)) cards[u.id].classList.add("targetable");
+      FG.$("banner").textContent = `Choose a target for ${entry.ability.name}`;
+    } else FG.$("banner").textContent = `${S.allies[S.active].name}'s turn`;
+    drawActions();
+  };
+
+  const onCardClick = id => {
+    if (pendingKey && cards[id].classList.contains("targetable")) perform(pendingKey, id);
+  };
+
+  document.addEventListener("keydown", e => {
+    if (FG.$("battle-board").hidden || FG.$("battle-main").hidden || busy || !S || S.phase !== "player") return;
+    if (e.key === "Escape" && pendingKey) { pendingKey = null; markTargets(null); }
+    const n = Number(e.key);
+    if (n >= 1 && n <= 4) { const a = FG.getActions(S)[n - 1]; if (a) onAbility(a.key); }
+  });
+
+  // ---- running an action and replaying what happened ----
+
+  const perform = async (key, targetId) => {
+    busy = true;
+    pendingKey = null;
+    const cursor = S.events.length;
+    const before = shownEnemies;
+    try { FG.act(S, key, targetId); }
+    catch (err) { busy = false; console.warn(err.message); refreshAll(); return; }
+    drawActions();
+    for (const id in cards) cards[id].classList.remove("targetable", "active");
+    await replay(S.events.slice(cursor), before);
+    busy = false;
+    shownEnemies = S.enemies;
+    if (before !== shownEnemies) buildEnemyRow();
+    syncView();
+    refreshAll();
+  };
+
+  const replay = async (events, before) => {
+    const units = unitsById();
+    for (const ev of events) {
+      const unit = units[ev.targetId], card = cards[ev.targetId], caster = cards[ev.casterId];
+      if (ev.type === "act") {
+        FG.$("banner").textContent = `${units[ev.casterId].name} uses ${ev.name}`;
+        if (caster) caster.classList.add("acting");
+        await sleep(600);
+        if (caster) caster.classList.remove("acting");
+      } else if (ev.type === "damage" && card) {
+        view.hp[ev.targetId] = ev.hpAfter;
+        FG.updateCard(card, unit, view);
+        FG.floatText(card, ev.amount ? `-${ev.amount}` : "Blocked", ev.weak ? "weak" : "dmg");
+        card.classList.add("hit"); setTimeout(() => card.classList.remove("hit"), 400);
+        await sleep(420);
+      } else if (ev.type === "heal" && card) {
+        view.hp[ev.targetId] = ev.hpAfter;
+        FG.updateCard(card, unit, view);
+        FG.floatText(card, `+${ev.amount}`, "heal");
+        await sleep(350);
+      } else if (ev.type === "effect" && card) {
+        FG.floatText(card, ev.label, ev.good ? "good" : "bad");
+        await sleep(180);
+      } else if (ev.type === "down" && card) {
+        view.down[ev.targetId] = true;
+        FG.updateCard(card, unit, view);
+        await sleep(350);
+      } else if (ev.type === "wave") {
+        if (ev.index > 0) {
+          FG.$("banner").textContent = `Wave ${ev.index + 1}`;
+          await sleep(700);
+          shownEnemies = S.enemies;
+          buildEnemyRow();
+          for (const u of S.enemies) { view.hp[u.id] = u.hp; view.down[u.id] = false; FG.updateCard(cards[u.id], u, view); }
+          Object.assign(units, unitsById());
+          await sleep(500);
+        }
+      }
+    }
+  };
+
+  const showResult = () => {
+    const won = S.result === "won";
+    const survivors = S.allies.filter(a => a.alive).length;
+    const box = FG.$("result");
+    box.hidden = false;
+    box.innerHTML = `<div class="result-card ${won ? "won" : "lost"}">
+      <h2>${won ? "Victory!" : "Defeat"}</h2>
+      <p class="muted">${won ? `Cleared in ${S.round} rounds with ${survivors} of 3 standing.` : "Your party fell. Try a different lineup or order."}</p>
+      <div class="setup-actions">
+        <button class="btn primary" id="again">Play again</button>
+        <button class="btn" id="change">Change party</button>
+      </div></div>`;
+    FG.$("again").onclick = () => FG.startBoard(team, encounter);
+    FG.$("change").onclick = () => FG.showSetup();
+  };
+})();

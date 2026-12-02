@@ -4,7 +4,7 @@ FG.abilityBlock = (label, ability) => {
   const cost = ability.cost ? ` <span class="cost">${ability.cost} SP</span>` : "";
   return `<div class="ability"><div class="ability-label">${label}</div>
     <strong>${FG.escapeText(ability.name)}</strong>${cost}
-    <p class="muted">${FG.escapeText(ability.description || "")}</p></div>`;
+    <p class="muted">${FG.escapeText(ability.description || FG.describeAbility(ability))}</p></div>`;
 };
 
 FG.kitHtml = c => {

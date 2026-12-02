@@ -9,7 +9,7 @@ No backend and no accounts: progress lives in the browser (localStorage) with ex
 2. Restructure code; extend character data (done)
 3. Battle engine (pure JS, no UI, seeded RNG), tested headless (first version done, with placeholder kits)
 4. Battle simulator that auto-plays many fights, for balance checks (first version done)
-5. Board UI
+5. Board UI (first version done: party select, tabletop board, card look)
 6. Character kits (abilities/passive/lore), stats, roster expansion (22 now, 30 planned)
 7. Gacha + save system
 
@@ -87,3 +87,9 @@ SSR / SR / R means how rare to pull, not how strong.
 - Role names are placeholders for now.
 - Character kits (abilities/passive) based on personality; keep each character distinct.
 - Exact energy gain numbers, DEF scaling constant, and skill costs (tune with the simulator).
+
+## Board UI notes
+- Tabletop look: wood table, felt mat in the middle with skill-point coins and the battle log.
+- Cards follow the mockup: beige frame (colour changes with rarity), name on top, portrait on an element-tinted background, element emblem, HP bar along the bottom, thin energy bar for allies.
+- Enemies have placeholder creature art. Give an enemy an `image` field in data/enemies.js to use real art.
+- Controls: click an ability (or press 1-4), then click a highlighted target. Esc cancels. "Fast" speeds up the replay.

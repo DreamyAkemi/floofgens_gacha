@@ -5,13 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FloofGens • Character Archive</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="battle.css">
 </head>
 <body>
 <aside>
 <img alt="FloofGens" src="assets/logo.svg">
 <nav>
 <p>DATABASE</p>
-<button class="active">◈ &nbsp; Characters</button>
+<button class="active" id="nav-characters">◈ &nbsp; Characters</button>
+<button id="nav-battle">⚔ &nbsp; Battle <small>(beta)</small></button>
 <button data-demo>⌂ &nbsp; Home</button>
 <button data-demo>✦ &nbsp; Banners</button>
 <button data-demo>▤ &nbsp; Equipment</button>
@@ -25,7 +27,7 @@
 </nav>
 <small>Unofficial community archive</small>
 </aside>
-<main>
+<main id="archive-main">
 <div class="top">
 <span>FLOOFGENS / DATABASE</span>
 <span class="patch">VERSION 1.0 · The Floof Awakens</span>
@@ -62,6 +64,11 @@
 </div>
 <footer>FLOOFGENS • Community fan concept. All characters belong to their respective creators. Fictional gameplay attributes.</footer>
 </main>
+<main id="battle-main" hidden>
+<div class="top"><span>FLOOFGENS / BATTLE</span><span class="patch">BETA · placeholder kits</span></div>
+<div id="battle-setup"></div>
+<div id="battle-board" hidden></div>
+</main>
 <dialog id="modal">
 <button class="close" aria-label="Close">×</button>
 <div id="detail">
@@ -74,6 +81,15 @@
 <script src="js/filters.js"></script>
 <script src="js/roster.js"></script>
 <script src="js/profile.js"></script>
+<script src="data/battle-config.js"></script>
+<script src="data/enemies.js"></script>
+<script src="js/engine/rng.js"></script>
+<script src="js/engine/damage.js"></script>
+<script src="js/engine/abilities.js"></script>
+<script src="js/engine/battle.js"></script>
+<script src="js/battle-cards.js"></script>
+<script src="js/battle-setup.js"></script>
+<script src="js/battle-board.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
