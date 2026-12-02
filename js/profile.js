@@ -29,6 +29,7 @@ FG.openProfile = c => {
         <p>
           <span class="pill" style="color:${FG.ELEMENTS[c.element].color}">${FG.elementIcon(c.element)} ${c.element}</span>
           <span class="pill" title="${FG.ROLES[c.role]}">${c.role}</span>
+          <span class="pill" title="Takes x1.25 damage from this element">Weak to ${FG.elementIcon(c.weakness)} <span style="color:${FG.ELEMENTS[c.weakness].color}">${c.weakness}</span></span>
         </p>
         <p class="muted">${FG.escapeText(lore)}</p>
         <h3>Abilities</h3>

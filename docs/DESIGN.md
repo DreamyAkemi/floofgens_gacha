@@ -5,19 +5,23 @@ Inspired by Honkai: Star Rail (weaknesses, shared skill points) and Pokemon Mast
 No backend and no accounts: progress lives in the browser (localStorage) with export/import save codes.
 
 ## Roadmap
-1. Define elements, roles, rarity (this doc)
-2. Restructure code; extend character data (abilities, passive, lore)
-3. Battle engine (pure JS, no UI), tested headless
-4. Board UI
-5. Balance + roster expansion (22 characters now, 30 planned)
-6. Gacha + save system
+1. Define elements, roles, rarity, battle rules (this doc)
+2. Restructure code; extend character data (done)
+3. Battle engine (pure JS, no UI, seeded RNG), tested headless
+4. Battle simulator that auto-plays many fights, for balance checks
+5. Board UI
+6. Character kits (abilities/passive/lore), stats, roster expansion (22 now, 30 planned)
+7. Gacha + save system
 
 ## Elements
 Water, Fire, Wind, Thunder, Earth, Light, Dark, Cosmic.
-- Characters have one element. Enemies have no element, only a list of weaknesses (1-3 each).
-- Hitting a weakness: x1.5 damage.
-- Cosmic counts as a weakness hit against enemies weak to Light or Dark. Only one of the two is needed (confirmed), and the bonus never stacks above x1.5.
-- No enemy is weak to Cosmic.
+- Cosmic is an ally-only attacking element. Enemies never use it, nobody is weak to it, and no enemy is weak to it.
+- Enemies have no element of their own, only a list of weaknesses (1-3 each). Enemy attacks do have an element.
+- Hitting an enemy weakness: x1.5 damage.
+- A Cosmic attack counts as a weakness hit against enemies weak to Light or to Dark. Only one of the two is needed.
+- Allies each have exactly one weakness (fixed per character, stored in the character data). Being hit by it: x1.25 damage.
+- An ally's weakness is never Cosmic and never their own element.
+- The weakness multiplier is applied once and never stacks above its value.
 - No weakness-break / toughness mechanic (maybe later).
 
 ## Roles (generic, gameplay-relevant)
@@ -31,16 +35,38 @@ Water, Fire, Wind, Thunder, Earth, Light, Dark, Cosmic.
 
 Flavour "classes" (e.g. knight, witch) are separate, cosmetic, and do not affect gameplay.
 
+## Stats
+HP, ATK, MATK, DEF, MDEF. Fixed per character: no levels, no duplicates. (Equipment may come later.)
+Enemies use the same stats, plus a weakness list and a move cycle.
+
+## Damage
+- Each ability is Physical (ATK vs DEF) or Magic (MATK vs MDEF).
+- Base formula: `power% x ATK_or_MATK x (100 / (100 + DEF_or_MDEF)) x weakness multiplier`
+- Buffs/debuffs are additive within a bucket; buckets multiply together:
+  - Stat modifiers (ATK/MATK/DEF/MDEF +/- %)
+  - Damage dealt %
+  - Damage taken % (this is where "take 50% less Fire damage for 3 turns" lives)
+  - Weakness multiplier (single value, see Elements)
+- Bucket totals have a floor so stacked debuffs cannot reduce a stat to zero.
+
 ## Battle rules
-- Team of 3 vs enemy group. Simple rounds: player characters act left to right, then enemies act.
+- Team of 3 vs an enemy group, fights of 1-3 waves.
+- Simple rounds: player characters act left to right, then enemies act.
 - Shared team resource (skill points): max 5, start at 4.
   - Basic attack: free, +1 point.
   - Moves: cost 1+ points (some give or cost more).
 - Each character has:
   - Basic attack
   - 2 moves: any mix of attack/support (2 attack, 2 support, or 1 each)
-  - 1 ultimate (charges from dealing/taking hits, costs no points)
+  - 1 ultimate: needs a full personal energy meter, costs no points. Energy fills from acting and from being hit.
   - 1 passive
+- A KO'd ally stays down for the rest of the fight (no revive for now).
+- Enemy intent is shown: each enemy displays its next action (target, attack, element).
+- Enemy weaknesses are shown up front.
+- Tank provoke forces single-target attacks onto the Tank; otherwise enemy targeting is weighted random.
+- Enemies follow a short repeating move cycle; bosses can have a big telegraphed attack.
+- Status effects for v1: stat buffs/debuffs, shield, damage over time, taunt, stun, cleanse.
+- Winning fights can later reward free gacha currency.
 
 ## Rarity
 SSR / SR / R means how rare to pull, not how strong.
@@ -48,6 +74,7 @@ SSR / SR / R means how rare to pull, not how strong.
 - R: generic characters, to be added later.
 
 ## Open questions
-- Role names: Fighter / Mage / Support / Tank / Saboteur are placeholders for now.
-- Per-character role, element and rarity reassignment (22 characters).
+- Base stat values per character (maybe start from per-role templates, then tune).
+- Role names are placeholders for now.
 - Character kits (abilities/passive) based on personality; keep each character distinct.
+- Exact energy gain numbers, DEF scaling constant, and skill costs (tune with the simulator).

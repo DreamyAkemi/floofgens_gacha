@@ -12,6 +12,10 @@ FG.ELEMENTS = {
   Cosmic:  { icon: "assets/icons/cosmic.svg",  color: "#cfa7ff" },
 };
 
+// Elements that can be a weakness. Cosmic is an ally-only attacking element:
+// enemies never use it and nobody is weak to it.
+FG.WEAKNESS_ELEMENTS = Object.keys(FG.ELEMENTS).filter(e => e !== "Cosmic");
+
 FG.ROLES = {
   Fighter:  "High single-target damage",
   Mage:     "Area damage; less single-target than a Fighter",
