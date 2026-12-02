@@ -12,4 +12,4 @@ To deploy, upload the contents of this folder to your static host. Keep relative
 
 The other navigation sections remain placeholders. All gameplay attributes are fictional.
 
-Version 2: edit rarity as SSR, SR or R; element as Water, Fire, Air, Earth, Light, Dark or Cosmic; and overview as a string in characters.js. Custom SVG element icons live in assets/icons/.
+Version 2: edit rarity as SSR, SR or R; element as Water, Fire, Wind, Thunder, Earth, Light, Dark or Cosmic; and overview as a string in characters.js. Custom SVG element icons live in assets/icons/.

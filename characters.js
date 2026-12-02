@@ -3,57 +3,57 @@ const data = [
   {
     "name": "Bob",
     "image": "assets/portraits/bob.webp",
-    "rarity": "SSR",
-    "element": "Fire",
-    "role": "Striker",
+    "rarity": "SR",
+    "element": "Earth",
+    "role": "Healer",
     "overview": ""
   },
   {
     "name": "Chilly",
     "image": "assets/portraits/chilly.webp",
-    "rarity": "SSR",
-    "element": "Air",
-    "role": "Healer",
+    "rarity": "SR",
+    "element": "Fire",
+    "role": "Saboteur",
     "overview": ""
   },
   {
-    "name": "Drla",
+    "name": "DRLa",
     "image": "assets/portraits/drla.webp",
     "rarity": "SSR",
-    "element": "Earth",
-    "role": "Support",
+    "element": "Water",
+    "role": "Fighter",
     "overview": ""
   },
   {
     "name": "Erlyn",
     "image": "assets/portraits/erlyn.webp",
     "rarity": "SR",
-    "element": "Water",
-    "role": "Guardian",
+    "element": "Wind",
+    "role": "Support",
     "overview": ""
   },
   {
     "name": "Flynn",
     "image": "assets/portraits/flynn.webp",
-    "rarity": "SSR",
-    "element": "Light",
-    "role": "Striker",
+    "rarity": "SR",
+    "element": "Wind",
+    "role": "Fighter",
     "overview": ""
   },
   {
     "name": "Godking",
     "image": "assets/portraits/godking.webp",
     "rarity": "SR",
-    "element": "Cosmic",
-    "role": "Healer",
+    "element": "Dark",
+    "role": "Mage",
     "overview": ""
   },
   {
     "name": "Hellhound",
     "image": "assets/portraits/hellhound.webp",
     "rarity": "SR",
-    "element": "Fire",
-    "role": "Striker",
+    "element": "Dark",
+    "role": "Saboteur",
     "overview": ""
   },
   {
@@ -61,119 +61,119 @@ const data = [
     "image": "assets/portraits/jello.webp",
     "rarity": "SSR",
     "element": "Light",
-    "role": "Healer",
+    "role": "Mage",
     "overview": ""
   },
   {
     "name": "Knotanother",
     "image": "assets/portraits/knotanother.webp",
-    "rarity": "SR",
+    "rarity": "SSR",
     "element": "Earth",
-    "role": "Healer",
+    "role": "Tank",
     "overview": ""
   },
   {
     "name": "Mello",
     "image": "assets/portraits/mello.webp",
-    "rarity": "SSR",
-    "element": "Fire",
-    "role": "Guardian",
+    "rarity": "SR",
+    "element": "Water",
+    "role": "Mage",
     "overview": ""
   },
   {
     "name": "Mlem",
     "image": "assets/portraits/mlem.webp",
-    "rarity": "SR",
+    "rarity": "SSR",
     "element": "Cosmic",
-    "role": "Support",
+    "role": "Saboteur",
     "overview": ""
   },
   {
     "name": "Naain",
     "image": "assets/portraits/naain.webp",
-    "rarity": "SSR",
-    "element": "Water",
-    "role": "Specialist",
+    "rarity": "SR",
+    "element": "Earth",
+    "role": "Support",
     "overview": ""
   },
   {
     "name": "Netchicken",
     "image": "assets/portraits/netchicken.webp",
-    "rarity": "R",
-    "element": "Water",
-    "role": "Support",
+    "rarity": "SR",
+    "element": "Fire",
+    "role": "Healer",
     "overview": ""
   },
   {
     "name": "Oarebt",
     "image": "assets/portraits/oarebt.webp",
-    "rarity": "SSR",
-    "element": "Air",
-    "role": "Specialist",
+    "rarity": "SR",
+    "element": "Light",
+    "role": "Healer",
     "overview": ""
   },
   {
     "name": "Polar",
     "image": "assets/portraits/polar.webp",
-    "rarity": "SSR",
-    "element": "Water",
-    "role": "Support",
+    "rarity": "SR",
+    "element": "Light",
+    "role": "Fighter",
     "overview": ""
   },
   {
     "name": "Power",
     "image": "assets/portraits/power.webp",
-    "rarity": "SSR",
+    "rarity": "SR",
     "element": "Fire",
-    "role": "Healer",
+    "role": "Mage",
     "overview": ""
   },
   {
     "name": "Roman",
     "image": "assets/portraits/roman.webp",
     "rarity": "SR",
-    "element": "Water",
-    "role": "Healer",
+    "element": "Wind",
+    "role": "Saboteur",
     "overview": ""
   },
   {
     "name": "Saffra",
     "image": "assets/portraits/saffra.webp",
-    "rarity": "SSR",
-    "element": "Light",
-    "role": "Guardian",
+    "rarity": "SR",
+    "element": "Fire",
+    "role": "Mage",
     "overview": ""
   },
   {
     "name": "Soloko",
     "image": "assets/portraits/soloko.webp",
-    "rarity": "R",
-    "element": "Water",
-    "role": "Specialist",
+    "rarity": "SR",
+    "element": "Thunder",
+    "role": "Tank",
     "overview": ""
   },
   {
     "name": "Sparkz",
     "image": "assets/portraits/sparkz.webp",
     "rarity": "SSR",
-    "element": "Earth",
-    "role": "Specialist",
+    "element": "Thunder",
+    "role": "Fighter",
     "overview": ""
   },
   {
     "name": "Xeph",
     "image": "assets/portraits/xeph.webp",
     "rarity": "SR",
-    "element": "Dark",
-    "role": "Striker",
+    "element": "Earth",
+    "role": "Saboteur",
     "overview": ""
   },
   {
     "name": "Zeal",
     "image": "assets/portraits/zeal.webp",
-    "rarity": "R",
-    "element": "Fire",
-    "role": "Healer",
+    "rarity": "SR",
+    "element": "Water",
+    "role": "Mage",
     "overview": ""
   }
 ];

@@ -13,7 +13,7 @@ No backend and no accounts: progress lives in the browser (localStorage) with ex
 6. Gacha + save system
 
 ## Elements
-Water, Fire, Air, Earth, Light, Dark, Cosmic.
+Water, Fire, Wind, Thunder, Earth, Light, Dark, Cosmic.
 - Characters have one element. Enemies have no element, only a list of weaknesses (1-3 each).
 - Hitting a weakness: x1.5 damage.
 - Cosmic counts as a weakness hit against enemies weak to Light or Dark. Only one of the two is needed (confirmed), and the bonus never stacks above x1.5.
