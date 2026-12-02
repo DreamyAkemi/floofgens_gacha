@@ -68,6 +68,12 @@ h1{font-size:25px}
 .ability p{margin:2px 0 0}
 .ability-label{font-size:9px;letter-spacing:1.5px;color:#7f8ca0}
 .cost{font-size:11px;color:#ffd47c;margin-left:6px}
-.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;font-size:12px}
+.stats{display:grid;grid-template-columns:1.6fr repeat(4,1fr);gap:6px;font-size:12px}
 .stats div{background:#2a3445;border-radius:5px;padding:6px 8px;display:flex;flex-direction:column}
 @media(max-width:750px){.stats{grid-template-columns:repeat(3,1fr)}}
+
+.stats .up strong{color:#7dff9b}.stats .down strong{color:#ff8f8f}
+.stats small{font-size:10px;color:#8e9bb0}
+.buff{font-size:12px;padding:5px 8px;border-radius:5px;margin:4px 0;background:#2a3445;border-left:3px solid #3b475a}
+.buff.good{border-left-color:#9fe6ff}.buff.bad{border-left-color:#ffb0b0}
+.buff b{margin-right:4px}

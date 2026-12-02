@@ -116,9 +116,9 @@
 .actor img{width:54px;height:54px;object-fit:contain;border-radius:50%;background:#14233a;border:3px solid #e8d4a0}
 .ability{position:relative;overflow:hidden;width:156px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;
   padding:8px 10px 10px;background:linear-gradient(#eddcae,#dcc88f);color:#3a2a18;border:2px solid #b8975a;border-radius:10px;box-shadow:0 3px 6px #0007}
-.ability:hover:not(:disabled){transform:translateY(-2px);background:linear-gradient(#f6e8bd,#e6d29a)}
+.ability:hover:not(.disabled){transform:translateY(-2px);background:linear-gradient(#f6e8bd,#e6d29a)}
 .ability.pending{outline:3px solid #fff2b8;outline-offset:2px}
-.ability:disabled{opacity:.45;cursor:not-allowed}
+.ability.disabled{opacity:.45;cursor:not-allowed}
 .ability.ultimate{background:linear-gradient(#f6d77a,#d9a437)}
 .ability .a-kind{font-size:9px;letter-spacing:1.2px;text-transform:uppercase;opacity:.7}
 .ability .a-name{font-weight:800;font-size:14px}
@@ -154,3 +154,18 @@
 
 .fcard.ally .fcard-name{padding:0 30px}
 .fcard.ally .fcard-name{font-size:clamp(13px,1.1vw,16px)}
+
+.hint{font:12px system-ui,sans-serif;letter-spacing:0;color:#d9c48f;opacity:.85}
+
+/* right-click info card */
+.info-pop{position:fixed;z-index:1000;max-width:310px;padding:10px 13px;background:#efe0b8;color:#3a2a18;border:2px solid #b8975a;border-radius:6px;
+  box-shadow:3px 4px 0 #0006;font:13px system-ui,sans-serif;pointer-events:none}
+.info-pop p{margin:6px 0}
+.pop-title{font:small-caps 800 17px Georgia,serif}
+.pop-meta{font-size:11px;opacity:.8;display:flex;align-items:center;gap:4px}
+.pop-meta .element-icon{width:14px;height:14px;margin:0}
+.pop-sub{margin-top:8px;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;opacity:.65}
+.pop-row{display:flex;justify-content:space-between;gap:14px;padding:2px 0;border-bottom:1px dotted #b8975a99}
+.pop-row .weak{font-style:normal;font-size:10px;color:#a3541a}
+.pop-note{margin-top:6px;font-size:12px;font-style:italic}
+.pop-note.bad{color:#8a2d2d}

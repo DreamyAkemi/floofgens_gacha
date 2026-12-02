@@ -83,8 +83,12 @@ FG.getKit = c => {
 };
 
 // Plain-English summary of an ability, used when it has no hand-written description.
-FG.describeAbility = a => {
-  const who = { enemy: "one enemy", allEnemies: "all enemies", ally: "one ally", allAllies: "all allies", self: "self" }[a.target];
+// side: "enemy" when describing an enemy's move ("enemy" then means one of the player's characters).
+FG.describeAbility = (a, side = "ally") => {
+  const names = side === "enemy"
+    ? { enemy: "one of your characters", allEnemies: "your whole team", ally: "one enemy", allAllies: "all enemies", self: "itself" }
+    : { enemy: "one enemy", allEnemies: "all enemies", ally: "one ally", allAllies: "all allies", self: "self" };
+  const who = names[a.target];
   const turns = e => (e.duration === 1 ? "1 turn" : `${e.duration} turns`);
   const pct = v => `${v > 0 ? "+" : ""}${Math.round(v * 100)}%`;
   const parts = [];
@@ -101,3 +105,21 @@ FG.describeAbility = a => {
   if (!a.damageType && who) text += ` (${who})`;
   return text;
 };
+
+// Describe an effect that is currently active on a unit (runtime form: { type, stat, value, element, turns }).
+FG.describeActiveEffect = e => {
+  const pct = v => `${v > 0 ? "+" : ""}${Math.round(v * 100)}%`;
+  const left = `${e.turns} turn${e.turns > 1 ? "s" : ""} left`;
+  const text = {
+    statMod: () => `${e.stat.toUpperCase()} ${pct(e.value)}`,
+    damageDealt: () => `Damage dealt ${pct(e.value)}`,
+    damageTaken: () => `Damage taken ${pct(e.value)}${e.element ? " from " + e.element : ""}`,
+    taunt: () => "Taunt: single-target attacks must hit this unit",
+    shield: () => `Shield: absorbs ${e.value} more damage`,
+  }[e.type]();
+  return `${text} (${left})`;
+};
+
+// How much a heal/shield effect would give right now, for tooltips.
+FG.estimateEffect = (caster, e) =>
+  Math.round(e.power / 100 * FG.currentStat(caster, e.scale || (e.type === "shield" ? "def" : "matk")));

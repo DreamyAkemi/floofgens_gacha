@@ -30,7 +30,7 @@ FG.cardHtml = unit => {
     <div class="fcard-inner">
       <div class="fcard-art" style="--el:${tint}"><img src="${art}" alt=""></div>
       <div class="fcard-name">${FG.escapeText(unit.name)}</div>
-      ${FG.weakPill(isAlly ? [unit.weakness] : unit.weaknesses)}
+      ${isAlly ? "" : FG.weakPill(unit.weaknesses)}
       ${isAlly ? `<div class="el-badge" style="color:${tint}" title="${el} · ${unit.role}">${FG.elementIcon(el)}</div>
       <div class="ult-gauge" title="Ultimate: fills as you act and get hit"><div class="ult-core"><img src="assets/icons/ultimate.svg" alt="Ultimate"></div></div>` : ""}
       <div class="fcard-status"></div>
@@ -50,14 +50,14 @@ FG.makeCard = unit => {
   return card;
 };
 
-const STATUS_LABEL = {
+FG.statusLabel = {
   statMod: e => `${e.stat.toUpperCase()} ${e.value > 0 ? "▲" : "▼"}`,
   damageDealt: e => `DMG ${e.value > 0 ? "▲" : "▼"}`,
   damageTaken: e => e.value < 0 ? `Guard${e.element ? " " + e.element : ""}` : "Vulnerable",
   taunt: () => "Taunt",
   shield: () => "Shield",
 };
-const statusGood = e => e.type === "taunt" || e.type === "shield" ||
+FG.statusGood = e => e.type === "taunt" || e.type === "shield" ||
   (e.type === "damageTaken" ? e.value < 0 : e.value > 0);
 
 // Refresh the changing parts of a card. view.hp / view.shield / view.down hold what to show
@@ -82,7 +82,7 @@ FG.updateCard = (card, unit, view) => {
 
   // Each chip: what it is, and how many of this unit's turns it has left.
   card.querySelector(".fcard-status").innerHTML = down ? "" : unit.effects.map(e =>
-    `<span class="${statusGood(e) ? "good" : "bad"}" title="${STATUS_LABEL[e.type](e)}: ${e.turns} turn${e.turns > 1 ? "s" : ""} left">${STATUS_LABEL[e.type](e)}<em>${e.turns}</em></span>`).join("");
+    `<span class="${FG.statusGood(e) ? "good" : "bad"}" title="${FG.statusLabel[e.type](e)}: ${e.turns} turn${e.turns > 1 ? "s" : ""} left">${FG.statusLabel[e.type](e)}<em>${e.turns}</em></span>`).join("");
 };
 
 FG.floatText = (card, text, kind) => {

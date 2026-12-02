@@ -31,6 +31,7 @@
       <div class="table">
         <div class="table-top">
           <span id="wave-label"></span>
+          <span class="hint">Right-click abilities, enemy moves and characters for details</span>
           <span><button class="btn small" id="fast-btn">⏩ Fast</button> <button class="btn small" id="leave-btn">Leave battle</button></span>
         </div>
         <div class="row enemies" id="enemy-row"></div>
@@ -99,21 +100,25 @@
     if (!playing) showResult();
   };
 
-  const drawIntents = () => {
+  // Who an enemy's announced move will hit (null = the whole team). A taunt overrides the announced target.
+  const intentTargets = e => {
+    const { move } = e.intent;
+    if (move.target === "allEnemies") return null;
     const taunter = FG.findTaunter(S);
+    if (taunter) return [taunter];
+    return e.intent.targetIds.map(id => S.allies.find(a => a.id === id)).filter(t => t && t.alive);
+  };
+
+  const drawIntents = () => {
     for (const e of shownEnemies) {
       const box = cards[e.id].parentElement.querySelector(".intent");
       if (!e.alive || !e.intent || !S.enemies.includes(e)) { box.innerHTML = ""; continue; }
       const { move } = e.intent;
-      let targets;
-      if (move.target === "allEnemies") targets = null;
-      else if (taunter) targets = [taunter];
-      else targets = e.intent.targetIds.map(id => S.allies.find(a => a.id === id)).filter(t => t && t.alive);
+      const targets = intentTargets(e);
       const who = !targets ? "everyone" : targets.length ? targets.map(t => t.name).join(", ") : "?";
       const danger = targets && targets.some(t => t.weakness === move.element);
       box.className = `intent ${danger ? "danger" : ""}`;
       box.innerHTML = `${FG.elementIcon(move.element)}<span><b>${FG.escapeText(move.name)}</b> → ${FG.escapeText(who)}${danger ? " ⚠" : ""}</span>`;
-      box.title = `${move.name}: ${FG.describeAbility({ ...move, target: move.target })}${danger ? " — hits a weakness!" : ""}`;
     }
   };
 
@@ -128,7 +133,7 @@
         const cost = key === "ultimate" ? "ULT"
           : ability.spGain ? `+${ability.spGain} SP` : `${ability.cost || 0} SP`;
         const energyFill = key === "ultimate" ? `<i class="ult-fill" style="width:${100 * unit.energy / FG.BATTLE.energyMax}%"></i>` : "";
-        return `<button class="ability ${key} ${key === pendingKey ? "pending" : ""}" data-key="${key}" ${usable && !busy ? "" : "disabled"}>
+        return `<button class="ability ${key} ${key === pendingKey ? "pending" : ""} ${usable && !busy ? "" : "disabled"}" data-key="${key}" aria-disabled="${!(usable && !busy)}">
           ${energyFill}<span class="a-kind">${labels[key] || "Skill"} · ${i + 1}</span>
           <span class="a-name">${FG.escapeText(ability.name)}</span><span class="a-cost">${cost}</span></button>`;
       }).join("");
@@ -138,7 +143,7 @@
     };
     describe(pendingKey || "basic");
     box.querySelectorAll(".ability").forEach(b => {
-      b.onclick = () => onAbility(b.dataset.key);
+      b.onclick = () => { if (!b.classList.contains("disabled")) onAbility(b.dataset.key); };
       b.onmouseenter = b.onfocus = () => describe(b.dataset.key);
       b.onmouseleave = () => describe(pendingKey || "basic");
     });
@@ -170,12 +175,88 @@
     drawActions();
   };
 
+  // ---- right-click info ----
+
+  const pop = document.createElement("div");
+  pop.id = "info-pop";
+  pop.className = "info-pop";
+  pop.hidden = true;
+  document.body.append(pop);
+  const hidePop = () => { pop.hidden = true; };
+  const showPop = (html, x, y) => {
+    pop.innerHTML = html;
+    pop.hidden = false;
+    pop.style.left = `${Math.max(8, Math.min(x + 14, innerWidth - pop.offsetWidth - 8))}px`;
+    pop.style.top = `${Math.max(8, Math.min(y + 14, innerHeight - pop.offsetHeight - 8))}px`;
+  };
+  document.addEventListener("click", hidePop, true);
+  document.addEventListener("scroll", hidePop, true);
+  addEventListener("resize", hidePop);
+
+  const dmgLine = (name, d) => `<div class="pop-row"><span>${FG.escapeText(name)}</span><b>${d.amount}${d.weak ? ' <em class="weak">weakness!</em>' : ""}</b></div>`;
+
+  const abilityInfo = (unit, entry) => {
+    const a = entry.ability;
+    const kind = entry.key === "basic" ? "Basic attack" : entry.key === "ultimate" ? "Ultimate" : "Skill";
+    const cost = entry.key === "ultimate" ? "Needs a full gauge. Costs no skill points."
+      : a.spGain ? `Gives +${a.spGain} skill point.` : `Costs ${a.cost || 0} skill point${(a.cost || 0) === 1 ? "" : "s"}.`;
+    let rows = "";
+    if (a.damageType) {
+      const element = FG.abilityElement(unit, a);
+      rows += `<div class="pop-meta">${a.damageType === "magic" ? "Magic" : "Physical"} damage · ${FG.elementIcon(element)} ${element}</div>`;
+      rows += '<div class="pop-sub">Estimated damage right now</div>' +
+        S.enemies.filter(e => e.alive).map(e => dmgLine(e.name, FG.calcDamage(unit, a, e))).join("");
+      if (a.target === "allEnemies") rows += '<div class="pop-note">Hits every enemy.</div>';
+    }
+    for (const e of a.effects || []) {
+      if (e.type === "heal") rows += `<div class="pop-row"><span>Heals</span><b>~${FG.estimateEffect(unit, e)} HP</b></div>`;
+      if (e.type === "shield") rows += `<div class="pop-row"><span>Shield</span><b>~${FG.estimateEffect(unit, e)} for ${e.duration} turn${e.duration > 1 ? "s" : ""}</b></div>`;
+    }
+    const reason = entry.usable ? "" : `<div class="pop-note bad">Can't use now: ${entry.reason}.</div>`;
+    return `<div class="pop-title">${FG.escapeText(a.name)}</div>
+      <div class="pop-meta">${kind} · ${cost}</div>
+      <p>${FG.escapeText(a.description || FG.describeAbility(a))}</p>${rows}${reason}`;
+  };
+
+  const intentInfo = enemy => {
+    const { move } = enemy.intent;
+    const targets = intentTargets(enemy);
+    const list = targets ? targets : S.allies.filter(a => a.alive);
+    const rows = list.map(t => dmgLine(t.name, FG.calcDamage(enemy, move, t))).join("");
+    const forced = targets && FG.findTaunter(S) ? '<div class="pop-note">A taunt is forcing this target.</div>' : "";
+    return `<div class="pop-title">${FG.escapeText(move.name)}</div>
+      <div class="pop-meta">${FG.escapeText(enemy.name)} · ${move.damageType === "magic" ? "Magic" : "Physical"} · ${FG.elementIcon(move.element)} ${move.element}</div>
+      <p>${FG.escapeText(FG.describeAbility(move, "enemy"))}</p>
+      <div class="pop-sub">Estimated damage to ${targets ? "its target" : "each of you"}</div>${rows}${forced}`;
+  };
+
+  document.addEventListener("contextmenu", e => {
+    const board = FG.$("battle-board");
+    if (board.hidden || !board.contains(e.target)) return;
+    e.preventDefault();
+    const ability = e.target.closest(".ability");
+    const intent = e.target.closest(".intent");
+    const card = e.target.closest(".fcard");
+    if (ability) {
+      const entry = FG.getActions(S).find(a => a.key === ability.dataset.key);
+      if (entry) showPop(abilityInfo(S.allies[S.active], entry), e.clientX, e.clientY);
+    } else if (intent) {
+      const enemy = shownEnemies.find(en => cards[en.id].parentElement.contains(intent));
+      if (enemy && enemy.alive && enemy.intent && S.enemies.includes(enemy)) showPop(intentInfo(enemy), e.clientX, e.clientY);
+    } else if (card) {
+      hidePop();
+      const unit = [...S.allies, ...shownEnemies].find(u => cards[u.id] === card);
+      if (unit) unit.side === "ally" ? FG.openProfile(unit.char, unit) : FG.openEnemyInfo(unit);
+    }
+  });
+
   const onCardClick = id => {
     if (pendingKey && cards[id].classList.contains("targetable")) perform(pendingKey, id);
   };
 
   document.addEventListener("keydown", e => {
     if (FG.$("battle-board").hidden || FG.$("battle-main").hidden || busy || !S || S.phase !== "player") return;
+    if (e.key === "Escape") hidePop();
     if (e.key === "Escape" && pendingKey) { pendingKey = null; markTargets(null); }
     const n = Number(e.key);
     if (n >= 1 && n <= 4) { const a = FG.getActions(S)[n - 1]; if (a) onAbility(a.key); }
