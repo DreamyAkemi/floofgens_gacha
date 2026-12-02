@@ -51,6 +51,7 @@
             <div class="ability-desc" id="ability-desc"></div>
           </div>
         </div>
+        <div class="inventory" id="inventory" title="Inventory"></div>
         <div class="result" id="result" hidden></div>
       </div></div>`;
     cards = {};
@@ -61,6 +62,7 @@
       FG.$("ally-row").append(card);
     }
     buildEnemyRow();
+    drawInventory();
     chatSay({ system: `Wave 1: ${S.enemies.map(e => e.name).join(", ")}` });
     fitStage();
     fitNames();
@@ -106,6 +108,18 @@
   addEventListener("resize", refit);
   addEventListener("orientationchange", refit);
   const setBanner = text => { FG.$("banner").textContent = text; FG.fitText(FG.$("banner"), 13); };
+
+  // ---- inventory bar (items come later; for now it shows the empty slots) ----
+
+  const drawInventory = () => {
+    FG.$("inventory").innerHTML = '<div class="inv-title">Items</div>' +
+      Array.from({ length: FG.INVENTORY_SLOTS }, (_, i) => {
+        const item = FG.ITEMS[FG.loadout[i]];
+        return item
+          ? `<button class="inv-slot full" data-slot="${i}" title="${FG.escapeText(item.name)}"><img src="${item.icon}" alt=""></button>`
+          : `<div class="inv-slot" title="Empty slot"></div>`;
+      }).join("");
+  };
 
   // ---- chat-style battle log ----
 
