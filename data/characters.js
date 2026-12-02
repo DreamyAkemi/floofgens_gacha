@@ -1,12 +1,26 @@
-// Edit character attributes, overview and portrait paths here.
-const data = [
+// Character roster. Edit stats, lore and kits here.
+//
+// Fields:
+//   name, image, rarity (SSR|SR|R), element, role  -> must match data/constants.js
+//   limited  (optional)  true shows a LIMITED tag
+//   lore                 short description shown at the top of the profile
+//   basic, ultimate, passive   an ability object, or null if not designed yet
+//   moves                array of ability objects (planned: 2 per character)
+//
+// Ability object: { "name": "", "description": "", "cost": 0 }
+//   cost = skill points spent (moves only). Basic attacks gain +1 point, ultimates cost none.
+FG.characters = [
   {
     "name": "Bob",
     "image": "assets/portraits/bob.webp",
     "rarity": "SR",
     "element": "Earth",
     "role": "Support",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Chilly",
@@ -14,7 +28,11 @@ const data = [
     "rarity": "SR",
     "element": "Fire",
     "role": "Saboteur",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "DRLa",
@@ -22,7 +40,11 @@ const data = [
     "rarity": "SSR",
     "element": "Water",
     "role": "Fighter",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Erlyn",
@@ -30,7 +52,11 @@ const data = [
     "rarity": "SR",
     "element": "Wind",
     "role": "Support",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Flynn",
@@ -38,7 +64,11 @@ const data = [
     "rarity": "SR",
     "element": "Wind",
     "role": "Fighter",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Godking",
@@ -46,7 +76,12 @@ const data = [
     "rarity": "SR",
     "element": "Dark",
     "role": "Mage",
-    "overview": ""
+    "limited": true,
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Hellhound",
@@ -54,7 +89,11 @@ const data = [
     "rarity": "SR",
     "element": "Dark",
     "role": "Saboteur",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Jello",
@@ -62,7 +101,11 @@ const data = [
     "rarity": "SSR",
     "element": "Light",
     "role": "Mage",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Knotanother",
@@ -70,7 +113,11 @@ const data = [
     "rarity": "SSR",
     "element": "Earth",
     "role": "Tank",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Mello",
@@ -78,7 +125,11 @@ const data = [
     "rarity": "SR",
     "element": "Water",
     "role": "Mage",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Mlem",
@@ -86,7 +137,11 @@ const data = [
     "rarity": "SSR",
     "element": "Cosmic",
     "role": "Saboteur",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Naain",
@@ -94,7 +149,11 @@ const data = [
     "rarity": "SR",
     "element": "Earth",
     "role": "Support",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Netchicken",
@@ -102,7 +161,11 @@ const data = [
     "rarity": "SR",
     "element": "Fire",
     "role": "Support",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Oarebt",
@@ -110,7 +173,12 @@ const data = [
     "rarity": "SR",
     "element": "Light",
     "role": "Support",
-    "overview": ""
+    "limited": true,
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Polar",
@@ -118,7 +186,11 @@ const data = [
     "rarity": "SR",
     "element": "Light",
     "role": "Fighter",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Power",
@@ -126,7 +198,11 @@ const data = [
     "rarity": "SR",
     "element": "Fire",
     "role": "Mage",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Roman",
@@ -134,7 +210,11 @@ const data = [
     "rarity": "SR",
     "element": "Wind",
     "role": "Saboteur",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Saffra",
@@ -142,7 +222,11 @@ const data = [
     "rarity": "SR",
     "element": "Fire",
     "role": "Mage",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Soloko",
@@ -150,7 +234,11 @@ const data = [
     "rarity": "SR",
     "element": "Thunder",
     "role": "Tank",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Sparkz",
@@ -158,7 +246,11 @@ const data = [
     "rarity": "SSR",
     "element": "Thunder",
     "role": "Fighter",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Xeph",
@@ -166,7 +258,11 @@ const data = [
     "rarity": "SR",
     "element": "Earth",
     "role": "Saboteur",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   },
   {
     "name": "Zeal",
@@ -174,6 +270,10 @@ const data = [
     "rarity": "SR",
     "element": "Water",
     "role": "Mage",
-    "overview": ""
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   }
 ];

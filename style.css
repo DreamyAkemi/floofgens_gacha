@@ -63,3 +63,8 @@ h1{font-size:25px}
 
 
 .rarity-label{font-size:15px;font-weight:900;letter-spacing:1.6px;margin-top:5px;width:max-content}.rarity-SSR{color:#e8c2ff}.rarity-label.rarity-SSR{background:linear-gradient(100deg,#ffaac7,#ffdd94,#a9f1ce,#a3c8ff,#dfb3ff);background-clip:text;-webkit-background-clip:text;color:transparent}.rarity-SR{color:#ffd47c}.rarity-R{color:#c6d0dc}.element .element-icon{width:24px;height:24px;object-fit:contain}.detail .pill .element-icon{width:23px;height:23px;vertical-align:middle;margin-right:4px}.element{width:33px;height:33px}.filter.rarity-SSR{border-color:#a78bc8}.filter.rarity-SR{border-color:#9f854b}.filter.rarity-R{border-color:#7c8798}
+.detail h3{font-size:13px;letter-spacing:1.5px;color:#65ded8;margin:18px 0 6px}
+.ability{border-left:2px solid #3b475a;padding:2px 0 2px 10px;margin:8px 0}
+.ability p{margin:2px 0 0}
+.ability-label{font-size:9px;letter-spacing:1.5px;color:#7f8ca0}
+.cost{font-size:11px;color:#ffd47c;margin-left:6px}

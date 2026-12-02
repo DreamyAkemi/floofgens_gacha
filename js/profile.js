@@ -1,0 +1,46 @@
+// Character profile dialog.
+FG.abilityBlock = (label, ability) => {
+  if (!ability) return "";
+  const cost = ability.cost ? ` <span class="cost">${ability.cost} SP</span>` : "";
+  return `<div class="ability"><div class="ability-label">${label}</div>
+    <strong>${FG.escapeText(ability.name)}</strong>${cost}
+    <p class="muted">${FG.escapeText(ability.description || "")}</p></div>`;
+};
+
+FG.kitHtml = c => {
+  const blocks = [
+    FG.abilityBlock("BASIC", c.basic),
+    ...(c.moves || []).map(m => FG.abilityBlock("MOVE", m)),
+    FG.abilityBlock("ULTIMATE", c.ultimate),
+    FG.abilityBlock("PASSIVE", c.passive),
+  ].join("");
+  return blocks || '<p class="muted">Abilities have not been revealed yet.</p>';
+};
+
+FG.openProfile = c => {
+  const lore = c.lore || "A member of the FloofGens roster. Lore is yet to be revealed.";
+  FG.$("detail").innerHTML = `
+    <div class="detail">
+      <img src="${c.image}" alt="${FG.escapeText(c.name)}">
+      <div>
+        <div class="eyebrow">CHARACTER PROFILE</div>
+        <h2>${FG.escapeText(c.name)}</h2>
+        <div class="rarity-label rarity-${c.rarity}">${c.rarity}</div>
+        <p>
+          <span class="pill" style="color:${FG.ELEMENTS[c.element].color}">${FG.elementIcon(c.element)} ${c.element}</span>
+          <span class="pill" title="${FG.ROLES[c.role]}">${c.role}</span>
+        </p>
+        <p class="muted">${FG.escapeText(lore)}</p>
+        <h3>Abilities</h3>
+        ${FG.kitHtml(c)}
+        <div class="notice">Fan-made concept • Gameplay attributes are fictional.</div>
+      </div>
+    </div>`;
+  FG.$("modal").showModal();
+};
+
+FG.openComingSoon = () => {
+  FG.$("detail").innerHTML = `<h2>Coming in a future patch!</h2>
+    <p class="muted">This section is part of the fictional database. The character archive is playable today.</p>`;
+  FG.$("modal").showModal();
+};
