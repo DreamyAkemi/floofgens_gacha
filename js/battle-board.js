@@ -41,13 +41,13 @@
           <div class="mat-banner" id="banner"></div>
           <div class="mat-spacer"></div>
         </div>
-        <div class="ally-band">
-          <div class="row allies" id="ally-row"></div>
+        <div class="row allies" id="ally-row"></div>
+        <div class="action-band">
           <div class="chat" id="chat" title="Battle log"></div>
-        </div>
-        <div class="action-panel">
-          <div class="actions" id="actions"></div>
-          <div class="ability-desc" id="ability-desc"></div>
+          <div class="action-panel">
+            <div class="actions" id="actions"></div>
+            <div class="ability-desc" id="ability-desc"></div>
+          </div>
         </div>
         <div class="result" id="result" hidden></div>
       </div>`;
@@ -95,7 +95,7 @@
   // A tiny cut of the character's face (or a red enemy icon) stands in for the name.
   const chatFace = u => u.side === "ally"
     ? `<span class="chat-face" title="${FG.escapeText(u.name)}" style="background-image:url('${u.char.image}')"></span>`
-    : `<span class="chat-face enemy" title="${FG.escapeText(u.name)}"><img src="${FG.UI_ASSETS.enemyIcon}" alt=""></span>`;
+    : `<span class="chat-face enemy" title="${FG.escapeText(u.name)}"><img src="${FG.asset(FG.UI_ASSETS.enemyIcon)}" alt=""></span>`;
   const chatSay = ({ unit, text, system, sub, cls = "" }) => {
     const box = FG.$("chat");
     const row = document.createElement("div");
@@ -158,7 +158,7 @@
 
   // Ability type icon: physical / magic damage, heal, buff or debuff.
   const typeIcon = a => {
-    const I = FG.UI_ASSETS.icons;
+    const I = Object.fromEntries(Object.entries(FG.UI_ASSETS.icons).map(([k, v]) => [k, FG.asset(v)]));
     if (a.damageType) return a.damageType === "magic" ? I.magic : I.physical;
     const fx = a.effects || [];
     if (fx.some(e => e.type === "heal")) return I.heal;
@@ -174,10 +174,7 @@
     if (S.phase !== "player") { box.innerHTML = ""; FG.$("ability-desc").textContent = ""; return; }
     const unit = S.allies[S.active];
     const actions = FG.getActions(S);
-    box.innerHTML = `<div class="actor-clip"><div class="actor">
-        <img class="actor-art" src="${unit.char.image}" alt="">
-        <div class="actor-name">${FG.escapeText(unit.name)}</div>
-      </div></div><div class="ability-row">` +
+    box.innerHTML = `<div class="ability-row">` +
       actions.map(({ key, ability, usable }, i) => {
         const cost = key === "ultimate" ? "ULT"
           : ability.spGain ? `+${ability.spGain} SP` : ability.cost ? `-${ability.cost} SP` : "Free";

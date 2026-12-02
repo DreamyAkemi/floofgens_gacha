@@ -2,6 +2,10 @@
 // Paths are relative to index.html. Raw art lives in assets-src/ui/; run
 //   python3 tools/process-ui-assets.py
 // to clean it up and write the web-ready versions into assets/ui/.
+// Bump this whenever an image in assets/ui is replaced, so browsers do not keep showing the old file.
+FG.UI_VERSION = 3;
+FG.asset = path => path && `${path}?v=${FG.UI_VERSION}`;
+
 FG.UI_ASSETS = {
   background:    "assets/ui/battle-background.webp",  // parchment board with leaf corners (corners keep their shape, the middle stretches)
   cardFrame:     "assets/ui/card-frame.webp",         // parchment card every character/enemy sits on
@@ -40,7 +44,7 @@ FG.applyUiAssets = () => {
   for (const [key, path] of Object.entries(FG.UI_ASSETS)) {
     if (key === "icons" || key === "roleIcons" || key === "enemyIcon") continue;
     root.classList.toggle(`has-${key}`, Boolean(path));
-    if (path) root.style.setProperty(`--asset-${key}`, `url("${path}")`);
+    if (path) root.style.setProperty(`--asset-${key}`, `url("${FG.asset(path)}")`);
     else root.style.removeProperty(`--asset-${key}`);
   }
 };

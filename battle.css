@@ -134,7 +134,7 @@
 .hp span{z-index:2}
 
 /* ultimate gauge: the round icon above the HP bar */
-.ult-gauge{--p:0;position:absolute;z-index:4;left:50%;bottom:19%;transform:translateX(-50%);width:42px;height:42px;border-radius:50%;
+.ult-gauge{--p:0;position:absolute;z-index:3;left:50%;top:calc(100% - 9px);transform:translateX(-50%);width:36px;height:36px;border-radius:50%;
   background:conic-gradient(var(--gold) calc(var(--p)*1%),var(--brown-dark) 0);padding:4px;box-shadow:0 0 0 2px var(--cream),2px 3px 0 #0006}
 .ult-core{width:100%;height:100%;border-radius:50%;background:#5b3a20;display:grid;place-items:center}
 .ult-core img{width:20px;height:20px;filter:grayscale(1) brightness(.6);transition:filter .3s}
@@ -171,14 +171,9 @@
 @keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
 
 /* ---------- action panel ---------- */
-.action-panel{position:static;max-width:1180px;margin:22px auto 0;padding:0 0 6px 105px;min-height:230px;display:flex;flex-direction:column;justify-content:center}
+.action-band{display:grid;grid-template-columns:160px minmax(0,1fr);gap:18px;align-items:center;margin-top:22px}
+.action-panel{display:flex;flex-direction:column;justify-content:center;min-height:190px}
 .actions{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
-/* the portrait is cut off by the panel on the left and bottom only; head and ears may pop out on top and right */
-.actor{position:absolute;z-index:1;left:0;bottom:0;width:210px;pointer-events:none;clip-path:inset(-400px -400px 0 0)}
-/* the art is drawn bigger than the slot and pushed into the corner, so the panel masks its left and bottom edges */
-.actor-art{display:block;width:276px;max-width:none;height:auto;margin:0 0 -34px -36px;filter:drop-shadow(2px 3px 2px #3b261466)}
-.actor-name{position:absolute;left:calc(50% + 46px);bottom:22px;transform:translateX(-50%);white-space:nowrap;z-index:1;padding:2px 14px;background:var(--brown);color:var(--cream);font:small-caps 800 15px var(--serif);
-  clip-path:polygon(0 0,100% 0,calc(100% - 8px) 50%,100% 100%,0 100%,8px 50%)}
 .ability-row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .ability{position:relative;overflow:hidden;width:176px;display:flex;align-items:center;gap:10px;text-align:left;
   padding:9px 12px;background:var(--paper);color:var(--ink);border:2px solid var(--brown-2);border-radius:3px;outline:1px solid var(--brown-2);outline-offset:-5px}
@@ -189,9 +184,8 @@
 .ability .a-icon{width:34px;height:34px;flex:none}
 .ability .a-text{display:flex;flex-direction:column;gap:3px;align-items:flex-start;min-width:0}
 .ability .a-name{font:small-caps 800 16px var(--serif);line-height:1.05}
-.ability .a-el{position:absolute;right:14%;top:50%;width:62px;height:62px;transform:translateY(-50%);opacity:.4;pointer-events:none}
+.ability .a-el{position:absolute;right:5%;top:50%;width:62px;height:62px;transform:translateY(-50%);opacity:.4;pointer-events:none}
 .ability .a-el .element-icon{width:100%;height:100%;display:block;margin:0}
-.ability.has-el:before{content:"";position:absolute;inset:8px 12px;background:var(--ael);opacity:.24;pointer-events:none;border-radius:4px}
 .ability .a-cost{font-size:11px;font-weight:700;background:var(--brown-dark);color:var(--cream);border-radius:9px;padding:1px 9px}
 .ult-fill{position:absolute;left:0;bottom:0;height:4px;width:calc(var(--e,0)*1%);background:#b97a1a}
 .ability-desc:empty{display:none}
@@ -244,7 +238,7 @@
 .has-cardFrame .fcard{background:var(--asset-cardFrame) center/100% 100% no-repeat;border:0;box-shadow:none;padding:0;aspect-ratio:.84;--glow:transparent;
   filter:drop-shadow(2px 4px 3px #000a)}
 .has-cardFrame .fcard-inner{position:absolute;inset:4% 5.5% 5%;width:auto;height:auto;border:0;background:none;z-index:1}
-.has-cardFrame .fcard-art{inset:15% 0 0 0;border:2px solid #6b4a2a;border-radius:3px}
+.has-cardFrame .fcard-art{inset:15% 0 0 0;border:0;border-radius:0;background:none}
 .has-cardFrame .fcard-art img{width:118%;left:-9%;top:-2%;height:104%}
 .has-cardFrame .enemy .fcard-art img{width:76%;left:12%;top:12%;height:66%}
 .has-cardFrame .fcard-name{top:1%;padding:0 8px;text-shadow:none;color:#3b2614;font-size:clamp(14px,1.2vw,18px);letter-spacing:.3px}
@@ -258,11 +252,13 @@
 .has-cardFrame .fcard.down{filter:grayscale(1) brightness(.6)}
 @keyframes pulseGlow{0%,100%{filter:drop-shadow(0 0 3px var(--glow))}50%{filter:drop-shadow(0 0 10px var(--glow)) drop-shadow(0 0 3px var(--glow))}}
 /* health bar: painted green strip that tiles sideways (hue-shifted to red for enemies) */
-.has-hpBar .hp i{background:var(--asset-hpBar) left center/auto 100% repeat-x}
-.has-hpBar .enemy .hp i{background:var(--asset-hpBar) left center/auto 100% repeat-x;filter:hue-rotate(-105deg) saturate(1.5) brightness(1.05)}
-
-/* name plate under the active character's portrait */
-.has-nameRibbon .actor-name{background:var(--asset-nameRibbon) center/100% 100% no-repeat;clip-path:none;padding:6px 22px 8px;text-shadow:0 1px 2px #000}
+.has-hpBar .hp{height:22px;border:0;border-radius:0;background:none;overflow:visible;box-shadow:none}
+.has-hpBar .hp:before{content:"";position:absolute;inset:0;background:var(--asset-hpBar) 0 0/100% 100% no-repeat;filter:brightness(.28) saturate(.5)}
+.has-hpBar .hp i{inset:0;width:100%;border-radius:0;background:var(--asset-hpBar) 0 0/100% 100% no-repeat;
+  clip-path:inset(0 calc(100% - var(--hp,100%)) 0 0);transition:clip-path .35s}
+.has-hpBar .enemy .hp i{background:var(--asset-hpBar) 0 0/100% 100% no-repeat;filter:hue-rotate(-105deg) saturate(1.5) brightness(1.05)}
+.has-hpBar .hp.shielded{box-shadow:none}
+.has-hpBar .hp span{text-shadow:0 1px 2px #000,0 0 3px #000}
 
 /* parchment labels: wave label and enemy move labels (the leafy ends keep their shape, the middle stretches) */
 .has-button .ribbon,.has-button .intent{--cap:calc(var(--h)*1.1);position:relative;isolation:isolate;height:var(--h);
@@ -293,7 +289,7 @@
 
 /* ability buttons: parchment cards with a little tag on the top edge */
 .has-abilityButton .ability{background:var(--asset-abilityButton) center/100% 100% no-repeat;border:0;outline:0;border-radius:0;overflow:visible;
-  width:182px;aspect-ratio:2.4;padding:10px 22px;gap:8px;filter:drop-shadow(1px 3px 2px #000a)}
+  width:172px;aspect-ratio:2.4;padding:10px 20px;gap:7px;filter:drop-shadow(1px 3px 2px #000a)}
 .has-abilityButton .ability:hover:not(.disabled){background:var(--asset-abilityButton) center/100% 100% no-repeat;filter:brightness(1.07) drop-shadow(1px 3px 2px #000a)}
 .has-abilityButton .ability.ultimate{background:var(--asset-abilityButton) center/100% 100% no-repeat;filter:sepia(.55) saturate(2) hue-rotate(-14deg) drop-shadow(1px 3px 2px #000a)}
 .has-abilityButton .ability.pending{box-shadow:none;filter:drop-shadow(0 0 6px var(--gold)) drop-shadow(0 0 2px var(--gold))}
@@ -304,17 +300,10 @@
 .a-tag{position:absolute;top:-8px;left:14px;padding:1px 9px;border-radius:3px;background:#8a2a22;color:#fff0cf;font:800 9.5px var(--serif);letter-spacing:.9px;text-transform:uppercase;
   box-shadow:0 1px 0 #3a0f0a,0 2px 3px #0008}
 .ability.ultimate .a-tag{background:#8a6414;color:#fff6d8}
-.ability.has-el:before{inset:9px 14px}
 /* skill points */
 .has-skillPoint .pip{width:34px;height:34px;border:0;border-radius:0;box-shadow:none;background:var(--asset-skillPointEmpty) center/contain no-repeat}
 .has-skillPoint .pip.full{background-image:var(--asset-skillPoint)}
 .has-skillPoint #sp-pips{gap:4px}
-
-/* leaf vines on the bottom corners of the action panel */
-.has-vine .action-panel:before,.has-vine .action-panel:after{content:"";position:absolute;bottom:2px;width:118px;height:124px;pointer-events:none;z-index:3;
-  background:var(--asset-vine) center/contain no-repeat}
-.has-vine .action-panel:before{left:2px}
-.has-vine .action-panel:after{right:2px;transform:scaleX(-1)}
 
 /* ribbon: label sits beside the coins instead of above them, so it clears the ornaments */
 .has-fancyRibbon .mat-sp{flex-direction:row;align-items:center;gap:10px}
@@ -322,9 +311,7 @@
 .has-fancyRibbon .mat-banner{font-size:22px}
 
 /* ---------- chat-style battle log, beside the party ---------- */
-.ally-band{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:14px}
-.ally-band .chat{grid-column:3;justify-self:end;width:236px;margin-right:-64px;height:210px;margin-bottom:24px}
-.ally-band .row{grid-column:2}
+/* ---------- chat-style battle log, beside the party ---------- */
 .chat{overflow-y:auto;padding:8px 10px;box-sizing:border-box;background:#3a2412d9;border:3px solid #5b3a1e;border-radius:12px;box-shadow:0 0 0 1px #d9b97a,2px 4px 0 #0005;
   color:var(--cream);font:13px/1.3 var(--serif);scrollbar-width:thin;scrollbar-color:#8a6a3a transparent}
 .chat-line{display:flex;align-items:center;gap:5px;margin:0 0 5px}
@@ -341,8 +328,15 @@
 .chat-line.sub.heal b{color:#8fe08a}
 .chat-line.sub.good{color:#9fd8ff}.chat-line.sub.bad{color:#ffab9b}
 .chat-line.sub.down{color:#ff8a7a;font-style:italic}
-@media(max-width:1100px){.ally-band{grid-template-columns:1fr}.ally-band .row,.ally-band .chat{grid-column:1}.ally-band .chat{justify-self:center;height:150px;margin-top:8px}}
+.action-band .chat{width:230px;height:190px;margin-left:-70px}
+@media(max-width:1100px){.action-band{grid-template-columns:1fr}.action-band .chat{margin:0 auto;height:140px}}
 
 /* 4-5 enemies: smaller move labels so two lines fit */
 .has-button .enemies[data-n="4"] .intent,.has-button .enemies[data-n="5"] .intent{--h:46px;font-size:10px;line-height:1.1;padding:0 calc(var(--cap)*.6)}
 .has-button .enemies[data-n="4"] .intent,.has-button .enemies[data-n="5"] .intent{--cap:calc(var(--h)*.95)}
+.fcard.ally{margin-bottom:30px}
+
+/* light lettering on the dark labels and buttons */
+.has-button .ribbon,.has-button .intent,.has-button .btn,.has-button .btn.on,.has-button .btn.on:hover:not(:disabled){color:#f6e7bd;text-shadow:0 1px 2px #000,0 0 3px #000}
+.has-button .intent b{color:#fff3cf}
+.has-button .intent.danger{color:#ffd6c8}

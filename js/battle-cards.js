@@ -25,11 +25,9 @@ FG.cardHtml = unit => {
   const def = isAlly ? null : FG.enemies[unit.defId];
   const art = isAlly ? unit.char.image : (def.image || FG.enemyArt(def, def.stats.hp > 2000));
   const tint = isAlly ? FG.ELEMENTS[unit.element].color : "#c9a15a";
-  // Background gradient: the portrait's two dominant colours (data/portrait-colors.js), else the element colour.
-  const [c1, c2] = (isAlly && FG.PORTRAIT_COLORS && FG.PORTRAIT_COLORS[unit.char.image]) || [tint, tint];
   return `
     <div class="fcard-inner">
-      <div class="fcard-art" style="--el:${tint};--c1:${c1};--c2:${c2}"><img src="${art}" alt=""></div>
+      <div class="fcard-art" style="--el:${tint}"><img src="${art}" alt=""></div>
       <div class="fcard-name">${FG.escapeText(unit.name)}</div>
       <div class="fcard-status"></div>
       <div class="fcard-float"></div>
@@ -41,7 +39,7 @@ FG.cardHtml = unit => {
 FG.cardExtras = unit => {
   const bars = '<div class="fcard-bars"><div class="hp"><i></i><b class="shield-fill"></b><span></span></div></div>';
   if (unit.side !== "ally") return bars + FG.weakCircle(unit.weaknesses);
-  return `<div class="role-badge" title="${unit.role}"><img src="${FG.UI_ASSETS.roleIcons[unit.role]}" alt="${unit.role}"></div>
+  return `<div class="role-badge" title="${unit.role}"><img src="${FG.asset(FG.UI_ASSETS.roleIcons[unit.role])}" alt="${unit.role}"></div>
     <div class="ult-gauge" title="Ultimate: fills as you act and get hit"><div class="ult-core"><img src="assets/icons/ultimate.svg" alt="Ultimate"></div></div>
     ${bars}<div class="fcard-summons"></div>`;
 };
@@ -72,7 +70,7 @@ FG.updateCard = (card, unit, view) => {
   const shield = view.shield[unit.id] ?? FG.shieldTotal(unit);
   const down = view.down[unit.id] ?? !unit.alive;
   card.classList.toggle("down", down);
-  card.querySelector(".hp i").style.width = `${100 * hp / unit.maxHp}%`;
+  card.querySelector(".hp i").style.setProperty("--hp", `${100 * hp / unit.maxHp}%`);
   card.querySelector(".shield-fill").style.width = `${Math.min(100, 100 * shield / unit.maxHp)}%`;
   card.querySelector(".hp span").textContent = shield ? `${hp} / ${unit.maxHp}  +${shield}` : `${hp} / ${unit.maxHp}`;
   card.querySelector(".hp").classList.toggle("shielded", shield > 0);
