@@ -25,9 +25,11 @@ FG.cardHtml = unit => {
   const def = isAlly ? null : FG.enemies[unit.defId];
   const art = isAlly ? unit.char.image : (def.image || FG.enemyArt(def, def.stats.hp > 2000));
   const tint = isAlly ? FG.ELEMENTS[unit.element].color : "#c9a15a";
+  // Background gradient: the portrait's two dominant colours (data/portrait-colors.js), else the element colour.
+  const [c1, c2] = (isAlly && FG.PORTRAIT_COLORS && FG.PORTRAIT_COLORS[unit.char.image]) || [tint, tint];
   return `
     <div class="fcard-inner">
-      <div class="fcard-art" style="--el:${tint}"><img src="${art}" alt=""></div>
+      <div class="fcard-art" style="--el:${tint};--c1:${c1};--c2:${c2}"><img src="${art}" alt=""></div>
       <div class="fcard-name">${FG.escapeText(unit.name)}</div>
       <div class="fcard-status"></div>
       <div class="fcard-float"></div>

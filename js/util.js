@@ -4,6 +4,21 @@ FG.escapeText = s => String(s).replace(/[&<>"']/g, c => (
   { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
 ));
 
+// Shrink an element's font until its text fits on one line (never below minPx).
+FG.fitText = (el, minPx = 10) => {
+  if (!el || !el.isConnected) return;
+  el.style.fontSize = "";
+  const cs = getComputedStyle(el);
+  const avail = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  let size = parseFloat(cs.fontSize);
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  while (size > minPx && range.getBoundingClientRect().width > avail) {
+    size -= 0.5;
+    el.style.fontSize = `${size}px`;
+  }
+};
+
 FG.elementIcon = element =>
   `<img class="element-icon" src="${FG.ELEMENTS[element].icon}" alt="${element}">`;
 

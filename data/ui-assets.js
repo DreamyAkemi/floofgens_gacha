@@ -22,6 +22,7 @@ FG.UI_ASSETS = {
     debuff:   "assets/ui/icon-debuff.svg",
     heal:     "assets/ui/icon-heal.svg",
   },
+  enemyIcon: "assets/ui/icon-enemy.svg",   // stands in for enemies in the chat log
   roleIcons: {
     Fighter:  "assets/ui/role-fighter.svg",
     Mage:     "assets/ui/role-mage.svg",
@@ -36,7 +37,7 @@ FG.UI_ASSETS = {
 FG.applyUiAssets = () => {
   const root = document.getElementById("battle-main");
   for (const [key, path] of Object.entries(FG.UI_ASSETS)) {
-    if (key === "icons" || key === "roleIcons") continue;
+    if (key === "icons" || key === "roleIcons" || key === "enemyIcon") continue;
     root.classList.toggle(`has-${key}`, Boolean(path));
     if (path) root.style.setProperty(`--asset-${key}`, `url("${path}")`);
     else root.style.removeProperty(`--asset-${key}`);

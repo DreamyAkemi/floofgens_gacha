@@ -39,9 +39,12 @@
         <div class="mat">
           <div class="mat-sp"><span class="mat-label">SP</span><span id="sp-pips"></span></div>
           <div class="mat-banner" id="banner"></div>
-          <div class="mat-log" id="log" title="Click for the full battle log"></div>
+          <div class="mat-spacer"></div>
         </div>
-        <div class="row allies" id="ally-row"></div>
+        <div class="ally-band">
+          <div class="row allies" id="ally-row"></div>
+          <div class="chat" id="chat" title="Battle log"></div>
+        </div>
         <div class="action-panel">
           <div class="actions" id="actions"></div>
           <div class="ability-desc" id="ability-desc"></div>
@@ -56,9 +59,8 @@
       FG.$("ally-row").append(card);
     }
     buildEnemyRow();
-    FG.$("log").onclick = e => showPop(
-      `<div class="pop-title">Battle log</div>${S.log.slice(-30).map(l => `<div class="pop-log">${FG.escapeText(l)}</div>`).join("")}`,
-      e.clientX, e.clientY, "wide");
+    chatSay({ system: `Wave 1: ${S.enemies.map(e => e.name).join(", ")}` });
+    fitNames();
     FG.$("fast-btn").onclick = e => { fast = !fast; e.target.classList.toggle("on", fast); };
     FG.$("leave-btn").onclick = () => FG.showSetup();
   };
@@ -77,7 +79,34 @@
       slot.append(card);
       row.append(slot);
     }
+    fitNames();
   };
+
+  // Long names shrink to fit their card and the ribbon instead of wrapping.
+  const fitNames = () => {
+    document.querySelectorAll("#battle-board .fcard-name").forEach(el => FG.fitText(el, 9));
+    FG.fitText(FG.$("banner"), 13);
+  };
+  addEventListener("resize", () => { if (!FG.$("battle-board").hidden) fitNames(); });
+  const setBanner = text => { FG.$("banner").textContent = text; FG.fitText(FG.$("banner"), 13); };
+
+  // ---- chat-style battle log ----
+
+  // A tiny cut of the character's face (or a red enemy icon) stands in for the name.
+  const chatFace = u => u.side === "ally"
+    ? `<span class="chat-face" title="${FG.escapeText(u.name)}" style="background-image:url('${u.char.image}')"></span>`
+    : `<span class="chat-face enemy" title="${FG.escapeText(u.name)}"><img src="${FG.UI_ASSETS.enemyIcon}" alt=""></span>`;
+  const chatSay = ({ unit, text, system, sub, cls = "" }) => {
+    const box = FG.$("chat");
+    const row = document.createElement("div");
+    if (system) { row.className = "chat-line system"; row.textContent = system; }
+    else if (sub) { row.className = `chat-line sub ${cls}`; row.innerHTML = text; }
+    else { row.className = "chat-line"; row.innerHTML = `${chatFace(unit)}<span class="chat-colon">:</span><span class="chat-text">${text}</span>`; }
+    box.append(row);
+    while (box.children.length > 80) box.firstChild.remove();
+    box.scrollTop = box.scrollHeight;
+  };
+
 
   const syncView = () => {
     view = { hp: {}, shield: {}, down: {} };
@@ -100,9 +129,8 @@
     drawIntents();
     FG.$("sp-pips").innerHTML = Array.from({ length: FG.BATTLE.maxSp }, (_, i) =>
       `<i class="pip ${i < S.sp ? "full" : ""}"></i>`).join("");
-    FG.$("log").textContent = S.log[S.log.length - 1] || "";
     drawActions();
-    if (!busy) FG.$("banner").textContent = playing ? `${S.allies[S.active].name}'s turn` : "";
+    if (!busy) setBanner(playing ? `${S.allies[S.active].name}'s turn` : "");
     if (!playing) showResult();
   };
 
@@ -156,9 +184,10 @@
         const energyFill = key === "ultimate" ? `<i class="ult-fill" style="--e:${Math.round(100 * unit.energy / FG.BATTLE.energyMax)}"></i>` : "";
         const off = !(usable && !busy);
         const ael = abilityEl(ability);
-        return `<button class="ability ${key} ${key === pendingKey ? "pending" : ""} ${off ? "disabled" : ""}" data-key="${key}" aria-disabled="${off}">
+        return `<button class="ability ${key} ${ael ? "has-el" : ""} ${key === pendingKey ? "pending" : ""} ${off ? "disabled" : ""}" data-key="${key}" aria-disabled="${off}"${ael ? ` style="--ael:${FG.ELEMENTS[ael].color}"` : ""}>
           ${energyFill}<img class="a-icon" src="${typeIcon(ability)}" alt="">
-          <span class="a-text"><span class="a-name">${FG.escapeText(ability.name)}</span><span class="a-meta"><span class="a-cost">${cost}</span>${ael ? `<span class="a-el" title="${ael}">${FG.elementIcon(ael)}</span>` : ""}</span></span>
+          <span class="a-text"><span class="a-name">${FG.escapeText(ability.name)}</span><span class="a-cost">${cost}</span></span>
+          ${ael ? `<span class="a-el" title="${ael}">${FG.elementIcon(ael)}</span>` : ""}
           <span class="a-key">${i + 1}</span></button>`;
       }).join("") + "</div>";
     const describe = key => {
@@ -194,8 +223,8 @@
     if (pendingKey) {
       const pool = entry.ability.target === "enemy" ? S.enemies : S.allies;
       for (const u of pool.filter(u => u.alive)) cards[u.id].classList.add("targetable");
-      FG.$("banner").textContent = `Choose a target for ${entry.ability.name}`;
-    } else FG.$("banner").textContent = `${S.allies[S.active].name}'s turn`;
+      setBanner(`Choose a target for ${entry.ability.name}`);
+    } else setBanner(`${S.allies[S.active].name}'s turn`);
     drawActions();
   };
 
@@ -311,7 +340,8 @@
     for (const ev of events) {
       const unit = units[ev.targetId], card = cards[ev.targetId], caster = cards[ev.casterId];
       if (ev.type === "act") {
-        FG.$("banner").textContent = `${units[ev.casterId].name} uses ${ev.name}`;
+        setBanner("");
+        chatSay({ unit: units[ev.casterId], text: FG.escapeText(ev.name) });
         if (caster) caster.classList.add("acting");
         await sleep(600);
         if (caster) caster.classList.remove("acting");
@@ -320,24 +350,31 @@
         view.shield[ev.targetId] = ev.shieldAfter;
         FG.updateCard(card, unit, view);
         FG.floatText(card, ev.amount ? `-${ev.amount}` : "Blocked", ev.weak ? "weak" : "dmg");
+        chatSay({ sub: true, cls: ev.weak ? "weak" : "dmg", text: `${FG.escapeText(unit.name)} <b>−${ev.amount}</b>${ev.weak ? " weakness!" : ""}` });
         card.classList.add("hit"); setTimeout(() => card.classList.remove("hit"), 400);
         await sleep(420);
       } else if (ev.type === "heal" && card) {
         view.hp[ev.targetId] = ev.hpAfter;
         FG.updateCard(card, unit, view);
         FG.floatText(card, `+${ev.amount}`, "heal");
+        chatSay({ sub: true, cls: "heal", text: `${FG.escapeText(unit.name)} <b>+${ev.amount}</b> HP` });
         await sleep(350);
       } else if (ev.type === "effect" && card) {
         if (ev.shieldAfter !== undefined) { view.shield[ev.targetId] = ev.shieldAfter; FG.updateCard(card, unit, view); }
         FG.floatText(card, ev.label, ev.good ? "good" : "bad");
+        chatSay({ sub: true, cls: ev.good ? "good" : "bad", text: `${FG.escapeText(unit.name)}: ${FG.escapeText(ev.label)}` });
         await sleep(180);
       } else if (ev.type === "down" && card) {
         view.down[ev.targetId] = true;
+        chatSay({ sub: true, cls: "down", text: `${FG.escapeText(unit.name)} is down` });
         FG.updateCard(card, unit, view);
         await sleep(350);
+      } else if (ev.type === "end") {
+        chatSay({ system: ev.result === "won" ? "Victory!" : "Defeat" });
       } else if (ev.type === "wave") {
         if (ev.index > 0) {
-          FG.$("banner").textContent = `Wave ${ev.index + 1}`;
+          setBanner(`Wave ${ev.index + 1}`);
+          chatSay({ system: `Wave ${ev.index + 1}: ${S.enemies.map(e => e.name).join(", ")}` });
           await sleep(700);
           shownEnemies = S.enemies;
           buildEnemyRow();

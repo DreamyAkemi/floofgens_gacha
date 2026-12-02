@@ -17,6 +17,7 @@ Open index.html in your browser (no build or server required).
 - js/engine/: the battle engine (rng, damage rules, ability format and placeholder kits, turn flow). No DOM, so it also runs in Node
 - data/ui-assets.js: which painted art the battle screen uses (set an entry to null to fall back to the CSS look)
 - assets-src/ui/: the raw painted art as exported; tools/process-ui-assets.py cleans, crops and shrinks it into assets/ui/ (re-run after replacing any file)
+- tools/extract-portrait-colors.py: finds two dominant colours per portrait and writes data/portrait-colors.js (card background gradients); re-run after adding portraits
 - tools/simulate.js: auto-plays thousands of battles to check balance (`node tools/simulate.js`)
 - tests/engine.test.js: rule tests (`node tests/engine.test.js`)
 - docs/DESIGN.md: game design rules
