@@ -25,7 +25,7 @@ FG.cardHtml = unit => {
   const rarity = isAlly ? unit.char.rarity : "enemy";
   const def = isAlly ? null : FG.enemies[unit.defId];
   const art = isAlly ? unit.char.image : (def.image || FG.enemyArt(def, def.stats.hp > 2000));
-  const tint = isAlly ? FG.ELEMENTS[el].color : "#8a7a9a";
+  const tint = isAlly ? FG.ELEMENTS[el].color : "#c9a15a";
   return `
     <div class="fcard-inner">
       <div class="fcard-art" style="--el:${tint}"><img src="${art}" alt=""></div>
@@ -47,6 +47,8 @@ FG.makeCard = unit => {
   card.dataset.id = unit.id;
   if (unit.side === "enemy" && unit.stats.hp > 2000) card.classList.add("boss");
   card.innerHTML = FG.cardHtml(unit);
+  // Summons will appear as little round icons on the side of their summoner (not in the engine yet).
+  if (unit.side === "ally") card.insertAdjacentHTML("beforeend", '<div class="fcard-summons"></div>');
   return card;
 };
 

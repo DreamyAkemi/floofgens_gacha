@@ -93,3 +93,9 @@ SSR / SR / R means how rare to pull, not how strong.
 - Cards follow the mockup: beige frame (colour changes with rarity), name on top, portrait on an element-tinted background, element emblem, HP bar along the bottom, thin energy bar for allies.
 - Enemies have placeholder creature art. Give an enemy an `image` field in data/enemies.js to use real art.
 - Controls: click an ability (or press 1-4), then click a highlighted target. Esc cancels. "Fast" speeds up the replay.
+
+### Battle art (ink and parchment)
+- Look: parchment board, brown ribbons, one flat card frame for every character (no frame change by rarity).
+- Enemies: up to 5 on screen (cards shrink to fit). Allies: always 3.
+- Summons: shown as small round icons on the side of their summoner. The slot exists on each ally card; the engine does not support summons yet.
+- Art assets: the CSS draws everything for now. data/ui-assets.js lists the pieces that can be replaced with painted art.

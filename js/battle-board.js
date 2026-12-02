@@ -16,6 +16,7 @@
 
   FG.startBoard = (chosenTeam, enc) => {
     team = chosenTeam; encounter = enc;
+    FG.applyUiAssets();
     S = FG.startBattle(team, enc, Math.floor(Math.random() * 1e6));
     shownEnemies = S.enemies;
     pendingKey = null; busy = false;
@@ -30,19 +31,21 @@
     root().innerHTML = `
       <div class="table">
         <div class="table-top">
-          <span id="wave-label"></span>
+          <span class="ribbon" id="wave-label"></span>
           <span class="hint">Right-click abilities, enemy moves and characters for details</span>
-          <span><button class="btn small" id="fast-btn">⏩ Fast</button> <button class="btn small" id="leave-btn">Leave battle</button></span>
+          <span class="top-btns"><button class="btn small" id="fast-btn">⏩ Fast</button> <button class="btn small" id="leave-btn">Leave battle</button></span>
         </div>
         <div class="row enemies" id="enemy-row"></div>
         <div class="mat">
           <div class="mat-sp"><span class="mat-label">SKILL POINTS</span><span id="sp-pips"></span></div>
           <div class="mat-banner" id="banner"></div>
-          <div class="mat-log" id="log"></div>
+          <div class="mat-log" id="log" title="Click for the full battle log"></div>
         </div>
         <div class="row allies" id="ally-row"></div>
-        <div class="actions" id="actions"></div>
-        <div class="ability-desc" id="ability-desc"></div>
+        <div class="action-panel">
+          <div class="actions" id="actions"></div>
+          <div class="ability-desc" id="ability-desc"></div>
+        </div>
         <div class="result" id="result" hidden></div>
       </div>`;
     cards = {};
@@ -53,6 +56,9 @@
       FG.$("ally-row").append(card);
     }
     buildEnemyRow();
+    FG.$("log").onclick = e => showPop(
+      `<div class="pop-title">Battle log</div>${S.log.slice(-30).map(l => `<div class="pop-log">${FG.escapeText(l)}</div>`).join("")}`,
+      e.clientX, e.clientY, "wide");
     FG.$("fast-btn").onclick = e => { fast = !fast; e.target.classList.toggle("on", fast); };
     FG.$("leave-btn").onclick = () => FG.showSetup();
   };
@@ -60,6 +66,7 @@
   const buildEnemyRow = () => {
     const row = FG.$("enemy-row");
     row.innerHTML = "";
+    row.dataset.n = shownEnemies.length;      // the stylesheet shrinks cards when there are 4-5 enemies
     for (const e of shownEnemies) {
       const slot = document.createElement("div");
       slot.className = "enemy-slot";
@@ -93,8 +100,7 @@
     drawIntents();
     FG.$("sp-pips").innerHTML = Array.from({ length: FG.BATTLE.maxSp }, (_, i) =>
       `<i class="pip ${i < S.sp ? "full" : ""}"></i>`).join("");
-    FG.$("log").innerHTML = S.log.slice(-7).map(l => `<div>${FG.escapeText(l)}</div>`).join("");
-    FG.$("log").scrollTop = 1e6;
+    FG.$("log").textContent = S.log[S.log.length - 1] || "";
     drawActions();
     if (!busy) FG.$("banner").textContent = playing ? `${S.allies[S.active].name}'s turn` : "";
     if (!playing) showResult();
@@ -122,21 +128,36 @@
     }
   };
 
+  const iconFor = (key, a) => {
+    const I = FG.UI_ASSETS.icons;
+    if (key === "basic") return I.basic;
+    if (key === "ultimate") return I.ultimate;
+    if (a.damageType) return I.attack;
+    const types = (a.effects || []).map(e => e.type);
+    return types.includes("heal") ? I.heal : types.includes("shield") ? I.shield : I.buff;
+  };
+
   const drawActions = () => {
     const box = FG.$("actions");
     if (S.phase !== "player") { box.innerHTML = ""; FG.$("ability-desc").textContent = ""; return; }
     const unit = S.allies[S.active];
     const actions = FG.getActions(S);
-    const labels = { basic: "Basic", ultimate: "Ultimate" };
-    box.innerHTML = `<div class="actor"><img src="${unit.char.image}" alt=""><b>${FG.escapeText(unit.name)}</b></div>` +
+    const tint = FG.ELEMENTS[unit.element].color;
+    box.innerHTML = `<div class="actor">
+        <div class="actor-art" style="--el:${tint}"><img src="${unit.char.image}" alt="">
+          <span class="el-badge" style="color:${tint}">${FG.elementIcon(unit.element)}</span></div>
+        <div class="actor-name">${FG.escapeText(unit.name)}</div>
+      </div><div class="ability-row">` +
       actions.map(({ key, ability, usable }, i) => {
         const cost = key === "ultimate" ? "ULT"
           : ability.spGain ? `+${ability.spGain} SP` : `${ability.cost || 0} SP`;
         const energyFill = key === "ultimate" ? `<i class="ult-fill" style="width:${100 * unit.energy / FG.BATTLE.energyMax}%"></i>` : "";
-        return `<button class="ability ${key} ${key === pendingKey ? "pending" : ""} ${usable && !busy ? "" : "disabled"}" data-key="${key}" aria-disabled="${!(usable && !busy)}">
-          ${energyFill}<span class="a-kind">${labels[key] || "Skill"} · ${i + 1}</span>
-          <span class="a-name">${FG.escapeText(ability.name)}</span><span class="a-cost">${cost}</span></button>`;
-      }).join("");
+        const off = !(usable && !busy);
+        return `<button class="ability ${key} ${key === pendingKey ? "pending" : ""} ${off ? "disabled" : ""}" data-key="${key}" aria-disabled="${off}">
+          ${energyFill}<img class="a-icon" src="${iconFor(key, ability)}" alt="">
+          <span class="a-text"><span class="a-name">${FG.escapeText(ability.name)}</span><span class="a-cost">${cost}</span></span>
+          <span class="a-key">${i + 1}</span></button>`;
+      }).join("") + "</div>";
     const describe = key => {
       const a = actions.find(x => x.key === key);
       FG.$("ability-desc").textContent = a ? `${a.ability.name}: ${a.ability.description || FG.describeAbility(a.ability)}${a.usable ? "" : "  (" + a.reason + ")"}` : "";
@@ -183,7 +204,8 @@
   pop.hidden = true;
   document.body.append(pop);
   const hidePop = () => { pop.hidden = true; };
-  const showPop = (html, x, y) => {
+  const showPop = (html, x, y, cls = "") => {
+    pop.className = `info-pop ${cls}`;
     pop.innerHTML = html;
     pop.hidden = false;
     pop.style.left = `${Math.max(8, Math.min(x + 14, innerWidth - pop.offsetWidth - 8))}px`;
