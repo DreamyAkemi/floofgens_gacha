@@ -15,30 +15,35 @@ FG.enemyArt = (def, boss) => {
   return "data:image/svg+xml," + encodeURIComponent(svg);
 };
 
-FG.weakPill = elements => `<div class="weak-pill" title="Weak to ${elements.join(", ")}">${
+// Round badge holding the enemy's weakness icons (no text), centred on the bottom of its frame.
+FG.weakCircle = elements => `<div class="weak-circle n${elements.length}" title="Weak to ${elements.join(", ")}">${
   elements.map(e => FG.elementIcon(e)).join("")}</div>`;
 
 // unit: a battle unit (ally or enemy). Fixed pieces only; HP/energy/status are filled in by FG.updateCard.
 FG.cardHtml = unit => {
   const isAlly = unit.side === "ally";
-  const el = isAlly ? unit.element : null;
-  const rarity = isAlly ? unit.char.rarity : "enemy";
   const def = isAlly ? null : FG.enemies[unit.defId];
   const art = isAlly ? unit.char.image : (def.image || FG.enemyArt(def, def.stats.hp > 2000));
-  const tint = isAlly ? FG.ELEMENTS[el].color : "#c9a15a";
+  const tint = isAlly ? FG.ELEMENTS[unit.element].color : "#c9a15a";
   return `
     <div class="fcard-inner">
       <div class="fcard-art" style="--el:${tint}"><img src="${art}" alt=""></div>
       <div class="fcard-name">${FG.escapeText(unit.name)}</div>
-      ${isAlly ? "" : FG.weakPill(unit.weaknesses)}
-      ${isAlly ? `<div class="el-badge" style="color:${tint}" title="${el} · ${unit.role}">${FG.elementIcon(el)}</div>
-      <div class="ult-gauge" title="Ultimate: fills as you act and get hit"><div class="ult-core"><img src="assets/icons/ultimate.svg" alt="Ultimate"></div></div>` : ""}
       <div class="fcard-status"></div>
-      <div class="fcard-bars">
-        <div class="hp"><i></i><b class="shield-fill"></b><span></span></div>
-      </div>
       <div class="fcard-float"></div>
     </div>`;
+};
+
+// Pieces that sit on or below the frame, outside the clipped inner area.
+FG.cardExtras = unit => {
+  const isAlly = unit.side === "ally";
+  const tint = isAlly ? FG.ELEMENTS[unit.element].color : "";
+  const bars = '<div class="fcard-bars"><div class="hp"><i></i><b class="shield-fill"></b><span></span></div></div>';
+  if (!isAlly) return FG.weakCircle(unit.weaknesses) + bars;
+  return `<div class="el-badge" style="color:${tint}" title="${unit.element}">${FG.elementIcon(unit.element)}</div>
+    <div class="role-badge" title="${unit.role}"><img src="${FG.UI_ASSETS.roleIcons[unit.role]}" alt="${unit.role}"></div>
+    <div class="ult-gauge" title="Ultimate: fills as you act and get hit"><div class="ult-core"><img src="assets/icons/ultimate.svg" alt="Ultimate"></div></div>
+    ${bars}<div class="fcard-summons"></div>`;
 };
 
 FG.makeCard = unit => {
@@ -46,9 +51,7 @@ FG.makeCard = unit => {
   card.className = `fcard ${unit.side} rarity-${unit.side === "ally" ? unit.char.rarity : "E"}`;
   card.dataset.id = unit.id;
   if (unit.side === "enemy" && unit.stats.hp > 2000) card.classList.add("boss");
-  card.innerHTML = FG.cardHtml(unit);
-  // Summons will appear as little round icons on the side of their summoner (not in the engine yet).
-  if (unit.side === "ally") card.insertAdjacentHTML("beforeend", '<div class="fcard-summons"></div>');
+  card.innerHTML = FG.cardHtml(unit) + FG.cardExtras(unit);
   return card;
 };
 

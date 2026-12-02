@@ -90,7 +90,7 @@ SSR / SR / R means how rare to pull, not how strong.
 
 ## Board UI notes
 - Tabletop look: wood table, felt mat in the middle with skill-point coins and the battle log.
-- Cards follow the mockup: beige frame (colour changes with rarity), name on top, portrait on an element-tinted background, element emblem, HP bar along the bottom, thin energy bar for allies.
+- Cards follow the mockup: one frame for everyone, name on top, portrait on an element-tinted background. Element icon (top-left) and role icon (top-right) sit on the frame corners, the HP bar hangs below the frame, allies have an ultimate gauge and enemies a round weakness badge at the bottom of the frame.
 - Enemies have placeholder creature art. Give an enemy an `image` field in data/enemies.js to use real art.
 - Controls: click an ability (or press 1-4), then click a highlighted target. Esc cancels. "Fast" speeds up the replay.
 

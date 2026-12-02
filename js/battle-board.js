@@ -37,7 +37,7 @@
         </div>
         <div class="row enemies" id="enemy-row"></div>
         <div class="mat">
-          <div class="mat-sp"><span class="mat-label">SKILL POINTS</span><span id="sp-pips"></span></div>
+          <div class="mat-sp"><span class="mat-label">SP</span><span id="sp-pips"></span></div>
           <div class="mat-banner" id="banner"></div>
           <div class="mat-log" id="log" title="Click for the full battle log"></div>
         </div>
@@ -128,34 +128,37 @@
     }
   };
 
-  const iconFor = (key, a) => {
+  // Ability type icon: physical / magic damage, heal, buff or debuff.
+  const typeIcon = a => {
     const I = FG.UI_ASSETS.icons;
-    if (key === "basic") return I.basic;
-    if (key === "ultimate") return I.ultimate;
-    if (a.damageType) return I.attack;
-    const types = (a.effects || []).map(e => e.type);
-    return types.includes("heal") ? I.heal : types.includes("shield") ? I.shield : I.buff;
+    if (a.damageType) return a.damageType === "magic" ? I.magic : I.physical;
+    const fx = a.effects || [];
+    if (fx.some(e => e.type === "heal")) return I.heal;
+    const bad = fx.some(e => (e.type === "statMod" && e.value < 0) || (e.type === "damageDealt" && e.value < 0) ||
+      (e.type === "damageTaken" && e.value > 0));
+    return bad ? I.debuff : I.buff;
   };
+  // Element shown on abilities that have one (damage moves; none for plain buffs).
+  const abilityEl = a => a.damageType ? FG.abilityElement(S.allies[S.active], a) : a.element || null;
 
   const drawActions = () => {
     const box = FG.$("actions");
     if (S.phase !== "player") { box.innerHTML = ""; FG.$("ability-desc").textContent = ""; return; }
     const unit = S.allies[S.active];
     const actions = FG.getActions(S);
-    const tint = FG.ELEMENTS[unit.element].color;
     box.innerHTML = `<div class="actor">
-        <div class="actor-art" style="--el:${tint}"><img src="${unit.char.image}" alt="">
-          <span class="el-badge" style="color:${tint}">${FG.elementIcon(unit.element)}</span></div>
+        <img class="actor-art" src="${unit.char.image}" alt="">
         <div class="actor-name">${FG.escapeText(unit.name)}</div>
       </div><div class="ability-row">` +
       actions.map(({ key, ability, usable }, i) => {
         const cost = key === "ultimate" ? "ULT"
-          : ability.spGain ? `+${ability.spGain} SP` : `${ability.cost || 0} SP`;
+          : ability.spGain ? `+${ability.spGain} SP` : ability.cost ? `-${ability.cost} SP` : "Free";
         const energyFill = key === "ultimate" ? `<i class="ult-fill" style="--e:${Math.round(100 * unit.energy / FG.BATTLE.energyMax)}"></i>` : "";
         const off = !(usable && !busy);
+        const ael = abilityEl(ability);
         return `<button class="ability ${key} ${key === pendingKey ? "pending" : ""} ${off ? "disabled" : ""}" data-key="${key}" aria-disabled="${off}">
-          ${energyFill}<img class="a-icon" src="${iconFor(key, ability)}" alt="">
-          <span class="a-text"><span class="a-name">${FG.escapeText(ability.name)}</span><span class="a-cost">${cost}</span></span>
+          ${energyFill}<img class="a-icon" src="${typeIcon(ability)}" alt="">
+          <span class="a-text"><span class="a-name">${FG.escapeText(ability.name)}</span><span class="a-meta"><span class="a-cost">${cost}</span>${ael ? `<span class="a-el" title="${ael}">${FG.elementIcon(ael)}</span>` : ""}</span></span>
           <span class="a-key">${i + 1}</span></button>`;
       }).join("") + "</div>";
     const describe = key => {

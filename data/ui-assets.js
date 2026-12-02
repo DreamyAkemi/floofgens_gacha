@@ -14,14 +14,20 @@ FG.UI_ASSETS = {
   skillPointEmpty: "assets/ui/skillpoint-empty.webp", // an empty skill point (also the ultimate gauge frame)
   vine:          "assets/ui/ornate.webp",             // leaf decoration on the action panel corners
 
-  // Ability button icons (placeholders for now: simple one-colour shapes)
+  // Ability type icons and role icons (placeholders for now: simple one-colour shapes; swap the files to restyle).
   icons: {
-    basic:    "assets/ui/icon-sword.svg",
-    attack:   "assets/ui/icon-bolt.svg",
-    buff:     "assets/ui/icon-sparkle.svg",
-    ultimate: "assets/ui/icon-burst.svg",
-    heal:     "assets/ui/icon-heart.svg",
-    shield:   "assets/ui/icon-shield.svg",
+    physical: "assets/ui/icon-physical.svg",
+    magic:    "assets/ui/icon-magic.svg",
+    buff:     "assets/ui/icon-buff.svg",
+    debuff:   "assets/ui/icon-debuff.svg",
+    heal:     "assets/ui/icon-heal.svg",
+  },
+  roleIcons: {
+    Fighter:  "assets/ui/role-fighter.svg",
+    Mage:     "assets/ui/role-mage.svg",
+    Support:  "assets/ui/role-support.svg",
+    Tank:     "assets/ui/role-tank.svg",
+    Saboteur: "assets/ui/role-saboteur.svg",
   },
 };
 
@@ -30,7 +36,7 @@ FG.UI_ASSETS = {
 FG.applyUiAssets = () => {
   const root = document.getElementById("battle-main");
   for (const [key, path] of Object.entries(FG.UI_ASSETS)) {
-    if (key === "icons") continue;
+    if (key === "icons" || key === "roleIcons") continue;
     root.classList.toggle(`has-${key}`, Boolean(path));
     if (path) root.style.setProperty(`--asset-${key}`, `url("${path}")`);
     else root.style.removeProperty(`--asset-${key}`);
