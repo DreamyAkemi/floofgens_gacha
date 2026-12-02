@@ -14,18 +14,21 @@ SRC = os.path.join(ROOT, "assets-src", "ui")
 OUT = os.path.join(ROOT, "assets", "ui")
 
 # source file -> (output name, max width in px, has transparency?)
+# The other files in assets/ui (background, ribbons, buttons, ornate, skill points) were delivered
+# already web-ready and are the source of truth: do not regenerate them from the old PNGs in assets-src/ui.
 PIECES = {
-    "battle_background.png": ("battle-background.webp", 2048, False),
-    "card_frame.png":        ("card-frame.webp",         560, True),
-    "ribbon.png":            ("ribbon.webp",            1000, True),
-    "fancy_ribbon.png":      ("fancy-ribbon.webp",      1600, True),
-    "name_ribbon.png":       ("name-ribbon.webp",        700, True),
-    "button.png":            ("button.webp",             500, True),
-    "skill_button.png":      ("skill-button.webp",       640, True),
-    "skillpoint.png":        ("skillpoint.webp",         200, True),
-    "empty_skillpoint.png":  ("skillpoint-empty.webp",   200, True),
-    "ornate.png":            ("ornate.webp",             560, True),
+    "card_frame.png":   ("card-frame.webp",   640, True),
+    "hp_bar.png":       ("hp-bar.webp",       500, True),
+    "icon_physical.png": ("icon-physical.webp", 160, True),
+    "icon_magic.png":    ("icon-magic.webp",    160, True),
+    "icon_buff.png":     ("icon-buff.webp",     160, True),
+    "icon_debuff.png":   ("icon-debuff.webp",   160, True),
+    "icon_heal.png":     ("icon-heal.webp",     160, True),
 }
+
+# role_icons.png holds two rows of five icons: round stamps on top, plain symbols below.
+# Left to right: Tank, Fighter, Mage, Support, Saboteur.
+ROLE_ORDER = ["tank", "fighter", "mage", "support", "saboteur"]
 
 def defringe(im, cut=48, iterations=10):
     """Drop faint stray pixels, then repaint every soft edge pixel with the colour of its
@@ -55,6 +58,29 @@ def defringe(im, cut=48, iterations=10):
     a[..., 3] = alpha
     return Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
 
+def slice_roles():
+    path = os.path.join(SRC, "role_icons.png")
+    if not os.path.exists(path):
+        print("skip (missing) role_icons.png")
+        return
+    im = Image.open(path).convert("RGBA")
+    solid = np.array(im.getchannel("A")) > 40
+    rows = np.where(solid.any(axis=1))[0]
+    split = rows[np.where(np.diff(rows) > 5)[0][0]] + 1        # blank band between the two rows
+    for row_name, (y0, y1) in {"": (0, split)}.items():          # (the plain symbols in the bottom row are not used)
+        part = solid[y0:y1]
+        cols = np.where(part.any(axis=0))[0]
+        cuts = np.where(np.diff(cols) > 5)[0]
+        starts = [cols[0]] + [cols[c + 1] for c in cuts]
+        ends = [cols[c] for c in cuts] + [cols[-1]]
+        for name, x0, x1 in zip(ROLE_ORDER, starts, ends):
+            tile = im.crop((x0, y0, x1 + 1, y1))
+            tile = tile.crop(tile.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox())
+            tile.thumbnail((220, 220), Image.LANCZOS)
+            dest = os.path.join(OUT, f"role-{name}{row_name}.webp")
+            tile.save(dest, "WEBP", quality=90, method=6)
+            print(f"role-{name}{row_name}.webp".ljust(26), f"{tile.width}x{tile.height}")
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for src, (out, max_w, alpha) in PIECES.items():
@@ -76,3 +102,4 @@ def main():
         print(f"{out:26s} {im.width}x{im.height}  {os.path.getsize(dest) // 1024} KB")
 
 main()
+slice_roles()

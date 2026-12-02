@@ -4,31 +4,32 @@
 // to clean it up and write the web-ready versions into assets/ui/.
 FG.UI_ASSETS = {
   background:    "assets/ui/battle-background.webp",  // parchment board with leaf corners (corners keep their shape, the middle stretches)
-  cardFrame:     "assets/ui/card-frame.webp",         // frame drawn over every character/enemy card
-  nameRibbon:    "assets/ui/name-ribbon.webp",        // painted strip behind enemy names
-  ribbon:        "assets/ui/ribbon.webp",             // plain ribbon: wave label, enemy move labels
-  fancyRibbon:   "assets/ui/fancy-ribbon.webp",       // the long ribbon across the middle
-  button:        "assets/ui/button.webp",             // Fast / Leave / general buttons
+  cardFrame:     "assets/ui/card-frame.webp",         // parchment card every character/enemy sits on
+  nameRibbon:    "assets/ui/name-ribbon.webp",        // green banner under the active character's portrait
+  ribbon:        "assets/ui/ribbon.webp",             // brown torn ribbon (not used yet)
+  fancyRibbon:   "assets/ui/fancy-ribbon.webp",       // the long green ribbon across the middle
+  button:        "assets/ui/button.webp",             // parchment label: wave label, enemy move labels, Fast / Leave and general buttons
   abilityButton: "assets/ui/skill-button.webp",       // ability buttons
   skillPoint:    "assets/ui/skillpoint.webp",         // a full skill point
   skillPointEmpty: "assets/ui/skillpoint-empty.webp", // an empty skill point (also the ultimate gauge frame)
+  hpBar:         "assets/ui/hp-bar.webp",             // health bar fill (tiles sideways; enemies get it tinted red)
   vine:          "assets/ui/ornate.webp",             // leaf decoration on the action panel corners
 
   // Ability type icons and role icons (placeholders for now: simple one-colour shapes; swap the files to restyle).
   icons: {
-    physical: "assets/ui/icon-physical.svg",
-    magic:    "assets/ui/icon-magic.svg",
-    buff:     "assets/ui/icon-buff.svg",
-    debuff:   "assets/ui/icon-debuff.svg",
-    heal:     "assets/ui/icon-heal.svg",
+    physical: "assets/ui/icon-physical.webp",
+    magic:    "assets/ui/icon-magic.webp",
+    buff:     "assets/ui/icon-buff.webp",
+    debuff:   "assets/ui/icon-debuff.webp",
+    heal:     "assets/ui/icon-heal.webp",
   },
   enemyIcon: "assets/ui/icon-enemy.svg",   // stands in for enemies in the chat log
   roleIcons: {
-    Fighter:  "assets/ui/role-fighter.svg",
-    Mage:     "assets/ui/role-mage.svg",
-    Support:  "assets/ui/role-support.svg",
-    Tank:     "assets/ui/role-tank.svg",
-    Saboteur: "assets/ui/role-saboteur.svg",
+    Fighter:  "assets/ui/role-fighter.webp",
+    Mage:     "assets/ui/role-mage.webp",
+    Support:  "assets/ui/role-support.webp",
+    Tank:     "assets/ui/role-tank.webp",
+    Saboteur: "assets/ui/role-saboteur.webp",
   },
 };
 

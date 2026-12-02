@@ -188,7 +188,7 @@
           ${energyFill}<img class="a-icon" src="${typeIcon(ability)}" alt="">
           <span class="a-text"><span class="a-name">${FG.escapeText(ability.name)}</span><span class="a-cost">${cost}</span></span>
           ${ael ? `<span class="a-el" title="${ael}">${FG.elementIcon(ael)}</span>` : ""}
-          <span class="a-key">${i + 1}</span></button>`;
+          <span class="a-tag">${key === "basic" ? "Basic" : key === "ultimate" ? "Ultimate" : "Skill"} · ${i + 1}</span></button>`;
       }).join("") + "</div>";
     const describe = key => {
       const a = actions.find(x => x.key === key);

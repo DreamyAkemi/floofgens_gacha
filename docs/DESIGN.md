@@ -94,8 +94,11 @@ SSR / SR / R means how rare to pull, not how strong.
 - Enemies have placeholder creature art. Give an enemy an `image` field in data/enemies.js to use real art.
 - Controls: click an ability (or press 1-4), then click a highlighted target. Esc cancels. "Fast" speeds up the replay.
 
-### Battle art (ink and parchment)
-- Look: parchment board, brown ribbons, one flat card frame for every character (no frame change by rarity).
+### Battle art (wooden table, parchment cards)
+- Look: wooden table with props in the corners, parchment cards (one card for every character, no change by rarity), green ribbons, parchment labels and buttons.
+- Cards: name on the paper at the top, portrait on a gradient of its two dominant colours, HP bar on the portrait's lower edge, round role stamp on the top-left corner (Tank, Fighter, Mage, Support, Saboteur). Enemies show their weaknesses in a small tab hanging below the card.
 - Enemies: up to 5 on screen (cards shrink to fit). Allies: always 3.
 - Summons: shown as small round icons on the side of their summoner. The slot exists on each ally card; the engine does not support summons yet.
-- Art assets: the CSS draws everything for now. data/ui-assets.js lists the pieces that can be replaced with painted art.
+- Action row: the active character's portrait sits in the bottom-left corner of the board, cut off by the board edges; ability cards (with a Basic / Skill / Ultimate tag, type icon and faint element icon) to its right; the description sits on a soft dark pill under them.
+- Battle log: chat box beside the party, one line per action with a tiny face crop (red icon for enemies).
+- Art assets: data/ui-assets.js lists every piece; the CSS falls back to a plain look when one is set to null.
