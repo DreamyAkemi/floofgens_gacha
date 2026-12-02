@@ -34,14 +34,12 @@ FG.cardHtml = unit => {
     </div>`;
 };
 
-// Pieces that sit on or below the frame, outside the clipped inner area.
+// Pieces outside the clipped inner area. The HP bar sits inside the frame at the bottom (the frame
+// image hides its edges); an enemy's weakness list hangs below the frame.
 FG.cardExtras = unit => {
-  const isAlly = unit.side === "ally";
-  const tint = isAlly ? FG.ELEMENTS[unit.element].color : "";
   const bars = '<div class="fcard-bars"><div class="hp"><i></i><b class="shield-fill"></b><span></span></div></div>';
-  if (!isAlly) return FG.weakCircle(unit.weaknesses) + bars;
-  return `<div class="el-badge" style="color:${tint}" title="${unit.element}">${FG.elementIcon(unit.element)}</div>
-    <div class="role-badge" title="${unit.role}"><img src="${FG.UI_ASSETS.roleIcons[unit.role]}" alt="${unit.role}"></div>
+  if (unit.side !== "ally") return bars + FG.weakCircle(unit.weaknesses);
+  return `<div class="role-badge" title="${unit.role}"><img src="${FG.UI_ASSETS.roleIcons[unit.role]}" alt="${unit.role}"></div>
     <div class="ult-gauge" title="Ultimate: fills as you act and get hit"><div class="ult-core"><img src="assets/icons/ultimate.svg" alt="Ultimate"></div></div>
     ${bars}<div class="fcard-summons"></div>`;
 };

@@ -146,10 +146,10 @@
     if (S.phase !== "player") { box.innerHTML = ""; FG.$("ability-desc").textContent = ""; return; }
     const unit = S.allies[S.active];
     const actions = FG.getActions(S);
-    box.innerHTML = `<div class="actor">
+    box.innerHTML = `<div class="actor-clip"><div class="actor">
         <img class="actor-art" src="${unit.char.image}" alt="">
         <div class="actor-name">${FG.escapeText(unit.name)}</div>
-      </div><div class="ability-row">` +
+      </div></div><div class="ability-row">` +
       actions.map(({ key, ability, usable }, i) => {
         const cost = key === "ultimate" ? "ULT"
           : ability.spGain ? `+${ability.spGain} SP` : ability.cost ? `-${ability.cost} SP` : "Free";

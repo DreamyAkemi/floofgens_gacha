@@ -98,7 +98,7 @@
 .mat-log:hover{color:#fff}
 
 /* ---------- cards: one flat parchment frame for everyone ---------- */
-.fcard{position:relative;margin-bottom:26px;width:var(--cw);aspect-ratio:.76;flex:none;padding:5px;border-radius:3px;
+.fcard{position:relative;margin-bottom:24px;width:var(--cw);aspect-ratio:.76;flex:none;padding:5px;border-radius:3px;
   background:var(--paper-3);border:3px solid var(--brown-2);
   box-shadow:inset 0 0 0 2px var(--paper),3px 4px 0 #3b261466;transition:transform .18s,filter .3s;user-select:none}
 .fcard.boss{width:calc(var(--cw)*1.2)}
@@ -110,34 +110,33 @@
 .fcard-name{position:absolute;z-index:2;left:0;width:100%;box-sizing:border-box;white-space:nowrap;text-align:center;font-family:var(--serif)}
 .ally .fcard-name{top:5px;padding:0 30px;font-variant:small-caps;font-weight:800;font-size:clamp(14px,1.15vw,17px);color:var(--ink);
   text-shadow:0 0 3px var(--cream),0 0 3px var(--cream),0 0 5px var(--cream)}
-.enemy .fcard-name{top:0;padding:5px 4px;font-variant:small-caps;font-weight:800;font-size:clamp(13px,1.1vw,17px);color:var(--cream);background:var(--brown);letter-spacing:.5px;
-  clip-path:polygon(0 0,100% 0,100% 70%,calc(100% - 8px) 100%,8px 100%,0 70%);padding-bottom:8px}
-.el-badge,.role-badge{position:absolute;z-index:4;top:-9px;width:30px;height:30px;padding:5px;border-radius:50%;background:var(--brown-dark);border:2px solid var(--cream);box-shadow:1px 2px 0 #0006;box-sizing:border-box}
-.el-badge{left:-9px}
-.role-badge{right:-9px}
+.enemy .fcard-name{top:5px;padding:0 6px;font-variant:small-caps;font-weight:800;font-size:clamp(13px,1.1vw,17px);color:var(--ink);letter-spacing:.3px;
+  text-shadow:0 0 3px var(--cream),0 0 3px var(--cream),0 0 5px var(--cream)}
+.role-badge{position:absolute;z-index:4;top:-9px;width:30px;height:30px;padding:5px;border-radius:50%;background:var(--brown-dark);border:2px solid var(--cream);box-shadow:1px 2px 0 #0006;box-sizing:border-box}
+.role-badge{left:-9px}
 .role-badge img{width:100%;height:100%;display:block}
 .fcard .element-icon{width:100%;height:100%;margin:0;display:block}
-.weak-circle{position:absolute;z-index:4;left:50%;bottom:5.5%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:1px;
-  min-width:30px;height:30px;padding:0 5px;box-sizing:border-box;border-radius:15px;background:var(--brown-dark);border:2px solid var(--cream);box-shadow:1px 2px 0 #0006}
-.weak-circle .element-icon{width:18px;height:18px}
+.weak-circle{position:absolute;z-index:3;left:50%;top:calc(100% - 5px);transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:2px;
+  min-width:44px;height:26px;padding:0 9px;box-sizing:border-box;border-radius:0 0 14px 14px;background:var(--brown-dark);border:2px solid #5b3a1e;border-top:0;box-shadow:0 0 0 1px #d9b97a,1px 3px 0 #0005}
+.weak-circle .element-icon{width:17px;height:17px}
 .weak-circle.n3 .element-icon{width:15px;height:15px}
 .fcard-status{position:absolute;right:3px;top:30px;z-index:2;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .fcard-status span{display:flex;align-items:center;gap:4px;font-size:10px;font-weight:700;padding:1px 2px 1px 6px;border-radius:2px;background:var(--brown-dark);color:var(--cream);border-left:3px solid var(--cream)}
 .fcard-status .good{border-left-color:#8fd0ff}
 .fcard-status .bad{border-left-color:#ff8a7a}
 .fcard-status em{font-style:normal;min-width:15px;text-align:center;padding:0 3px;background:#ffffff2e;color:#fff}
-.fcard-bars{position:absolute;z-index:3;left:6%;right:6%;top:calc(100% - 3px)}
-.hp{position:relative;height:20px;box-sizing:border-box;background:#2e1d10;border:3px solid #5b3a1e;border-radius:11px;box-shadow:0 0 0 1px #d9b97a,1px 3px 0 #0005;overflow:hidden}
+.fcard-bars{position:absolute;z-index:1;left:2%;right:2%;bottom:2.4%}
+.hp{position:relative;height:20px;box-sizing:border-box;background:#2e1d10;border:3px solid #5b3a1e;border-radius:11px;overflow:hidden}
 .hp i{position:absolute;inset:0 auto 0 0;width:100%;border-radius:8px;background:var(--hp-ally);transition:width .35s}
 .enemy .hp i{background:var(--hp-enemy)}
 .hp span{position:absolute;inset:0;display:grid;place-items:center;font-size:10.5px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000}
 .shield-fill{position:absolute;inset:0 auto 0 0;width:0;z-index:1;transition:width .35s;
   background:repeating-linear-gradient(135deg,#4fb2ff 0 5px,#3a8fe0 5px 10px);box-shadow:1px 0 0 #dff1ff;opacity:.92}
-.hp.shielded{border-color:#5b3a1e;box-shadow:0 0 0 1px #8fd0ff,1px 3px 0 #0005}
+.hp.shielded{border-color:#3a7fb8}
 .hp span{z-index:2}
 
 /* ultimate gauge: the round icon above the HP bar */
-.ult-gauge{--p:0;position:absolute;z-index:4;left:50%;bottom:6%;transform:translateX(-50%);width:42px;height:42px;border-radius:50%;
+.ult-gauge{--p:0;position:absolute;z-index:4;left:50%;bottom:13%;transform:translateX(-50%);width:42px;height:42px;border-radius:50%;
   background:conic-gradient(var(--gold) calc(var(--p)*1%),var(--brown-dark) 0);padding:4px;box-shadow:0 0 0 2px var(--cream),2px 3px 0 #0006}
 .ult-core{width:100%;height:100%;border-radius:50%;background:#5b3a20;display:grid;place-items:center}
 .ult-core img{width:20px;height:20px;filter:grayscale(1) brightness(.6);transition:filter .3s}
@@ -174,10 +173,11 @@
 @keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
 
 /* ---------- action panel ---------- */
-.action-panel{position:relative;max-width:1180px;margin:26px auto 0;padding:14px 18px 10px 220px;min-height:150px;background:var(--paper-2);border:3px double var(--brown-2);box-shadow:3px 4px 0 #3b261455}
+.action-panel{position:relative;max-width:1180px;margin:26px auto 0;padding:14px 18px 10px 196px;min-height:150px;background:var(--paper-2);border:3px double var(--brown-2);box-shadow:3px 4px 0 #3b261455}
 .actions{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
-.actor{position:absolute;left:12px;bottom:6px;display:flex;flex-direction:column;align-items:center;gap:0;width:190px;pointer-events:none}
-.actor-art{display:block;width:100%;height:230px;object-fit:contain;object-position:bottom;filter:drop-shadow(2px 3px 2px #3b261466)}
+.actor-clip{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.actor{position:absolute;left:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:0;width:190px}
+.actor-art{display:block;width:100%;height:auto;filter:drop-shadow(2px 3px 2px #3b261466)}
 .actor-name{margin-top:-8px;z-index:1;padding:2px 14px;background:var(--brown);color:var(--cream);font:small-caps 800 15px var(--serif);
   clip-path:polygon(0 0,100% 0,calc(100% - 8px) 50%,100% 100%,0 100%,8px 50%)}
 .ability-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
@@ -251,8 +251,6 @@
 @keyframes pulseGlow{0%,100%{filter:drop-shadow(0 0 3px var(--glow))}50%{filter:drop-shadow(0 0 10px var(--glow)) drop-shadow(0 0 3px var(--glow))}}
 
 /* enemy name plates: a painted brush strip */
-.has-nameRibbon .enemy .fcard-name{background:var(--asset-nameRibbon) center/100% 100% no-repeat;clip-path:none;
-  padding:8px 12px 12px;top:2px;text-shadow:0 1px 2px #000}
 .has-nameRibbon .actor-name{background:var(--asset-nameRibbon) center/100% 100% no-repeat;clip-path:none;padding:6px 22px 8px;text-shadow:0 1px 2px #000}
 
 /* plain ribbon: wave label and enemy move labels (caps keep their shape, the middle stretches) */
@@ -298,7 +296,7 @@
 .has-skillPoint #sp-pips{gap:4px}
 
 /* ultimate gauge: the round frame, filling up like an orb */
-.has-skillPointEmpty .ult-gauge{width:50px;height:50px;padding:0;border-radius:0;box-shadow:none;bottom:5%;
+.has-skillPointEmpty .ult-gauge{width:50px;height:50px;padding:0;border-radius:0;box-shadow:none;bottom:12%;
   background:var(--asset-skillPointEmpty) center/contain no-repeat;--glow:transparent}
 .has-skillPointEmpty .ult-core{position:absolute;inset:19%;width:auto;height:auto;
   background:linear-gradient(to top,#f2c14e calc(var(--p)*1%),#4a2f1a 0)}
