@@ -125,10 +125,10 @@
 .fcard-status .good{border-left-color:#8fd0ff}
 .fcard-status .bad{border-left-color:#ff8a7a}
 .fcard-status em{font-style:normal;min-width:15px;text-align:center;padding:0 3px;background:#ffffff2e;color:#fff}
-.fcard-bars{position:absolute;z-index:1;left:2%;right:2%;bottom:2.4%}
-.hp{position:relative;height:20px;box-sizing:border-box;background:#2e1d10;border:3px solid #5b3a1e;border-radius:11px;overflow:hidden}
-.hp i{position:absolute;inset:0 auto 0 0;width:100%;border-radius:8px;background:var(--hp-ally);transition:width .35s}
-.enemy .hp i{background:var(--hp-enemy)}
+.fcard-bars{position:absolute;z-index:1;left:2%;right:2%;bottom:3.9%}
+.hp{position:relative;height:20px;box-sizing:border-box;background:#2e1d10;border:2px solid #5b3a1e;border-radius:11px;overflow:hidden}
+.hp i{position:absolute;inset:0 auto 0 0;width:100%;border-radius:8px;background:linear-gradient(#8bcf6e,#5fae48 55%,#468a35);transition:width .35s}
+.enemy .hp i{background:linear-gradient(#e0705f,#c4443a 55%,#a1332b)}
 .hp span{position:absolute;inset:0;display:grid;place-items:center;font-size:10.5px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000}
 .shield-fill{position:absolute;inset:0 auto 0 0;width:0;z-index:1;transition:width .35s;
   background:repeating-linear-gradient(135deg,#4fb2ff 0 5px,#3a8fe0 5px 10px);box-shadow:1px 0 0 #dff1ff;opacity:.92}
@@ -173,14 +173,14 @@
 @keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
 
 /* ---------- action panel ---------- */
-.action-panel{position:relative;max-width:1180px;margin:26px auto 0;padding:14px 18px 10px 196px;min-height:150px;background:var(--paper-2);border:3px double var(--brown-2);box-shadow:3px 4px 0 #3b261455}
+.action-panel{position:relative;max-width:1180px;margin:26px auto 0;padding:14px 14px 10px 205px;min-height:150px;background:var(--paper-2);border:3px double var(--brown-2);box-shadow:3px 4px 0 #3b261455}
 .actions{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
-.actor-clip{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-.actor{position:absolute;left:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:0;width:190px}
+/* the portrait is cut off by the panel on the left and bottom only; head and ears may pop out on top and right */
+.actor{position:absolute;z-index:1;left:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:0;width:215px;pointer-events:none;clip-path:inset(-400px -400px 0 0)}
 .actor-art{display:block;width:100%;height:auto;filter:drop-shadow(2px 3px 2px #3b261466)}
 .actor-name{margin-top:-8px;z-index:1;padding:2px 14px;background:var(--brown);color:var(--cream);font:small-caps 800 15px var(--serif);
   clip-path:polygon(0 0,100% 0,calc(100% - 8px) 50%,100% 100%,0 100%,8px 50%)}
-.ability-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.ability-row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .ability{position:relative;overflow:hidden;width:176px;display:flex;align-items:center;gap:10px;text-align:left;
   padding:9px 12px;background:var(--paper);color:var(--ink);border:2px solid var(--brown-2);border-radius:3px;outline:1px solid var(--brown-2);outline-offset:-5px}
 .ability:hover:not(.disabled){background:#f6e7bd;transform:translateY(-2px)}
@@ -280,14 +280,14 @@
 
 /* ability buttons */
 .has-abilityButton .ability{background:var(--asset-abilityButton) center/100% 100% no-repeat;border:0;outline:0;border-radius:0;
-  width:196px;aspect-ratio:2.4;padding:10px 24px;gap:9px}
+  width:182px;aspect-ratio:2.4;padding:10px 22px;gap:8px}
 .has-abilityButton .ability:hover:not(.disabled){background:var(--asset-abilityButton) center/100% 100% no-repeat;filter:brightness(1.07)}
 .has-abilityButton .ability.ultimate{background:var(--asset-abilityButton) center/100% 100% no-repeat;filter:sepia(.55) saturate(2) hue-rotate(-14deg)}
 .has-abilityButton .ability.pending{box-shadow:none;filter:drop-shadow(0 0 5px var(--gold))}
 .has-abilityButton .ability.disabled{filter:grayscale(.7) brightness(.85)}
 .has-abilityButton .ability .a-icon{width:30px;height:30px}
 .has-abilityButton .ability .a-name{font-size:15px}
-.has-abilityButton .ult-fill{left:12%;bottom:13px;height:4px;border-radius:2px;width:calc(var(--e,0)*.76%)}
+.has-;height:4px;border-radius:2px;width:calc(var(--e,0)*.76%)}
 .has-abilityButton .ability .a-key{top:11px;right:22px}
 
 /* skill points */
