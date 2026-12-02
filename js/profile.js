@@ -2,7 +2,7 @@
 FG.abilityBlock = (label, ability) => {
   if (!ability) return "";
   const cost = ability.cost ? ` <span class="cost">${ability.cost} SP</span>` : "";
-  return `<div class="ability"><div class="ability-label">${label}</div>
+  return `<div class="kit-ability"><div class="kit-label">${label}</div>
     <strong>${FG.escapeText(ability.name)}</strong>${cost}
     <p class="muted">${FG.escapeText(ability.description || FG.describeAbility(ability))}</p></div>`;
 };
@@ -70,7 +70,7 @@ FG.openProfile = (c, unit) => {
 FG.openEnemyInfo = unit => {
   const def = FG.enemies[unit.defId];
   const moves = def.moves.filter((m, i, all) => all.findIndex(x => x.name === m.name) === i).map(m => `
-    <div class="ability"><div class="ability-label">${m.damageType ? m.damageType.toUpperCase() : "MOVE"} · ${m.element}</div>
+    <div class="kit-ability"><div class="kit-label">${m.damageType ? m.damageType.toUpperCase() : "MOVE"} · ${m.element}</div>
       <strong>${FG.escapeText(m.name)}</strong>
       <p class="muted">${FG.escapeText(FG.describeAbility(m, "enemy"))}</p></div>`).join("");
   FG.$("detail").innerHTML = `
