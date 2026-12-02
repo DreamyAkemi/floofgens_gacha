@@ -166,7 +166,7 @@
       if (!e.alive || !e.intent || !S.enemies.includes(e)) { box.innerHTML = ""; continue; }
       const { move } = e.intent;
       const targets = intentTargets(e);
-      const who = !targets ? "everyone" : targets.length ? targets.map(t => t.name).join(", ") : "?";
+      const who = !targets ? "all" : targets.length ? targets.map(t => t.name).join(", ") : "?";
       const danger = targets && targets.some(t => t.weakness === move.element);
       box.className = `intent ${danger ? "danger" : ""}`;
       box.innerHTML = `${FG.elementIcon(move.element)}<span><b>${FG.escapeText(move.name)}</b> → ${FG.escapeText(who)}${danger ? " ⚠" : ""}</span>`;

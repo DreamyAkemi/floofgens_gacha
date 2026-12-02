@@ -29,7 +29,6 @@ FG.cardHtml = unit => {
     <div class="fcard-inner">
       <div class="fcard-art" style="--el:${tint}"><img src="${art}" alt=""></div>
       <div class="fcard-name">${FG.escapeText(unit.name)}</div>
-      <div class="fcard-status"></div>
       <div class="fcard-float"></div>
     </div>`;
 };
@@ -37,7 +36,7 @@ FG.cardHtml = unit => {
 // Pieces outside the clipped inner area. The HP bar sits inside the frame at the bottom (the frame
 // image hides its edges); an enemy's weakness list hangs below the frame.
 FG.cardExtras = unit => {
-  const bars = '<div class="fcard-bars"><div class="hp"><i></i><b class="shield-fill"></b><span></span></div></div>';
+  const bars = '<div class="fcard-status"></div><div class="fcard-bars"><div class="hp"><i></i><b class="shield-fill"></b><span></span></div></div>';
   if (unit.side !== "ally") return bars + FG.weakCircle(unit.weaknesses);
   return `<div class="role-badge" title="${unit.role}"><img src="${FG.asset(FG.UI_ASSETS.roleIcons[unit.role])}" alt="${unit.role}"></div>
     <div class="ult-gauge" title="Ultimate: fills as you act and get hit"><div class="ult-core"><img src="assets/icons/ultimate.svg" alt="Ultimate"></div></div>
@@ -83,9 +82,21 @@ FG.updateCard = (card, unit, view) => {
     card.classList.toggle("ult-ready", pct >= 100 && !down);
   }
 
-  // Each chip: what it is, and how many of this unit's turns it has left.
-  card.querySelector(".fcard-status").innerHTML = down ? "" : unit.effects.map(e =>
-    `<span class="${FG.statusGood(e) ? "good" : "bad"}" title="${FG.statusLabel[e.type](e)}: ${e.turns} turn${e.turns > 1 ? "s" : ""} left">${FG.statusLabel[e.type](e)}<em>${e.turns}</em></span>`).join("");
+  // Buffs and debuffs show as small icons on the card's right edge: the stat, plus a blue arrow up or a red arrow down.
+  // Details (amount, turns left) are in the right-click profile. Several effects on one stat count as one icon.
+  const groups = new Map();
+  for (const e of down ? [] : unit.effects) {
+    const good = FG.statusGood(e);
+    const icon = e.type === "statMod" ? e.stat : e.type === "damageDealt" ? "dmg"
+      : e.type === "damageTaken" ? (e.value < 0 ? "guard" : "vuln") : e.type;
+    const arrow = e.type === "statMod" || e.type === "damageDealt" ? (e.value > 0 ? "up" : "down") : "";
+    const key = `${icon}:${arrow}:${good}`;
+    if (!groups.has(key)) groups.set(key, { icon, arrow, good, labels: [] });
+    groups.get(key).labels.push(`${FG.statusLabel[e.type](e)} (${e.turns} turn${e.turns > 1 ? "s" : ""})`);
+  }
+  card.querySelector(".fcard-status").innerHTML = [...groups.values()].map(g =>
+    `<span class="st ${g.good ? "good" : "bad"}" title="${g.labels.join(", ")}"><img src="${FG.asset(FG.UI_ASSETS.statusIcons[g.icon])}" alt="">${
+      g.arrow ? `<i class="ar ${g.arrow}">${g.arrow === "up" ? "▲" : "▼"}</i>` : ""}</span>`).join("");
 };
 
 FG.floatText = (card, text, kind) => {

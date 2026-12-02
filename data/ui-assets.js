@@ -27,6 +27,12 @@ FG.UI_ASSETS = {
     debuff:   "assets/ui/icon-debuff.webp",
     heal:     "assets/ui/icon-heal.webp",
   },
+  // small badges shown on the edge of a card while a buff/debuff is active
+  statusIcons: {
+    atk: "assets/ui/status-atk.svg", matk: "assets/ui/status-matk.svg", def: "assets/ui/status-def.svg", mdef: "assets/ui/status-mdef.svg",
+    dmg: "assets/ui/status-dmg.svg", taunt: "assets/ui/status-taunt.svg", shield: "assets/ui/status-shield.svg",
+    guard: "assets/ui/status-guard.svg", vuln: "assets/ui/status-vuln.svg",
+  },
   enemyIcon: "assets/ui/icon-enemy.svg",   // stands in for enemies in the chat log
   roleIcons: {
     Fighter:  "assets/ui/role-fighter.webp",
@@ -42,7 +48,7 @@ FG.UI_ASSETS = {
 FG.applyUiAssets = () => {
   const root = document.getElementById("battle-main");
   for (const [key, path] of Object.entries(FG.UI_ASSETS)) {
-    if (key === "icons" || key === "roleIcons" || key === "enemyIcon") continue;
+    if (key === "icons" || key === "roleIcons" || key === "enemyIcon" || key === "statusIcons") continue;
     root.classList.toggle(`has-${key}`, Boolean(path));
     if (path) root.style.setProperty(`--asset-${key}`, `url("${FG.asset(path)}")`);
     else root.style.removeProperty(`--asset-${key}`);
