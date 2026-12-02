@@ -7,6 +7,7 @@ rarityButtons.forEach(b => b.onclick = () => {
   FG.filters.rarity = b.dataset.r;
   rarityButtons.forEach(x => x.classList.toggle("on", x === b));
   FG.renderRoster();
+FG.applyUiAssets();
 
 // Switch between the character archive and the battle screen.
 const showView = battle => {

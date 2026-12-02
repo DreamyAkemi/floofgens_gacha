@@ -151,7 +151,7 @@
       actions.map(({ key, ability, usable }, i) => {
         const cost = key === "ultimate" ? "ULT"
           : ability.spGain ? `+${ability.spGain} SP` : `${ability.cost || 0} SP`;
-        const energyFill = key === "ultimate" ? `<i class="ult-fill" style="width:${100 * unit.energy / FG.BATTLE.energyMax}%"></i>` : "";
+        const energyFill = key === "ultimate" ? `<i class="ult-fill" style="--e:${Math.round(100 * unit.energy / FG.BATTLE.energyMax)}"></i>` : "";
         const off = !(usable && !busy);
         return `<button class="ability ${key} ${key === pendingKey ? "pending" : ""} ${off ? "disabled" : ""}" data-key="${key}" aria-disabled="${off}">
           ${energyFill}<img class="a-icon" src="${iconFor(key, ability)}" alt="">
