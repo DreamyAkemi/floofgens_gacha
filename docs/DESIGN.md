@@ -16,7 +16,7 @@ No backend and no accounts: progress lives in the browser (localStorage) with ex
 Water, Fire, Air, Earth, Light, Dark, Cosmic.
 - Characters have one element. Enemies have no element, only a list of weaknesses (1-3 each).
 - Hitting a weakness: x1.5 damage.
-- Cosmic counts as a weakness hit against enemies weak to Light or Dark. The bonus does not stack: still x1.5.
+- Cosmic counts as a weakness hit against enemies weak to Light or Dark. Only one of the two is needed (confirmed), and the bonus never stacks above x1.5.
 - No enemy is weak to Cosmic.
 - No weakness-break / toughness mechanic (maybe later).
 
@@ -46,6 +46,6 @@ Flavour "classes" (e.g. knight, witch) are separate, cosmetic, and do not affect
 SSR / SR / R means how rare to pull, not how strong.
 
 ## Open questions
-- Cosmic: confirm bonus applies if the enemy is weak to Light OR Dark (current assumption), not only when weak to both.
 - Role names: Fighter / Mage / Support / Tank / Saboteur are placeholders for now.
 - Per-character role, element and rarity reassignment (22 characters).
+- Character kits (abilities/passive) based on personality; keep each character distinct.
