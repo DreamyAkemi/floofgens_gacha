@@ -7,6 +7,9 @@
 FG.effectSum = (unit, type, match = () => true) =>
   unit.effects.filter(e => e.type === type && match(e)).reduce((sum, e) => sum + e.value, 0);
 
+// Total shield points a unit is carrying (shown as a blue bar over HP).
+FG.shieldTotal = unit => unit.effects.filter(e => e.type === "shield").reduce((n, e) => n + e.value, 0);
+
 FG.statMultiplier = (unit, stat) =>
   Math.max(FG.BATTLE.statFloor, 1 + FG.effectSum(unit, "statMod", e => e.stat === stat));
 

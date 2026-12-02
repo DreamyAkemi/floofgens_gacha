@@ -132,7 +132,7 @@ const dealDamage = (state, caster, ability, target) => {
   target.effects = target.effects.filter(e => e.type !== "shield" || e.value > 0);
   target.hp = Math.max(0, target.hp - remaining);
   log(state, `  ${target.name} takes ${remaining} ${element} damage${weak ? " (weakness!)" : ""}`);
-  emit(state, { type: "damage", targetId: target.id, amount: remaining, weak, element, hpAfter: target.hp });
+  emit(state, { type: "damage", targetId: target.id, amount: remaining, weak, element, hpAfter: target.hp, shieldAfter: FG.shieldTotal(target) });
   if (target.side === "ally") target.energy = cap(target.energy + B().energyOnHit, B().energyMax);
   if (target.hp === 0) {
     target.alive = false;
@@ -156,13 +156,13 @@ const applyEffect = (state, caster, target, effect) => {
     const value = Math.round(effect.power / 100 * FG.currentStat(caster, scale));
     target.effects.push({ type: "shield", value, turns: effect.duration });
     log(state, `  ${target.name} gains a ${value} shield`);
-    emit(state, { type: "effect", targetId: target.id, label: "Shield", good: true });
+    emit(state, { type: "effect", targetId: target.id, label: "Shield", good: true, shieldAfter: FG.shieldTotal(target) });
   } else {
     // statMod, damageDealt, damageTaken, taunt
     target.effects.push({ type: effect.type, stat: effect.stat, element: effect.element,
       value: effect.value || 0, turns: effect.duration });
     const { label } = effectLabel(effect);
-    log(state, `  ${target.name}: ${label}${effect.duration ? ` (${effect.duration} turn${effect.duration > 1 ? "s" : ""})` : ""}`);
+    log(state, `  ${target.name}: ${label}`);
     emit(state, { type: "effect", targetId: target.id, ...effectLabel(effect) });
   }
 };

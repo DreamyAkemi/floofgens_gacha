@@ -31,11 +31,11 @@ FG.cardHtml = unit => {
       <div class="fcard-art" style="--el:${tint}"><img src="${art}" alt=""></div>
       <div class="fcard-name">${FG.escapeText(unit.name)}</div>
       ${FG.weakPill(isAlly ? [unit.weakness] : unit.weaknesses)}
-      ${isAlly ? `<div class="fcard-emblem" style="color:${tint}" title="${el} · ${unit.role}">${FG.elementIcon(el)}</div>` : ""}
+      ${isAlly ? `<div class="el-badge" style="color:${tint}" title="${el} · ${unit.role}">${FG.elementIcon(el)}</div>
+      <div class="ult-gauge" title="Ultimate: fills as you act and get hit"><div class="ult-core"><img src="assets/icons/ultimate.svg" alt="Ultimate"></div></div>` : ""}
       <div class="fcard-status"></div>
       <div class="fcard-bars">
-        <div class="hp"><i></i><span></span></div>
-        ${isAlly ? '<div class="energy"><i></i></div>' : ""}
+        <div class="hp"><i></i><b class="shield-fill"></b><span></span></div>
       </div>
       <div class="fcard-float"></div>
     </div>`;
@@ -55,25 +55,34 @@ const STATUS_LABEL = {
   damageDealt: e => `DMG ${e.value > 0 ? "▲" : "▼"}`,
   damageTaken: e => e.value < 0 ? `Guard${e.element ? " " + e.element : ""}` : "Vulnerable",
   taunt: () => "Taunt",
-  shield: e => `Shield ${e.value}`,
+  shield: () => "Shield",
 };
 const statusGood = e => e.type === "taunt" || e.type === "shield" ||
   (e.type === "damageTaken" ? e.value < 0 : e.value > 0);
 
-// Refresh the changing parts of a card. `hp` / `down` are what to show (the UI replays events).
+// Refresh the changing parts of a card. view.hp / view.shield / view.down hold what to show
+// right now (the board replays engine events one by one).
 FG.updateCard = (card, unit, view) => {
   const hp = view.hp[unit.id] ?? unit.hp;
+  const shield = view.shield[unit.id] ?? FG.shieldTotal(unit);
   const down = view.down[unit.id] ?? !unit.alive;
   card.classList.toggle("down", down);
   card.querySelector(".hp i").style.width = `${100 * hp / unit.maxHp}%`;
-  card.querySelector(".hp span").textContent = `${hp} / ${unit.maxHp}`;
-  const energy = card.querySelector(".energy i");
-  if (energy) {
-    energy.style.width = `${100 * unit.energy / FG.BATTLE.energyMax}%`;
-    card.classList.toggle("ult-ready", unit.energy >= FG.BATTLE.energyMax && !down);
+  card.querySelector(".shield-fill").style.width = `${Math.min(100, 100 * shield / unit.maxHp)}%`;
+  card.querySelector(".hp span").textContent = shield ? `${hp} / ${unit.maxHp}  +${shield}` : `${hp} / ${unit.maxHp}`;
+  card.querySelector(".hp").classList.toggle("shielded", shield > 0);
+
+  const gauge = card.querySelector(".ult-gauge");
+  if (gauge) {
+    const pct = Math.round(100 * unit.energy / FG.BATTLE.energyMax);
+    gauge.style.setProperty("--p", pct);
+    gauge.title = `Ultimate ${pct}%`;
+    card.classList.toggle("ult-ready", pct >= 100 && !down);
   }
+
+  // Each chip: what it is, and how many of this unit's turns it has left.
   card.querySelector(".fcard-status").innerHTML = down ? "" : unit.effects.map(e =>
-    `<span class="${statusGood(e) ? "good" : "bad"}" title="${e.turns} turn(s) left">${STATUS_LABEL[e.type](e)}</span>`).join("");
+    `<span class="${statusGood(e) ? "good" : "bad"}" title="${STATUS_LABEL[e.type](e)}: ${e.turns} turn${e.turns > 1 ? "s" : ""} left">${STATUS_LABEL[e.type](e)}<em>${e.turns}</em></span>`).join("");
 };
 
 FG.floatText = (card, text, kind) => {

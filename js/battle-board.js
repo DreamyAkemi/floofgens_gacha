@@ -4,7 +4,7 @@
   let S = null;                 // engine state
   let team = [], encounter = null;
   let shownEnemies = [];        // the enemy row currently on screen (can lag behind S during a wave change)
-  let view = { hp: {}, down: {} };
+  let view = { hp: {}, shield: {}, down: {} };
   let cards = {};               // unit id -> card element
   let pendingKey = null;        // ability waiting for a target
   let busy = false;
@@ -72,8 +72,10 @@
   };
 
   const syncView = () => {
-    view = { hp: {}, down: {} };
-    for (const u of [...S.allies, ...shownEnemies]) { view.hp[u.id] = u.hp; view.down[u.id] = !u.alive; }
+    view = { hp: {}, shield: {}, down: {} };
+    for (const u of [...S.allies, ...shownEnemies]) {
+      view.hp[u.id] = u.hp; view.shield[u.id] = FG.shieldTotal(u); view.down[u.id] = !u.alive;
+    }
   };
 
   // ---- drawing ----
@@ -209,6 +211,7 @@
         if (caster) caster.classList.remove("acting");
       } else if (ev.type === "damage" && card) {
         view.hp[ev.targetId] = ev.hpAfter;
+        view.shield[ev.targetId] = ev.shieldAfter;
         FG.updateCard(card, unit, view);
         FG.floatText(card, ev.amount ? `-${ev.amount}` : "Blocked", ev.weak ? "weak" : "dmg");
         card.classList.add("hit"); setTimeout(() => card.classList.remove("hit"), 400);
@@ -219,6 +222,7 @@
         FG.floatText(card, `+${ev.amount}`, "heal");
         await sleep(350);
       } else if (ev.type === "effect" && card) {
+        if (ev.shieldAfter !== undefined) { view.shield[ev.targetId] = ev.shieldAfter; FG.updateCard(card, unit, view); }
         FG.floatText(card, ev.label, ev.good ? "good" : "bad");
         await sleep(180);
       } else if (ev.type === "down" && card) {
@@ -231,7 +235,7 @@
           await sleep(700);
           shownEnemies = S.enemies;
           buildEnemyRow();
-          for (const u of S.enemies) { view.hp[u.id] = u.hp; view.down[u.id] = false; FG.updateCard(cards[u.id], u, view); }
+          for (const u of S.enemies) { view.hp[u.id] = u.hp; view.shield[u.id] = 0; view.down[u.id] = false; FG.updateCard(cards[u.id], u, view); }
           Object.assign(units, unitsById());
           await sleep(500);
         }
