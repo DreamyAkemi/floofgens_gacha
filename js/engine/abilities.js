@@ -1,0 +1,83 @@
+// Ability format used by the battle engine (the same shape goes in data/characters.js):
+//
+//   name, description
+//   damageType  "physical" (ATK vs DEF) | "magic" (MATK vs MDEF) | omit for no damage
+//   power       damage as a % of the caster's attack stat
+//   element     omit to use the caster's own element
+//   target      relative to the caster: "enemy" | "allEnemies" | "ally" | "allAllies" | "self"
+//   cost        skill points spent (moves)
+//   spGain      skill points gained (basic attacks)
+//   effects     [{ type, ... }]  applied to every target of the ability (or to the caster with to:"self")
+//     heal         { power, scale }              scale = "matk" (default) | "atk" | "def" | "mdef"
+//     shield       { power, scale, duration }    scale defaults to "def"
+//     statMod      { stat, value, duration }     value is additive, e.g. 0.3 = +30%, -0.2 = -20%
+//     damageDealt  { value, duration }
+//     damageTaken  { value, duration, element? } negative = takes less (optionally only from one element)
+//     taunt        { duration }                  single-target enemy attacks must hit this unit
+//
+// Passives are not wired into the engine yet.
+
+// Stand-in kits so the engine can run before real kits are designed.
+// A character only uses these for the parts of its kit that are still null/empty.
+FG.PLACEHOLDER_KITS = {
+  Fighter: {
+    basic: { name: "Strike", damageType: "physical", power: 100, target: "enemy", spGain: 1 },
+    moves: [
+      { name: "Heavy Strike", damageType: "physical", power: 200, target: "enemy", cost: 1 },
+      { name: "Power Surge", target: "self", cost: 1,
+        effects: [{ type: "statMod", stat: "atk", value: 0.3, duration: 2 }] },
+    ],
+    ultimate: { name: "Finisher", damageType: "physical", power: 400, target: "enemy" },
+  },
+  Mage: {
+    basic: { name: "Bolt", damageType: "magic", power: 100, target: "enemy", spGain: 1 },
+    moves: [
+      { name: "Blast", damageType: "magic", power: 110, target: "allEnemies", cost: 1 },
+      { name: "Focused Burst", damageType: "magic", power: 220, target: "enemy", cost: 1 },
+    ],
+    ultimate: { name: "Cataclysm", damageType: "magic", power: 250, target: "allEnemies" },
+  },
+  Support: {
+    basic: { name: "Zap", damageType: "magic", power: 80, target: "enemy", spGain: 1 },
+    moves: [
+      { name: "Mend", target: "ally", cost: 1, effects: [{ type: "heal", power: 150 }] },
+      { name: "Rally", target: "allAllies", cost: 1,
+        effects: [{ type: "statMod", stat: "atk", value: 0.2, duration: 2 },
+                  { type: "statMod", stat: "matk", value: 0.2, duration: 2 }] },
+    ],
+    ultimate: { name: "Revitalize", target: "allAllies", effects: [{ type: "heal", power: 200 }] },
+  },
+  Tank: {
+    basic: { name: "Shield Bash", damageType: "physical", power: 90, target: "enemy", spGain: 1 },
+    moves: [
+      { name: "Provoke", target: "self", cost: 1,
+        effects: [{ type: "taunt", duration: 2 }, { type: "damageTaken", value: -0.3, duration: 2 }] },
+      { name: "Crushing Blow", damageType: "physical", power: 150, target: "enemy", cost: 1 },
+    ],
+    ultimate: { name: "Bulwark", target: "allAllies",
+      effects: [{ type: "shield", power: 150, scale: "def", duration: 2 }] },
+  },
+  Saboteur: {
+    basic: { name: "Jab", damageType: "physical", power: 90, target: "enemy", spGain: 1 },
+    moves: [
+      { name: "Weaken", damageType: "physical", power: 80, target: "enemy", cost: 1,
+        effects: [{ type: "statMod", stat: "atk", value: -0.3, duration: 2 },
+                  { type: "statMod", stat: "matk", value: -0.3, duration: 2 }] },
+      { name: "Expose", target: "allEnemies", cost: 1,
+        effects: [{ type: "damageTaken", value: 0.2, duration: 2 }] },
+    ],
+    ultimate: { name: "Ruin", damageType: "magic", power: 250, target: "enemy",
+      effects: [{ type: "damageTaken", value: 0.3, duration: 2 }] },
+  },
+};
+
+// The kit the engine uses for a character: real abilities where designed, placeholders elsewhere.
+FG.getKit = c => {
+  const fallback = FG.PLACEHOLDER_KITS[c.role];
+  const moves = (c.moves && c.moves.length) ? c.moves : fallback.moves;
+  return {
+    basic: c.basic || fallback.basic,
+    moves,
+    ultimate: c.ultimate || fallback.ultimate,
+  };
+};

@@ -1,0 +1,46 @@
+// Damage rules. Pure functions: nothing here changes battle state.
+//
+// damage = power% x ATK_or_MATK x (defScale / (defScale + DEF_or_MDEF)) x weakness
+// Buffs and debuffs add up inside a bucket (stat, damage dealt, damage taken);
+// the buckets multiply with each other. Weakness is one separate multiplier.
+
+FG.effectSum = (unit, type, match = () => true) =>
+  unit.effects.filter(e => e.type === type && match(e)).reduce((sum, e) => sum + e.value, 0);
+
+FG.statMultiplier = (unit, stat) =>
+  Math.max(FG.BATTLE.statFloor, 1 + FG.effectSum(unit, "statMod", e => e.stat === stat));
+
+FG.currentStat = (unit, stat) => unit.stats[stat] * FG.statMultiplier(unit, stat);
+
+FG.abilityElement = (caster, ability) => ability.element || caster.element;
+
+// Does this element hit the target's weakness?
+// Cosmic counts as a hit on enemies weak to Light OR Dark (one is enough; no stacking).
+FG.isWeaknessHit = (target, element) => {
+  if (target.side === "enemy") {
+    return target.weaknesses.includes(element) ||
+      (element === "Cosmic" && (target.weaknesses.includes("Light") || target.weaknesses.includes("Dark")));
+  }
+  return target.weakness === element;
+};
+
+FG.weaknessMultiplier = (target, element) =>
+  !FG.isWeaknessHit(target, element) ? 1
+    : target.side === "enemy" ? FG.BATTLE.weaknessEnemy : FG.BATTLE.weaknessAlly;
+
+// Expected damage of an attack ability, before shields.
+FG.calcDamage = (caster, ability, target) => {
+  const magic = ability.damageType === "magic";
+  const attack = FG.currentStat(caster, magic ? "matk" : "atk");
+  const defence = FG.currentStat(target, magic ? "mdef" : "def");
+  const element = FG.abilityElement(caster, ability);
+
+  const dealt = Math.max(FG.BATTLE.dealtFloor, 1 + FG.effectSum(caster, "damageDealt"));
+  const taken = Math.max(FG.BATTLE.takenFloor,
+    1 + FG.effectSum(target, "damageTaken", e => !e.element || e.element === element));
+  const weak = FG.isWeaknessHit(target, element);
+
+  const base = (ability.power / 100) * attack * (FG.BATTLE.defScale / (FG.BATTLE.defScale + defence));
+  const amount = Math.max(1, Math.round(base * dealt * taken * FG.weaknessMultiplier(target, element)));
+  return { amount, weak, element };
+};

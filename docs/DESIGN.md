@@ -5,10 +5,10 @@ Inspired by Honkai: Star Rail (weaknesses, shared skill points) and Pokemon Mast
 No backend and no accounts: progress lives in the browser (localStorage) with export/import save codes.
 
 ## Roadmap
-1. Define elements, roles, rarity, battle rules (this doc)
+1. Define elements, roles, rarity, battle rules (this doc) (done)
 2. Restructure code; extend character data (done)
-3. Battle engine (pure JS, no UI, seeded RNG), tested headless
-4. Battle simulator that auto-plays many fights, for balance checks
+3. Battle engine (pure JS, no UI, seeded RNG), tested headless (first version done, with placeholder kits)
+4. Battle simulator that auto-plays many fights, for balance checks (first version done)
 5. Board UI
 6. Character kits (abilities/passive/lore), stats, roster expansion (22 now, 30 planned)
 7. Gacha + save system
@@ -38,6 +38,13 @@ Flavour "classes" (e.g. knight, witch) are separate, cosmetic, and do not affect
 ## Stats
 HP, ATK, MATK, DEF, MDEF. Fixed per character: no levels, no duplicates. (Equipment may come later.)
 Enemies use the same stats, plus a weakness list and a move cycle.
+
+Base stats come from the role (data/stats.js); individual characters can override numbers.
+- Fighter: high ATK, low MDEF
+- Mage: high MATK, low DEF
+- Support: average; some have higher DEF/MDEF/HP, some are squishy (override per character)
+- Tank: high HP, DEF and MDEF
+- Saboteur: average, a bit squishy
 
 ## Damage
 - Each ability is Physical (ATK vs DEF) or Magic (MATK vs MDEF).
@@ -74,7 +81,9 @@ SSR / SR / R means how rare to pull, not how strong.
 - R: generic characters, to be added later.
 
 ## Open questions
-- Base stat values per character (maybe start from per-role templates, then tune).
+- Per-character stat overrides (templates are in; Support especially needs variety).
+- Placeholder kits and enemy numbers in the engine are not balanced; real tuning waits for real kits.
+- Passives are not wired into the engine yet.
 - Role names are placeholders for now.
 - Character kits (abilities/passive) based on personality; keep each character distinct.
 - Exact energy gain numbers, DEF scaling constant, and skill costs (tune with the simulator).

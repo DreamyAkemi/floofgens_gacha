@@ -1,0 +1,144 @@
+// Run with: node tests/engine.test.js
+const assert = require("assert");
+const FG = require("../tools/load-engine")();
+
+const char = name => FG.characters.find(c => c.name === name);
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+
+const enemy = (weaknesses, stats = {}) => {
+  const e = FG.createEnemy("mossling", 0);
+  e.weaknesses = weaknesses;
+  Object.assign(e.stats, stats);
+  return e;
+};
+
+const strike = { damageType: "physical", power: 100, target: "enemy" };
+
+test("damage formula: power x ATK x 100/(100+DEF)", () => {
+  const ally = FG.createAlly(char("DRLa"), 0);           // Fighter, ATK 120
+  const foe = enemy([], { def: 100 });
+  assert.strictEqual(FG.calcDamage(ally, strike, foe).amount, 60);
+});
+
+test("weakness is x1.5 on enemies and x1.25 on allies", () => {
+  const ally = FG.createAlly(char("DRLa"), 0);            // Water
+  const foe = enemy(["Water"], { def: 100 });
+  assert.strictEqual(FG.calcDamage(ally, strike, foe).amount, 90);
+  const weakAlly = FG.createAlly(char("Bob"), 0);         // weak to Thunder
+  const hit = { damageType: "physical", power: 100, element: "Thunder", target: "enemy" };
+  const hitOther = Object.assign({}, hit, { element: "Fire" });
+  const e = Object.assign(FG.createEnemy("mossling", 0), { stats: { atk: 100, matk: 100 } });
+  weakAlly.stats.def = 100;
+  assert.strictEqual(FG.calcDamage(e, hit, weakAlly).amount, Math.round(0.5 * 100 * 1.25));
+  assert.strictEqual(FG.calcDamage(e, hitOther, weakAlly).amount, 50);
+});
+
+test("Cosmic hits enemies weak to Light or Dark for exactly x1.5 (no stacking)", () => {
+  const mlem = FG.createAlly(char("Mlem"), 0);
+  const cosmic = { damageType: "physical", power: 100, target: "enemy" };
+  const base = FG.calcDamage(mlem, cosmic, enemy(["Fire"], { def: 100 })).amount;
+  assert.strictEqual(FG.calcDamage(mlem, cosmic, enemy(["Light"], { def: 100 })).amount, Math.round(base * 1.5));
+  assert.strictEqual(FG.calcDamage(mlem, cosmic, enemy(["Dark"], { def: 100 })).amount, Math.round(base * 1.5));
+  assert.strictEqual(FG.calcDamage(mlem, cosmic, enemy(["Light", "Dark"], { def: 100 })).amount, Math.round(base * 1.5));
+});
+
+test("buffs and debuffs add within a bucket (not multiply)", () => {
+  const ally = FG.createAlly(char("DRLa"), 0);
+  ally.effects.push({ type: "statMod", stat: "atk", value: 0.3, turns: 2 },
+                    { type: "statMod", stat: "atk", value: 0.3, turns: 2 });
+  assert.strictEqual(FG.statMultiplier(ally, "atk"), 1.6);          // not 1.69
+  ally.effects.push({ type: "statMod", stat: "atk", value: -5, turns: 2 });
+  assert.strictEqual(FG.statMultiplier(ally, "atk"), FG.BATTLE.statFloor);
+});
+
+test("elemental damage-taken reduction only applies to that element", () => {
+  const ally = FG.createAlly(char("Soloko"), 0);
+  ally.effects.push({ type: "damageTaken", value: -0.5, element: "Fire", turns: 3 });
+  const e = FG.createEnemy("emberImp", 0);
+  const fire = { damageType: "magic", power: 100, element: "Fire", target: "enemy" };
+  const wind = { damageType: "magic", power: 100, element: "Wind", target: "enemy" };
+  const fireDmg = FG.calcDamage(e, fire, ally).amount, windDmg = FG.calcDamage(e, wind, ally).amount;
+  assert.ok(Math.abs(fireDmg * 2 - windDmg) <= 1);
+});
+
+const team = () => ["DRLa", "Soloko", "Jello"].map(char);
+
+test("battle starts with 4/5 skill points; basic gives +1, moves cost", () => {
+  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
+  assert.strictEqual(s.sp, 4);
+  FG.act(s, "basic", "enemy0");
+  assert.strictEqual(s.sp, 5);                                   // capped at max
+  FG.act(s, "move0");                                            // Soloko's Provoke: self, cost 1
+  assert.strictEqual(s.sp, 4);
+});
+
+test("cannot use a move without enough skill points, or an ultimate without energy", () => {
+  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
+  s.sp = 0;
+  assert.throws(() => FG.act(s, "move0", "enemy0"));
+  assert.throws(() => FG.act(s, "ultimate", "enemy0"));
+});
+
+test("allies act left to right, then enemies; round counter advances", () => {
+  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
+  assert.strictEqual(s.active, 0);
+  FG.act(s, "basic", "enemy0"); assert.strictEqual(s.active, 1);
+  FG.act(s, "basic", "enemy0"); assert.strictEqual(s.active, 2);
+  FG.act(s, "basic", "enemy0");
+  assert.strictEqual(s.round, 2);
+  assert.strictEqual(s.active, 0);
+});
+
+test("a taunting ally draws single-target enemy attacks", () => {
+  const s = FG.startBattle(team(), FG.encounters.meadow, 3);
+  FG.act(s, "basic", "enemy0");                                   // DRLa
+  FG.act(s, "move0", "ally1");                                    // Soloko: Provoke
+  const before = s.allies.map(a => a.hp);
+  for (const e of s.enemies) e.moves = [{ name: "Hit", damageType: "physical", power: 100, element: "Earth", target: "enemy" }];
+  FG.act(s, "basic", "enemy0");
+  const hit = s.allies.map((a, i) => a.hp < before[i]);
+  assert.deepStrictEqual(hit, [false, true, false]);
+});
+
+test("KO'd allies stay down and are skipped", () => {
+  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
+  s.allies[1].hp = 0; s.allies[1].alive = false;
+  FG.act(s, "basic", "enemy0");
+  assert.strictEqual(s.active, 2);
+});
+
+test("battle ends in victory when the last wave dies", () => {
+  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
+  s.enemies.forEach(e => { e.hp = 1; });
+  FG.act(s, "basic", "enemy0");
+  FG.act(s, "basic", "enemy1");
+  assert.strictEqual(s.result, "won");
+});
+
+test("same seed gives the same battle", () => {
+  const play = () => {
+    const s = FG.startBattle(team(), FG.encounters.cavern, 99);
+    for (let i = 0; i < 6 && s.phase === "player"; i++) {
+      const t = s.enemies.find(e => e.alive);
+      FG.act(s, "basic", t.id);
+    }
+    return s.log.join("\n");
+  };
+  assert.strictEqual(play(), play());
+});
+
+test("every character weakness is valid (never Cosmic, never own element)", () => {
+  for (const c of FG.characters) {
+    assert.ok(FG.WEAKNESS_ELEMENTS.includes(c.weakness), c.name);
+    assert.notStrictEqual(c.weakness, c.element, c.name);
+  }
+});
+
+let failed = 0;
+for (const [name, fn] of tests) {
+  try { fn(); console.log("  ok  ", name); }
+  catch (e) { failed++; console.log("  FAIL", name, "\n      ", e.message); }
+}
+console.log(failed ? `\n${failed} failed` : `\nall ${tests.length} passed`);
+process.exit(failed ? 1 : 0);

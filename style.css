@@ -68,3 +68,6 @@ h1{font-size:25px}
 .ability p{margin:2px 0 0}
 .ability-label{font-size:9px;letter-spacing:1.5px;color:#7f8ca0}
 .cost{font-size:11px;color:#ffd47c;margin-left:6px}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;font-size:12px}
+.stats div{background:#2a3445;border-radius:5px;padding:6px 8px;display:flex;flex-direction:column}
+@media(max-width:750px){.stats{grid-template-columns:repeat(3,1fr)}}

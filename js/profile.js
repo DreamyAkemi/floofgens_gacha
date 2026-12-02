@@ -17,6 +17,13 @@ FG.kitHtml = c => {
   return blocks || '<p class="muted">Abilities have not been revealed yet.</p>';
 };
 
+FG.statsHtml = c => {
+  const stats = FG.getStats(c);
+  const cells = [["HP", "hp"], ["ATK", "atk"], ["MATK", "matk"], ["DEF", "def"], ["MDEF", "mdef"]]
+    .map(([label, key]) => `<div><span class="muted">${label}</span> <strong>${stats[key]}</strong></div>`);
+  return `<div class="stats">${cells.join("")}</div>`;
+};
+
 FG.openProfile = c => {
   const lore = c.lore || "A member of the FloofGens roster. Lore is yet to be revealed.";
   FG.$("detail").innerHTML = `
@@ -32,6 +39,8 @@ FG.openProfile = c => {
           <span class="pill" title="Takes x1.25 damage from this element">Weak to ${FG.elementIcon(c.weakness)} <span style="color:${FG.ELEMENTS[c.weakness].color}">${c.weakness}</span></span>
         </p>
         <p class="muted">${FG.escapeText(lore)}</p>
+        <h3>Stats</h3>
+        ${FG.statsHtml(c)}
         <h3>Abilities</h3>
         ${FG.kitHtml(c)}
         <div class="notice">Fan-made concept • Gameplay attributes are fictional.</div>
