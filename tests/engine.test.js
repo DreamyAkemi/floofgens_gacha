@@ -706,6 +706,16 @@ test("turn order preview counts buffs down: an expiring SPD buff already shifts 
   assert.strictEqual(JSON.stringify(shown.slice(0, real.length)), JSON.stringify(real), "preview matches what actually happened");
 });
 
+test("Knot does not counter while he is asleep", () => {
+  const s = manual(knotTeam(), FG.encounters.cavern, 1);
+  const knot = s.allies[0], foe = s.enemies[0];
+  knot.effects = []; foe.hp = foe.maxHp = 100000; s.rng = rng(0.99);
+  const hit = () => { aim(s, smack, "ally0"); s.phase = "enemy"; s.activeEnemy = foe; foe.hp = foe.maxHp; knot.hp = knot.maxHp; const m = s.events.length; FG.stepEnemy(s); return s.events.slice(m).filter(e => e.type === "act" && e.counter).length; };
+  assert.strictEqual(hit(), 1, "awake: counters");
+  knot.effects.push({ type: "sleep", turns: 1, buffKey: "asleep", name: "Asleep", good: false });
+  assert.strictEqual(hit(), 0, "asleep: no counter");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

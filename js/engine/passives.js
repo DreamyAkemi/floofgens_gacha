@@ -73,6 +73,7 @@ FG.PASSIVES.counter = {
   },
   unitHit(state, owner, target, attacker, amount, p) {
     if (target !== owner || !attacker.alive) return;
+    if (owner.effects.some(e => e.type === "sleep")) return;   // a sleeping Knot cannot counter
     const power = Math.round(p.counterPower * Math.max(0, 1 + FG.effectSum(owner, "counterBoost")));
     const times = owner.effects.some(e => e.type === "doubleCounter") ? 2 : 1;   // [Unyielding]: twice per hit
     for (let i = 0; i < times && attacker.alive; i++) {
