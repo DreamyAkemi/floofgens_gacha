@@ -94,6 +94,16 @@
     fitNames();
   };
 
+  // A defeated enemy dissolves, then its slot closes up so the others stand closer together.
+  const removeEnemy = (card, unit) => {
+    const slot = card.closest(".enemy-slot");
+    FG.vfx.vanish(card, (FG.ELEMENTS[unit.element] || FG.ELEMENT_NONE).color);
+    slot.classList.add("leaving");
+    const close = () => { slot.style.width = `${slot.offsetWidth}px`; void slot.offsetWidth; slot.classList.add("gone"); };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { slot.classList.add("gone"); return; }
+    setTimeout(close, fast ? 120 : 650);
+  };
+
   // Long names shrink to fit their card and the ribbon instead of wrapping.
   const fitNames = () => {
     document.querySelectorAll("#battle-board .fcard-name").forEach(el => FG.fitText(el, 9));
@@ -590,7 +600,8 @@
       } else if (ev.type === "down" && card) {
         view.down[ev.targetId] = true;
         chatSay({ sub: true, cls: "down", unit, text: "Is defeated" });
-        FG.updateCard(card, unit, view);
+        if (unit && unit.side === "enemy" && card.closest(".enemy-slot")) removeEnemy(card, unit);
+        else FG.updateCard(card, unit, view);
         await sleep(350);
       } else if (ev.type === "end") {
         chatSay({ system: ev.result === "won" ? "Victory!" : "Defeat" });

@@ -245,6 +245,15 @@ FG.vfx = (() => {
   };
   const heal = card => { if (!reduced()) EFFECT.heal(card); };
   const ratsAppear = card => { if (reduced() || !card) return 0; EFFECT.ratGather(card); return 650; };
+  // a defeated enemy breaks apart: flash, a puff of smoke, ash and sparkles drifting up
+  const vanish = (card, color = "#ffd96a") => {
+    if (reduced() || !card) return;
+    const r = R(card);
+    flash(r.cx, r.cy, Math.max(r.w, r.h) * 0.8, 0.3, "#ffffff");
+    ring(r.cx, r.cy, { r0: 10, r1: r.w * 0.9, life: 0.5, w0: 7, color });
+    burst(r.cx, r.cy, 12, { speed: [20, 90], life: [0.7, 1.2], size: [24, 40], shape: "soft", color: "#8a7a6a", alpha: 0.5, g: -50, drag: 0.94, grow: 1.6, delay: 0.1 });
+    for (let i = 0; i < 26; i++) particle(r.x + rand(0.1, 0.9) * r.w, r.y + rand(0.15, 0.85) * r.h, { vx: rand(-20, 20), vy: -rand(40, 130), drag: 0.98, life: rand(0.7, 1.3), delay: rand(0, 0.45), s0: rand(3, 7), s1: 0, shape: i % 3 ? "square" : "plus", color: i % 3 ? "#3b2a22" : "#fff2a8" });
+  };
   const explode = (card, scale) => { if (!reduced()) explosion(card, scale); };
 
   // a persistent green tether from the protector's card edge to the covered ally
@@ -325,6 +334,6 @@ FG.vfx = (() => {
 
   // resolves once every canvas effect has played out (or after maxMs), so the next action never starts on top of this one
   const settle = (maxMs = 1400) => new Promise(res => { const t0 = performance.now(); const chk = () => (!objs.some(o => !o.persist) || performance.now() - t0 > maxMs ? res() : setTimeout(chk, 40)); chk(); });
-  return { settle, embers, impact, cast: castFor, effect, heal, explode, ratsAppear, setCovered, setBubble, dash, undash, cutIn, banner, confetti, defeat };
+  return { settle, embers, impact, cast: castFor, effect, heal, explode, vanish, ratsAppear, setCovered, setBubble, dash, undash, cutIn, banner, confetti, defeat };
 })();
 FG.vfx.embers();

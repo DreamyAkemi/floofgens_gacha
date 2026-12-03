@@ -94,3 +94,14 @@
 /* floating text lingers longer */
 .float{animation-duration:2.2s}
 @keyframes floatPop{0%{transform:translateY(10px) scale(.4);opacity:0}8%{transform:translateY(-4px) scale(1.45);opacity:1}18%{transform:translateY(-6px) scale(1)}70%{opacity:1}100%{transform:translateY(-60px) scale(1);opacity:0}}
+
+/* a defeated enemy dissolves and its slot closes up */
+.enemy-slot{transition:width .5s ease-in-out,margin .5s ease-in-out}
+.enemy-slot.leaving .intent{opacity:0;transition:opacity .2s}
+.enemy-slot.leaving .fcard{animation:foeDissolve .7s ease-in forwards;pointer-events:none}
+@keyframes foeDissolve{
+  0%{filter:none;opacity:1;transform:none}
+  18%{filter:brightness(2.6) saturate(0);opacity:1;transform:scale(1.04)}
+  100%{filter:grayscale(1) brightness(1.6) blur(7px);opacity:0;transform:translateY(-14px) scale(.86)}}
+.enemy-slot.gone{width:0!important;margin-inline:-12px;overflow:hidden;pointer-events:none;visibility:hidden;transition:width .5s ease-in-out,margin .5s ease-in-out,visibility 0s .5s}
+.enemy-slot.gone .fcard{opacity:0}
