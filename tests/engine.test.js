@@ -598,6 +598,15 @@ test("battle stats add up: party damage dealt equals what the enemies lost", () 
   assert.ok(st.totalDealt > 0 && st.actions === s.actionCount);
 });
 
+test("score: faster and healthier is better, and it is bounded", () => {
+  const s = start([char("Jello"), char("Knotanother"), char("Mlem")], FG.encounters.alphaEasy, 7);
+  const st = FG.battleStats(s);
+  const base = { ...st, actions: 24, hpLeft: st.hpMax, totalDealt: 3000, totalTaken: 0 };
+  const a = FG.battleScore(s, base).total, b = FG.battleScore(s, { ...base, actions: 48 }).total, c = FG.battleScore(s, { ...base, hpLeft: 0 }).total;
+  assert.ok(a > b && a > c);
+  assert.ok(FG.battleScore(s, { ...base, actions: 1 }).total <= 11000);
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

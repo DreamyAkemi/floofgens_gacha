@@ -29,3 +29,20 @@ FG.battleStats = state => {
   return { list, totalDealt: enemyDamage, totalTaken: list.reduce((s, r) => s + r.taken, 0), actions: state.actionCount,
     standing: state.allies.filter(a => a.alive).length, hpLeft: state.allies.reduce((s, a) => s + a.hp, 0), hpMax: state.allies.reduce((s, a) => s + a.maxHp, 0) };
 };
+
+// The final score (victories only). Three parts, never shown to the player in detail:
+//   speed     up to 6000: the fewer actions (everyone's, enemies included) compared with the fight's "par", the better
+//   survival  up to 3000: how much of the party's health is left
+//   damage    up to 2000: damage dealt compared with damage taken
+// `par` is set per encounter in data/enemies.js; otherwise it is the enemies' total health / 120.
+FG.battleScore = (state, st) => {
+  const enc = state.encounter || {};
+  const hp = (enc.waves || []).reduce((n, w) => n + w.reduce((m, id) => m + ((FG.enemies[id] && FG.enemies[id].stats.hp) || 0), 0), 0);
+  const par = enc.par || Math.max(8, Math.round(hp / 120));
+  const speed = Math.round(4000 * Math.min(1.5, par / Math.max(1, st.actions)));
+  const survival = Math.round(3000 * (st.hpMax ? st.hpLeft / st.hpMax : 0));
+  const damage = Math.round(2000 * st.totalDealt / Math.max(1, st.totalDealt + st.totalTaken));
+  const total = speed + survival + damage;
+  const grade = total >= 9000 ? "S" : total >= 7500 ? "A" : total >= 5500 ? "B" : total >= 3500 ? "C" : "D";
+  return { total, speed, survival, damage, grade, par };
+};

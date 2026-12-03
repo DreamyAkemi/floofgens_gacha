@@ -627,6 +627,12 @@
   const showResult = () => {
     const won = S.result === "won";
     const st = FG.battleStats(S);
+    const sc = won ? FG.battleScore(S, st) : null;
+    let best = 0, newBest = false;
+    if (sc) {
+      const key = `fq-best-${encounter.name}`;
+      try { best = Number(localStorage.getItem(key)) || 0; if (sc.total > best) { newBest = best > 0; best = sc.total; localStorage.setItem(key, String(best)); } } catch (e) { best = 0; }
+    }
     const box = FG.$("result");
     box.hidden = false;
     const top = key => Math.max(1, ...st.list.map(r => r[key]));
@@ -648,11 +654,16 @@
         ${rows}
         <div class="stat-row total"><span></span><span class="stat-name">Party</span><span class="stat-bar-h">${n(st.totalDealt)}</span><span class="stat-n">${n(st.totalTaken)}</span><span class="stat-n"></span><span class="stat-n">${st.actions}</span><span class="stat-n"></span><span class="stat-n"></span></div>
       </div>
-      <p class="muted">Party health left: ${n(st.hpLeft)} / ${n(st.hpMax)}</p>
+      ${sc ? `<div class="score-box"><div class="score-label">Score</div><div class="score-num" id="score-num">0</div><div class="score-grade g${sc.grade}">${sc.grade}</div>${best ? `<div class="score-best">${newBest ? "New best!" : `Best: ${n(best)}`}</div>` : ""}</div>` : ""}
       <div class="setup-actions">
         <button class="btn primary" id="again">Play again</button>
         <button class="btn" id="change">Change party</button>
       </div></div>`;
+    if (sc) {   // the score counts up
+      const el = FG.$("score-num"), t0 = performance.now(), dur = fast ? 200 : 1400;
+      const step = now => { const k = Math.min(1, (now - t0) / dur); el.textContent = n(Math.round(sc.total * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    }
     FG.$("again").onclick = () => FG.startBoard(team, encounter);
     FG.$("change").onclick = () => FG.showSetup();
   };

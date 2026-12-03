@@ -504,3 +504,11 @@
 .stat-bar-h{text-align:left}
 .stat-row.total .stat-bar-h{padding-left:2px}
 .fcard-status .st{pointer-events:auto;cursor:help}
+
+/* final score */
+.score-box{margin:10px 0 14px;display:grid;justify-items:center;gap:0}
+.score-label{font:small-caps 800 18px var(--display);letter-spacing:3px;color:#6b5233}
+.score-num{font:900 64px/1 var(--display);color:#8a4b12;text-shadow:0 3px 0 #f5d79a,0 5px 10px #0003;font-variant-numeric:tabular-nums}
+.score-grade{margin-top:4px;font:900 30px/1 var(--display);padding:4px 16px;border-radius:6px;border:3px solid currentColor;transform:rotate(-4deg)}
+.score-grade.gS{color:#c0392b}.score-grade.gA{color:#c9742a}.score-grade.gB{color:#2f6b3a}.score-grade.gC{color:#3b6fb0}.score-grade.gD{color:#6b5233}
+.score-best{margin-top:6px;font-weight:800;color:#6b5233}
