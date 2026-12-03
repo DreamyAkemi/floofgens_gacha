@@ -132,8 +132,8 @@
 
   // A tiny cut of the character's face (or a red enemy icon) stands in for the name.
   const chatFace = u => u.side === "ally"
-    ? `<span class="chat-face" title="${FG.escapeText(u.name)}" style="background-image:url('${u.char.image}')"></span>`
-    : `<span class="chat-face enemy" title="${FG.escapeText(u.name)}"><img src="${FG.asset(FG.UI_ASSETS.enemyIcon)}" alt=""></span>`;
+    ? `<span class="chat-face" title="${FG.escapeText(u.name)}" style="background-image:url('${u.char.image}')"><i class="let ally">${u.slot + 1}</i></span>`
+    : `<span class="chat-face enemy" title="${FG.escapeText(u.name)}"><img src="${FG.asset(FG.UI_ASSETS.enemyIcon)}" alt=""><i class="let">${String.fromCharCode(65 + u.slot)}</i></span>`;
   const chatSay = ({ unit, text, system, sub, cls = "" }) => {
     const box = FG.$("chat");
     const row = document.createElement("div");

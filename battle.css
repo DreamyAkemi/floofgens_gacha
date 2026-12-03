@@ -318,7 +318,7 @@
   color:var(--cream);font:13px/1.3 var(--serif);scrollbar-width:thin;scrollbar-color:#8a6a3a transparent}
 .chat-line{display:flex;align-items:center;gap:5px;margin:0 0 5px}
 .chat-line.system{justify-content:center;font-style:italic;color:#e6cf9f;font-size:12px;margin:3px 0 6px;text-align:center}
-.chat-face{flex:none;width:34px;height:24px;border-radius:4px;border:1.5px solid #d9b97a;background-color:#6b4a2a;background-size:205%;background-position:50% 30%;background-repeat:no-repeat;overflow:hidden}
+.chat-face{flex:none;width:34px;height:24px;border-radius:4px;border:1.5px solid #d9b97a;background-color:#6b4a2a;background-size:205%;background-position:50% 30%;background-repeat:no-repeat;position:relative}
 .chat-face.enemy{background:#3a1410;display:grid;place-items:center}
 .chat-face img{width:18px;height:18px}
 .chat-colon{flex:none;color:#e6cf9f}
@@ -438,3 +438,7 @@
   background:radial-gradient(circle at 35% 30%,#a8402f,#6e1f16 70%);border:3px solid #e2c27a;box-shadow:0 0 0 2px #4a2f1a,1px 3px 3px #000b;
   color:#fff3cf;font:900 22px/1 var(--serif);text-shadow:0 1px 2px #000,0 0 3px #000}
 .to-icon .let.ally{background:#4a2f1a;border-color:#e2c27a}
+
+/* slot badges on the chat portraits (A/B/C for enemies, 1/2/3 for allies) */
+.chat-face .let{position:absolute;right:-6px;bottom:-6px;min-width:14px;height:14px;border-radius:7px;background:#8a2a22;border:1.5px solid #f6e7bd;color:#fff;font:800 9px/11px var(--serif);text-align:center}
+.chat-face .let.ally{background:#4a2f1a;border-color:#e2c27a}
