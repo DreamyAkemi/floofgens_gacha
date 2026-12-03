@@ -407,7 +407,7 @@ FG.buffSpec = effect => {
   if (effect.type === "buff") {
     const def = FG.NAMED_BUFFS[effect.id];
     if (!def) throw new Error(`Unknown named buff ${effect.id}`);
-    return { key: effect.id, name: def.name, good: def.good !== false, icon: def.icon, description: def.description, tickOn: def.tickOn,
+    return { key: effect.id, name: def.name, good: def.good !== false, icon: def.icon, description: def.description, tickOn: def.tickOn, skipTick: effect.skipTick,
       parts: def.effects.map(p => ({ ...p })) };
   }
   const v = effect.value || 0, el = effect.element ? ` ${effect.element}` : "";
@@ -447,7 +447,7 @@ const makeRoom = (state, target, good) => {
 const applyBuff = (state, target, spec, duration, caster) => {
   const existing = target.effects.filter(e => e.buffKey === spec.key);
   if (existing.length) {
-    for (const e of existing) e.turns = Math.max(e.turns, duration);
+    for (const e of existing) { e.turns = Math.max(e.turns, duration); if (spec.skipTick) e.skipTick = true; }
     log(state, `  ${target.name}: ${spec.name} refreshed`);
     emit(state, { type: "effect", targetId: target.id, label: `${spec.name} refreshed`, kind: "refresh", name: spec.name, good: spec.good });
     if (!spec.good && caster) runHooks(state, "debuffApplied", caster, target);
@@ -457,7 +457,7 @@ const applyBuff = (state, target, spec, duration, caster) => {
   for (const part of spec.parts) {
     target.effects.push({ ...part, turns: duration, buffKey: spec.key, name: spec.name, good: spec.good,
       icon: spec.icon, description: spec.description, sourceId: caster && caster.id,
-      ...(spec.tickOn === "source" ? { tickOn: "source", skipTick: true } : {}) });
+      ...(spec.tickOn === "source" || spec.skipTick ? { skipTick: true } : {}), ...(spec.tickOn === "source" ? { tickOn: "source" } : {}) });
   }
   log(state, `  ${target.name}: ${spec.name}`);
   emit(state, { type: "effect", targetId: target.id, label: spec.name, kind: "gain", name: spec.name, good: spec.good });
@@ -547,7 +547,7 @@ const applyEffect = (state, caster, target, effect) => {
 // Effects a unit put on others with tickOn:"source" (Knot's cover) count the SOURCE's turns instead, and do not
 // lose a turn in the action that applied them (so "1T" lasts until the source's next turn).
 const tickEffects = (state, unit) => {
-  for (const e of unit.effects) if (e.tickOn !== "source") e.turns -= 1;
+  for (const e of unit.effects) if (e.tickOn !== "source") { if (e.skipTick) e.skipTick = false; else e.turns -= 1; }   // skipTick: gained during this very action
   unit.effects = unit.effects.filter(e => e.turns > 0);
   for (const other of state.allies.concat(state.enemies)) {
     for (const e of other.effects) {
