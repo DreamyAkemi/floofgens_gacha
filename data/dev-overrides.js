@@ -11,7 +11,7 @@ FG.OVERRIDES = {
    "basic.name": "Scratch.exe",
    "moves.0.name": "Zero-Day",
    "moves.1.name": "Littering",
-   "passive.description": "At the start of each wave, implants a random [Weakness] on a random enemy (same rules as Implant). Whenever Mlem debuffs an enemy, he gains [Overclocked].\n[Overclocked] : SPD +20%, Cosmic DMG +20% 2T\n[Weakness] : Implants an elemental weakness, 3T",
+   "passive.description": "At the start of each wave, implants a random [Weakness] on a random enemy. Whenever Mlem debuffs an enemy, he gains [Overclocked].\n[Overclocked] : SPD +20%, Cosmic DMG +20% 2T\n[Weakness] : Implants an elemental weakness, 3T",
    "passive.name": "Fueled by Taurine",
    "ultimate.description": "Deals (110% MATK, Blast) Cosmic Magic damage to the target and adjacent targets. Inflicts [Corrupted] on every enemy hit.\n[Corrupted] : DEF -20%, MDEF -20%, 3T"
   }
