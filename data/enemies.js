@@ -74,7 +74,7 @@ FG.enemies = {
       { name: "Withering Pulse", damageType: "magic", power: 40, element: "Dark", target: "allEnemies",
         effects: [{ type: "statMod", stat: "def", value: -0.15, duration: 3 }, { type: "statMod", stat: "mdef", value: -0.15, duration: 3 }] },
       { name: "Crushing Blow", damageType: "physical", power: 95, element: "Dark", target: "enemy" },
-      { name: "Gather Void", target: "self", effects: [{ type: "damageDealt", value: 0.65, duration: 2, to: "self" }, { type: "damageTaken", value: 0.3, duration: 2, to: "self" }] },
+      { name: "Gather Void", target: "self", effects: [{ type: "damageDealt", value: 0.65, duration: 1, to: "self" }, { type: "damageTaken", value: 0.3, duration: 1, to: "self" }] },
       { name: "Void Nova", damageType: "magic", power: 85, element: "Dark", target: "allEnemies" },
     ],
   },

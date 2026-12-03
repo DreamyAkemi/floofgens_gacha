@@ -659,6 +659,16 @@ test("Mlem: Overclocked gained at wave start survives his first turn", () => {
   assert.strictEqual(mlem.effects.find(e => e.buffKey === "overclocked").turns, 2, "his first turn did not use it up");
 });
 
+test("Self buffs keep their full duration after the action that applied them (Knot's Brace stays 2T)", () => {
+  const s = start([char("Knotanother"), char("Mlem"), char("Jello")], FG.encounters.alphaEasy, 3);
+  const knot = s.allies[0];
+  knot.effects = [];
+  s.active = 0; s.phase = "player"; s.current = knot; s.sp = 5;
+  FG.act(s, "move1");
+  const braced = () => knot.effects.find(e => e.buffKey === "braced");
+  assert.strictEqual(braced().turns, 2, "2T right after using it");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }
