@@ -303,7 +303,7 @@
     drawActions();
   };
 
-  // ---- right-click info ----
+  // ---- popup helpers (hover info) and right-click on a card for its profile ----
 
   let hoverEl = null;
   const pop = document.createElement("div");
@@ -367,16 +367,8 @@
     const board = FG.$("battle-board");
     if (board.hidden || !board.contains(e.target)) return;
     e.preventDefault();
-    const ability = e.target.closest(".ability");
-    const intent = e.target.closest(".intent");
     const card = e.target.closest(".fcard");
-    if (ability) {
-      const entry = FG.getActions(S).find(a => a.key === ability.dataset.key);
-      if (entry) showPop(abilityInfo(S.allies[S.active], entry), e.clientX, e.clientY);
-    } else if (intent) {
-      const enemy = shownEnemies.find(en => cards[en.id].parentElement.contains(intent));
-      if (enemy && enemy.alive && enemy.intent && S.enemies.includes(enemy)) showPop(intentInfo(enemy), e.clientX, e.clientY);
-    } else if (card) {
+    if (card) {
       hidePop();
       const unit = [...S.allies, ...shownEnemies].find(u => cards[u.id] === card);
       if (unit) unit.side === "ally" ? FG.openProfile(unit.char, unit) : FG.openEnemyInfo(unit);
