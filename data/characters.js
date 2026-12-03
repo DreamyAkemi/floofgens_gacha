@@ -459,5 +459,18 @@ FG.characters = [
     "moves": [],
     "ultimate": null,
     "passive": null
+  },
+  {
+    "name": "Alex",
+    "image": "assets/portraits/alex.webp",
+    "rarity": "SR",
+    "element": "Dark",
+    "role": "Fighter",
+    "weakness": "Light",
+    "lore": "",
+    "basic": null,
+    "moves": [],
+    "ultimate": null,
+    "passive": null
   }
 ];

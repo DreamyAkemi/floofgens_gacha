@@ -1,5 +1,9 @@
 // Two dominant colours per portrait, made by tools/extract-portrait-colors.py. Edit by hand to override.
 FG.PORTRAIT_COLORS = {
+  "assets/portraits/alex.webp": [
+    "#743f7a",
+    "#8a656f"
+  ],
   "assets/portraits/astronomix.webp": [
     "#8c3c6d",
     "#c08677"
