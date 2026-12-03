@@ -1,6 +1,6 @@
 // v0.2 alpha: only these characters and fights can be played; everything else is shown greyed out.
 // Open the site with ?dev (see js/dev-panel.js) to unlock everything for testing.
-FG.VERSION = "0.2.3";   // shown on the title screen
+FG.VERSION = "0.2.4";   // shown on the title screen
 FG.ALPHA = {
   characters: ["Knotanother", "Jello", "Mlem", "Oarebt"],
 };
