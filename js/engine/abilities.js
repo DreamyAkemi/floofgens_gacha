@@ -198,20 +198,31 @@ FG.estimateEffect = (caster, e) =>
 
 // Description text as HTML: names of buffs and debuffs are coloured (buffs green, debuffs red, nothing else),
 // and the definition lines ("[Name] : ...") go below a separator line.
-FG.richText = text => {
+// Description split into coloured HTML: { body, defs: [{ name (HTML, coloured), text (HTML) }] }.
+FG.richParts = text => {
   const esc = FG.escapeText;
   const good = {};
   for (const b of Object.values(FG.NAMED_BUFFS)) good[b.name] = b.good !== false;
   for (const s of Object.values(FG.STACK_TYPES)) good[s.name] = s.good;
-  good.Weakness = false;
-  const name = s => s.replace(/\[([^\]]+)\]/g, (m, n) => good[n] === undefined ? m : `<span class="${good[n] ? "bf-good" : "bf-bad"}">[${n}]</span>`);
+  good[FG.IMPLANT.name] = FG.IMPLANT.good;
+  const nameSpan = n => `<span class="${good[n] ? "bf-good" : "bf-bad"}">[${n}]</span>`;
+  const name = s => s.replace(/\[([^\]]+)\]/g, (m, n) => good[n] === undefined ? m : nameSpan(n));
   // generic buffs read "(SPD +20%, 2T)": coloured by whether the change helps (damage TAKEN going down helps)
   const generic = s => s.replace(/\(([^()]*[+-]\d+%[^()]*)\)/g, (m, inner) => {
     const up = inner.includes("+");
     return `<span class="${(inner.includes("DMG Taken") ? !up : up) ? "bf-good" : "bf-bad"}">(${inner})</span>`;
   });
   const lines = String(text).split("\n");
-  const body = lines.filter(l => !/^\[[^\]]+\] :/.test(l)).map(l => generic(name(esc(l)))).join("<br>");
-  const defs = lines.filter(l => /^\[[^\]]+\] :/.test(l)).map(l => `<div>${name(esc(l))}</div>`).join("");
-  return body + (defs ? `<div class="defs">${defs}</div>` : "");
+  const isDef = l => /^\[[^\]]+\] :/.test(l);
+  return {
+    body: lines.filter(l => !isDef(l)).map(l => generic(name(esc(l)))).join("<br>"),
+    defs: lines.filter(isDef).map(l => {
+      const [, n, rest] = l.match(/^\[([^\]]+)\] : (.*)$/);
+      return { name: good[n] === undefined ? esc(`[${n}]`) : nameSpan(n), text: esc(rest) };
+    }),
+  };
+};
+FG.richText = text => {
+  const { body, defs } = FG.richParts(text);
+  return body + (defs.length ? `<div class="defs">${defs.map(d => `<div>${d.name} : ${d.text}</div>`).join("")}</div>` : "");
 };

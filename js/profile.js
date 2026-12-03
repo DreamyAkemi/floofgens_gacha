@@ -7,13 +7,20 @@ FG.editable = (tag, text, owner, path, extra = "") => FG.devOn && owner
 // owner/path (dev editing): the character's name and where this ability sits in its data, e.g. "moves.0".
 FG.abilityBlock = (label, ability, element, owner, path) => {
   if (!ability) return "";
-  const cost = ability.cost ? ` <span class="cost">${ability.cost} SP</span>`
-    : label === "ULTIMATE" ? ` <span class="cost">${ability.energyCost || FG.BATTLE.energyDefaultUlt} Energy</span>` : "";
-  return `<div class="kit-ability"><div class="kit-label">${label}</div>
-    ${FG.editable("strong", ability.name, owner, `${path}.name`)}${cost}
-    ${FG.devOn && owner ? FG.editable("p", ability.description || FG.describeAbility(ability, "ally", element).split("\n")[0], owner, `${path}.description`, "muted")
-        + (ability.description ? `<div class="muted desc">${FG.richText(FG.definitionLines(ability).join("\n"))}</div>` : "")
-      : `<div class="muted desc">${FG.richText(FG.abilityText(ability, "ally", element))}</div>`}</div>`;
+  const cost = ability.cost ? `${ability.cost} SP`
+    : label === "ULTIMATE" ? `${ability.energyCost || FG.BATTLE.energyDefaultUlt} Energy` : "";
+  const dev = FG.devOn && owner;
+  // the text, and below it one dropdown per unique buff / debuff the ability names
+  const parts = FG.richParts(dev ? (ability.description ? FG.definitionLines(ability).join("\n") : FG.describeAbility(ability, "ally", element))
+    : FG.abilityText(ability, "ally", element));
+  const body = dev
+    ? FG.editable("p", ability.description || FG.describeAbility(ability, "ally", element).split("\n")[0], owner, `${path}.description`, "muted")
+    : `<div class="muted desc">${parts.body}</div>`;
+  const status = parts.defs.map(d => `<details class="status"><summary>${d.name}<span class="status-more">Status details</span></summary>
+    <div class="status-text">${d.text}</div></details>`).join("");
+  return `<div class="kit-ability"><div class="kit-head"><div><div class="kit-label">${label}</div>
+    ${FG.editable("strong", ability.name, owner, `${path}.name`)}</div>${cost ? `<span class="cost">${cost}</span>` : ""}</div>
+    <div class="kit-body">${body}${status}</div></div>`;
 };
 
 // kit (optional): the abilities a battle unit is actually using, placeholders included.
@@ -21,7 +28,7 @@ FG.kitHtml = (c, kit = c) => {
   const blocks = [
     // only abilities written in data/characters.js can be edited (placeholders have no data to change)
     FG.abilityBlock("BASIC", kit.basic, c.element, c.basic === kit.basic && c.name, "basic"),
-    ...(kit.moves || []).map((m, i) => FG.abilityBlock("MOVE", m, c.element, c.moves && c.moves[i] === m && c.name, `moves.${i}`)),
+    ...(kit.moves || []).map((m, i) => FG.abilityBlock(`SKILL ${i + 1}`, m, c.element, c.moves && c.moves[i] === m && c.name, `moves.${i}`)),
     FG.abilityBlock("ULTIMATE", kit.ultimate, c.element, c.ultimate === kit.ultimate && c.name, "ultimate"),
     FG.abilityBlock("PASSIVE", c.passive, c.element, c.name, "passive"),
   ].join("");

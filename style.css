@@ -26,8 +26,20 @@ dialog::backdrop{background:#0b0603cc}
 .detail h3{font:small-caps 800 15px Georgia,serif;letter-spacing:1.5px;color:#8a5b32;margin:18px 0 6px;border-bottom:1px solid #b9935e}
 .pill{display:inline-block;background:#d9bd85;border:1px solid #b9935e;padding:6px 10px;border-radius:3px;margin:4px 5px 4px 0}
 .notice{border-top:1px solid #b9935e;margin-top:20px;padding-top:12px;color:#7a5c3a;font-size:12px}
-.kit-ability{border-left:3px solid #b9935e;padding:2px 0 2px 10px;margin:8px 0}
+/* ability boxes in profiles */
+.kit-ability{border:2px solid #b9935e;border-radius:10px;margin:0 0 12px;overflow:hidden;background:#ecd9ac}
 .kit-ability p{margin:2px 0 0}
+.kit-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;background:#dcc08a;border-bottom:1px solid #b9935e88}
+.kit-head strong{font-size:16px;color:#3b2614}
+.kit-head .cost{margin:0;padding:2px 9px;border-radius:9px;background:#c9a468;color:#3b2614;font-size:11px;white-space:nowrap}
+.kit-body{padding:9px 12px 10px}
+.status{margin-top:8px;border:1px solid #b9935e99;border-radius:8px;background:#e4cf9f}
+.status summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;cursor:pointer;list-style:none;font-size:13px}
+.status summary::-webkit-details-marker{display:none}
+.status-more{font-size:11px;color:#7a5c3a}
+.status-more:after{content:" ▾"}
+.status[open] .status-more:after{content:" ▴"}
+.status-text{padding:2px 10px 8px;font-size:12.5px;line-height:1.4;color:#6b4d2e}
 .kit-label{font-size:9px;letter-spacing:1.5px;color:#8a6a45}
 .cost{font-size:11px;color:#8a5b32;font-weight:700;margin-left:6px}
 .stats{display:grid;grid-template-columns:2.4fr repeat(5,1fr);gap:6px;font-size:12px}
@@ -102,5 +114,5 @@ dialog::backdrop{background:#0b0603cc}
 @media(max-width:750px){.kit-grid{column-count:1}}
 .detail img.role-ico{width:26px;height:26px;display:inline-block}
 
-.kit-ability .desc{margin:2px 0 0}
+.kit-ability .desc{margin:0}
 .buff b.bf-good{color:#1f7a35}.buff b.bf-bad{color:#b3261e}
