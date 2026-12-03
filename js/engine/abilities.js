@@ -170,9 +170,9 @@ FG.describeAbility = (a, side = "ally", element = null) => {
     return e.chance !== undefined && e.type !== "stacks" ? out.replace(/^Inflicts/, `${e.chance}% chance to inflict`) : out;
   };
   const apply0 = (e, text, good) => {
+    if (e.to === "allies") return `Grants ${text} to all ally targets`;
     const toSelf = e.to === "self" || a.target === "self";
     if (toSelf) return `Gains ${text}`;
-    if (e.to === "allies") return `Grants ${text} to all ally targets`;
     if (good) return `Grants ${text} to ${who}`;
     return `Inflicts ${text} on ${who}`;
   };

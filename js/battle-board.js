@@ -557,7 +557,7 @@
         if (ev.ult && units[ev.casterId]) { FG.vfx.cutIn(units[ev.casterId], ev.name); await sleep(1150); }
         if ((!ev.passive || ev.counter) && caster) {
           const foes = aheadIds.filter(id => units[id].side !== units[ev.casterId].side);
-          castMs = FG.vfx.cast(ev.vfx, { caster, targets: foes.slice(0, 5).map(id => cards[id]), color: actCtx.color });
+          castMs = FG.vfx.cast(ev.vfx, { caster, targets: (ev.vfx === "fortress" ? aheadIds : foes).slice(0, 5).map(id => cards[id]), color: actCtx.color });
           if (castMs && ev.vfx === "swarm") FG.audio.play("squeakSwarm");   // squeaks for as long as the rats run
           if (!castMs && !ev.ult && ev.dtype) {   // step toward whoever this attack is about to hit
             dashing = FG.vfx.dash(caster, foes.slice(0, 3).map(id => cards[id]));

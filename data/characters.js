@@ -161,7 +161,7 @@ FG.characters = [
     "moves": [
       {
         "name": "Cover", "vfx": "cover",
-        "description": "Covers one ally, granting [Covered]. Only one ally can be covered at a time: covering another ally replaces the previous one.",
+        "description": "Covers one ally, granting [Covered]. Only one ally can be covered at a time: covering another ally replaces the previous one. Cover does not stop area attacks.",
         "target": "ally", "cost": 1,
         "effects": [{ "type": "cover", "duration": 3 }]
       },
@@ -174,9 +174,9 @@ FG.characters = [
     ],
     "ultimate": {
       "name": "Fortress", "vfx": "fortress",
-      "description": "Deals (110% ATK, Blast) Earth Physical damage to the target and adjacent targets. Grants [Covered] to all ally targets. Regenerates 1 skill point.",
-      "damageType": "physical", "power": 110, "aoe": "blast", "target": "enemy", "energyCost": 90, "spGain": 1,
-      "effects": [{ "type": "cover", "duration": 1, "all": true, "to": "allies" }]
+      "description": "Grants [Fortress] to all ally targets.",
+      "target": "allAllies", "energyCost": 90,
+      "effects": [{ "type": "buff", "id": "fortress", "duration": 1 }]
     },
     "passive": {
       "name": "Counter",
@@ -220,15 +220,15 @@ FG.characters = [
       },
       {
         "name": "Littering", "vfx": "can",
-        "description": "Hurls an empty can at one enemy, dealing (40% MATK, Single) Cosmic Magic damage. Increases the duration of all debuffs Mlem applied on the target by 1T.",
+        "description": "Hurls an empty can at one enemy, dealing (40% MATK, Single) Cosmic Magic damage. Increases the duration of all debuffs on the target by 1T.",
         "damageType": "magic", "power": 40, "target": "enemy", "cost": 1,
         "effects": [{ "type": "extendDebuffs", "turns": 1 }]
       }
     ],
     "ultimate": {
       "name": "Matrix Breach", "vfx": "matrix",
-      "description": "Deals (110% MATK, Blast) Cosmic Magic damage to the target and adjacent targets. Inflicts [Corrupted] on every enemy hit.",
-      "damageType": "magic", "power": 110, "aoe": "blast", "target": "enemy", "energyCost": 60,
+      "description": "Deals (150% MATK, Blast) Cosmic Magic damage to the target and adjacent targets. Inflicts [Corrupted] on every enemy hit.",
+      "damageType": "magic", "power": 150, "aoe": "blast", "target": "enemy", "energyCost": 60,
       "effects": [{ "type": "buff", "id": "corrupted", "duration": 3 }]
     },
     "passive": {

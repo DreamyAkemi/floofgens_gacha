@@ -360,7 +360,7 @@ test("Knot: Cover is one at a time, never on himself, and single-target attacks 
   assert.strictEqual(FG.coverRedirect(s, [s.allies[1]])[0], s.allies[1]);
 });
 
-test("Knot: a covered ally's hits (single-target and AoE) land on Knot and are countered", () => {
+test("Knot: a covered ally's single-target hits land on Knot and are countered; area attacks are not stopped", () => {
   const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
   s.sp = 5;
   FG.act(s, "move0", "ally2");                                   // cover Jello
@@ -373,18 +373,16 @@ test("Knot: a covered ally's hits (single-target and AoE) land on Knot and are c
   assert.strictEqual(jello.hp, jelloHp, "Jello was covered");
   assert.ok(knot.hp < knotHp, "Knot took it");
   assert.ok(s.enemies[0].maxHp - s.enemies[0].hp > 0, "and countered");
-  // an AoE: the covered ally takes nothing, Knot takes his own hit plus the covered ally's, and counters each
+  // an AoE: Cover does nothing, everyone (the covered ally too) takes their own hit and its debuff
   const weaken = { name: "Sweep", damageType: "physical", power: 30, target: "allEnemies", effects: [{ type: "statMod", stat: "def", value: -0.15, duration: 2 }] };
   aim(s, weaken, "ally2");
   s.phase = "enemy"; s.activeEnemy = s.enemies[1];
-  const mark = s.events.length, ally1 = s.allies[1], ally1Hp = ally1.hp;
+  const mark = s.events.length, jelloHp2 = jello.hp;
   FG.stepEnemy(s);
-  assert.strictEqual(jello.hp, jelloHp, "the covered ally takes no AoE damage");
-  assert.ok(ally1.hp < ally1Hp, "uncovered allies still do");
-  assert.strictEqual(s.events.slice(mark).filter(e => e.type === "damage" && e.targetId === knot.id).length, 2, "Knot took two hits");
-  assert.strictEqual(s.events.slice(mark).filter(e => e.type === "act" && e.name === "Counter").length, 2, "and countered twice");
-  assert.ok(!jello.effects.some(e => e.stat === "def"), "debuffs of the AoE go to Knot too");
-  assert.ok(knot.effects.some(e => e.stat === "def"));
+  assert.ok(jello.hp < jelloHp2, "the covered ally still takes the AoE");
+  assert.strictEqual(s.events.slice(mark).filter(e => e.type === "damage" && e.targetId === knot.id).length, 1, "Knot took only his own hit");
+  assert.strictEqual(s.events.slice(mark).filter(e => e.type === "act" && e.name === "Counter").length, 1, "and countered once");
+  assert.ok(jello.effects.some(e => e.stat === "def"), "the AoE's debuff lands on the covered ally");
 });
 
 test("Knot passive: starts every wave with Braced (2T)", () => {
@@ -423,23 +421,28 @@ test("Knot: counter hits Earth Physical, gives extra energy, scales with Brace, 
   assert.strictEqual(foe.hp, foe.maxHp, "no counter from a defeated Knot");
 });
 
-test("Knot: one counter per hit of an AoE, and Fortress covers everyone for 1T only", () => {
+test("Knot's Fortress: every ally takes 50% less damage until Knot's next turn, and it deals no damage", () => {
   const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
   const knot = s.allies[0];
   s.enemies.forEach(e => { e.hp = e.maxHp = 100000; });
   knot.energy = FG.ultCost(knot);
   assert.strictEqual(FG.ultCost(knot), 90);
-  FG.act(s, "ultimate", "enemy1");
-  assert.ok(s.allies[1].effects.some(e => e.type === "cover") && s.allies[2].effects.some(e => e.type === "cover"));
-  assert.strictEqual(s.allies[1].effects.find(e => e.type === "cover").turns, 1);
+  const foeHp = s.enemies.map(e => e.hp), spBefore = s.sp;
+  FG.act(s, "ultimate");
+  assert.deepStrictEqual(s.enemies.map(e => e.hp), foeHp, "no damage");
+  assert.strictEqual(s.sp, spBefore, "no skill point change");
+  for (const a of s.allies) {
+    const f = a.effects.find(e => e.buffKey === "fortress");
+    assert.ok(f, `${a.name} has Fortress`);
+    assert.strictEqual(f.turns, 1);
+  }
+  const mlem = s.allies[1];
+  const noFort = FG.calcDamage(s.enemies[0], smack, { ...mlem, effects: mlem.effects.filter(e => e.buffKey !== "fortress") }).amount;
+  const withFort = FG.calcDamage(s.enemies[0], smack, mlem).amount;
+  assert.ok(Math.abs(withFort / noFort - 0.5) < 0.05, `halved (${withFort} vs ${noFort})`);
   s.active = 0; s.phase = "player";
   FG.act(s, "basic", "enemy1");                                  // Knot's next turn ends: Fortress is over
-  assert.ok(!s.allies[1].effects.some(e => e.type === "cover"));
-  const before = s.enemies.map(e => e.hp);
-  aim(s, sweep, "ally0");
-  s.phase = "enemy"; s.activeEnemy = s.enemies[0]; s.rng = rng(0.99);
-  FG.stepEnemy(s);
-  assert.ok(s.enemies[0].hp < before[0], "Knot countered the AoE hit");
+  for (const a of s.allies) assert.ok(!a.effects.some(e => e.buffKey === "fortress"), `${a.name} lost Fortress`);
 });
 
 test("Knot: cover ends when he is defeated", () => {
@@ -605,6 +608,19 @@ test("score: faster and healthier is better, and it is bounded", () => {
   const a = FG.battleScore(s, base).total, b = FG.battleScore(s, { ...base, actions: 48 }).total, c = FG.battleScore(s, { ...base, hpLeft: 0 }).total;
   assert.ok(a > b && a > c);
   assert.ok(FG.battleScore(s, { ...base, actions: 1 }).total <= 11000);
+});
+
+test("Mlem: ult 150% MATK, Overclocked is Cosmic DMG +30%, Littering extends every debuff on the target", () => {
+  const mlem = char("Mlem");
+  assert.strictEqual(mlem.ultimate.power, 150);
+  assert.ok(mlem.ultimate.description.includes("(150% MATK, Blast)"));
+  assert.strictEqual(FG.NAMED_BUFFS.overclocked.effects.find(e => e.type === "damageDealt").value, 0.3);
+  const s = start([char("Mlem"), char("Knotanother"), char("Jello")], FG.encounters.alphaEasy, 3);
+  const foe = s.enemies[0];
+  foe.effects.push({ type: "statMod", stat: "def", value: -0.2, turns: 2, buffKey: "x", name: "DEF Down", good: false, sourceId: "someoneElse" });
+  FG.engine.applyEffect(s, s.allies[0], foe, { type: "extendDebuffs", turns: 1 });
+  assert.strictEqual(foe.effects.find(e => e.buffKey === "x").turns, 3, "a debuff Mlem did not apply is extended too");
+  assert.ok(mlem.moves.find(m => m.name === "Littering").description.includes("all debuffs on the target"));
 });
 
 let failed = 0;

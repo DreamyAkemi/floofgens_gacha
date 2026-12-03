@@ -70,27 +70,37 @@ FG.enemies = {
     // Five-move cycle with a telegraph: Crushing Blow, Withering Pulse (weakens DEF/MDEF), Crushing Blow,
     // Gather Void (the Titan is exposed but about to hit hard), Void Nova (the big AoE).
     moves: [
-      { name: "Crushing Blow", damageType: "physical", power: 110, element: "Dark", target: "enemy" },
+      { name: "Crushing Blow", damageType: "physical", power: 95, element: "Dark", target: "enemy" },
       { name: "Withering Pulse", damageType: "magic", power: 40, element: "Dark", target: "allEnemies",
         effects: [{ type: "statMod", stat: "def", value: -0.15, duration: 3 }, { type: "statMod", stat: "mdef", value: -0.15, duration: 3 }] },
-      { name: "Crushing Blow", damageType: "physical", power: 110, element: "Dark", target: "enemy" },
-      { name: "Gather Void", target: "self", effects: [{ type: "damageDealt", value: 0.8, duration: 2, to: "self" }, { type: "damageTaken", value: 0.3, duration: 2, to: "self" }] },
-      { name: "Void Nova", damageType: "magic", power: 100, element: "Dark", target: "allEnemies" },
+      { name: "Crushing Blow", damageType: "physical", power: 95, element: "Dark", target: "enemy" },
+      { name: "Gather Void", target: "self", effects: [{ type: "damageDealt", value: 0.65, duration: 2, to: "self" }, { type: "damageTaken", value: 0.3, duration: 2, to: "self" }] },
+      { name: "Void Nova", damageType: "magic", power: 85, element: "Dark", target: "allEnemies" },
     ],
   },
   voidSpawn: {
     name: "Void Spawn", weaknesses: ["Light", "Fire"],
     stats: { hp: 500, atk: 60, matk: 90, def: 40, mdef: 40, spd: 100 },
     moves: [
-      { name: "Siphon", damageType: "magic", power: 100, element: "Dark", target: "enemy" },
+      { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy" },
     ],
   },
 };
 
 // Same monster with a different weakness, so Mlem's implant has something to do in the boss fight (left Void Spawn).
-FG.enemies.voidSpawnTide = { ...FG.enemies.voidSpawn, weaknesses: ["Water", "Fire"], stats: { ...FG.enemies.voidSpawn.stats, hp: 1000 } };
+// Left Void Spawn of wave 2: can put an ally to sleep.
+FG.enemies.voidSpawnTide = { ...FG.enemies.voidSpawn, weaknesses: ["Water", "Fire"], stats: { ...FG.enemies.voidSpawn.stats, hp: 1000 },
+  moves: [
+    { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy" },
+    { name: "Lulling Siphon", damageType: "magic", power: 60, element: "Dark", target: "enemy", effects: [{ type: "buff", id: "asleep", duration: 1, chance: 30 }] },
+  ] };
 // Right-hand Void Spawn of wave 2: sturdier (1000 HP) than the fragile wave-1 pair.
-FG.enemies.voidSpawnGuard = { ...FG.enemies.voidSpawn, stats: { ...FG.enemies.voidSpawn.stats, hp: 1000 } };
+// Right Void Spawn of wave 2 also sturdier; it hardens its allies' DEF and MDEF.
+FG.enemies.voidSpawnGuard = { ...FG.enemies.voidSpawn, stats: { ...FG.enemies.voidSpawn.stats, hp: 1000 },
+  moves: [
+    { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy" },
+    { name: "Void Ward", target: "self", effects: [{ type: "statMod", stat: "def", value: 0.2, duration: 2, to: "allies" }, { type: "statMod", stat: "mdef", value: 0.2, duration: 2, to: "allies" }] },
+  ] };
 
 // waves: a list of waves, each a list of enemy ids
 // `alpha: true` marks the fights playable in the v0.1 alpha (see data/alpha.js).

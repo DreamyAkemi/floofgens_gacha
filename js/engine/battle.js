@@ -251,15 +251,14 @@ FG.coverRedirect = (state, targets) => {
   return out;
 };
 
-// Cover redirects single-target hits and the covered ally's share of area hits (the protector takes a hit per covered ally).
-// One cover per protector for the Cover skill (a new one replaces the old); `all` (the ultimate) covers every ally at once.
+// Cover redirects single-target hits (never area attacks). One cover per protector (a new one replaces the old).
 const applyCover = (state, caster, target, effect) => {
   if (!target.alive || target === caster) return;
   if (!effect.all) for (const a of state.allies) a.effects = a.effects.filter(e => !(e.type === "cover" && e.sourceId === caster.id));
   target.effects = target.effects.filter(e => !(e.type === "cover" && e.sourceId === caster.id));
   makeRoom(state, target, true);
   target.effects.push({ type: "cover", turns: effect.duration, buffKey: `cover:${caster.id}`, name: FG.COVER.name, good: true, icon: "guard",
-    sourceId: caster.id, tickOn: "source", skipTick: true, description: `Single-target attacks hit ${caster.name} instead` });
+    sourceId: caster.id, tickOn: "source", skipTick: true, description: `Single-target attacks hit ${caster.name} instead (not area attacks)` });
   log(state, `  ${target.name}: ${FG.COVER.name} by ${caster.name}`);
   emit(state, { type: "effect", targetId: target.id, label: FG.COVER.name, kind: "gain", name: FG.COVER.name, good: true });
 };
@@ -328,15 +327,15 @@ const useAbility = (state, caster, ability, targets) => {
       const hits = expandHits(state, caster, ability, targets);
       if (ability.aoe === "blast") effectTargets = hits.map(h => h.unit);
       if (ability.damageType && ability.power) emitAoeFx(state, caster, ability, targets, hits);
-      for (const { unit, mult } of hits) {   // an enemy's hit on a covered ally lands on the protector instead (AoE included)
-        if (ability.damageType && ability.power) dealDamage(state, caster, ability, caster.side === "enemy" ? FG.coverRedirect(state, [unit])[0] : unit, { mult });
+      for (const { unit, mult } of hits) {   // an enemy's single-target hit on a covered ally lands on the protector instead (area attacks are not stopped)
+        if (ability.damageType && ability.power) dealDamage(state, caster, ability, caster.side === "enemy" && ability.target !== "allEnemies" ? FG.coverRedirect(state, [unit])[0] : unit, { mult });
       }
     }
     if (ability.ratFollow && living(state.enemies).length) {
       summonStrikes(state, caster, { power: ability.ratFollow, target: "enemy" }, targets[0]);
     }
   }
-  if (caster.side === "enemy") effectTargets = [...new Set(effectTargets.map(u => FG.coverRedirect(state, [u])[0]))];   // debuffs go to the protector too
+  if (caster.side === "enemy" && ability.target !== "allEnemies") effectTargets = [...new Set(effectTargets.map(u => FG.coverRedirect(state, [u])[0]))];   // single-target debuffs go to the protector too
   for (const target of effectTargets) {
     for (const effect of fx) {
       if (effect.type === "summon" || effect.to === "self" || effect.to === "allies") continue;
@@ -399,7 +398,7 @@ FG.buffSpec = effect => {
   if (effect.type === "buff") {
     const def = FG.NAMED_BUFFS[effect.id];
     if (!def) throw new Error(`Unknown named buff ${effect.id}`);
-    return { key: effect.id, name: def.name, good: def.good !== false, icon: def.icon, description: def.description,
+    return { key: effect.id, name: def.name, good: def.good !== false, icon: def.icon, description: def.description, tickOn: def.tickOn,
       parts: def.effects.map(p => ({ ...p })) };
   }
   const v = effect.value || 0, el = effect.element ? ` ${effect.element}` : "";
@@ -448,7 +447,8 @@ const applyBuff = (state, target, spec, duration, caster) => {
   makeRoom(state, target, spec.good);
   for (const part of spec.parts) {
     target.effects.push({ ...part, turns: duration, buffKey: spec.key, name: spec.name, good: spec.good,
-      icon: spec.icon, description: spec.description, sourceId: caster && caster.id });
+      icon: spec.icon, description: spec.description, sourceId: caster && caster.id,
+      ...(spec.tickOn === "source" ? { tickOn: "source", skipTick: true } : {}) });
   }
   log(state, `  ${target.name}: ${spec.name}`);
   emit(state, { type: "effect", targetId: target.id, label: spec.name, kind: "gain", name: spec.name, good: spec.good });
@@ -500,8 +500,8 @@ const applyEffect = (state, caster, target, effect) => {
     applyCover(state, caster, target, effect);
   } else if (effect.type === "implant") {
     implantWeakness(state, caster, target, effect.duration);
-  } else if (effect.type === "extendDebuffs") {   // debuffs the caster put on this target last longer
-    const mine = target.effects.filter(e => !e.good && e.sourceId === caster.id && e.turns !== Infinity);
+  } else if (effect.type === "extendDebuffs") {   // every debuff on this target lasts longer
+    const mine = target.effects.filter(e => !e.good && e.turns !== Infinity);
     for (const e of mine) e.turns += effect.turns;
     if (mine.length) {
       log(state, `  ${target.name}: debuffs +${effect.turns}T`);
