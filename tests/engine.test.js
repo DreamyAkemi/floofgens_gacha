@@ -302,16 +302,19 @@ test("Can Throw makes Mlem's debuffs on the target last 1 turn longer", () => {
   assert.strictEqual(turns(), t + 1);
 });
 
-test("Sugar Crash hits everyone and lowers DEF and MDEF by 20% in a single debuff slot", () => {
+test("Sugar Crash is a Blast: the main target and its neighbours all get the one-slot DEF/MDEF debuff", () => {
   const s = manual(mlemTeam(), FG.encounters.cavern, 1);
   for (const e of s.enemies) e.effects = [];
   const def = s.enemies.map(e => FG.currentStat(e, "def"));
   s.allies[0].energy = FG.ultCost(s.allies[0]);
-  FG.act(s, "ultimate");
-  s.enemies.forEach((e, i) => {
-    assert.ok(Math.abs(FG.currentStat(e, "def") / def[i] - 0.8) < 0.001);
-    assert.strictEqual(FG.buffList(e).filter(b => !b.good).length, 1);
-  });
+  FG.act(s, "ultimate", "enemy0");                    // enemy A is at the edge: only B is beside it
+  assert.ok(Math.abs(FG.currentStat(s.enemies[0], "def") / def[0] - 0.8) < 0.001);
+  assert.ok(Math.abs(FG.currentStat(s.enemies[1], "def") / def[1] - 0.8) < 0.001);
+  assert.strictEqual(FG.currentStat(s.enemies[2], "def"), def[2]);
+  assert.strictEqual(FG.buffList(s.enemies[1]).filter(b => !b.good).length, 1);
+  s.active = 0; s.phase = "player"; s.allies[0].energy = FG.ultCost(s.allies[0]);
+  FG.act(s, "ultimate", "enemy1");                    // the middle enemy hits all three
+  assert.ok(s.enemies.every((e, i) => FG.currentStat(e, "def") < def[i]));
 });
 
 const rally = (value, extra = {}) => ({ name: "T", target: "ally", effects: [Object.assign({ type: "statMod", stat: "atk", value, duration: 2 }, extra)] });

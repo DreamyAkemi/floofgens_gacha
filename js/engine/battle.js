@@ -286,6 +286,7 @@ const useAbility = (state, caster, ability, targets) => {
   const fx = ability.effects || [];
   for (const effect of fx.filter(e => e.type === "summon")) addSummons(state, caster, host, effect);
 
+  let effectTargets = targets;   // a Blast's effects land on everything it hits, adjacent enemies included
   let last = targets[targets.length - 1];
   if (ability.byRats) {
     last = summonStrikes(state, caster, ability, targets[0]);
@@ -297,6 +298,7 @@ const useAbility = (state, caster, ability, targets) => {
       }
     } else {
       const hits = expandHits(state, caster, ability, targets);
+      if (ability.aoe === "blast") effectTargets = hits.map(h => h.unit);
       if (ability.damageType && ability.power) emitAoeFx(state, caster, ability, targets, hits);
       for (const { unit, mult } of hits) {
         if (ability.damageType && ability.power) dealDamage(state, caster, ability, unit, { mult });
@@ -306,7 +308,7 @@ const useAbility = (state, caster, ability, targets) => {
       summonStrikes(state, caster, { power: ability.ratFollow, target: "enemy" }, targets[0]);
     }
   }
-  for (const target of targets) {
+  for (const target of effectTargets) {
     for (const effect of fx) {
       if (effect.type === "summon" || effect.to === "self") continue;
       applyEffect(state, caster, target, effect);

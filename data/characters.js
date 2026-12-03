@@ -200,8 +200,8 @@ FG.characters = [
     ],
     "ultimate": {
       "name": "Sugar Crash",
-      "description": "Deals (90% MATK, Full) Cosmic Magic damage to all enemies and lowers their DEF and MDEF by 20% for 3 turns.",
-      "damageType": "magic", "power": 90, "target": "allEnemies", "energyCost": 110,
+      "description": "Deals (110% MATK, Blast) Cosmic Magic damage to one enemy and 50% of that to the enemies beside it. Every enemy hit has its DEF and MDEF lowered by 20% for 3 turns.",
+      "damageType": "magic", "power": 110, "aoe": "blast", "target": "enemy", "energyCost": 110,
       "effects": [{ "type": "buff", "id": "cosmicRend", "duration": 3 }]
     },
     "passive": {
