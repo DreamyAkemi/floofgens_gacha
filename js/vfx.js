@@ -293,6 +293,8 @@ FG.vfx = (() => {
   };
   const defeat = () => { if (!reduced()) later(make("defeat-fade", null, {}), 6000); };
 
-  return { embers, impact, cast: castFor, effect, heal, explode, setCovered, dash, undash, cutIn, banner, confetti, defeat };
+  // resolves once every canvas effect has played out (or after maxMs), so the next action never starts on top of this one
+  const settle = (maxMs = 1400) => new Promise(res => { const t0 = performance.now(); const chk = () => (!objs.length || performance.now() - t0 > maxMs ? res() : setTimeout(chk, 40)); chk(); });
+  return { settle, embers, impact, cast: castFor, effect, heal, explode, setCovered, dash, undash, cutIn, banner, confetti, defeat };
 })();
 FG.vfx.embers();

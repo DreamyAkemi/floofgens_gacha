@@ -456,6 +456,7 @@
     else if (ev.type === "end") { a.music(null); a.play(ev.result === "won" ? "victory" : "defeat"); if (ev.result === "won") FG.vfx.confetti(); else FG.vfx.defeat(); }
   };
 
+  const settle = () => (fast ? Promise.resolve() : FG.vfx.settle(1400));
   const replay = async (events, before) => {
     const units = unitsById();
     let dashed = null;   // the attacker that has stepped forward
@@ -503,6 +504,7 @@
           else await sleep(80);
         }
       } else if (ev.type === "act") {
+        if (ix > 0) await settle();   // the previous action's effects must finish before this one starts
         const enemyActs = ev.casterId.startsWith("enemy");
         setRibbonSide(enemyActs);
         const sp = ev.spGain ? ` (+${ev.spGain} SP)` : ev.cost ? ` (−${ev.cost} SP)` : ev.ult ? " (Ultimate)" : "";
@@ -515,7 +517,7 @@
           if ((e.type === "damage" || (e.type === "effect" && e.kind === "gain")) && cards[e.targetId] && !aheadIds.includes(e.targetId)) aheadIds.push(e.targetId);
         }
         actCtx = { caster, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color };
-        if (ev.ult && units[ev.casterId]) { FG.vfx.cutIn(units[ev.casterId], ev.name); await sleep(1000); }
+        if (ev.ult && units[ev.casterId]) { FG.vfx.cutIn(units[ev.casterId], ev.name); await sleep(1150); }
         if (!ev.passive && caster) {
           const foes = aheadIds.filter(id => units[id].side !== units[ev.casterId].side);
           castMs = FG.vfx.cast(ev.vfx, { caster, targets: (ev.vfx === "fortress" ? foes : aheadIds.filter(id => ev.vfx !== "swarm" || units[id].side !== units[ev.casterId].side)).slice(0, 5).map(id => cards[id]), color: actCtx.color });
@@ -580,7 +582,8 @@
         }
       }
     }
-    if (dashed) FG.vfx.undash(dashed);
+    if (dashed) { FG.vfx.undash(dashed); await sleep(260); }
+    await settle();
   };
 
   const showResult = () => {
