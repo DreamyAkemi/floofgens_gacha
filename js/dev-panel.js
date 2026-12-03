@@ -12,6 +12,8 @@
   try { Object.assign(local, JSON.parse(ls.getItem("fg-dev-overrides") || "{}")); } catch (e) { /* ignore */ }
   const saveLocal = () => { if (ls) ls.setItem("fg-dev-overrides", JSON.stringify(local)); };
 
+  FG.devOn = devOn;
+
   const record = (section, key, path, value) => {
     for (const store of [local, FG.OVERRIDES]) {
       if (section === "battle" || section === "roleStats") store[section][path] = value;
@@ -62,7 +64,7 @@
       ${part("Ultimate", "ultimate", !!c.ultimate, kit.ultimate)}
       ${c.passive ? `<div class="dv-sub">Passive: <b>${esc(c.passive.name)}</b></div>
         <div class="dv-grid">${abilityFields(c, "passive", c.passive)}</div>` : ""}
-      <div class="dv-note">Descriptions are hand-written: update them in data/characters.js if numbers change.</div>`;
+      <div class="dv-note">Descriptions are hand-written: update them in data/characters.js if numbers change. To edit names and descriptions, open a character profile (click a card): the text is editable in dev mode.</div>`;
   };
 
   const enemiesTab = () => {
@@ -137,6 +139,26 @@
     }
   };
 
+  // Text edits made in the profile dialog (names and descriptions): saved like any other dev edit.
+  FG.devSetText = (charName, path, text) => {
+    const c = FG.characters.find(x => x.name === charName);
+    if (!c) return;
+    FG.setPath(c, path, text);
+    record("characters", c.name, path, text);
+    const note = document.querySelector("#dev-panel .dv-head .dv-note");
+    if (note) note.textContent = `${countEdits()} edits`;
+  };
+  document.addEventListener("focusout", e => {
+    const t = e.target;
+    if (!t.classList || !t.classList.contains("dv-edit")) return;
+    const text = t.textContent.replace(/\s+/g, " ").trim();
+    if (text !== (t.dataset.before ?? text)) FG.devSetText(t.dataset.char, t.dataset.path, text);
+  });
+  document.addEventListener("focusin", e => { if (e.target.classList && e.target.classList.contains("dv-edit")) e.target.dataset.before = e.target.textContent.replace(/\s+/g, " ").trim(); });
+  document.addEventListener("keydown", e => {   // Enter finishes editing instead of adding a line break
+    if (e.key === "Enter" && e.target.classList && e.target.classList.contains("dv-edit")) { e.preventDefault(); e.target.blur(); }
+  });
+
   const exportFile = () => {
     const text = `FG.OVERRIDES = ${JSON.stringify(FG.OVERRIDES, null, 1)};\n`;
     const a = document.createElement("a");
@@ -158,6 +180,7 @@
       <div class="dv-tabs">${tabs.map(([id, l]) => `<button class="${id === tab ? "on" : ""}" data-tab="${id}">${l}</button>`).join("")}</div>
       <div class="dv-body">${body}</div>
       <div class="dv-foot"><button class="dv-btn primary" id="dv-export">Export edits</button>
+        <button class="dv-btn" id="dv-copy">Copy edits</button>
         <button class="dv-btn" id="dv-discard">Discard unsaved</button></div>`;
   };
 
@@ -171,6 +194,9 @@
       if (t.dataset.tab) { tab = t.dataset.tab; draw(); }
       else if (t.id === "dv-close") panel.hidden = true;
       else if (t.id === "dv-export") exportFile();
+      else if (t.id === "dv-copy") {
+        navigator.clipboard.writeText(JSON.stringify(FG.OVERRIDES, null, 1)).then(() => { t.textContent = "Copied!"; setTimeout(() => { t.textContent = "Copy edits"; }, 1500); });
+      }
       else if (t.id === "dv-discard") {
         if (confirm("Forget edits made in this browser and reload?")) { ls.removeItem("fg-dev-overrides"); location.reload(); }
       } else if (t.id === "dv-run") {
@@ -218,7 +244,7 @@
     }
   };
 
-  const toggle = () => { if (!panel) build(); panel.hidden = !panel.hidden; if (!panel.hidden) draw(); };
+  const toggle = () => { FG.devOn = true; if (!panel) build(); panel.hidden = !panel.hidden; if (!panel.hidden) draw(); };
   addEventListener("keydown", e => { if (e.key === "F2") { e.preventDefault(); toggle(); } });
   if (devOn) { build(); panel.hidden = false; draw(); }
 })();

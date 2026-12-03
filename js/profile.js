@@ -1,20 +1,27 @@
 // Character profile dialog.
-FG.abilityBlock = (label, ability, element) => {
+// Dev mode only: text you can click and type in; blur saves it as a dev edit (see FG.devSetText in dev-panel.js).
+FG.editable = (tag, text, owner, path, extra = "") => FG.devOn && owner
+  ? `<${tag} class="${extra} dv-edit" contenteditable="plaintext-only" spellcheck="false" data-char="${FG.escapeText(owner)}" data-path="${path}">${FG.escapeText(text)}</${tag}>`
+  : `<${tag} class="${extra}">${FG.escapeText(text)}</${tag}>`;
+
+// owner/path (dev editing): the character's name and where this ability sits in its data, e.g. "moves.0".
+FG.abilityBlock = (label, ability, element, owner, path) => {
   if (!ability) return "";
   const cost = ability.cost ? ` <span class="cost">${ability.cost} SP</span>`
     : label === "ULTIMATE" ? ` <span class="cost">${ability.energyCost || FG.BATTLE.energyDefaultUlt} Energy</span>` : "";
   return `<div class="kit-ability"><div class="kit-label">${label}</div>
-    <strong>${FG.escapeText(ability.name)}</strong>${cost}
-    <p class="muted">${FG.escapeText(ability.description || FG.describeAbility(ability, "ally", element))}</p></div>`;
+    ${FG.editable("strong", ability.name, owner, `${path}.name`)}${cost}
+    ${FG.editable("p", ability.description || FG.describeAbility(ability, "ally", element), owner, `${path}.description`, "muted")}</div>`;
 };
 
 // kit (optional): the abilities a battle unit is actually using, placeholders included.
 FG.kitHtml = (c, kit = c) => {
   const blocks = [
-    FG.abilityBlock("BASIC", kit.basic, c.element),
-    ...(kit.moves || []).map(m => FG.abilityBlock("MOVE", m, c.element)),
-    FG.abilityBlock("ULTIMATE", kit.ultimate, c.element),
-    FG.abilityBlock("PASSIVE", c.passive, c.element),
+    // only abilities written in data/characters.js can be edited (placeholders have no data to change)
+    FG.abilityBlock("BASIC", kit.basic, c.element, c.basic === kit.basic && c.name, "basic"),
+    ...(kit.moves || []).map((m, i) => FG.abilityBlock("MOVE", m, c.element, c.moves && c.moves[i] === m && c.name, `moves.${i}`)),
+    FG.abilityBlock("ULTIMATE", kit.ultimate, c.element, c.ultimate === kit.ultimate && c.name, "ultimate"),
+    FG.abilityBlock("PASSIVE", c.passive, c.element, c.name, "passive"),
   ].join("");
   return blocks || '<p class="muted">Abilities have not been revealed yet.</p>';
 };
@@ -58,7 +65,7 @@ FG.openProfile = (c, unit) => {
           <span class="pill" title="${FG.ROLES[c.role]}">${roleIcon} ${c.role}</span>
           <span class="pill" title="Takes x1.25 damage from this element">Weak to ${FG.elementBadge(c.weakness)} ${c.weakness}</span>
         </p>
-        ${c.lore ? `<p class="muted">${FG.escapeText(c.lore)}</p>` : ""}
+        ${FG.devOn ? FG.editable("p", c.lore || "", c.name, "lore", "muted lore") : c.lore ? `<p class="muted">${FG.escapeText(c.lore)}</p>` : ""}
         <h3>${unit ? "Stats right now" : "Stats"}</h3>
         ${FG.statsHtml(FG.getStats(c), unit)}
         ${unit ? `<h3>Buffs &amp; debuffs</h3>${FG.buffsHtml(unit)}` : ""}

@@ -462,3 +462,8 @@
   box-shadow:0 0 18px 4px var(--fx);animation:fxWave .6s ease-in-out}
 @keyframes fxBlast{0%{opacity:1;transform:translate(-50%,-50%) scale(.05)}70%{opacity:.9}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
 @keyframes fxWave{0%{opacity:1;transform:translateX(-60%) skewX(-12deg)}100%{opacity:0;transform:translateX(260%) skewX(-12deg)}}
+
+/* dev mode: editable text in profiles */
+.dv-edit{outline:1px dashed #b9935e;outline-offset:2px;cursor:text;min-height:1em}
+.dv-edit:focus{outline:2px solid #3b82f6;background:#fff8e0}
+.dv-edit.lore:empty::before{content:"(no lore yet - click to write)";opacity:.5}
