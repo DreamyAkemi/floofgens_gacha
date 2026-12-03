@@ -41,7 +41,7 @@ FG.startBattle = (characters, encounter, seed = 1) => {
     rng: FG.makeRng(seed),
     allies: characters.map((c, i) => FG.createAlly(c, i)),
     encounter, waveIndex: 0, enemies: [],
-    sp: B().startSp, round: 1, active: 0, actionCount: 0,   // actionCount: how many units have acted so far
+    sp: B().startSp, round: 1, active: 0, actionCount: 0, enemyIndex: 0, autoEnemies: true,   // actionCount: how many units have acted so far
     phase: "player", result: null, log: [],
     summons: [], summonSeq: 0,   // rats and other summoned helpers (see addSummon)
     events: [],   // structured events (damage, heal, ...) the UI replays; see emit()
@@ -389,17 +389,31 @@ const startRound = state => {
   planIntents(state);
 };
 
+// The enemy phase runs one enemy at a time (so a UI can show each turn: turn order, buffs, gauges).
+// With state.autoEnemies (the default, used by tests and the simulator) it runs to the end by itself;
+// otherwise the caller repeats FG.stepEnemy(state) while state.phase === "enemy".
 const runEnemyPhase = state => {
-  for (const enemy of state.enemies) {
-    if (!enemy.alive) continue;
+  state.phase = "enemy";
+  state.enemyIndex = 0;
+  if (state.autoEnemies) while (state.phase === "enemy") FG.stepEnemy(state);
+};
+
+FG.stepEnemy = state => {
+  if (state.phase !== "enemy") throw new Error("Not the enemy phase");
+  while (state.enemyIndex < state.enemies.length && !state.enemies[state.enemyIndex].alive) state.enemyIndex += 1;
+  const enemy = state.enemies[state.enemyIndex];
+  if (enemy) {
+    state.enemyIndex += 1;
     const move = enemy.moves[enemy.moveIndex % enemy.moves.length];
     enemy.moveIndex += 1;
     const targets = chooseEnemyTargets(state, enemy, move);
     state.actionCount += 1;
     useAbility(state, enemy, move, targets);
     tickEffects(enemy);
-    if (!living(state.allies).length || !living(state.enemies).length) break;
   }
+  const more = state.enemies.some((e, i) => i >= state.enemyIndex && e.alive);
+  if (more && living(state.allies).length && living(state.enemies).length) return;
+  state.phase = "player";
   if (checkOutcome(state)) return;
   startRound(state);
 };
@@ -449,8 +463,10 @@ FG.findTaunter = state => enemyTaunter(state);   // for the UI: who is forcing s
 // Allies go left to right, then enemies left to right (enemy lettering follows the same order).
 FG.turnOrder = state => {
   const entry = u => ({ id: u.id, side: u.side, letter: u.side === "enemy" ? String.fromCharCode(65 + u.slot) : "" });
-  if (state.phase !== "player") return { action: state.actionCount + 1, now: [], next: [] };
+  if (state.phase !== "player" && state.phase !== "enemy") return { action: state.actionCount + 1, now: [], next: [] };
   const allies = living(state.allies), foes = living(state.enemies);
-  const now = allies.filter(a => state.allies.indexOf(a) >= state.active).concat(foes);
+  const now = state.phase === "enemy"
+    ? state.enemies.filter((e, i) => e.alive && i >= state.enemyIndex)
+    : allies.filter(a => state.allies.indexOf(a) >= state.active).concat(foes);
   return { action: state.actionCount + 1, now: now.map(entry), next: allies.concat(foes).map(entry) };
 };

@@ -18,6 +18,7 @@
     team = chosenTeam; encounter = enc;
     FG.applyUiAssets();
     S = FG.startBattle(team, enc, Math.floor(Math.random() * 1e6));
+    S.autoEnemies = false;   // the board plays enemy turns one at a time (see perform)
     shownEnemies = S.enemies;
     pendingKey = null; busy = false;
     FG.hideScreens();
@@ -195,7 +196,7 @@
       `<i class="pip ${i < S.sp ? "full" : ""}"></i>`).join("");
     drawActions();
     if (!busy) setBanner(playing ? `${S.allies[S.active].name}'s turn` : "");
-    if (!playing) showResult();
+    if (S.phase === "won" || S.phase === "lost") showResult();
   };
 
   // Who an enemy's announced move will hit (null = the whole team). A taunt overrides the announced target.
@@ -210,7 +211,8 @@
   const drawIntents = () => {
     for (const e of shownEnemies) {
       const box = cards[e.id].parentElement.querySelector(".intent");
-      if (!e.alive || !e.intent || !S.enemies.includes(e)) { box.innerHTML = ""; continue; }
+      const acted = S.phase === "enemy" && S.enemies.indexOf(e) < S.enemyIndex;   // already moved this round
+      if (!e.alive || !e.intent || !S.enemies.includes(e) || acted) { box.innerHTML = ""; continue; }
       const { move } = e.intent;
       const targets = intentTargets(e);
       const who = !targets ? "all" : targets.length ? targets.map(t => t.isSummon ? `${t.name} (${S.allies.find(a => a.id === t.hostId).name})` : t.name).join(", ") : "?";
@@ -381,13 +383,21 @@
   const perform = async (key, targetId) => {
     busy = true;
     pendingKey = null;
-    const cursor = S.events.length;
+    let cursor = S.events.length;
     const before = shownEnemies;
     try { FG.act(S, key, targetId); }
     catch (err) { busy = false; console.warn(err.message); refreshAll(); return; }
     drawActions();
     for (const id in cards) cards[id].classList.remove("targetable", "active");
     await replay(S.events.slice(cursor), before);
+    cursor = S.events.length;
+    while (S.phase === "enemy") {                 // enemies take their turns one by one, the board updating in between
+      refreshAll();
+      await sleep(250);
+      FG.stepEnemy(S);
+      await replay(S.events.slice(cursor), before);
+      cursor = S.events.length;
+    }
     busy = false;
     shownEnemies = S.enemies;
     if (before !== shownEnemies) buildEnemyRow();
