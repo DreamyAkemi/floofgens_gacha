@@ -71,7 +71,7 @@ FG.enemies = {
     ],
   },
   voidSpawn: {
-    name: "Void Spawn", weaknesses: ["Water", "Fire"],
+    name: "Void Spawn", weaknesses: ["Light", "Fire"],
     stats: { hp: 500, atk: 60, matk: 90, def: 40, mdef: 40, spd: 100 },
     moves: [
       { name: "Siphon", damageType: "magic", power: 100, element: "Dark", target: "enemy" },
@@ -79,12 +79,15 @@ FG.enemies = {
   },
 };
 
+// Same monster with a different weakness, so Mlem's implant has something to do in the boss fight (left Void Spawn).
+FG.enemies.voidSpawnTide = { ...FG.enemies.voidSpawn, weaknesses: ["Water", "Fire"] };
+
 // waves: a list of waves, each a list of enemy ids
 // `alpha: true` marks the fights playable in the v0.1 alpha (see data/alpha.js).
 FG.encounters = {
   // Alpha test fights (v0.1)
   alphaEasy: { name: "Meadow Scuffle", alpha: true, blurb: "Three weak monsters in one wave. A good first fight.", waves: [["mossling", "galeWisp", "boltBeetle"]] },
-  alphaHard: { name: "The Void Titan", alpha: true, blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawn", "voidTitan", "voidSpawn"]] },
+  alphaHard: { name: "The Void Titan", alpha: true, blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawn"]] },
   meadow:  { name: "Meadow Skirmish", waves: [["mossling", "galeWisp"]] },
   cavern:  { name: "Crystal Cavern",  waves: [["emberImp", "stoneGolem", "boltBeetle"], ["shadeWraith", "mossling", "galeWisp"]] },
   titan:   { name: "Void Titan (old)", waves: [["voidTitan"]] },
