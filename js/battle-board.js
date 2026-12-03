@@ -236,8 +236,8 @@
       if (!e.alive || !e.intent || !S.enemies.includes(e)  ) { box.innerHTML = ""; continue; }
       const { move } = e.intent;
       const targets = intentTargets(e);
-      const who = !targets ? "all" : targets.length ? targets.map(t => t.isSummon ? `${t.name} (${S.allies.find(a => a.id === t.hostId).name})` : t.name).join(", ") : "?";
-      const danger = targets && targets.some(t => t.weakness === move.element);
+      const who = move.target === "self" ? (move.effects || []).some(x => x.to === "allies") ? "allies" : "itself" : !targets ? "all" : targets.length ? targets.map(t => t.isSummon ? `${t.name} (${S.allies.find(a => a.id === t.hostId).name})` : t.name).join(", ") : "?";
+      const danger = move.damageType && targets && targets.some(t => t.weakness === move.element);
       box.className = `intent ${danger ? "danger" : ""}`;
       box.innerHTML = `<span class="i-el">${FG.elementIcon(move.element)}</span><span class="i-txt"><b>${FG.escapeText(move.name)}</b> → ${FG.escapeText(who)}${danger ? " ⚠" : ""}</span>`;
     }
@@ -351,12 +351,12 @@
     const { move } = enemy.intent;
     const targets = intentTargets(enemy);
     const list = targets ? targets : S.allies.filter(a => a.alive);
-    const rows = list.map(t => dmgLine(t.name, FG.calcDamage(enemy, move, t))).join("");
+    const rows = move.damageType ? list.map(t => dmgLine(t.name, FG.calcDamage(enemy, move, t))).join("") : "";
     const forced = targets && FG.findTaunter(S) ? '<div class="pop-note">A taunt is forcing this target.</div>' : "";
     return `<div class="pop-title">${FG.escapeText(move.name)}</div>
-      <div class="pop-meta">${FG.escapeText(enemy.name)} · ${move.damageType === "magic" ? "Magic" : "Physical"} · ${FG.elementIcon(move.element)} ${move.element}</div>
+      <div class="pop-meta">${FG.escapeText(enemy.name)} · ${move.damageType ? `${move.damageType === "magic" ? "Magic" : "Physical"} · ${FG.elementIcon(move.element)} ${move.element}` : "Support"}</div>
       <div class="desc">${FG.richText(FG.describeAbility(move, "enemy"))}</div>
-      <div class="pop-sub">Estimated damage to ${targets ? "its target" : "each of you"}</div>${rows}${forced}`;
+      ${move.damageType ? `<div class="pop-sub">Estimated damage to ${targets ? "its target" : "each of you"}</div>${rows}${forced}` : ""}`;
   };
 
   document.addEventListener("contextmenu", e => {
@@ -582,6 +582,11 @@
         FG.floatText(card, `+${ev.amount}`, "heal"); FG.vfx.heal(card);
         chatSay({ sub: true, cls: "heal", unit, text: `Recovers <b>+${ev.amount}</b> HP` });
         await sleep(350);
+      } else if (ev.type === "skip" && card) {   // a sleeping unit loses its turn
+        FG.floatText(card, "Zzz...", "bad");
+        chatSay({ sub: true, cls: "down", unit, text: "Is asleep and loses the turn" });
+        if (!unit.effects.some(x => x.type === "sleep")) { card.classList.remove("asleep"); FG.vfx.setSleeping(card, false); }
+        await sleep(700);
       } else if (ev.type === "pause") {
         await sleep(ev.ms);
       } else if (ev.type === "stacks" && card) {
@@ -592,6 +597,7 @@
         if (ev.stackId) { (view.stacks[ev.targetId] = view.stacks[ev.targetId] || {})[ev.stackId] = ev.stackCount; FG.updateCard(card, unit, view); }
         if (ev.shieldAfter !== undefined) { view.shield[ev.targetId] = ev.shieldAfter; FG.updateCard(card, unit, view); }
         FG.floatText(card, ev.label, ev.good ? "good" : "bad");
+        if (ev.name === "Asleep" && ev.kind === "gain") { card.classList.add("asleep"); FG.vfx.setSleeping(card, true); }
         if (ev.kind === "gain") FG.vfx.effect(card, ev, actCtx.caster, actCtx.color);
         const nm = `<b>${FG.escapeText(ev.name || ev.label)}</b>`;
         chatSay({ sub: true, cls: ev.good ? "good" : "bad", unit, text: ev.kind === "refresh" ? `${nm} refreshed` : ev.kind === "extend" ? `${nm}`

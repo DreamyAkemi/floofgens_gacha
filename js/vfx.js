@@ -67,7 +67,7 @@ FG.vfx = (() => {
       else if (p.shape === "soft") { const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, Math.max(1, s)); g.addColorStop(0, p.color); g.addColorStop(1, fade(p.color)); c.fillStyle = g; c.fillRect(p.x - s, p.y - s, s * 2, s * 2); }
       else if (p.shape === "square") { c.translate(p.x, p.y); c.rotate(p.rot); c.fillRect(-s / 2, -s / 2, s, s); }
       else if (p.shape === "streak") { const sp = Math.hypot(p.vx, p.vy) || 1; c.lineWidth = Math.max(1, s * 0.6); c.lineCap = "round"; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx / sp * s * 3, p.y - p.vy / sp * s * 3); c.stroke(); }
-      else if (p.shape === "text") { c.font = `bold ${Math.max(8, s)}px monospace`; c.textAlign = "center"; c.fillText(p.text, p.x, p.y); }
+      else if (p.shape === "text") { c.font = `bold ${Math.max(8, s)}px monospace`; c.textAlign = "center"; c.lineJoin = "round"; if (p.shape === "text" && p.color === "#7fb4ff") { c.strokeStyle = "#10285a"; c.lineWidth = 4; c.strokeText(p.text, p.x, p.y); } c.fillText(p.text, p.x, p.y); }
       else if (p.shape === "plus") { c.lineWidth = Math.max(1.5, s / 3); c.lineCap = "round"; c.beginPath(); c.moveTo(p.x - s, p.y); c.lineTo(p.x + s, p.y); c.moveTo(p.x, p.y - s); c.lineTo(p.x, p.y + s); c.stroke(); }
       else if (p.shape === "chev") { c.lineWidth = Math.max(2, s / 3); c.lineCap = "round"; c.lineJoin = "round"; const d = p.vy < 0 ? 1 : -1; c.beginPath(); c.moveTo(p.x - s, p.y + d * s * 0.5); c.lineTo(p.x, p.y - d * s * 0.5); c.lineTo(p.x + s, p.y + d * s * 0.5); c.stroke(); }
     },
@@ -254,6 +254,19 @@ FG.vfx = (() => {
     burst(r.cx, r.cy, 12, { speed: [20, 90], life: [0.7, 1.2], size: [24, 40], shape: "soft", color: "#8a7a6a", alpha: 0.5, g: -50, drag: 0.94, grow: 1.6, delay: 0.1 });
     for (let i = 0; i < 26; i++) particle(r.x + rand(0.1, 0.9) * r.w, r.y + rand(0.15, 0.85) * r.h, { vx: rand(-20, 20), vy: -rand(40, 130), drag: 0.98, life: rand(0.7, 1.3), delay: rand(0, 0.45), s0: rand(3, 7), s1: 0, shape: i % 3 ? "square" : "plus", color: i % 3 ? "#3b2a22" : "#fff2a8" });
   };
+  // a sleeping card keeps letting little blue Zs drift up
+  const sleepers = new Set();
+  let zTimer = 0;
+  const setSleeping = (card, on) => {
+    if (!card) return;
+    if (on) sleepers.add(card); else sleepers.delete(card);
+    if (sleepers.size && !zTimer && !reduced()) zTimer = setInterval(() => {
+      if (!sleepers.size) { clearInterval(zTimer); zTimer = 0; return; }
+      for (const c of sleepers) { if (!c.isConnected || !c.classList.contains("asleep")) { sleepers.delete(c); continue; }
+        const r = R(c), z = ["Z", "z", "Z"][Math.floor(Math.random() * 3)];
+        particle(r.x + r.w * rand(0.6, 0.85), r.y + r.h * 0.22, { vx: rand(8, 26), vy: -rand(28, 46), drag: 0.995, life: rand(1.5, 2.1), s0: rand(12, 16), s1: rand(26, 34), shape: "text", text: z, color: "#7fb4ff", spin: 0 }); }
+    }, 650);
+  };
   const explode = (card, scale) => { if (!reduced()) explosion(card, scale); };
 
   // a persistent green tether from the protector's card edge to the covered ally
@@ -334,6 +347,6 @@ FG.vfx = (() => {
 
   // resolves once every canvas effect has played out (or after maxMs), so the next action never starts on top of this one
   const settle = (maxMs = 1400) => new Promise(res => { const t0 = performance.now(); const chk = () => (!objs.some(o => !o.persist) || performance.now() - t0 > maxMs ? res() : setTimeout(chk, 40)); chk(); });
-  return { settle, embers, impact, cast: castFor, effect, heal, explode, vanish, ratsAppear, setCovered, setBubble, dash, undash, cutIn, banner, confetti, defeat };
+  return { settle, embers, impact, cast: castFor, effect, heal, explode, setSleeping, vanish, ratsAppear, setCovered, setBubble, dash, undash, cutIn, banner, confetti, defeat };
 })();
 FG.vfx.embers();

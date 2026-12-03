@@ -105,3 +105,8 @@
   100%{filter:grayscale(1) brightness(1.6) blur(7px);opacity:0;transform:translateY(-14px) scale(.86)}}
 .enemy-slot.gone{width:0!important;margin-inline:-12px;overflow:hidden;pointer-events:none;visibility:hidden;transition:width .5s ease-in-out,margin .5s ease-in-out,visibility 0s .5s}
 .enemy-slot.gone .fcard{opacity:0}
+
+/* asleep: the card goes a little bluer and the frame glow turns cool; little Zs drift up (see FG.vfx.setSleeping) */
+.fcard.asleep{--glow:#6aa7ff}
+.fcard.asleep::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:6px;background:#3a6bd8;mix-blend-mode:multiply;opacity:.42;z-index:4}
+.fcard.asleep .fcard-art img{filter:saturate(.8)}

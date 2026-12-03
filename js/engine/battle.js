@@ -495,6 +495,7 @@ FG.addBuff = (state, target, effect, duration = 3) => applyBuff(state, target, F
 
 const applyEffect = (state, caster, target, effect) => {
   if (!target.alive) return;
+  if (effect.chance !== undefined && effect.type !== "stacks" && state.rng.next() * 100 >= effect.chance) return;   // (stacks roll their own chance)
   if (effect.type === "cover") {
     applyCover(state, caster, target, effect);
   } else if (effect.type === "implant") {
@@ -557,16 +558,27 @@ const timeline = state => living(state.allies).concat(living(state.enemies));   
 const eta = u => u.dist / SPD(u);
 
 // Run the clock up to the next unit to act and make it the current one.
+const isAsleep = u => u.effects.some(e => e.type === "sleep");
 const nextTurn = state => {
-  let actor = null, best = Infinity;
-  for (const u of timeline(state)) if (eta(u) < best - 1e-9) { actor = u; best = eta(u); }
-  for (const u of timeline(state)) if (u !== actor) u.dist = Math.max(0, u.dist - best * SPD(u));
-  actor.dist = 0;
-  state.time += best;
-  if (!state.started) { state.started = true; state.time = 0; }   // the first turn happens at time 0
-  state.current = actor;
-  if (actor.side === "ally") { state.phase = "player"; state.active = state.allies.indexOf(actor); }
-  else { state.phase = "enemy"; state.activeEnemy = actor; }
+  for (;;) {
+    let actor = null, best = Infinity;
+    for (const u of timeline(state)) if (eta(u) < best - 1e-9) { actor = u; best = eta(u); }
+    for (const u of timeline(state)) if (u !== actor) u.dist = Math.max(0, u.dist - best * SPD(u));
+    actor.dist = 0;
+    state.time += best;
+    if (!state.started) { state.started = true; state.time = 0; }   // the first turn happens at time 0
+    if (isAsleep(actor)) {   // a sleeping unit loses its turn
+      log(state, `${actor.name} is asleep`);
+      emit(state, { type: "skip", targetId: actor.id, reason: "sleep" });
+      tickEffects(state, actor);
+      actor.dist = B().turnDistance;
+      continue;
+    }
+    state.current = actor;
+    if (actor.side === "ally") { state.phase = "player"; state.active = state.allies.indexOf(actor); }
+    else { state.phase = "enemy"; state.activeEnemy = actor; }
+    return;
+  }
 };
 
 // Restart the timeline from scratch (everyone at full distance). Used by tests after editing speeds.
@@ -647,6 +659,7 @@ const pickEnemyTargets = (state, enemy, move, redirect = true) => {
   const allies = living(state.allies);
   if (!allies.length) return [];
   const pool = allies.concat(living(state.summons));
+  if (move.target === "self") return [enemy];
   if (move.target === "allEnemies") return pool;
   const taunter = enemyTaunter(state);
   if (taunter) return [taunter];

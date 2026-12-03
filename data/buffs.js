@@ -40,6 +40,11 @@ FG.NAMED_BUFFS = {
     name: "Braced", good: true, icon: "guard",
     effects: [{ type: "damageTaken", value: -0.3 }, { type: "counterBoost", value: 0.5 }],
   },
+  // Asleep: skips its next turn (what else sleep should do is still to be decided)
+  asleep: {
+    name: "Asleep", good: false, icon: "sleep",
+    effects: [{ type: "sleep" }],
+  },
   corrupted: {
     name: "Corrupted", good: false, icon: "def",
     effects: [

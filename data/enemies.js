@@ -8,9 +8,12 @@ FG.enemies = {
   mossling: {
     name: "Mossling", weaknesses: ["Fire", "Wind"],
     stats: { hp: 1100, atk: 131, matk: 126, def: 55, mdef: 45, spd: 95 },
+    // Meadow Scuffle roles: the debuffer. Cycle: Spore Puff (light AoE), Vine Lash, Drowsy Spores (can put an ally to sleep).
     moves: [
-      { name: "Vine Lash", damageType: "physical", power: 100, element: "Earth", target: "enemy" },
-      { name: "Spore Puff", damageType: "magic", power: 70, element: "Earth", target: "allEnemies" },
+      { name: "Spore Puff", damageType: "magic", power: 40, element: "Earth", target: "allEnemies" },
+      { name: "Vine Lash", damageType: "physical", power: 75, element: "Earth", target: "enemy" },
+      { name: "Drowsy Spores", damageType: "magic", power: 60, element: "Earth", target: "enemy",
+        effects: [{ type: "buff", id: "asleep", duration: 1, chance: 30 }] },
     ],
   },
   emberImp: {
@@ -25,9 +28,12 @@ FG.enemies = {
   galeWisp: {
     name: "Gale Wisp", weaknesses: ["Thunder", "Earth"],
     stats: { hp: 840, atk: 83, matk: 218, def: 35, mdef: 65, spd: 115 },
+    // Meadow Scuffle roles: the glass cannon (hits hardest). Cycle: Cutting Gust, Whirlwind (light AoE), Tattering Gale (lowers DEF).
     moves: [
-      { name: "Cutting Gust", damageType: "magic", power: 100, element: "Wind", target: "enemy" },
-      { name: "Whirlwind", damageType: "magic", power: 65, element: "Wind", target: "allEnemies" },
+      { name: "Cutting Gust", damageType: "magic", power: 85, element: "Wind", target: "enemy" },
+      { name: "Whirlwind", damageType: "magic", power: 40, element: "Wind", target: "allEnemies" },
+      { name: "Tattering Gale", damageType: "magic", power: 65, element: "Wind", target: "enemy",
+        effects: [{ type: "statMod", stat: "def", value: -0.2, duration: 2 }] },
     ],
   },
   stoneGolem: {
@@ -51,9 +57,11 @@ FG.enemies = {
   boltBeetle: {
     name: "Bolt Beetle", weaknesses: ["Earth", "Fire"],
     stats: { hp: 1000, atk: 147, matk: 104, def: 70, mdef: 50, spd: 100 },
+    // Meadow Scuffle roles: the buffer. Cycle: Shock Ram, Rally Hum (all enemies deal more damage), Static Field (light AoE).
     moves: [
-      { name: "Shock Ram", damageType: "physical", power: 110, element: "Thunder", target: "enemy" },
-      { name: "Static Field", damageType: "magic", power: 65, element: "Thunder", target: "allEnemies" },
+      { name: "Shock Ram", damageType: "physical", power: 70, element: "Thunder", target: "enemy" },
+      { name: "Rally Hum", target: "self", effects: [{ type: "damageDealt", value: 0.25, duration: 2, to: "allies" }] },
+      { name: "Static Field", damageType: "magic", power: 35, element: "Thunder", target: "allEnemies" },
     ],
   },
   voidTitan: {
@@ -88,7 +96,7 @@ FG.enemies.voidSpawnGuard = { ...FG.enemies.voidSpawn, stats: { ...FG.enemies.vo
 // `alpha: true` marks the fights playable in the v0.1 alpha (see data/alpha.js).
 FG.encounters = {
   // Alpha test fights (v0.1)
-  alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 24, blurb: "Three weak monsters in one wave. A good first fight.", waves: [["mossling", "galeWisp", "boltBeetle"]] },
+  alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 24, blurb: "Three monsters in one wave: one that puts you to sleep, one that hits hard and one that rallies the others. A good first fight.", waves: [["mossling", "galeWisp", "boltBeetle"]] },
   alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Medium", par: 60, blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
   meadow:  { name: "Meadow Skirmish", waves: [["mossling", "galeWisp"]] },
   cavern:  { name: "Crystal Cavern",  waves: [["emberImp", "stoneGolem", "boltBeetle"], ["shadeWraith", "mossling", "galeWisp"]] },
