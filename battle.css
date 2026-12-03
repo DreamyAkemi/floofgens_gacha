@@ -73,6 +73,7 @@
 .enemies[data-n="4"]{--cw:144px}
 .enemies[data-n="5"]{--cw:128px}
 .enemy-slot{display:flex;flex-direction:column;align-items:center;gap:6px}
+.enemy-slot:has(.boss){margin-top:-40px} /* the taller boss grows upward so the rows below never shift */
 
 /* enemy intent: a small ribbon above each enemy */
 .intent{width:var(--cw);min-height:34px;display:flex;align-items:center;gap:6px;padding:4px 10px;font-size:11px;line-height:1.2;

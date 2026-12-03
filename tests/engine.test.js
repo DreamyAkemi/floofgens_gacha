@@ -488,6 +488,25 @@ test("Void Titan: Gather Void exposes it and boosts its next hit; Void Nova is t
   assert.ok(pulse.effects.some(e => e.stat === "def" && e.value < 0));
 });
 
+test("an announced target is not frozen to the protector: when the cover ends, the enemy hits who it picked", () => {
+  const s = manual(knotTeam(), FG.encounters.cavern, 1);
+  const knot = s.allies[0], mlem = s.allies[1], foe = s.enemies[0];
+  foe.moves = [smack]; foe.moveIndex = 0;
+  foe.hp = foe.maxHp = 100000;
+  s.rng = rng(0.5);
+  FG.planIntents(s);
+  foe.intent = { move: smack, targetIds: [mlem.id] };            // it picked Mlem
+  knotTurn(s); s.sp = 5;
+  FG.act(s, "move0", "ally1");                                   // Knot covers Mlem: the hit would go to Knot...
+  assert.strictEqual(FG.coverRedirect(s, [mlem])[0], knot);
+  assert.deepStrictEqual(Array.from(foe.intent.targetIds), [mlem.id], "the intent still names Mlem");
+  mlem.effects = mlem.effects.filter(e => e.type !== "cover");   // ...but the cover ends first
+  const knotHp = knot.hp, mlemHp = mlem.hp;
+  s.phase = "enemy"; s.activeEnemy = foe;
+  FG.stepEnemy(s);
+  assert.ok(mlem.hp < mlemHp && knot.hp === knotHp, "Mlem takes it");
+});
+
 const rally = (value, extra = {}) => ({ name: "T", target: "ally", effects: [Object.assign({ type: "statMod", stat: "atk", value, duration: 2 }, extra)] });
 const castOn = (s, caster, target, ability) => {
   s.allies[caster].kit.moves[0] = ability; s.sp = 5; s.active = caster; s.phase = "player";

@@ -641,7 +641,8 @@ const enemyTaunter = state => living(state.allies).find(a => a.effects.some(e =>
 
 // Enemy AI: a taunting ally must be hit by single-target moves; otherwise weighted random,
 // slightly preferring allies weak to the move's element.
-const pickEnemyTargets = (state, enemy, move) => {
+// `redirect` false = the enemy's own pick, before Cover (intents store this, so a cover that ends or begins later is respected)
+const pickEnemyTargets = (state, enemy, move, redirect = true) => {
   const allies = living(state.allies);
   if (!allies.length) return [];
   const pool = allies.concat(living(state.summons));
@@ -652,15 +653,15 @@ const pickEnemyTargets = (state, enemy, move) => {
   let roll = state.rng.next() * weights.reduce((s, w) => s + w, 0);
   for (let i = 0; i < pool.length; i++) {
     roll -= weights[i];
-    if (roll <= 0) return FG.coverRedirect(state, [pool[i]]);
+    if (roll <= 0) return redirect ? FG.coverRedirect(state, [pool[i]]) : [pool[i]];
   }
-  return FG.coverRedirect(state, [pool[pool.length - 1]]);
+  return redirect ? FG.coverRedirect(state, [pool[pool.length - 1]]) : [pool[pool.length - 1]];
 };
 
 // Decide (and show) what every living enemy will do next.
 const planIntent = (state, enemy) => {
   const move = enemy.moves[enemy.moveIndex % enemy.moves.length];
-  const targets = pickEnemyTargets(state, enemy, move);
+  const targets = pickEnemyTargets(state, enemy, move, false);
   enemy.intent = { move, targetIds: targets.map(t => t.id) };
 };
 const planIntents = state => { for (const enemy of living(state.enemies)) planIntent(state, enemy); };
