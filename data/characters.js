@@ -155,8 +155,8 @@ FG.characters = [
     "stats": { "hp": 1500, "atk": 100, "matk": 55, "def": 115, "mdef": 95, "spd": 84 },
     "basic": {
       "name": "Headbutt", "vfx": "headbutt",
-      "description": "Headbutts one enemy, dealing (25% ATK, Single) Earth Physical damage.",
-      "damageType": "physical", "power": 25, "target": "enemy", "spGain": 1
+      "description": "Headbutts one enemy, dealing (25% DEF, Single) Earth Physical damage.",
+      "damageType": "physical", "scale": "def", "power": 25, "target": "enemy", "spGain": 1
     },
     "moves": [
       {
@@ -166,22 +166,23 @@ FG.characters = [
         "effects": [{ "type": "cover", "duration": 3 }]
       },
       {
-        "name": "Brace", "vfx": "brace",
-        "description": "Knotanother gains [Braced].",
-        "target": "self", "cost": 1,
-        "effects": [{ "type": "buff", "id": "braced", "duration": 2 }]
+        "name": "Brawl & Brace", "vfx": "headbutt",
+        "description": "Deals (60% DEF, Single) Earth Physical damage to one enemy target. Gains [Braced].",
+        "damageType": "physical", "scale": "def", "power": 60, "element": "Earth",
+        "target": "enemy", "cost": 1,
+        "effects": [{ "type": "buff", "id": "braced", "duration": 2, "to": "self" }]
       }
     ],
     "ultimate": {
-      "name": "Fortress", "vfx": "fortress",
-      "description": "Grants [Fortress] to all ally targets. Regenerates 1 skill point.",
-      "target": "allAllies", "energyCost": 90, "spGain": 1,
-      "effects": [{ "type": "buff", "id": "fortress", "duration": 1 }]
+      "name": "Nobody Gets Hurt!", "vfx": "fortress",
+      "description": "Knotanother gains [Unyielding] and [Braced]. Regenerates 1 skill point.",
+      "target": "self", "energyCost": 90, "spGain": 1,
+      "effects": [{ "type": "buff", "id": "unyielding", "duration": 1 }, { "type": "buff", "id": "braced", "duration": 2 }]
     },
     "passive": {
       "name": "Counter",
-      "description": "Whenever Knotanother is hit by an attack and survives, he counters, dealing (40% ATK, Single) Earth Physical damage to the enemy target that hit him. Knotanother gains 5 energy per counter. At the start of each wave, Knotanother gains [Braced].",
-      "hook": "counter", "counterPower": 40, "energy": 5, "definitions": [{ "buff": "braced", "duration": 2 }]
+      "description": "Whenever Knotanother is hit by an attack and survives, he counters, dealing (40% DEF, Single) Earth Physical damage to the enemy target that hit him. Knotanother gains 5 energy per counter. At the start of each wave, Knotanother gains [Braced].",
+      "hook": "counter", "scale": "def", "counterPower": 40, "energy": 5, "definitions": [{ "buff": "braced", "duration": 2 }]
     }
   },
   {

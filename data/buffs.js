@@ -56,10 +56,12 @@ FG.NAMED_BUFFS = {
     name: "Overclocked", good: true, icon: "spd",
     effects: [{ type: "statMod", stat: "spd", value: 0.2 }, { type: "damageDealt", element: "Cosmic", value: 0.3 }],
   },
-  // Knot's ultimate: lasts until Knot's next turn (it counts the SOURCE's turns, like Cover), so the timing matters
-  fortress: {
-    name: "Fortress", good: true, icon: "guard", tickOn: "source",
-    effects: [{ type: "damageTaken", value: -0.5 }],
+  // Knot's ultimate: a buff on Knot only. While it is up every ally takes 50% less damage and Knot counters twice per hit.
+  // It lasts until Knot's next turn (it counts the SOURCE's turns, like Cover), so the timing matters.
+  unyielding: {
+    name: "Unyielding", good: true, icon: "guard", tickOn: "source",
+    description: "All allies take 50% less damage and Knotanother counters twice per hit, until Knotanother's next turn",
+    effects: [{ type: "allyGuard", value: -0.5 }, { type: "doubleCounter" }],
   },
   heroShield: {
     name: "A Hero's Shield", good: true, icon: "guard",

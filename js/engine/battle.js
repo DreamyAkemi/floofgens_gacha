@@ -50,6 +50,7 @@ FG.startBattle = (characters, encounter, seed = 1, opts = {}) => {
     summons: [], summonSeq: 0,   // rats and other summoned helpers (see addSummon)
     events: [],   // structured events (damage, heal, ...) the UI replays; see emit()
   };
+  for (const a of state.allies) a.squad = state.allies;   // so damage rules can see party-wide effects (Unyielding)
   spawnWave(state);
   nextTurn(state);
   runAutoEnemies(state);
@@ -444,10 +445,14 @@ const makeRoom = (state, target, good) => {
   emit(state, { type: "effect", targetId: target.id, label: `${oldest.name} dispelled`, kind: "dispel", name: oldest.name, good, shieldAfter: FG.shieldTotal(target) });
 };
 
+// A buff a unit gives itself during its own action does not lose a turn at the end of that action: it starts counting on its NEXT turn.
+const ownAction = (state, caster, target) => Boolean(caster) && caster === target && state.current === caster;
+
 const applyBuff = (state, target, spec, duration, caster) => {
   const existing = target.effects.filter(e => e.buffKey === spec.key);
+  const skip = spec.skipTick || ownAction(state, caster, target);
   if (existing.length) {
-    for (const e of existing) { e.turns = Math.max(e.turns, duration); if (spec.skipTick) e.skipTick = true; }
+    for (const e of existing) { e.turns = Math.max(e.turns, duration); if (skip) e.skipTick = true; }
     log(state, `  ${target.name}: ${spec.name} refreshed`);
     emit(state, { type: "effect", targetId: target.id, label: `${spec.name} refreshed`, kind: "refresh", name: spec.name, good: spec.good });
     if (!spec.good && caster) runHooks(state, "debuffApplied", caster, target);
@@ -457,7 +462,7 @@ const applyBuff = (state, target, spec, duration, caster) => {
   for (const part of spec.parts) {
     target.effects.push({ ...part, turns: duration, buffKey: spec.key, name: spec.name, good: spec.good,
       icon: spec.icon, description: spec.description, sourceId: caster && caster.id,
-      ...(spec.tickOn === "source" || spec.skipTick ? { skipTick: true } : {}), ...(spec.tickOn === "source" ? { tickOn: "source" } : {}) });
+      ...(spec.tickOn === "source" || skip ? { skipTick: true } : {}), ...(spec.tickOn === "source" ? { tickOn: "source" } : {}) });
   }
   log(state, `  ${target.name}: ${spec.name}`);
   emit(state, { type: "effect", targetId: target.id, label: spec.name, kind: "gain", name: spec.name, good: spec.good });
@@ -531,10 +536,10 @@ const applyEffect = (state, caster, target, effect) => {
     const scale = effect.scale || "def";
     const value = Math.round(effect.power / 100 * FG.currentStat(caster, scale));
     const have = target.effects.find(e => e.type === "shield");
-    if (have) { have.value = Math.max(have.value, value); have.turns = Math.max(have.turns, effect.duration); }   // one Shield at a time
+    if (have) { have.value = Math.max(have.value, value); have.turns = Math.max(have.turns, effect.duration); if (ownAction(state, caster, target)) have.skipTick = true; }   // one Shield at a time
     else {
       makeRoom(state, target, true);
-      target.effects.push({ type: "shield", value, turns: effect.duration, buffKey: "shield", name: "Shield", good: true, icon: "shield" });
+      target.effects.push({ type: "shield", value, turns: effect.duration, buffKey: "shield", name: "Shield", good: true, icon: "shield", ...(ownAction(state, caster, target) ? { skipTick: true } : {}) });
     }
     log(state, `  ${target.name} gains a ${value} shield`);
     emit(state, { type: "effect", targetId: target.id, label: "Shield", kind: "gain", name: "Shield", good: true, shieldAfter: FG.shieldTotal(target) });
