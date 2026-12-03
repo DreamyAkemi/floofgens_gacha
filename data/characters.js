@@ -114,32 +114,32 @@ FG.characters = [
     "stats": { "hp": 780, "atk": 55, "matk": 130, "def": 40, "mdef": 65, "spd": 102 },
     "basic": {
       "name": "Cheese Toss",
-      "description": "Hurls cheese for 90% Neutral magic damage to one enemy. 50% chance to leave a rat on it.",
+      "description": "Hurls cheese at one enemy, dealing (90% MATK, Single) Neutral Magic damage. 50% chance to leave 1 rat on the target.",
       "damageType": "magic", "element": "None", "power": 90, "target": "enemy", "spGain": 1,
       "effects": [{ "type": "stacks", "id": "rats", "count": 1, "chance": 50 }]
     },
     "moves": [
       {
         "name": "Pied Piper",
-        "description": "Calls rats onto one enemy: 2 rats on it and 1 on each enemy beside it.",
+        "description": "Calls rats onto one enemy: leaves 2 rats on the target and 1 rat on each adjacent enemy.",
         "target": "enemy", "cost": 1,
         "effects": [{ "type": "stacks", "id": "rats", "count": 2, "adjacent": 1 }]
       },
       {
         "name": "Gnaw",
-        "description": "The rats on one enemy chew for 55% Neutral magic damage each. They stay put and keep stacking.",
+        "description": "The rats on one enemy chew, dealing (55% MATK per rat, Single) Neutral Magic damage. The rats are not consumed. Can only target an enemy that has rats.",
         "damageType": "magic", "element": "None", "target": "enemy", "cost": 2, "perStack": { "id": "rats", "power": 55 }
       }
     ],
     "ultimate": {
       "name": "Plague of Rats",
-      "description": "2 rats land on every enemy, then every rat on the field detonates as a Light Blast. Each detonated rat has a 20% chance to come back.",
+      "description": "Leaves 2 rats on every enemy, then detonates all rats on the field, dealing (40% MATK per rat, Blast) Light Magic damage for each enemy's rats. Each detonated rat has a 20% chance to come back as 1 rat on its enemy.",
       "target": "allEnemies", "energyCost": 100, "detonate": "rats", "reapplyChance": 20,
       "effects": [{ "type": "stacks", "id": "rats", "count": 2 }]
     },
     "passive": {
       "name": "Infestation",
-      "description": "65% chance after any enemy's turn to leave a rat on it (max 5). When an enemy with rats takes its turn, they detonate first: 40% Light magic damage per rat as a Blast (half to its neighbours). Each detonation gives Jello 8 energy. An enemy that dies with rats passes them to a neighbour.",
+      "description": "After any enemy's turn, 65% chance to leave 1 rat on it (max 5 rats). At the start of its turn, an enemy with rats detonates them first, taking (40% MATK per rat, Blast) Light Magic damage. Jello gains 8 energy per detonation. If an enemy dies with rats, they pass to an adjacent enemy.",
       "hook": "infestation", "chance": 65, "perStack": 40, "energy": 8
     }
   },

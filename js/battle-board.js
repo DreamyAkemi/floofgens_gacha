@@ -262,7 +262,7 @@
       }).join("") + "</div>";
     const describe = key => {
       const a = actions.find(x => x.key === key);
-      FG.$("ability-desc").textContent = a ? `${a.ability.name}: ${a.ability.description || FG.describeAbility(a.ability)}${a.usable ? "" : "  (" + a.reason + ")"}` : "";
+      FG.$("ability-desc").textContent = a ? `${a.ability.name}: ${a.ability.description || FG.describeAbility(a.ability, "ally", S.allies[S.active].element)}${a.usable ? "" : "  (" + a.reason + ")"}` : "";
     };
     describe(pendingKey || "basic");
     box.querySelectorAll(".ability").forEach(b => {
@@ -337,7 +337,7 @@
     const reason = entry.usable ? "" : `<div class="pop-note bad">Can't use now: ${entry.reason}.</div>`;
     return `<div class="pop-title">${FG.escapeText(a.name)}</div>
       <div class="pop-meta">${kind} · ${cost}</div>
-      <p>${FG.escapeText(a.description || FG.describeAbility(a))}</p>${rows}${reason}`;
+      <p>${FG.escapeText(a.description || FG.describeAbility(a, "ally", unit.element))}</p>${rows}${reason}`;
   };
 
   const intentInfo = enemy => {

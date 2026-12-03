@@ -30,7 +30,8 @@ dialog::backdrop{background:#0b0603cc}
 .kit-ability p{margin:2px 0 0}
 .kit-label{font-size:9px;letter-spacing:1.5px;color:#8a6a45}
 .cost{font-size:11px;color:#8a5b32;font-weight:700;margin-left:6px}
-.stats{display:grid;grid-template-columns:1.5fr repeat(5,1fr);gap:6px;font-size:12px}
+.stats{display:grid;grid-template-columns:2.4fr repeat(5,1fr);gap:6px;font-size:12px}
+.stats strong{white-space:nowrap}
 .stats div{background:#dcc08a;border-radius:3px;padding:6px 8px;display:flex;flex-direction:column}
 .stats .up strong{color:#1f7a35}.stats .down strong{color:#b02a1c}
 .stats small{font-size:10px;color:#7a5c3a}

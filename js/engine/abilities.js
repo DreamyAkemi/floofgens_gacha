@@ -98,7 +98,7 @@ FG.getKit = c => {
 
 // Plain-English summary of an ability, used when it has no hand-written description.
 // side: "enemy" when describing an enemy's move ("enemy" then means one of the player's characters).
-FG.describeAbility = (a, side = "ally") => {
+FG.describeAbility = (a, side = "ally", element = null) => {
   const names = side === "enemy"
     ? { enemy: "one of your characters", allEnemies: "your whole team", ally: "one enemy", allAllies: "all enemies", self: "itself" }
     : { enemy: "one enemy", allEnemies: "all enemies", ally: "one ally", allAllies: "all allies", self: "self" };
@@ -106,7 +106,15 @@ FG.describeAbility = (a, side = "ally") => {
   const turns = e => (e.duration === 1 ? "1 turn" : `${e.duration} turns`);
   const pct = v => `${v > 0 ? "+" : ""}${Math.round(v * 100)}%`;
   const parts = [];
-  if (a.damageType) parts.push(`${a.power}% ${a.damageType} damage to ${who}`);
+  if (a.damageType && (a.power || a.perStack)) {   // standard wording, see "Ability wording" in docs/DESIGN.md
+    const shape = a.aoe === "split" ? "Split" : a.aoe === "blast" ? "Blast"
+      : a.target === "allEnemies" || a.target === "allAllies" ? "Full" : "Single";
+    const stat = a.damageType === "magic" ? "MATK" : "ATK";
+    const amount = a.perStack ? `${a.perStack.power}% ${stat} per ${a.perStack.id.replace(/s$/, "")}` : `${a.power}% ${stat}`;
+    const el = element || a.element;
+    const kind = a.damageType === "magic" ? "Magic" : "Physical";
+    parts.push(`Deals (${amount}, ${shape}) ${el ? (el === "None" ? "Neutral" : el) + " " : ""}${kind} damage to ${who}`);
+  }
   for (const e of a.effects || []) {
     if (e.type === "heal") parts.push(`Heals ${e.power}% ${(e.scale || "matk").toUpperCase()}`);
     else if (e.type === "shield") parts.push(`Shield of ${e.power}% ${(e.scale || "def").toUpperCase()} for ${turns(e)}`);
@@ -117,7 +125,7 @@ FG.describeAbility = (a, side = "ally") => {
     else if (e.type === "stacks") parts.push(`Adds ${e.count} ${FG.STACK_TYPES[e.id].name.toLowerCase()}${e.chance !== undefined ? ` (${e.chance}% chance)` : ""}`
       + (e.adjacent ? `, ${e.adjacent} to each neighbour` : ""));
   }
-  let text = parts.join(". ");
+  let text = parts.length ? parts.join(". ") + "." : "";
   if (!a.damageType && who) text += ` (${who})`;
   return text;
 };

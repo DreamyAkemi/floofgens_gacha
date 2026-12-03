@@ -138,3 +138,12 @@ SSR / SR / R means how rare to pull, not how strong.
 - **Enemy intents:** every enemy always shows its next move; the next one is announced as soon as it has acted.
 - The turn bar is a projection of the timeline (`FG.turnOrder`). A fast enemy can open the fight.
 - Balance note: the placeholder speeds are a first guess. Re-tune with the simulator once real kits exist.
+
+
+## Ability wording
+
+Every ability description follows the same pattern (FG.describeAbility generates it for placeholder kits):
+- Damage: `Deals (X% STAT, Shape) Element Type damage to <who>.` STAT is ATK or MATK (add `per <thing>` when it scales with stacks). Shape is `Single`, `Split`, `Blast` or `Full` (a tutorial will explain them: Blast = 100% on the target, 50% on adjacent enemies). Element is the damage element, `Neutral` for non-elemental. Type is `Physical` or `Magic`.
+  Example: `Hurls cheese at one enemy, dealing (90% MATK, Single) Neutral Magic damage.`
+- Always give the percentage and the stat it scales from; chances as `N% chance to ...`; numbers of stacks as `1 rat`, `2 rats`.
+- One short sentence per effect, flavour first, mechanics after. Passives start with when they trigger.
