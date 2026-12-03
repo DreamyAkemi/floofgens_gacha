@@ -113,27 +113,27 @@ FG.characters = [
     "lore": "",
     "stats": { "hp": 780, "atk": 55, "matk": 130, "def": 40, "mdef": 65, "spd": 102 },
     "basic": {
-      "name": "Cheese Toss",
+      "name": "Cheese Toss", "vfx": "cheese",
       "description": "Hurls cheese at one enemy, dealing (33% MATK, Single) Neutral Magic damage. 50% chance to inflict 1 stack of [Rats] on the target.",
       "damageType": "magic", "element": "None", "power": 33, "target": "enemy", "spGain": 1,
       "effects": [{ "type": "stacks", "id": "rats", "count": 1, "chance": 50 }]
     },
     "moves": [
       {
-        "name": "Call the Pack",
+        "name": "Call the Pack", "vfx": "ratCall",
         "description": "Inflicts 2 stacks of [Rats] on one enemy.",
         "target": "enemy", "cost": 1,
         "effects": [{ "type": "stacks", "id": "rats", "count": 2 }]
       },
       {
-        "name": "Gnaw",
+        "name": "Gnaw", "vfx": "bite",
         "description": "Deals (55% MATK per [Rats] stack, Single) Neutral Magic damage to one enemy, then inflicts 1 stack of [Rats] on it. The stacks are not consumed. Can only target an enemy with [Rats].",
         "damageType": "magic", "element": "None", "target": "enemy", "cost": 2, "perStack": { "id": "rats", "power": 55 },
         "effects": [{ "type": "stacks", "id": "rats", "count": 1 }]
       }
     ],
     "ultimate": {
-      "name": "Infestation",
+      "name": "Infestation", "vfx": "swarm",
       "description": "Inflicts 2 stacks of [Rats] on every enemy, then detonates all [Rats] stacks on the field, dealing (33% MATK per [Rats] stack, Blast) Light Magic damage to each affected enemy and adjacent targets.",
       "target": "allEnemies", "energyCost": 100, "detonate": "rats",
       "effects": [{ "type": "stacks", "id": "rats", "count": 2 }]
@@ -154,29 +154,29 @@ FG.characters = [
     "lore": "",
     "stats": { "hp": 1500, "atk": 100, "matk": 55, "def": 115, "mdef": 95, "spd": 84 },
     "basic": {
-      "name": "Headbutt",
+      "name": "Headbutt", "vfx": "headbutt",
       "description": "Headbutts one enemy, dealing (25% ATK, Single) Earth Physical damage.",
       "damageType": "physical", "power": 25, "target": "enemy", "spGain": 1
     },
     "moves": [
       {
-        "name": "Cover",
-        "description": "Covers one ally, granting [Covered]. Only one ally can be covered at a time: covering another ally replaces the previous one.",
+        "name": "Cover", "vfx": "cover",
+        "description": "Covers one ally, granting [Covered]. Only one ally can be covered at a time: covering another ally replaces the previous one. Cover does not stop area attacks.",
         "target": "ally", "cost": 1,
         "effects": [{ "type": "cover", "duration": 3 }]
       },
       {
-        "name": "Brace",
+        "name": "Brace", "vfx": "brace",
         "description": "Knotanother gains [Braced].",
         "target": "self", "cost": 1,
         "effects": [{ "type": "buff", "id": "braced", "duration": 2 }]
       }
     ],
     "ultimate": {
-      "name": "Fortress",
-      "description": "Deals (110% ATK, Blast) Earth Physical damage to the target and adjacent targets. Grants [Covered] to all ally targets. Regenerates 1 skill point.",
-      "damageType": "physical", "power": 110, "aoe": "blast", "target": "enemy", "energyCost": 90, "spGain": 1,
-      "effects": [{ "type": "cover", "duration": 1, "all": true, "to": "allies" }]
+      "name": "Fortress", "vfx": "fortress",
+      "description": "Grants [Fortress] to all ally targets. Regenerates 1 skill point.",
+      "target": "allAllies", "energyCost": 90, "spGain": 1,
+      "effects": [{ "type": "buff", "id": "fortress", "duration": 1 }]
     },
     "passive": {
       "name": "Counter",
@@ -207,28 +207,28 @@ FG.characters = [
     "lore": "",
     "stats": { "hp": 720, "atk": 80, "matk": 105, "def": 35, "mdef": 45, "spd": 112 },
     "basic": {
-      "name": "Scratch.exe",
+      "name": "Scratch.exe", "vfx": "claws",
       "description": "Claws one enemy, dealing (20% ATK, Single) Cosmic Physical damage.",
       "damageType": "physical", "power": 20, "target": "enemy", "spGain": 1
     },
     "moves": [
       {
-        "name": "Zero-Day",
+        "name": "Zero-Day", "vfx": "glitchCast",
         "description": "Implants a random [Weakness] on one enemy, chosen from the elements your party can use (never Cosmic, never one the enemy already has). An enemy can only carry one implant: a new one replaces the old.",
         "target": "enemy", "cost": 2,
         "effects": [{ "type": "implant", "duration": 3 }]
       },
       {
-        "name": "Littering",
-        "description": "Hurls an empty can at one enemy, dealing (40% MATK, Single) Cosmic Magic damage. Increases the duration of all debuffs Mlem applied on the target by 1T.",
+        "name": "Littering", "vfx": "can",
+        "description": "Hurls an empty can at one enemy, dealing (40% MATK, Single) Cosmic Magic damage. Increases the duration of all debuffs on the target by 1T.",
         "damageType": "magic", "power": 40, "target": "enemy", "cost": 1,
         "effects": [{ "type": "extendDebuffs", "turns": 1 }]
       }
     ],
     "ultimate": {
-      "name": "Matrix Breach",
-      "description": "Deals (110% MATK, Blast) Cosmic Magic damage to the target and adjacent targets. Inflicts [Corrupted] on every enemy hit.",
-      "damageType": "magic", "power": 110, "aoe": "blast", "target": "enemy", "energyCost": 60,
+      "name": "Matrix Breach", "vfx": "matrix",
+      "description": "Deals (150% MATK, Blast) Cosmic Magic damage to the target and adjacent targets. Inflicts [Corrupted] on every enemy hit.",
+      "damageType": "magic", "power": 150, "aoe": "blast", "target": "enemy", "energyCost": 60,
       "effects": [{ "type": "buff", "id": "corrupted", "duration": 3 }]
     },
     "passive": {

@@ -106,6 +106,7 @@ const partText = p => ({
   damageDealt: () => `${p.element ? p.element + " " : ""}DMG ${signed(p.value)}`,
   damageTaken: () => `${p.element ? p.element + " " : ""}DMG Taken ${signed(p.value)}`,
   taunt: () => "Taunt",
+  sleep: () => "Skips its next turn",
   counterBoost: () => `Counter DMG ${signed(p.value)}`,
 }[p.type]());
 
@@ -165,9 +166,13 @@ FG.describeAbility = (a, side = "ally", element = null) => {
   }
   // buffs on allies / self read "Gains" or "Grants ... to", debuffs read "Inflicts ... on"
   const apply = (e, text, good) => {
+    const out = apply0(e, text, good);
+    return e.chance !== undefined && e.type !== "stacks" ? out.replace(/^Inflicts/, `${e.chance}% chance to inflict`) : out;
+  };
+  const apply0 = (e, text, good) => {
+    if (e.to === "allies") return `Grants ${text} to all ally targets`;
     const toSelf = e.to === "self" || a.target === "self";
     if (toSelf) return `Gains ${text}`;
-    if (e.to === "allies") return `Grants ${text} to all ally targets`;
     if (good) return `Grants ${text} to ${who}`;
     return `Inflicts ${text} on ${who}`;
   };

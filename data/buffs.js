@@ -33,12 +33,17 @@ FG.STACK_TYPES = {
 FG.IMPLANT = { name: "Weakness", good: false, line: duration => `Implants an elemental weakness, ${duration}T` };
 
 // Knot's cover: a unique buff on an ally (one Cover at a time), text defined once.
-FG.COVER = { name: "Covered", good: true, line: duration => `Attacks aimed at this ally hit the covering ally instead, ${duration}T` };
+FG.COVER = { name: "Covered", good: true, line: duration => `Single-target attacks aimed at this ally hit the covering ally instead (area attacks are not stopped), ${duration}T` };
 
 FG.NAMED_BUFFS = {
   braced: {
     name: "Braced", good: true, icon: "guard",
     effects: [{ type: "damageTaken", value: -0.3 }, { type: "counterBoost", value: 0.5 }],
+  },
+  // Asleep: skips its next turn (what else sleep should do is still to be decided)
+  asleep: {
+    name: "Asleep", good: false, icon: "sleep",
+    effects: [{ type: "sleep" }],
   },
   corrupted: {
     name: "Corrupted", good: false, icon: "def",
@@ -49,7 +54,12 @@ FG.NAMED_BUFFS = {
   },
   overclocked: {
     name: "Overclocked", good: true, icon: "spd",
-    effects: [{ type: "statMod", stat: "spd", value: 0.2 }, { type: "damageDealt", element: "Cosmic", value: 0.2 }],
+    effects: [{ type: "statMod", stat: "spd", value: 0.2 }, { type: "damageDealt", element: "Cosmic", value: 0.3 }],
+  },
+  // Knot's ultimate: lasts until Knot's next turn (it counts the SOURCE's turns, like Cover), so the timing matters
+  fortress: {
+    name: "Fortress", good: true, icon: "guard", tickOn: "source",
+    effects: [{ type: "damageTaken", value: -0.5 }],
   },
   heroShield: {
     name: "A Hero's Shield", good: true, icon: "guard",

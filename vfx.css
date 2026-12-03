@@ -1,0 +1,126 @@
+/* Visual flair: see js/vfx.js. Everything here respects "reduce motion". */
+
+/* ---- floating embers ---- */
+.embers{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+.ember{position:absolute;left:var(--x);bottom:-10px;width:var(--s);height:var(--s);border-radius:50%;
+  background:radial-gradient(circle,#fff0b8,#ffb347 55%,transparent 72%);box-shadow:0 0 8px 2px #ff9a3a88;opacity:0;
+  animation:emberRise var(--t) linear var(--d) infinite}
+@keyframes emberRise{0%{transform:translate(0,0) scale(.6);opacity:0}10%{opacity:var(--o)}50%{transform:translate(calc(var(--dx)*.5),-55vh) scale(1)}90%{opacity:calc(var(--o)*.5)}100%{transform:translate(var(--dx),-112vh) scale(.4);opacity:0}}
+
+/* ---- screens and the title ---- */
+.screen:not([hidden]){animation:screenIn .4s ease-out}
+@keyframes screenIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#screen-home .title{animation:titleFloat 5s ease-in-out infinite,titleGlow 3.5s ease-in-out infinite}
+@keyframes titleFloat{50%{transform:translateY(-6px)}}
+@keyframes titleGlow{50%{filter:drop-shadow(0 0 14px #ffb347aa) drop-shadow(0 0 4px #ffe3a2)}}
+#screen-home > .btn,#screen-home > .alpha-tag{animation:riseIn .6s ease-out both}
+#screen-home > :nth-child(2){animation-delay:.08s}#screen-home > :nth-child(3){animation-delay:.16s}#screen-home > :nth-child(4){animation-delay:.24s}
+#screen-home > :nth-child(5){animation-delay:.32s}#screen-home > :nth-child(6){animation-delay:.4s}#screen-home > :nth-child(7){animation-delay:.48s}
+@keyframes riseIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.btn{transition:transform .15s,filter .15s}
+.btn:not(:disabled):hover{transform:translateY(-2px) scale(1.025);filter:brightness(1.1) drop-shadow(0 4px 8px #0008)}
+.btn:not(:disabled):active{transform:translateY(0) scale(.98)}
+.ccard:not(:disabled){transition:transform .18s,filter .18s}
+.ccard:not(:disabled):hover{transform:translateY(-6px) rotate(-.6deg) scale(1.03);filter:drop-shadow(0 8px 10px #000a) brightness(1.06)}
+
+/* ---- battle: cards ---- */
+/* the frame glows softly (no moving portraits) */
+.fglow{position:absolute;inset:-3px;border-radius:5px;pointer-events:none;z-index:-1;box-shadow:0 0 12px 3px var(--glow,#ffd27a);opacity:.35;animation:frameGlow 3.6s ease-in-out infinite}
+.fcard.enemy .fglow{--glow:#ff8a6a}
+.fcard:nth-child(2n) .fglow{animation-delay:-1.2s}.fcard:nth-child(3n) .fglow{animation-delay:-2.3s}
+.fcard.down .fglow{display:none}
+@keyframes frameGlow{0%,100%{opacity:.25;box-shadow:0 0 8px 2px var(--glow,#ffd27a)}50%{opacity:.8;box-shadow:0 0 18px 6px var(--glow,#ffd27a)}}
+.fcard{transition:transform .18s,filter .3s,translate .16s ease-out}
+.fcard.dashing{z-index:8;transition:transform .18s,filter .3s,translate .14s ease-out}
+.fcard:not(.dashing){transition:transform .18s,filter .3s,translate .26s ease-in-out}
+.fcard.flash .fcard-inner{animation:hitFlash .32s ease-out}
+@keyframes hitFlash{0%{filter:brightness(2.4) saturate(.6)}40%{filter:brightness(1.5) sepia(.4) hue-rotate(-30deg)}100%{filter:none}}
+
+/* ---- battle: impacts ---- */
+.v-spark{position:absolute;left:50%;top:48%;width:var(--sz);height:var(--sz);border-radius:50%;background:var(--c);box-shadow:0 0 6px 1px var(--c);
+  animation:sparkOut .55s ease-out forwards}
+@keyframes sparkOut{from{transform:translate(-50%,-50%) scale(1);opacity:1}to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.2);opacity:0}}
+.v-slash{position:absolute;left:-10%;right:-10%;top:46%;height:6px;border-radius:6px;transform:rotate(var(--r));transform-origin:center;
+  background:linear-gradient(90deg,transparent,#fff 30%,var(--c) 60%,transparent);box-shadow:0 0 12px 3px var(--c);animation:slashIn .32s ease-out forwards}
+@keyframes slashIn{from{clip-path:inset(0 100% 0 0);opacity:1}60%{clip-path:inset(0 0 0 0);opacity:1}to{clip-path:inset(0 0 0 0);opacity:0}}
+.v-ring{position:absolute;left:50%;top:48%;width:40px;height:40px;border-radius:50%;border:4px solid var(--c);box-shadow:0 0 14px 3px var(--c),inset 0 0 12px var(--c);
+  animation:ringOut .5s ease-out forwards}
+@keyframes ringOut{from{transform:translate(-50%,-50%) scale(.2);opacity:1}to{transform:translate(-50%,-50%) scale(3.2);opacity:0}}
+.v-weak{position:absolute;left:0;right:0;top:18%;text-align:center;font:900 16px var(--display,Georgia);letter-spacing:2px;color:#fff2a8;
+  -webkit-text-stroke:3px #7a3b00;paint-order:stroke fill;animation:weakPop .9s ease-out forwards}
+@keyframes weakPop{0%{transform:scale(.4);opacity:0}25%{transform:scale(1.25);opacity:1}100%{transform:translateY(-16px) scale(1);opacity:0}}
+/* bigger, punchier damage numbers */
+.float{font-size:30px;animation-name:floatPop}
+.float.weak{font-size:38px}
+.float.good,.float.bad{font-size:16px}
+@keyframes floatPop{0%{transform:translateY(10px) scale(.4);opacity:0}12%{transform:translateY(-4px) scale(1.45);opacity:1}28%{transform:translateY(-6px) scale(1)}100%{transform:translateY(-52px) scale(1);opacity:0}}
+
+/* ---- the ultimate cut-in ---- */
+.cutin{position:fixed;inset:0;z-index:60;pointer-events:none;display:grid;align-items:center;overflow:hidden;animation:cutFade 1.25s ease-out forwards}
+@keyframes cutFade{0%{background:#0000}12%{background:#000a}78%{background:#000a}100%{background:#0000}}
+.cutin-band{position:absolute;left:-10%;right:-10%;top:50%;height:200px;transform:translateY(-50%) skewY(-4deg);
+  background:linear-gradient(90deg,#1b0e05,var(--el) 45%,#fff3cf 50%,var(--el) 55%,#1b0e05);opacity:.92;border-block:4px solid #fff3cf;box-shadow:0 0 40px var(--el);
+  animation:bandIn .5s cubic-bezier(.2,.9,.2,1) both}
+@keyframes bandIn{from{transform:translateY(-50%) skewY(-4deg) scaleX(0)}to{transform:translateY(-50%) skewY(-4deg) scaleX(1)}}
+.cutin img{position:absolute;left:12%;top:50%;height:360px;transform:translateY(-52%);object-fit:contain;filter:drop-shadow(0 0 18px #000);animation:artIn .6s .1s cubic-bezier(.2,.9,.2,1) both}
+@keyframes artIn{from{transform:translate(-160px,-52%);opacity:0}to{transform:translate(0,-52%);opacity:1}}
+.cutin-text{position:absolute;left:42%;top:50%;transform:translateY(-50%);color:#fff;text-shadow:0 3px 0 #000,0 0 12px #000;animation:txtIn .5s .2s ease-out both}
+.cutin-text small{display:block;font:700 24px var(--display,Georgia);letter-spacing:4px;text-transform:uppercase;color:#ffe9b0}
+.cutin-text strong{display:block;font:italic 900 clamp(40px,6vw,78px)/1 var(--display,Georgia);-webkit-text-stroke:3px #000;paint-order:stroke fill}
+@keyframes txtIn{from{transform:translate(120px,-50%);opacity:0}to{transform:translate(0,-50%);opacity:1}}
+
+/* ---- wave banner, confetti, defeat ---- */
+.wave-banner{position:fixed;left:0;right:0;top:40%;z-index:55;pointer-events:none;text-align:center;animation:bannerSweep 1.6s ease-out forwards}
+.wave-banner strong{display:block;font:900 clamp(44px,7vw,84px)/1 var(--display,Georgia);letter-spacing:6px;text-transform:uppercase;color:#f5c279;
+  -webkit-text-stroke:3px #5a2410;paint-order:stroke fill;text-shadow:0 6px 18px #000}
+.wave-banner small{display:block;margin-top:6px;font:700 20px var(--display,Georgia);letter-spacing:3px;color:#fff3cf;text-shadow:0 2px 6px #000}
+@keyframes bannerSweep{0%{transform:translateX(-60%) scale(.9);opacity:0}18%{transform:translateX(0) scale(1);opacity:1}78%{transform:translateX(0);opacity:1}100%{transform:translateX(40%);opacity:0}}
+.confetti{position:fixed;inset:0;z-index:58;pointer-events:none;overflow:hidden}
+.confetti .piece{position:absolute;top:-20px;left:var(--x);width:var(--w);height:calc(var(--w)*1.6);background:var(--c);border-radius:2px;animation:confettiFall var(--t) ease-in var(--d) forwards}
+@keyframes confettiFall{from{transform:translate(0,0) rotate(0)}to{transform:translate(var(--dx),110vh) rotate(var(--r))}}
+.defeat-fade{position:fixed;inset:0;z-index:12;pointer-events:none;background:radial-gradient(circle,#0000 30%,#5a0a0a99 100%);animation:defeatIn 1.5s ease-out both}
+@keyframes defeatIn{from{opacity:0}to{opacity:1}}
+
+@media(prefers-reduced-motion:reduce){
+  .embers,.fglow,#screen-home .title,.screen:not([hidden]),#screen-home > .btn,#screen-home > .alpha-tag{animation:none!important}
+}
+
+/* ---- the particle canvas and the covered bubble ---- */
+#fx-canvas{position:fixed;inset:0;z-index:45;pointer-events:none}
+.cover-bubble{position:absolute;inset:-8px;border-radius:12px;pointer-events:none;z-index:6;border:3px solid #cfeeff;
+  background:radial-gradient(circle at 50% 40%,#bfe8ff00 40%,#7fd0ff55 80%,#7fd0ffaa 100%);box-shadow:0 0 16px 4px #7fd0ff99,inset 0 0 18px #bfe8ff88;
+  animation:coverPulse 2.2s ease-in-out infinite}
+@keyframes coverPulse{50%{box-shadow:0 0 24px 8px #7fd0ffcc,inset 0 0 26px #bfe8ffaa;opacity:.85}}
+/* floating text lingers longer */
+.float{animation-duration:2.2s}
+@keyframes floatPop{0%{transform:translateY(10px) scale(.4);opacity:0}8%{transform:translateY(-4px) scale(1.45);opacity:1}18%{transform:translateY(-6px) scale(1)}70%{opacity:1}100%{transform:translateY(-60px) scale(1);opacity:0}}
+
+/* a defeated enemy dissolves and its slot closes up */
+.enemy-slot{transition:width .5s ease-in-out,margin .5s ease-in-out}
+.enemy-slot.leaving .intent{opacity:0;transition:opacity .2s}
+.enemy-slot.leaving .fcard{animation:foeDissolve .7s ease-in forwards;pointer-events:none}
+@keyframes foeDissolve{
+  0%{filter:none;opacity:1;transform:none}
+  18%{filter:brightness(2.6) saturate(0);opacity:1;transform:scale(1.04)}
+  100%{filter:grayscale(1) brightness(1.6) blur(7px);opacity:0;transform:translateY(-14px) scale(.86)}}
+.enemy-slot.gone{width:0!important;margin-inline:-12px;overflow:hidden;pointer-events:none;visibility:hidden;transition:width .5s ease-in-out,margin .5s ease-in-out,visibility 0s .5s}
+.enemy-slot.gone .fcard{opacity:0}
+
+/* asleep: the card goes a little bluer and the frame glow turns cool; little Zs drift up (see FG.vfx.setSleeping) */
+.fcard.asleep{--glow:#6aa7ff}
+.fcard.asleep::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:6px;background:#3a6bd8;mix-blend-mode:multiply;opacity:.42;z-index:4}
+.fcard.asleep .fcard-art img{filter:saturate(.8)}
+
+/* the always-on frame glow looked boxy next to the irregular card frames: only the active character keeps a highlight */
+.fglow{display:none!important}
+
+/* a soft glow that follows the card frame's real outline (drop-shadow traces the frame image, unlike a box-shadow) */
+.has-cardFrame .fcard:not(.down):not(.active):not(.targetable){--glow:#ffd27a;animation:frameGlow2 3.8s ease-in-out infinite}
+.has-cardFrame .fcard.enemy:not(.down):not(.active):not(.targetable){--glow:#ff8a6a}
+.has-cardFrame .fcard.asleep:not(.down):not(.active):not(.targetable){--glow:#6aa7ff}
+.has-cardFrame .fcard:nth-child(2n):not(.down){animation-delay:-1.3s}
+.has-cardFrame .fcard:nth-child(3n):not(.down){animation-delay:-2.5s}
+@keyframes frameGlow2{
+  0%,100%{filter:drop-shadow(0 0 3px color-mix(in srgb,var(--glow) 30%,transparent))}
+  50%{filter:drop-shadow(0 0 9px color-mix(in srgb,var(--glow) 85%,transparent))}}
+@media(prefers-reduced-motion:reduce){.has-cardFrame .fcard{animation:none!important}}

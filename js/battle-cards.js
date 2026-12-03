@@ -52,7 +52,8 @@ FG.makeCard = unit => {
   card.className = `fcard ${unit.side} rarity-${unit.side === "ally" ? unit.char.rarity : "E"}`;
   card.dataset.id = unit.id;
   if (unit.side === "enemy" && unit.stats.hp > 2000) card.classList.add("boss");
-  card.innerHTML = FG.cardHtml(unit) + FG.cardExtras(unit);
+  card.innerHTML = FG.cardHtml(unit) + FG.cardExtras(unit) + "<i class=\"fglow\"></i>";
+  card.style.setProperty("--glow", unit.side === "ally" ? FG.ELEMENTS[unit.element].color : "#ff8a6a");
   return card;
 };
 
@@ -68,6 +69,7 @@ FG.updateCard = (card, unit, view) => {
   card.querySelector(".hp span").textContent = shield ? `${hp} / ${unit.maxHp}  +${shield}` : `${hp} / ${unit.maxHp}`;
   card.querySelector(".hp").classList.toggle("shielded", shield > 0);
 
+  if (FG.vfx) { card.dataset.uid = unit.id; const asleep = !down && unit.effects.some(e => e.type === "sleep"); card.classList.toggle("asleep", asleep); FG.vfx.setSleeping(card, asleep); const cv = !down && unit.effects.find(e => e.type === "cover"); FG.vfx.setCovered(card, !!cv, cv && cv.sourceId); }
   const gauge = card.querySelector(".ult-gauge");
   if (gauge) {
     const pct = Math.round(100 * unit.energy / FG.ultCost(unit));
@@ -84,7 +86,7 @@ FG.updateCard = (card, unit, view) => {
       : b.good ? FG.UI_ASSETS.icons.buff : FG.UI_ASSETS.icons.debuff;
     const stat = b.parts.length === 1 && ["statMod", "damageDealt", "summonBoost"].includes(b.parts[0].type);
     const arrow = stat ? (b.parts[0].value > 0 ? "up" : "down") : "";
-    return `<span class="st ${b.good ? "good" : "bad"}" title="${FG.escapeText(b.name)}: ${FG.escapeText(FG.describeBuff(b))}"><img src="${FG.asset(icon)}" alt="">${
+    return `<span class="st ${b.good ? "good" : "bad"}" data-tip-name="${FG.escapeText(b.name)}" data-tip-desc="${FG.escapeText(FG.describeBuff(b))}"><img src="${FG.asset(icon)}" alt="">${
       arrow ? `<i class="ar ${arrow}">${arrow === "up" ? "▲" : "▼"}</i>` : ""}${
       b.count ? `<i class="cnt">x${b.count}</i>` : ""}</span>`;
   };
@@ -123,5 +125,5 @@ FG.floatText = (card, text, kind) => {
   span.className = `float ${kind}`;
   span.textContent = text;
   card.querySelector(".fcard-float").append(span);
-  setTimeout(() => span.remove(), 1400);
+  setTimeout(() => span.remove(), 2300);
 };

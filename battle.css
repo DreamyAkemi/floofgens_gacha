@@ -123,7 +123,8 @@
 /* buff/debuff indicators: small round badges hanging on the card's right edge */
 .fcard-status{position:absolute;z-index:3;right:-12px;top:16%;max-height:76%;display:flex;flex-direction:column;flex-wrap:wrap;gap:3px;pointer-events:none}
 .fcard-status .st{position:relative;width:24px;height:24px;border-radius:50%;background:#4a2f1a;border:2px solid #d9b97a;box-sizing:border-box;padding:3px;box-shadow:1px 2px 2px #0008}
-.fcard-status .st.bad{border-color:#d86a5a}
+.fcard-status .st.good{border-color:#5fcf7a;background:#1f4a2a}
+.fcard-status .st.bad{border-color:#d86a5a;background:#5a2420}
 .fcard-status .st img{width:100%;height:100%;display:block;object-fit:contain}
 .fcard-status .ar{position:absolute;right:-5px;bottom:-5px;font-style:normal;font-size:11px;line-height:1;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 1px #000}
 .fcard-status .cnt{position:absolute;right:-6px;bottom:-6px;font-style:normal;font-weight:800;font-size:11px;line-height:1;color:#fff4d6;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 1px #000}
@@ -479,3 +480,36 @@
 /* middle ribbon: red while the enemies act */
 .mat:before{transition:filter .3s}
 .has-fancyRibbon .mat.enemy-turn:before{filter:sepia(1) hue-rotate(-45deg) saturate(5) brightness(1.3)}
+
+/* a very mild shake when the rats explode */
+@keyframes fq-shake{0%{translate:0 0}15%{translate:-3px 2px}30%{translate:3px -2px}45%{translate:-2px -1px}60%{translate:2px 1px}80%{translate:-1px 0}100%{translate:0 0}}
+.stage-box.shake{animation:fq-shake .4s ease-out}
+@media(prefers-reduced-motion:reduce){.stage-box.shake{animation:none}}
+
+/* hover popups must never catch the mouse (they would flicker) */
+.info-pop{pointer-events:none}
+.info-pop .pop-title{font-weight:800}
+
+/* end-of-battle statistics */
+.result-card{max-width:min(94vw,760px)}
+.stat-table{margin:14px 0 6px;text-align:left;font-size:14px}
+.stat-row{display:grid;grid-template-columns:34px 110px minmax(120px,1fr) repeat(5,58px);gap:8px;align-items:center;padding:4px 2px;border-bottom:1px dashed #6d452744}
+.stat-row.head{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#6b5233;border-bottom:2px solid #6d4527}
+.stat-row.total{font-weight:800;border-bottom:0;border-top:2px solid #6d4527;margin-top:2px}
+.stat-face{width:30px;height:30px;border-radius:50%;background-size:cover;background-position:center top;border:2px solid #6d4527}
+.stat-name{font-weight:700;white-space:nowrap}
+.stat-n{text-align:right;font-variant-numeric:tabular-nums}
+.stat-bar{position:relative;height:22px;background:#6d452722;border-radius:4px;overflow:hidden}
+.stat-bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#e0a94a,#c9742a);border-radius:4px}
+.stat-bar b{position:absolute;right:6px;top:2px;font-size:13px}
+.stat-bar-h{text-align:left}
+.stat-row.total .stat-bar-h{padding-left:2px}
+.fcard-status .st{pointer-events:auto;cursor:help}
+
+/* final score */
+.score-box{margin:10px 0 14px;display:grid;justify-items:center;gap:0}
+.score-label{font:small-caps 800 18px var(--display);letter-spacing:3px;color:#6b5233}
+.score-num{font:900 64px/1 var(--display);color:#8a4b12;text-shadow:0 3px 0 #f5d79a,0 5px 10px #0003;font-variant-numeric:tabular-nums}
+.score-grade{margin-top:4px;font:900 30px/1 var(--display);padding:4px 16px;border-radius:6px;border:3px solid currentColor;transform:rotate(-4deg)}
+.score-grade.gS{color:#c0392b}.score-grade.gA{color:#c9742a}.score-grade.gB{color:#2f6b3a}.score-grade.gC{color:#3b6fb0}.score-grade.gD{color:#6b5233}
+.score-best{margin-top:6px;font-weight:800;color:#6b5233}

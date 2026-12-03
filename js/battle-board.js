@@ -25,6 +25,7 @@
     buildBoard();
     syncView();
     refreshAll();
+    waveMusic();
     if (S.phase === "enemy") {                 // a fast enemy can open the fight
       busy = true;
       runEnemyTurns(S.events.length, shownEnemies).then(() => { busy = false; syncView(); refreshAll(); });
@@ -37,7 +38,7 @@
       <div class="stage-box" id="stage-box"><div class="table">
         <div class="table-top">
           <span class="ribbon" id="wave-label"></span>
-          <span class="hint">Right-click abilities, enemy moves and characters for details</span>
+          <span class="hint">Hover abilities, enemy moves and buffs for details. Right-click a character for their profile</span>
           <span class="top-btns"><button class="btn small" id="fast-btn">⏩ Fast</button> <button class="btn small" id="leave-btn">Leave battle</button></span>
         </div>
         <div class="row enemies" id="enemy-row"></div>
@@ -91,6 +92,16 @@
       row.append(slot);
     }
     fitNames();
+  };
+
+  // A defeated enemy dissolves, then its slot closes up so the others stand closer together.
+  const removeEnemy = (card, unit) => {
+    const slot = card.closest(".enemy-slot");
+    FG.vfx.vanish(card, (FG.ELEMENTS[unit.element] || FG.ELEMENT_NONE).color);
+    slot.classList.add("leaving");
+    const close = () => { slot.style.width = `${slot.offsetWidth}px`; void slot.offsetWidth; slot.classList.add("gone"); };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { slot.classList.add("gone"); return; }
+    setTimeout(close, fast ? 120 : 650);
   };
 
   // Long names shrink to fit their card and the ribbon instead of wrapping.
@@ -216,7 +227,7 @@
     if (move.target === "allEnemies") return null;
     const taunter = FG.findTaunter(S);
     if (taunter) return [taunter];
-    return FG.coverRedirect(S, e.intent.targetIds.map(id => S.allies.concat(S.summons).find(a => a.id === id)).filter(t => t && t.alive));
+    return e.intent.targetIds.map(id => S.allies.concat(S.summons).find(a => a.id === id)).filter(t => t && t.alive);   // the original target: a cover is shown on the cards, not by changing the name here
   };
 
   const drawIntents = () => {
@@ -225,8 +236,8 @@
       if (!e.alive || !e.intent || !S.enemies.includes(e)  ) { box.innerHTML = ""; continue; }
       const { move } = e.intent;
       const targets = intentTargets(e);
-      const who = !targets ? "all" : targets.length ? targets.map(t => t.isSummon ? `${t.name} (${S.allies.find(a => a.id === t.hostId).name})` : t.name).join(", ") : "?";
-      const danger = targets && targets.some(t => t.weakness === move.element);
+      const who = move.target === "self" ? (move.effects || []).some(x => x.to === "allies") ? "allies" : "itself" : !targets ? "all" : targets.length ? targets.map(t => t.isSummon ? `${t.name} (${S.allies.find(a => a.id === t.hostId).name})` : t.name).join(", ") : "?";
+      const danger = move.damageType && targets && FG.coverRedirect(S, targets).some(t => t.weakness === move.element);   // the warning is about whoever really gets hit
       box.className = `intent ${danger ? "danger" : ""}`;
       box.innerHTML = `<span class="i-el">${FG.elementIcon(move.element)}</span><span class="i-txt"><b>${FG.escapeText(move.name)}</b> → ${FG.escapeText(who)}${danger ? " ⚠" : ""}</span>`;
     }
@@ -293,12 +304,13 @@
 
   // ---- right-click info ----
 
+  let hoverEl = null;
   const pop = document.createElement("div");
   pop.id = "info-pop";
   pop.className = "info-pop";
   pop.hidden = true;
   document.body.append(pop);
-  const hidePop = () => { pop.hidden = true; };
+  const hidePop = () => { pop.hidden = true; hoverEl = null; };
   const showPop = (html, x, y, cls = "") => {
     pop.className = `info-pop ${cls}`;
     pop.innerHTML = html;
@@ -339,12 +351,15 @@
     const { move } = enemy.intent;
     const targets = intentTargets(enemy);
     const list = targets ? targets : S.allies.filter(a => a.alive);
-    const rows = list.map(t => dmgLine(t.name, FG.calcDamage(enemy, move, t))).join("");
+    const rows = move.damageType ? list.map(t => {   // damage is worked out on whoever really takes the hit (the protector, for a single target)
+      const real = move.target === "allEnemies" ? t : FG.coverRedirect(S, [t])[0];
+      return dmgLine(real === t ? t.name : `${t.name} (covered: ${real.name} takes it)`, FG.calcDamage(enemy, move, real));
+    }).join("") : "";
     const forced = targets && FG.findTaunter(S) ? '<div class="pop-note">A taunt is forcing this target.</div>' : "";
     return `<div class="pop-title">${FG.escapeText(move.name)}</div>
-      <div class="pop-meta">${FG.escapeText(enemy.name)} · ${move.damageType === "magic" ? "Magic" : "Physical"} · ${FG.elementIcon(move.element)} ${move.element}</div>
+      <div class="pop-meta">${FG.escapeText(enemy.name)} · ${move.damageType ? `${move.damageType === "magic" ? "Magic" : "Physical"} · ${FG.elementIcon(move.element)} ${move.element}` : "Support"}</div>
       <div class="desc">${FG.richText(FG.describeAbility(move, "enemy"))}</div>
-      <div class="pop-sub">Estimated damage to ${targets ? "its target" : "each of you"}</div>${rows}${forced}`;
+      ${move.damageType ? `<div class="pop-sub">Estimated damage to ${targets ? "its target" : "each of you"}</div>${rows}${forced}` : ""}`;
   };
 
   document.addEventListener("contextmenu", e => {
@@ -365,6 +380,30 @@
       const unit = [...S.allies, ...shownEnemies].find(u => cards[u.id] === card);
       if (unit) unit.side === "ally" ? FG.openProfile(unit.char, unit) : FG.openEnemyInfo(unit);
     }
+  });
+
+  // ---- hover info: abilities, enemy intents and buff/debuff icons (right-click on a card still opens its profile) ----
+  const hoverHtml = el => {
+    const ability = el.closest(".ability"), intent = el.closest(".intent"), st = el.closest(".st[data-tip-name]");
+    if (st) return `<div class="pop-title">${st.dataset.tipName}</div><div class="desc">${st.dataset.tipDesc}</div>`;
+    if (ability && S && S.phase === "player") { const entry = FG.getActions(S).find(a => a.key === ability.dataset.key); if (entry) return abilityInfo(S.allies[S.active], entry); }
+    if (intent) { const enemy = shownEnemies.find(en => cards[en.id].parentElement.contains(intent)); if (enemy && enemy.alive && enemy.intent && S.enemies.includes(enemy)) return intentInfo(enemy); }
+    return "";
+  };
+  document.addEventListener("mouseover", e => {
+    const board = FG.$("battle-board");
+    if (board.hidden || !board.contains(e.target)) return;
+    const el = e.target.closest(".ability, .intent, .st[data-tip-name]");
+    if (el === hoverEl) return;
+    hoverEl = el;
+    if (!el) { hidePop(); return; }
+    const html = hoverHtml(el);
+    if (!html) { hidePop(); return; }
+    const r = el.getBoundingClientRect();
+    showPop(html, r.left, r.top - 8);
+    const below = r.top < pop.offsetHeight + 24;   // not enough room above: drop below the element
+    pop.style.top = `${Math.max(8, Math.min(below ? r.bottom + 6 : r.top - pop.offsetHeight - 6, innerHeight - pop.offsetHeight - 8))}px`;
+    pop.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - pop.offsetWidth / 2, innerWidth - pop.offsetWidth - 8))}px`;
   });
 
   const onCardClick = id => {
@@ -428,12 +467,45 @@
     return null;
   };
 
+  const waveMusic = () => FG.audio.music(S.enemies.some(e => e.stats.hp > 2000) ? "boss" : "battle");   // a big enemy gets the boss music
+  const shake = () => {   // a very mild screen shake
+    const box = FG.$("stage-box");
+    if (!box) return;
+    box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake");
+  };
+  const sfxFor = ev => {
+    const a = FG.audio;
+    if (ev.type === "act") {
+      if (ev.passive) return;
+      if (ev.ult) a.play("ult");
+      else a.play(ev.dtype === "physical" ? "swingPhys" : ev.dtype === "magic" ? "chargeMagic" : "cast");
+    }
+    else if (ev.type === "damage") {
+      if (ev.vfx === "ratExplosion") return;   // the explosion already played its boom when it went off
+      if (!ev.amount) a.play("block");
+      else { a.play(ev.dtype === "physical" ? "hitPhys" : ev.dtype === "magic" ? "hitMagic" : "hit"); if (ev.weak) a.play("weakPing"); }
+    }
+    else if (ev.type === "fx" && ev.style === "ratExplosion") a.play("squeak");
+    else if (ev.type === "heal") a.play("heal");
+    else if (ev.type === "effect" && ev.kind === "gain") a.play(ev.stackId === "rats" ? "squeak" : ev.stackId ? "stack" : ev.good ? "buff" : "debuff");
+    else if (ev.type === "summon") a.play("summon");
+    else if (ev.type === "down") a.play("down");
+    else if (ev.type === "wave" && ev.index > 0) a.play("wave");
+    else if (ev.type === "end") { a.music(null); a.play(ev.result === "won" ? "victory" : "defeat"); if (ev.result === "won") FG.vfx.confetti(); else FG.vfx.defeat(); }
+  };
+
+  const settle = () => (fast ? Promise.resolve() : FG.vfx.settle(1400));
   const replay = async (events, before) => {
     const units = unitsById();
-    for (const ev of events) {
+    let dashed = null;   // the attacker that has stepped forward
+    let actCtx = { caster: null, color: "#fff" };   // the action being played, for effects that need the caster
+    for (let ix = 0; ix < events.length; ix++) {
+      const ev = events[ix], prev = events[ix - 1];
+      if (dashed && (ev.type === "act" || (prev && prev.type === "damage" && ev.type !== "damage" && ev.type !== "fx") || ev.type === "stacks" || (ev.type === "effect" && ev.stackId))) { FG.vfx.undash(dashed); dashed = null; await sleep(260); }   // let them get back to their place before anything else shows
       const unit = units[ev.targetId], card = cards[ev.targetId], caster = cards[ev.casterId];
       const say = narrate(ev, units);
       if (say) setBanner(say);
+      sfxFor(ev);
       const rat = ev.targetId && view.rats[ev.targetId];
       if (ev.type === "summon") {
         view.rats[ev.id] = { hostId: ev.hostId, name: ev.name, hp: ev.hp, maxHp: ev.maxHp };
@@ -460,17 +532,43 @@
         chatSay({ sub: true, cls: "dmg", unit: { isSummon: true, name: rat.name }, text: `Loses <b>−${ev.amount}</b> HP` });
         await sleep(350);
       } else if (ev.type === "fx") {
-        const color = (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color;
-        ev.ids.forEach((id, i) => cards[id] && FG.playFx(cards[id], ev.kind, color, {
-          delay: ev.kind === "split" ? i * 130 : 0, small: ev.kind === "blast" && id !== ev.primaryId }));
-        await sleep(ev.kind === "split" ? 350 + ev.ids.length * 100 : 450);
+        if (ev.style === "ratExplosion") {   // the rats show up on the target first, then the explosion goes off and the damage numbers follow at once
+          await sleep(FG.vfx.ratsAppear(cards[ev.primaryId]));
+          FG.audio.play("boom"); shake();
+          ev.ids.forEach(id => cards[id] && FG.vfx.explode(cards[id], id === ev.primaryId ? 1 : 0.6));
+        } else {
+          const color = (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color;
+          if (!ev.style) ev.ids.forEach((id, i) => cards[id] && FG.playFx(cards[id], ev.kind, color, {
+            delay: ev.kind === "split" ? i * 130 : 0, small: ev.kind === "blast" && id !== ev.primaryId }));
+          if (ev.kind === "split") await sleep(350 + ev.ids.length * 100);
+          else await sleep(80);
+        }
       } else if (ev.type === "act") {
+        if (ix > 0) await settle();   // the previous action's effects must finish before this one starts
         const enemyActs = ev.casterId.startsWith("enemy");
         setRibbonSide(enemyActs);
         const sp = ev.spGain ? ` (+${ev.spGain} SP)` : ev.cost ? ` (−${ev.cost} SP)` : ev.ult ? " (Ultimate)" : "";
         chatSay({ unit: units[ev.casterId], text: `${ev.passive ? "Passive:" : "Uses"} <b>${FG.escapeText(ev.name)}</b>${sp}` });
+        let dashing = false, castMs = 0;
+        // who this action is about to touch (for the dash and the cast effect)
+        const aheadIds = [];
+        for (let j = ix + 1; j < events.length && events[j].type !== "act"; j++) {
+          const e = events[j];
+          if ((e.type === "damage" || (e.type === "effect" && e.kind === "gain")) && cards[e.targetId] && !aheadIds.includes(e.targetId)) aheadIds.push(e.targetId);
+        }
+        actCtx = { caster, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color };
+        if (ev.ult && units[ev.casterId]) { FG.vfx.cutIn(units[ev.casterId], ev.name); await sleep(1150); }
+        if ((!ev.passive || ev.counter) && caster) {
+          const foes = aheadIds.filter(id => units[id].side !== units[ev.casterId].side);
+          castMs = FG.vfx.cast(ev.vfx, { caster, targets: (ev.vfx === "fortress" ? aheadIds : foes).slice(0, 5).map(id => cards[id]), color: actCtx.color });
+          if (castMs && ev.vfx === "swarm") FG.audio.play("squeakSwarm");   // squeaks for as long as the rats run
+          if (!castMs && !ev.ult && ev.dtype) {   // step toward whoever this attack is about to hit
+            dashing = FG.vfx.dash(caster, foes.slice(0, 3).map(id => cards[id]));
+            if (dashing) dashed = caster;
+          }
+        }
         if (caster) caster.classList.add("acting");
-        await sleep(600);
+        await sleep(castMs || (dashing ? 320 : ev.ult ? 200 : ev.passive ? 250 : 600));
         if (caster) caster.classList.remove("acting");
       } else if (ev.type === "damage" && card) {
         view.hp[ev.targetId] = ev.hpAfter;
@@ -480,13 +578,19 @@
         chatSay({ sub: true, cls: ev.weak ? "weak" : "dmg", unit, text: ev.amount
           ? `Loses <b>−${ev.amount}</b> HP${ev.weak ? " (weak!)" : ""}` : "Takes no damage (shield)" });
         card.classList.add("hit"); setTimeout(() => card.classList.remove("hit"), 400);
+        if (ev.amount && ev.vfx !== "ratExplosion") FG.vfx.impact(card, { vfx: ev.vfx, dtype: ev.dtype, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color, weak: ev.weak, amount: ev.amount });
         await sleep(420);
       } else if (ev.type === "heal" && card) {
         view.hp[ev.targetId] = ev.hpAfter;
         FG.updateCard(card, unit, view);
-        FG.floatText(card, `+${ev.amount}`, "heal");
+        FG.floatText(card, `+${ev.amount}`, "heal"); FG.vfx.heal(card);
         chatSay({ sub: true, cls: "heal", unit, text: `Recovers <b>+${ev.amount}</b> HP` });
         await sleep(350);
+      } else if (ev.type === "skip" && card) {   // a sleeping unit loses its turn
+        FG.floatText(card, "Zzz...", "bad");
+        chatSay({ sub: true, cls: "down", unit, text: "Is asleep and loses the turn" });
+        if (!unit.effects.some(x => x.type === "sleep")) { card.classList.remove("asleep"); FG.vfx.setSleeping(card, false); }
+        await sleep(700);
       } else if (ev.type === "pause") {
         await sleep(ev.ms);
       } else if (ev.type === "stacks" && card) {
@@ -497,6 +601,8 @@
         if (ev.stackId) { (view.stacks[ev.targetId] = view.stacks[ev.targetId] || {})[ev.stackId] = ev.stackCount; FG.updateCard(card, unit, view); }
         if (ev.shieldAfter !== undefined) { view.shield[ev.targetId] = ev.shieldAfter; FG.updateCard(card, unit, view); }
         FG.floatText(card, ev.label, ev.good ? "good" : "bad");
+        if (ev.name === "Asleep" && ev.kind === "gain") { card.classList.add("asleep"); FG.vfx.setSleeping(card, true); }
+        if (ev.kind === "gain") FG.vfx.effect(card, ev, actCtx.caster, actCtx.color);
         const nm = `<b>${FG.escapeText(ev.name || ev.label)}</b>`;
         chatSay({ sub: true, cls: ev.good ? "good" : "bad", unit, text: ev.kind === "refresh" ? `${nm} refreshed` : ev.kind === "extend" ? `${nm}`
           : ev.kind === "dispel" ? `Loses ${nm} (pushed out)` : ev.good ? `Gains ${nm}` : `Suffers ${nm}` });
@@ -504,16 +610,19 @@
       } else if (ev.type === "down" && card) {
         view.down[ev.targetId] = true;
         chatSay({ sub: true, cls: "down", unit, text: "Is defeated" });
-        FG.updateCard(card, unit, view);
+        if (unit && unit.side === "enemy" && card.closest(".enemy-slot")) removeEnemy(card, unit);
+        else FG.updateCard(card, unit, view);
         await sleep(350);
       } else if (ev.type === "end") {
         chatSay({ system: ev.result === "won" ? "Victory!" : "Defeat" });
       } else if (ev.type === "wave") {
         if (ev.index > 0) {
           setBanner(`Wave ${ev.index + 1}`);
+          FG.vfx.banner(`Wave ${ev.index + 1}`, S.enemies.filter(e => e.stats.hp > 2000).map(e => e.name).join(" · "));
           chatSay({ system: `Wave ${ev.index + 1}: ${S.enemies.map(e => e.name).join(", ")}` });
           await sleep(700);
           shownEnemies = S.enemies;
+          waveMusic();
           buildEnemyRow();
           for (const u of S.enemies) { view.hp[u.id] = u.hp; view.shield[u.id] = 0; view.down[u.id] = false; FG.updateCard(cards[u.id], u, view); }
           Object.assign(units, unitsById());
@@ -521,20 +630,50 @@
         }
       }
     }
+    if (dashed) { FG.vfx.undash(dashed); await sleep(260); }
+    await settle();
   };
 
   const showResult = () => {
     const won = S.result === "won";
-    const survivors = S.allies.filter(a => a.alive).length;
+    const st = FG.battleStats(S);
+    const sc = won ? FG.battleScore(S, st) : null;
+    let best = 0, newBest = false;
+    if (sc) {
+      const key = `fq-best-${encounter.name}`;
+      try { best = Number(localStorage.getItem(key)) || 0; if (sc.total > best) { newBest = best > 0; best = sc.total; localStorage.setItem(key, String(best)); } } catch (e) { best = 0; }
+    }
     const box = FG.$("result");
     box.hidden = false;
+    const top = key => Math.max(1, ...st.list.map(r => r[key]));
+    const n = v => v.toLocaleString();
+    const rows = st.list.map(r => `<div class="stat-row">
+        <span class="stat-face" style="background-image:url('${r.char.image}')"></span>
+        <span class="stat-name">${FG.escapeText(r.name)}</span>
+        <span class="stat-bar" title="Damage dealt"><i style="width:${Math.round(100 * r.dealt / top("dealt"))}%"></i><b>${n(r.dealt)}</b></span>
+        <span class="stat-n" title="Damage taken">${n(r.taken)}</span>
+        <span class="stat-n" title="Healing done">${n(r.healed)}</span>
+        <span class="stat-n" title="Actions taken">${r.actions}</span>
+        <span class="stat-n" title="Enemies finished off">${r.kills}</span>
+        <span class="stat-n" title="Biggest single hit">${n(r.biggest)}</span></div>`).join("");
     box.innerHTML = `<div class="result-card ${won ? "won" : "lost"}">
       <h2>${won ? "Victory!" : "Defeat"}</h2>
-      <p class="muted">${won ? `Cleared in ${S.actionCount} actions with ${survivors} of 3 standing.` : "Your party fell. Try a different lineup or order."}</p>
+      <p class="muted">${won ? `Cleared in ${st.actions} actions with ${st.standing} of ${S.allies.length} standing.` : "Your party fell. Try a different lineup or order."}</p>
+      <div class="stat-table">
+        <div class="stat-row head"><span></span><span class="stat-name"></span><span class="stat-bar-h">Damage dealt</span><span class="stat-n">Taken</span><span class="stat-n">Healed</span><span class="stat-n">Actions</span><span class="stat-n">KOs</span><span class="stat-n">Best hit</span></div>
+        ${rows}
+        <div class="stat-row total"><span></span><span class="stat-name">Party</span><span class="stat-bar-h">${n(st.totalDealt)}</span><span class="stat-n">${n(st.totalTaken)}</span><span class="stat-n"></span><span class="stat-n">${st.actions}</span><span class="stat-n"></span><span class="stat-n"></span></div>
+      </div>
+      ${sc ? `<div class="score-box"><div class="score-label">Score</div><div class="score-num" id="score-num">0</div><div class="score-grade g${sc.grade}">${sc.grade}</div>${best ? `<div class="score-best">${newBest ? "New best!" : `Best: ${n(best)}`}</div>` : ""}</div>` : ""}
       <div class="setup-actions">
         <button class="btn primary" id="again">Play again</button>
         <button class="btn" id="change">Change party</button>
       </div></div>`;
+    if (sc) {   // the score counts up
+      const el = FG.$("score-num"), t0 = performance.now(), dur = fast ? 200 : 1400;
+      const step = now => { const k = Math.min(1, (now - t0) / dur); el.textContent = n(Math.round(sc.total * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    }
     FG.$("again").onclick = () => FG.startBoard(team, encounter);
     FG.$("change").onclick = () => FG.showSetup();
   };

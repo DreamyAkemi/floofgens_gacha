@@ -251,15 +251,14 @@ FG.coverRedirect = (state, targets) => {
   return out;
 };
 
-// Cover redirects single-target hits and the covered ally's share of area hits (the protector takes a hit per covered ally).
-// One cover per protector for the Cover skill (a new one replaces the old); `all` (the ultimate) covers every ally at once.
+// Cover redirects single-target hits (never area attacks). One cover per protector (a new one replaces the old).
 const applyCover = (state, caster, target, effect) => {
   if (!target.alive || target === caster) return;
   if (!effect.all) for (const a of state.allies) a.effects = a.effects.filter(e => !(e.type === "cover" && e.sourceId === caster.id));
   target.effects = target.effects.filter(e => !(e.type === "cover" && e.sourceId === caster.id));
   makeRoom(state, target, true);
   target.effects.push({ type: "cover", turns: effect.duration, buffKey: `cover:${caster.id}`, name: FG.COVER.name, good: true, icon: "guard",
-    sourceId: caster.id, tickOn: "source", skipTick: true, description: `Single-target attacks hit ${caster.name} instead` });
+    sourceId: caster.id, tickOn: "source", skipTick: true, description: `Single-target attacks hit ${caster.name} instead (not area attacks)` });
   log(state, `  ${target.name}: ${FG.COVER.name} by ${caster.name}`);
   emit(state, { type: "effect", targetId: target.id, label: FG.COVER.name, kind: "gain", name: FG.COVER.name, good: true });
 };
@@ -303,12 +302,20 @@ const expandHits = (state, caster, ability, targets) => {
 const emitAoeFx = (state, caster, ability, targets, hits) => {
   const kind = ability.aoe === "split" ? "split" : ability.aoe === "blast" ? "blast"
     : (ability.target === "allEnemies" || ability.target === "allAllies") && targets.length > 1 ? "full" : null;
-  if (kind) emit(state, { type: "fx", kind, element: FG.abilityElement(caster, ability), primaryId: targets[0].id, ids: [...new Set(hits.map(h => h.unit.id))] });
+  if (kind) emit(state, { type: "fx", kind, element: FG.abilityElement(caster, ability), primaryId: targets[0].id, style: ability.vfx, ids: [...new Set(hits.map(h => h.unit.id))] });
 };
 
 const useAbility = (state, caster, ability, targets) => {
+  if (caster.side === "enemy" && !state.queuedHits) {   // run the action, then the reactions to it
+    state.queuedHits = [];
+    try { useAbilityNow(state, caster, ability, targets); } finally { const q = state.queuedHits; state.queuedHits = null; for (const [t, c, amount] of q) if (c.alive) runHooks(state, "unitHit", t, c, amount); }
+    return;
+  }
+  useAbilityNow(state, caster, ability, targets);
+};
+const useAbilityNow = (state, caster, ability, targets) => {
   log(state, `${caster.name} uses ${ability.name}`);
-  emit(state, { type: "act", casterId: caster.id, name: ability.name, cost: ability.cost || 0, spGain: ability.spGain || 0,
+  emit(state, { type: "act", casterId: caster.id, name: ability.name, cost: ability.cost || 0, spGain: ability.spGain || 0, dtype: ability.damageType, vfx: ability.vfx, element: FG.abilityElement(caster, ability),
     ult: Boolean(caster.kit && caster.kit.ultimate === ability) });
   const host = targets[0] || caster;
   const fx = ability.effects || [];
@@ -328,15 +335,15 @@ const useAbility = (state, caster, ability, targets) => {
       const hits = expandHits(state, caster, ability, targets);
       if (ability.aoe === "blast") effectTargets = hits.map(h => h.unit);
       if (ability.damageType && ability.power) emitAoeFx(state, caster, ability, targets, hits);
-      for (const { unit, mult } of hits) {   // an enemy's hit on a covered ally lands on the protector instead (AoE included)
-        if (ability.damageType && ability.power) dealDamage(state, caster, ability, caster.side === "enemy" ? FG.coverRedirect(state, [unit])[0] : unit, { mult });
+      for (const { unit, mult } of hits) {   // an enemy's single-target hit on a covered ally lands on the protector instead (area attacks are not stopped)
+        if (ability.damageType && ability.power) dealDamage(state, caster, ability, caster.side === "enemy" && ability.target !== "allEnemies" ? FG.coverRedirect(state, [unit])[0] : unit, { mult });
       }
     }
     if (ability.ratFollow && living(state.enemies).length) {
       summonStrikes(state, caster, { power: ability.ratFollow, target: "enemy" }, targets[0]);
     }
   }
-  if (caster.side === "enemy") effectTargets = [...new Set(effectTargets.map(u => FG.coverRedirect(state, [u])[0]))];   // debuffs go to the protector too
+  if (caster.side === "enemy" && ability.target !== "allEnemies") effectTargets = [...new Set(effectTargets.map(u => FG.coverRedirect(state, [u])[0]))];   // single-target debuffs go to the protector too
   for (const target of effectTargets) {
     for (const effect of fx) {
       if (effect.type === "summon" || effect.to === "self" || effect.to === "allies") continue;
@@ -369,7 +376,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   if (opts.nonLethal) remaining = Math.min(remaining, Math.max(0, target.hp - 1));
   target.hp = Math.max(0, target.hp - remaining);
   log(state, `  ${target.name} takes ${remaining} ${element} damage${weak ? " (weakness!)" : ""}`);
-  emit(state, { type: "damage", targetId: target.id, amount: remaining, weak, element, hpAfter: target.hp,
+  emit(state, { type: "damage", targetId: target.id, amount: remaining, weak, element, dtype: ability.damageType, vfx: ability.vfx, hpAfter: target.hp,
     shieldAfter: FG.shieldTotal(target), fromId: opts.fromId });
   if (target.side === "ally" && !target.isSummon) gainEnergy(target, B().energyOnHit);
   if (target.hp === 0) {
@@ -385,7 +392,8 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
       for (const a of state.allies) a.effects = a.effects.filter(e => !(e.type === "cover" && e.sourceId === target.id));
     }
   } else if (target.side === "ally" && !target.isSummon && caster.side === "enemy") {
-    runHooks(state, "unitHit", target, caster, remaining);
+    if (state.queuedHits) state.queuedHits.push([target, caster, remaining]);   // an enemy action finishes before any reaction (Knot's counter) happens
+    else runHooks(state, "unitHit", target, caster, remaining);
   }
 };
 
@@ -399,7 +407,7 @@ FG.buffSpec = effect => {
   if (effect.type === "buff") {
     const def = FG.NAMED_BUFFS[effect.id];
     if (!def) throw new Error(`Unknown named buff ${effect.id}`);
-    return { key: effect.id, name: def.name, good: def.good !== false, icon: def.icon, description: def.description,
+    return { key: effect.id, name: def.name, good: def.good !== false, icon: def.icon, description: def.description, tickOn: def.tickOn,
       parts: def.effects.map(p => ({ ...p })) };
   }
   const v = effect.value || 0, el = effect.element ? ` ${effect.element}` : "";
@@ -448,7 +456,8 @@ const applyBuff = (state, target, spec, duration, caster) => {
   makeRoom(state, target, spec.good);
   for (const part of spec.parts) {
     target.effects.push({ ...part, turns: duration, buffKey: spec.key, name: spec.name, good: spec.good,
-      icon: spec.icon, description: spec.description, sourceId: caster && caster.id });
+      icon: spec.icon, description: spec.description, sourceId: caster && caster.id,
+      ...(spec.tickOn === "source" ? { tickOn: "source", skipTick: true } : {}) });
   }
   log(state, `  ${target.name}: ${spec.name}`);
   emit(state, { type: "effect", targetId: target.id, label: spec.name, kind: "gain", name: spec.name, good: spec.good });
@@ -495,12 +504,13 @@ FG.addBuff = (state, target, effect, duration = 3) => applyBuff(state, target, F
 
 const applyEffect = (state, caster, target, effect) => {
   if (!target.alive) return;
+  if (effect.chance !== undefined && effect.type !== "stacks" && state.rng.next() * 100 >= effect.chance) return;   // (stacks roll their own chance)
   if (effect.type === "cover") {
     applyCover(state, caster, target, effect);
   } else if (effect.type === "implant") {
     implantWeakness(state, caster, target, effect.duration);
-  } else if (effect.type === "extendDebuffs") {   // debuffs the caster put on this target last longer
-    const mine = target.effects.filter(e => !e.good && e.sourceId === caster.id && e.turns !== Infinity);
+  } else if (effect.type === "extendDebuffs") {   // every debuff on this target lasts longer
+    const mine = target.effects.filter(e => !e.good && e.turns !== Infinity);
     for (const e of mine) e.turns += effect.turns;
     if (mine.length) {
       log(state, `  ${target.name}: debuffs +${effect.turns}T`);
@@ -557,16 +567,27 @@ const timeline = state => living(state.allies).concat(living(state.enemies));   
 const eta = u => u.dist / SPD(u);
 
 // Run the clock up to the next unit to act and make it the current one.
+const isAsleep = u => u.effects.some(e => e.type === "sleep");
 const nextTurn = state => {
-  let actor = null, best = Infinity;
-  for (const u of timeline(state)) if (eta(u) < best - 1e-9) { actor = u; best = eta(u); }
-  for (const u of timeline(state)) if (u !== actor) u.dist = Math.max(0, u.dist - best * SPD(u));
-  actor.dist = 0;
-  state.time += best;
-  if (!state.started) { state.started = true; state.time = 0; }   // the first turn happens at time 0
-  state.current = actor;
-  if (actor.side === "ally") { state.phase = "player"; state.active = state.allies.indexOf(actor); }
-  else { state.phase = "enemy"; state.activeEnemy = actor; }
+  for (;;) {
+    let actor = null, best = Infinity;
+    for (const u of timeline(state)) if (eta(u) < best - 1e-9) { actor = u; best = eta(u); }
+    for (const u of timeline(state)) if (u !== actor) u.dist = Math.max(0, u.dist - best * SPD(u));
+    actor.dist = 0;
+    state.time += best;
+    if (!state.started) { state.started = true; state.time = 0; }   // the first turn happens at time 0
+    if (isAsleep(actor)) {   // a sleeping unit loses its turn
+      log(state, `${actor.name} is asleep`);
+      emit(state, { type: "skip", targetId: actor.id, reason: "sleep" });
+      tickEffects(state, actor);
+      actor.dist = B().turnDistance;
+      continue;
+    }
+    state.current = actor;
+    if (actor.side === "ally") { state.phase = "player"; state.active = state.allies.indexOf(actor); }
+    else { state.phase = "enemy"; state.activeEnemy = actor; }
+    return;
+  }
 };
 
 // Restart the timeline from scratch (everyone at full distance). Used by tests after editing speeds.
@@ -647,6 +668,7 @@ const pickEnemyTargets = (state, enemy, move, redirect = true) => {
   const allies = living(state.allies);
   if (!allies.length) return [];
   const pool = allies.concat(living(state.summons));
+  if (move.target === "self") return [enemy];
   if (move.target === "allEnemies") return pool;
   const taunter = enemyTaunter(state);
   if (taunter) return [taunter];
