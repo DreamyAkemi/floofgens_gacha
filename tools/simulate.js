@@ -16,7 +16,12 @@ function chooseAction(state) {
   for (const { key, ability, usable } of FG.getActions(state)) {
     if (!usable) continue;
     let score = 0, targetId;
-    if (ability.damageType) {
+    const rats = FG.summonsOf(state, unit).length;
+    if (ability.byRats) {
+      const top = enemies[0];
+      score = FG.calcDamage(unit, ability, top).amount * rats * (ability.target === "allEnemies" ? enemies.length : 1.5);
+      targetId = top.id;
+    } else if (ability.damageType) {
       const hits = ability.target === "allEnemies"
         ? enemies.map(e => ({ e, d: FG.calcDamage(unit, ability, e).amount }))
         : enemies.map(e => ({ e, d: FG.calcDamage(unit, ability, e).amount }));
@@ -26,8 +31,11 @@ function chooseAction(state) {
         score = top.d; targetId = top.e.id;
       }
     }
+    if (ability.ratFollow) score += FG.calcDamage(unit, { damageType: "magic", power: ability.ratFollow }, enemies[0]).amount * rats;
     for (const e of ability.effects || []) {
-      if (e.type === "heal") {
+      if (e.type === "summon") score += (e.fill ? 3 - rats : Math.min(e.count, 3 - rats)) * 70 + 20;
+      else if (e.type === "summonBoost") score += 100;
+      else if (e.type === "heal") {
         const t = lowest(allies);
         const missing = allies.reduce((s, a) => s + a.maxHp - a.hp, 0);
         score += Math.min(e.power / 100 * unit.stats.matk * (ability.target === "allAllies" ? allies.length : 1), missing) * 0.9;

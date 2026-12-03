@@ -15,7 +15,15 @@
 //     damageTaken  { value, duration, element? } negative = takes less (optionally only from one element)
 //     taunt        { duration }                  single-target enemy attacks must hit this unit
 //
-// Passives are not wired into the engine yet.
+//   aoe         "split" (on allEnemies: power is the TOTAL, shared evenly) | "spread" (on enemy: full hit on the
+//               target, adjacentPower — default 45% of power — on the enemies beside it). Omit for a Full AoE.
+//   energyCost  (ultimates) energy needed; stronger ultimates cost more. Default FG.BATTLE.energyDefaultUlt.
+//   byRats      damage is dealt by each of the caster's summons instead of the caster; needs a summon
+//   ratFollow   after the hit, every summon also strikes the same target for this power
+//   effects.summon      { name, count | fill, max, hp, def, mdef }  summons helpers on the chosen ally (or caster)
+//   effects.summonBoost { value, duration }  summons deal +value damage
+//
+// Passives: only `ratExplosion` ({ power, energy, hostPower }) is wired so far (see killSummon in battle.js).
 
 // Stand-in kits so the engine can run before real kits are designed.
 // A character only uses these for the parts of its kit that are still null/empty.
@@ -32,10 +40,10 @@ FG.PLACEHOLDER_KITS = {
   Mage: {
     basic: { name: "Bolt", damageType: "magic", power: 100, target: "enemy", spGain: 1 },
     moves: [
-      { name: "Blast", damageType: "magic", power: 110, target: "allEnemies", cost: 1 },
+      { name: "Blast", damageType: "magic", power: 150, aoe: "split", target: "allEnemies", cost: 1 },
       { name: "Focused Burst", damageType: "magic", power: 220, target: "enemy", cost: 1 },
     ],
-    ultimate: { name: "Cataclysm", damageType: "magic", power: 250, target: "allEnemies" },
+    ultimate: { name: "Cataclysm", damageType: "magic", power: 200, target: "allEnemies", energyCost: 100 },
   },
   Support: {
     basic: { name: "Zap", damageType: "magic", power: 80, target: "enemy", spGain: 1 },
@@ -112,6 +120,7 @@ FG.describeActiveEffect = e => {
   const left = `${e.turns} turn${e.turns > 1 ? "s" : ""} left`;
   const text = {
     statMod: () => `${e.stat.toUpperCase()} ${pct(e.value)}`,
+    summonBoost: () => `Summons deal ${pct(e.value)} damage`,
     damageDealt: () => `Damage dealt ${pct(e.value)}`,
     damageTaken: () => `Damage taken ${pct(e.value)}${e.element ? " from " + e.element : ""}`,
     taunt: () => "Taunt: single-target attacks must hit this unit",

@@ -12,7 +12,7 @@
 
   const root = () => FG.$("battle-board");
   const sleep = ms => new Promise(r => setTimeout(r, fast ? ms / 5 : ms));
-  const unitsById = () => Object.fromEntries([...S.allies, ...shownEnemies, ...S.enemies].map(u => [u.id, u]));
+  const unitsById = () => Object.fromEntries([...S.allies, ...S.summons, ...shownEnemies, ...S.enemies].map(u => [u.id, u]));
 
   FG.startBoard = (chosenTeam, enc) => {
     team = chosenTeam; encounter = enc;
@@ -140,9 +140,21 @@
 
 
   const syncView = () => {
-    view = { hp: {}, shield: {}, down: {} };
+    view = { hp: {}, shield: {}, down: {}, rats: {} };
+    for (const r of S.summons.filter(r => r.alive)) view.rats[r.id] = { hostId: r.hostId, name: r.name, hp: r.hp, maxHp: r.maxHp };
     for (const u of [...S.allies, ...shownEnemies]) {
       view.hp[u.id] = u.hp; view.shield[u.id] = FG.shieldTotal(u); view.down[u.id] = !u.alive;
+    }
+  };
+
+  // ---- summons (rats) sit on the card of the ally they ride ----
+
+  const drawRats = () => {
+    for (const a of S.allies) {
+      const box = cards[a.id].querySelector(".fcard-summons");
+      if (!box) continue;
+      box.innerHTML = Object.entries(view.rats).filter(([, r]) => r.hostId === a.id).map(([id, r]) =>
+        `<span class="rat" data-id="${id}" title="${FG.escapeText(r.name)} ${r.hp}/${r.maxHp} HP"><b>🐀</b><i style="--hp:${Math.round(100 * r.hp / r.maxHp)}%"></i></span>`).join("");
     }
   };
 
@@ -157,6 +169,7 @@
       cards[u.id].classList.toggle("active", playing && u === S.allies[S.active]);
       cards[u.id].classList.remove("targetable");
     }
+    drawRats();
     drawIntents();
     FG.$("sp-pips").innerHTML = Array.from({ length: FG.BATTLE.maxSp }, (_, i) =>
       `<i class="pip ${i < S.sp ? "full" : ""}"></i>`).join("");
@@ -171,7 +184,7 @@
     if (move.target === "allEnemies") return null;
     const taunter = FG.findTaunter(S);
     if (taunter) return [taunter];
-    return e.intent.targetIds.map(id => S.allies.find(a => a.id === id)).filter(t => t && t.alive);
+    return e.intent.targetIds.map(id => S.allies.concat(S.summons).find(a => a.id === id)).filter(t => t && t.alive);
   };
 
   const drawIntents = () => {
@@ -180,7 +193,7 @@
       if (!e.alive || !e.intent || !S.enemies.includes(e)) { box.innerHTML = ""; continue; }
       const { move } = e.intent;
       const targets = intentTargets(e);
-      const who = !targets ? "all" : targets.length ? targets.map(t => t.name).join(", ") : "?";
+      const who = !targets ? "all" : targets.length ? targets.map(t => t.isSummon ? `${t.name} (${S.allies.find(a => a.id === t.hostId).name})` : t.name).join(", ") : "?";
       const danger = targets && targets.some(t => t.weakness === move.element);
       box.className = `intent ${danger ? "danger" : ""}`;
       box.innerHTML = `${FG.elementIcon(move.element)}<span><b>${FG.escapeText(move.name)}</b> → ${FG.escapeText(who)}${danger ? " ⚠" : ""}</span>`;
@@ -209,7 +222,7 @@
       actions.map(({ key, ability, usable }, i) => {
         const cost = key === "ultimate" ? "ULT"
           : ability.spGain ? `+${ability.spGain} SP` : ability.cost ? `-${ability.cost} SP` : "Free";
-        const energyFill = key === "ultimate" ? `<i class="ult-fill" style="--e:${Math.round(100 * unit.energy / FG.BATTLE.energyMax)}"></i>` : "";
+        const energyFill = key === "ultimate" ? `<i class="ult-fill" style="--e:${Math.round(100 * unit.energy / FG.ultCost(unit))}"></i>` : "";
         const off = !(usable && !busy);
         const ael = abilityEl(ability);
         return `<button class="ability ${key} ${ael ? "has-el" : ""} ${key === pendingKey ? "pending" : ""} ${off ? "disabled" : ""}" data-key="${key}" aria-disabled="${off}"${ael ? ` style="--ael:${FG.ELEMENTS[ael].color}"` : ""}>
@@ -367,7 +380,32 @@
     const units = unitsById();
     for (const ev of events) {
       const unit = units[ev.targetId], card = cards[ev.targetId], caster = cards[ev.casterId];
-      if (ev.type === "act") {
+      const rat = ev.targetId && view.rats[ev.targetId];
+      if (ev.type === "summon") {
+        view.rats[ev.id] = { hostId: ev.hostId, name: ev.name, hp: ev.hp, maxHp: ev.maxHp };
+        drawRats();
+        FG.floatText(cards[ev.hostId], `+${ev.name}`, "good");
+        chatSay({ sub: true, cls: "good", text: `${FG.escapeText(ev.name)} joins ${FG.escapeText(units[ev.hostId].name)}` });
+        await sleep(300);
+      } else if (ev.type === "summonAct") {
+        const host = cards[ev.hostId];
+        host.classList.add("acting");
+        await sleep(220);
+        host.classList.remove("acting");
+      } else if (ev.type === "summonDown") {
+        const r = view.rats[ev.id];
+        delete view.rats[ev.id];
+        drawRats();
+        const why = ev.cause === "enemy" ? "is killed" : ev.cause === "replaced" ? "is pushed out" : "scurries off";
+        chatSay({ sub: true, cls: "down", text: `${FG.escapeText(r ? r.name : "Rat")} ${why}` });
+        await sleep(300);
+      } else if (ev.type === "damage" && rat) {
+        rat.hp = ev.hpAfter;
+        drawRats();
+        FG.floatText(cards[rat.hostId], `-${ev.amount}`, "dmg");
+        chatSay({ sub: true, cls: "dmg", text: `${FG.escapeText(rat.name)} <b>−${ev.amount}</b>` });
+        await sleep(350);
+      } else if (ev.type === "act") {
         setBanner("");
         chatSay({ unit: units[ev.casterId], text: FG.escapeText(ev.name) });
         if (caster) caster.classList.add("acting");

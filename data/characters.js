@@ -111,10 +111,39 @@ FG.characters = [
     "role": "Mage",
     "weakness": "Wind",
     "lore": "",
-    "basic": null,
-    "moves": [],
-    "ultimate": null,
-    "passive": null
+    "basic": {
+      "name": "Cheese Toss",
+      "description": "Hurls cheese for 80% Light magic damage to one enemy, then every rat on the field piles on the same target for 40% each.",
+      "damageType": "magic", "power": 80, "target": "enemy", "spGain": 1, "ratFollow": 40
+    },
+    "moves": [
+      {
+        "name": "Call the Pack",
+        "description": "Choose an ally: 2 rats climb onto them (max 3 rats on the field; the oldest is replaced).",
+        "target": "ally", "cost": 1,
+        "effects": [{ "type": "summon", "name": "Rat", "count": 2, "max": 3, "hp": 90, "def": 20, "mdef": 20 }]
+      },
+      {
+        "name": "Stampede",
+        "description": "Every rat charges the target: 50% Light magic damage each, and 25% to the enemies beside it. Needs a rat.",
+        "damageType": "magic", "power": 50, "adjacentPower": 25, "aoe": "spread", "byRats": true,
+        "target": "enemy", "cost": 2
+      }
+    ],
+    "ultimate": {
+      "name": "Plague of Rats",
+      "description": "Fills the field with rats (3), then each rat hits EVERY enemy for 60% Light magic damage. Rats deal +50% damage for the next 2 turns.",
+      "damageType": "magic", "power": 60, "byRats": true, "target": "allEnemies", "energyCost": 120,
+      "effects": [
+        { "type": "summon", "name": "Rat", "fill": true, "max": 3, "hp": 90, "def": 20, "mdef": 20 },
+        { "type": "summonBoost", "to": "self", "value": 0.5, "duration": 3 }
+      ]
+    },
+    "passive": {
+      "name": "Expendables",
+      "description": "When a rat dies it explodes: 30% Light magic damage to a random enemy, and Jello gains 12 energy. If an enemy killed it, the blast also hits the ally it was riding for 15% (never lethal).",
+      "ratExplosion": { "power": 30, "energy": 12, "hostPower": 15 }
+    }
   },
   {
     "name": "Knotanother",

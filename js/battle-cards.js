@@ -56,6 +56,7 @@ FG.statusLabel = {
   statMod: e => `${e.stat.toUpperCase()} ${e.value > 0 ? "▲" : "▼"}`,
   damageDealt: e => `DMG ${e.value > 0 ? "▲" : "▼"}`,
   damageTaken: e => e.value < 0 ? `Guard${e.element ? " " + e.element : ""}` : "Vulnerable",
+  summonBoost: () => "Summons ▲",
   taunt: () => "Taunt",
   shield: () => "Shield",
 };
@@ -76,7 +77,7 @@ FG.updateCard = (card, unit, view) => {
 
   const gauge = card.querySelector(".ult-gauge");
   if (gauge) {
-    const pct = Math.round(100 * unit.energy / FG.BATTLE.energyMax);
+    const pct = Math.round(100 * unit.energy / FG.ultCost(unit));
     gauge.style.setProperty("--p", pct);
     gauge.title = `Ultimate ${pct}%`;
     card.classList.toggle("ult-ready", pct >= 100 && !down);
@@ -87,9 +88,9 @@ FG.updateCard = (card, unit, view) => {
   const groups = new Map();
   for (const e of down ? [] : unit.effects) {
     const good = FG.statusGood(e);
-    const icon = e.type === "statMod" ? e.stat : e.type === "damageDealt" ? "dmg"
+    const icon = e.type === "statMod" ? e.stat : e.type === "damageDealt" || e.type === "summonBoost" ? "dmg"
       : e.type === "damageTaken" ? (e.value < 0 ? "guard" : "vuln") : e.type;
-    const arrow = e.type === "statMod" || e.type === "damageDealt" ? (e.value > 0 ? "up" : "down") : "";
+    const arrow = e.type === "statMod" || e.type === "damageDealt" || e.type === "summonBoost" ? (e.value > 0 ? "up" : "down") : "";
     const key = `${icon}:${arrow}:${good}`;
     if (!groups.has(key)) groups.set(key, { icon, arrow, good, labels: [] });
     groups.get(key).labels.push(`${FG.statusLabel[e.type](e)} (${e.turns} turn${e.turns > 1 ? "s" : ""})`);

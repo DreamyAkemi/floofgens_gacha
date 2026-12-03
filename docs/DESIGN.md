@@ -103,3 +103,16 @@ SSR / SR / R means how rare to pull, not how strong.
 - Layout: the board is drawn on a fixed 1600x900 stage (same 16:9 shape as the table picture, so nothing is squashed) and scaled to fit the window. Phones held upright get a "turn your device" note. SP coins sit centred between the party and the abilities.
 - Battle log: chat box beside the party, one line per action with a tiny face crop (red icon for enemies).
 - Art assets: data/ui-assets.js lists every piece; the CSS falls back to a plain look when one is set to null.
+
+## Energy, AoE types and summons
+
+**Energy** (all numbers in `data/battle-config.js`): basic +10; skills +15 / +25 / +35 for an SP cost of 1 / 2 / 3; an ally hit for damage +10; using the ultimate gives none. Each ultimate has its own `energyCost` (stronger ult = bigger bar; default 100).
+
+**AoE types** (engine features any ability can use):
+- **AoE** `aoe:"split"` on `allEnemies`: `power` is the total, shared evenly by living enemies.
+- **Spread AoE** `aoe:"spread"` on `enemy`: full hit on the target, `adjacentPower` (default 45%) on the enemies beside it in the row.
+- **Full AoE**: plain `allEnemies`, everyone takes the full hit (keep it rare / ultimates).
+
+**Summons** (Jello's rats): fragile units riding on an ally's card. Enemies can target them (weight 0.6 vs 1 for a character; taunts still win) and enemy AoE hits them for half. Max 3 per owner, a new one replaces the oldest. Rats act right after Jello (`ratFollow` on his basic, `byRats` on Stampede/Plague). Passive **Expendables** (`ratExplosion`): any rat that dies blasts a random enemy and gives Jello energy; if an enemy killed it, its host also takes a small blast that never kills (leaves 1 HP). If the host is knocked out its rats vanish (blast enemies only).
+
+Jello's numbers (rat 90 HP, basic 80% + 40%/rat, Stampede 50/25 per rat, Plague 60% full AoE per rat, ult cost 120) are a first pass: tune with `node tools/simulate.js`.

@@ -18,6 +18,13 @@ FG.createAlly = (c, slot) => {
   };
 };
 
+// Energy needed for this unit's ultimate (set `energyCost` on the ultimate; stronger ults cost more).
+FG.ultCost = unit => unit.kit.ultimate.energyCost || B().energyDefaultUlt;
+// Energy gained by using an ability: basics give a little, skills scale with their SP cost.
+FG.energyGain = (key, ability) =>
+  key === "ultimate" ? 0 : key === "basic" ? B().energyBasic : (B().energySkill[ability.cost] || 0);
+const gainEnergy = (unit, n) => { unit.energy = cap(unit.energy + n, FG.ultCost(unit)); };
+
 // Ids are `enemy<slot>` in wave 1 and `enemy<slot>w<wave>` after, so a new wave never reuses an id.
 FG.createEnemy = (id, slot, wave = 0) => {
   const def = FG.enemies[id];
@@ -36,6 +43,7 @@ FG.startBattle = (characters, encounter, seed = 1) => {
     encounter, waveIndex: 0, enemies: [],
     sp: B().startSp, round: 1, active: 0,
     phase: "player", result: null, log: [],
+    summons: [], summonSeq: 0,   // rats and other summoned helpers (see addSummon)
     events: [],   // structured events (damage, heal, ...) the UI replays; see emit()
   };
   spawnWave(state);
@@ -68,8 +76,9 @@ FG.getActions = state => {
   const unit = state.allies[state.active];
   return FG.abilityList(unit).map(({ key, ability }) => {
     let reason = null;
-    if (key === "ultimate" && unit.energy < B().energyMax) reason = "Energy not full";
+    if (key === "ultimate" && unit.energy < FG.ultCost(unit)) reason = "Energy not full";
     else if ((ability.cost || 0) > state.sp) reason = "Not enough skill points";
+    else if (ability.byRats && !FG.summonsOf(state, unit).length) reason = "Needs a rat on the field";
     return { key, ability, usable: !reason, reason };
   });
 };
@@ -88,7 +97,7 @@ FG.act = (state, key, targetId) => {
 
   state.sp = cap(state.sp - (entry.ability.cost || 0) + (entry.ability.spGain || 0), B().maxSp);
   if (key === "ultimate") unit.energy = 0;
-  else unit.energy = cap(unit.energy + B().energyOnAct, B().energyMax);
+  else gainEnergy(unit, FG.energyGain(key, entry.ability));
 
   useAbility(state, unit, entry.ability, targets);
   tickEffects(unit);
@@ -110,19 +119,122 @@ const resolveTargets = (state, caster, ability, targetId) => {
   }
 };
 
-const useAbility = (state, caster, ability, targets) => {
-  log(state, `${caster.name} uses ${ability.name}`);
-  emit(state, { type: "act", casterId: caster.id, name: ability.name });
-  for (const target of targets) {
-    if (ability.damageType) dealDamage(state, caster, ability, target);
-    for (const effect of ability.effects || []) {
-      applyEffect(state, caster, effect.to === "self" ? caster : target, effect);
+// ---- summons ----
+
+FG.summonsOf = (state, owner) => state.summons.filter(s => s.alive && s.ownerId === owner.id);
+const passiveOf = unit => (unit.char && unit.char.passive) || null;
+
+// effect: { type:"summon", name, count | fill, max, hp, def, mdef }. Beyond `max` the oldest summon is replaced.
+const addSummons = (state, owner, host, effect) => {
+  const count = effect.fill ? Math.max(0, effect.max - FG.summonsOf(state, owner).length) : effect.count;
+  for (let i = 0; i < count; i++) {
+    const mine = FG.summonsOf(state, owner);
+    if (mine.length >= effect.max) killSummon(state, mine[0], "replaced");
+    const s = {
+      id: `summon${state.summonSeq++}`, side: "ally", isSummon: true, name: effect.name || "Rat",
+      ownerId: owner.id, hostId: host.id, element: owner.element,
+      stats: { hp: effect.hp, atk: 0, matk: 0, def: effect.def || 0, mdef: effect.mdef || 0 },
+      hp: effect.hp, maxHp: effect.hp, alive: true, energy: 0, effects: [],
+    };
+    state.summons.push(s);
+    log(state, `  ${s.name} appears on ${host.name}`);
+    emit(state, { type: "summon", id: s.id, name: s.name, hostId: host.id, ownerId: owner.id, hp: s.hp, maxHp: s.maxHp });
+  }
+};
+
+// cause: "enemy" (killed in battle), "replaced" (pushed out by a newer one), "host" (the host was knocked out).
+// The owner's passive (ratExplosion) decides what happens when one goes.
+const killSummon = (state, s, cause) => {
+  if (!s.alive) return;
+  s.alive = false;
+  log(state, `  ${s.name} is gone`);
+  emit(state, { type: "summonDown", id: s.id, hostId: s.hostId, cause });
+  const owner = state.allies.find(a => a.id === s.ownerId);
+  const px = owner && owner.alive && passiveOf(owner) && passiveOf(owner).ratExplosion;
+  if (!px) return;
+  const foes = living(state.enemies);
+  if (foes.length) {
+    const foe = foes[Math.floor(state.rng.next() * foes.length)];
+    dealDamage(state, owner, { damageType: "magic", power: px.power, target: "enemy" }, foe, { fromId: s.id });
+  }
+  gainEnergy(owner, px.energy);
+  if (cause === "enemy") {
+    const host = state.allies.find(a => a.id === s.hostId);
+    if (host && host.alive) {
+      dealDamage(state, owner, { damageType: "magic", power: px.hostPower, target: "enemy" }, host, { fromId: s.id, nonLethal: true });
     }
   }
 };
 
-const dealDamage = (state, caster, ability, target) => {
-  const { amount, weak, element } = FG.calcDamage(caster, ability, target);
+// Each living summon of `owner` hits `primary` (or whatever is left). strike: { power, target, aoe?, adjacentPower? }
+const summonStrikes = (state, owner, strike, primary) => {
+  const boost = Math.max(0, 1 + FG.effectSum(owner, "summonBoost"));
+  for (const s of FG.summonsOf(state, owner)) {
+    const foes = living(state.enemies);
+    if (!foes.length) break;
+    if (!primary || !primary.alive) primary = foes[Math.floor(state.rng.next() * foes.length)];
+    const targets = strike.target === "allEnemies" ? foes : [primary];
+    emit(state, { type: "summonAct", id: s.id, hostId: s.hostId, targetId: primary.id });
+    const ability = { damageType: "magic", power: strike.power, element: strike.element, target: strike.target,
+      aoe: strike.aoe, adjacentPower: strike.adjacentPower };
+    for (const hit of expandHits(state, owner, ability, targets)) {
+      dealDamage(state, owner, ability, hit.unit, { mult: hit.mult * boost, fromId: s.id });
+    }
+  }
+  return primary;
+};
+
+// ---- using abilities ----
+
+// Turn chosen targets into [{ unit, mult }]: AoE rules decide how much of the damage each one takes.
+//   aoe "split"  (on allEnemies): `power` is the total, shared evenly between living enemies
+//   aoe "spread" (on enemy): full hit on the target, a smaller hit on the enemies next to it in the row
+//   neither: every target takes the full hit
+const expandHits = (state, caster, ability, targets) => {
+  if (ability.aoe === "split") return targets.map(unit => ({ unit, mult: 1 / targets.length }));
+  if (ability.aoe === "spread" && targets.length === 1 && ability.power) {
+    const row = living(opposingSide(state, caster));
+    const i = row.indexOf(targets[0]);
+    const share = (ability.adjacentPower ?? ability.power * B().spreadAdjacent) / ability.power;
+    return [{ unit: targets[0], mult: 1 },
+      ...[row[i - 1], row[i + 1]].filter(Boolean).map(unit => ({ unit, mult: share }))];
+  }
+  return targets.map(unit => ({ unit, mult: 1 }));
+};
+
+const useAbility = (state, caster, ability, targets) => {
+  log(state, `${caster.name} uses ${ability.name}`);
+  emit(state, { type: "act", casterId: caster.id, name: ability.name });
+  const host = targets[0] || caster;
+  const fx = ability.effects || [];
+  for (const effect of fx.filter(e => e.type === "summon")) addSummons(state, caster, host, effect);
+
+  let last = targets[targets.length - 1];
+  if (ability.byRats) {
+    last = summonStrikes(state, caster, ability, targets[0]);
+  } else {
+    for (const { unit, mult } of expandHits(state, caster, ability, targets)) {
+      if (ability.damageType) dealDamage(state, caster, ability, unit, { mult });
+    }
+    if (ability.ratFollow && living(state.enemies).length) {
+      summonStrikes(state, caster, { power: ability.ratFollow, target: "enemy" }, targets[0]);
+    }
+  }
+  for (const target of targets) {
+    for (const effect of fx) {
+      if (effect.type === "summon" || effect.to === "self") continue;
+      applyEffect(state, caster, target, effect);
+    }
+  }
+  for (const effect of fx.filter(e => e.to === "self" && e.type !== "summon")) applyEffect(state, caster, caster, effect);
+};
+
+// opts: mult (share of the damage), nonLethal (leave 1 HP), fromId (the summon that dealt it)
+const dealDamage = (state, caster, ability, target, opts = {}) => {
+  let { amount, weak, element } = FG.calcDamage(caster, ability, target);
+  let mult = opts.mult ?? 1;
+  if (target.isSummon && caster.side === "enemy" && ability.target === "allEnemies") mult *= B().summonAoeTaken;
+  if (mult !== 1) amount = Math.max(1, Math.round(amount * mult));
   let remaining = amount;
   for (const e of target.effects.filter(e => e.type === "shield")) {
     const soaked = Math.min(e.value, remaining);
@@ -130,15 +242,19 @@ const dealDamage = (state, caster, ability, target) => {
     remaining -= soaked;
   }
   target.effects = target.effects.filter(e => e.type !== "shield" || e.value > 0);
+  if (opts.nonLethal) remaining = Math.min(remaining, Math.max(0, target.hp - 1));
   target.hp = Math.max(0, target.hp - remaining);
   log(state, `  ${target.name} takes ${remaining} ${element} damage${weak ? " (weakness!)" : ""}`);
-  emit(state, { type: "damage", targetId: target.id, amount: remaining, weak, element, hpAfter: target.hp, shieldAfter: FG.shieldTotal(target) });
-  if (target.side === "ally") target.energy = cap(target.energy + B().energyOnHit, B().energyMax);
+  emit(state, { type: "damage", targetId: target.id, amount: remaining, weak, element, hpAfter: target.hp,
+    shieldAfter: FG.shieldTotal(target), fromId: opts.fromId });
+  if (target.side === "ally" && !target.isSummon) gainEnergy(target, B().energyOnHit);
   if (target.hp === 0) {
+    if (target.isSummon) { killSummon(state, target, "enemy"); return; }
     target.alive = false;
     target.effects = [];
     log(state, `  ${target.name} is down`);
     emit(state, { type: "down", targetId: target.id });
+    if (target.side === "ally") for (const s of FG.summonsOf(state, target)) killSummon(state, s, "host");
   }
 };
 
@@ -170,6 +286,7 @@ const applyEffect = (state, caster, target, effect) => {
 const effectLabel = e => {
   const up = e.value > 0;
   if (e.type === "taunt") return { label: "Taunt", good: true };
+  if (e.type === "summonBoost") return { label: "Rats ▲", good: true };
   if (e.type === "statMod") return { label: `${e.stat.toUpperCase()} ${up ? "▲" : "▼"}`, good: up };
   if (e.type === "damageDealt") return { label: `DMG ${up ? "▲" : "▼"}`, good: up };
   return up ? { label: "Vulnerable", good: false } : { label: "Guard", good: true };   // damageTaken
@@ -225,7 +342,7 @@ const runEnemyPhase = state => {
     const targets = chooseEnemyTargets(state, enemy, move);
     useAbility(state, enemy, move, targets);
     tickEffects(enemy);
-    if (!living(state.allies).length) break;
+    if (!living(state.allies).length || !living(state.enemies).length) break;
   }
   if (checkOutcome(state)) return;
   startRound(state);
@@ -235,7 +352,7 @@ const runEnemyPhase = state => {
 const chooseEnemyTargets = (state, enemy, move) => {
   if (move.target === "enemy" && !enemyTaunter(state)) {
     const announced = enemy.intent && enemy.intent.targetIds
-      .map(id => state.allies.find(a => a.id === id)).filter(t => t && t.alive);
+      .map(id => state.allies.concat(state.summons).find(a => a.id === id)).filter(t => t && t.alive);
     if (announced && announced.length) return announced;
   }
   return pickEnemyTargets(state, enemy, move);
@@ -248,16 +365,17 @@ const enemyTaunter = state => living(state.allies).find(a => a.effects.some(e =>
 const pickEnemyTargets = (state, enemy, move) => {
   const allies = living(state.allies);
   if (!allies.length) return [];
-  if (move.target === "allEnemies") return allies;
+  const pool = allies.concat(living(state.summons));
+  if (move.target === "allEnemies") return pool;
   const taunter = enemyTaunter(state);
   if (taunter) return [taunter];
-  const weights = allies.map(a => a.weakness === move.element ? 1.5 : 1);
+  const weights = pool.map(a => a.isSummon ? B().summonTargetWeight : a.weakness === move.element ? 1.5 : 1);
   let roll = state.rng.next() * weights.reduce((s, w) => s + w, 0);
-  for (let i = 0; i < allies.length; i++) {
+  for (let i = 0; i < pool.length; i++) {
     roll -= weights[i];
-    if (roll <= 0) return [allies[i]];
+    if (roll <= 0) return [pool[i]];
   }
-  return [allies[allies.length - 1]];
+  return [pool[pool.length - 1]];
 };
 
 // Decide (and show) what every living enemy will do this round.

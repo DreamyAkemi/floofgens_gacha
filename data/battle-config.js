@@ -3,9 +3,14 @@ FG.BATTLE = {
   maxSp: 5,
   startSp: 4,
 
-  energyMax: 100,
-  energyOnAct: 20,      // gained by an ally that uses a basic or move
-  energyOnHit: 10,      // gained by an ally that takes damage
+  energyDefaultUlt: 100,        // ultimate cost when an ultimate has no energyCost of its own
+  energyBasic: 10,              // gained by using a basic attack
+  energySkill: { 1: 15, 2: 25, 3: 35 },   // gained by using a skill, by its SP cost
+  energyOnHit: 10,              // gained by an ally that takes damage
+
+  summonTargetWeight: 0.6,   // how likely enemies are to pick a summon (a character counts as 1)
+  summonAoeTaken: 0.5,       // summons take this share of damage from enemy AoE moves
+  spreadAdjacent: 0.45,      // Spread AoE: adjacent enemies take this share of the main hit (unless the ability says)
 
   weaknessEnemy: 1.5,   // allies hitting an enemy weakness
   weaknessAlly: 1.25,   // enemies hitting an ally weakness

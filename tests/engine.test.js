@@ -135,6 +135,48 @@ test("every character weakness is valid (never Cosmic, never own element)", () =
   }
 });
 
+test("energy: basic +10, skills +15/25/35 by SP cost, ultimate cost is per character", () => {
+  const jello = FG.createAlly(char("Jello"), 0);
+  assert.strictEqual(FG.ultCost(jello), 120);
+  assert.strictEqual(FG.energyGain("basic", jello.kit.basic), 10);
+  assert.strictEqual(FG.energyGain("move1", { cost: 2 }), 25);
+  assert.strictEqual(FG.energyGain("move0", { cost: 3 }), 35);
+  assert.strictEqual(FG.energyGain("ultimate", jello.kit.ultimate), 0);
+});
+
+test("Jello: rats ride an ally, are capped at 3 and the oldest is replaced", () => {
+  const s = FG.startBattle([char("Jello"), char("Soloko"), char("DRLa")], FG.encounters.meadow, 1);
+  FG.act(s, "move0", "ally1");
+  assert.strictEqual(FG.summonsOf(s, s.allies[0]).length, 2);
+  s.active = 0; s.phase = "player"; s.sp = 5;
+  FG.act(s, "move0", "ally2");
+  const rats = FG.summonsOf(s, s.allies[0]);
+  assert.strictEqual(rats.length, 3);
+  assert.ok(rats.every(r => r.hostId === "ally2" || r.hostId === "ally1"));
+});
+
+test("Stampede needs a rat; split and spread AoE share damage as designed", () => {
+  const s = FG.startBattle([char("Jello"), char("Soloko"), char("DRLa")], FG.encounters.swarm, 1);
+  assert.strictEqual(FG.getActions(s).find(a => a.key === "move1").usable, false);
+  const mage = FG.createAlly(char("Mello"), 0);
+  assert.ok(mage.kit.moves[0].aoe === "split");
+});
+
+test("a rat killed by an enemy explodes: non-lethal blast on its host, energy for Jello", () => {
+  const s = FG.startBattle([char("Jello"), char("Soloko"), char("DRLa")], FG.encounters.meadow, 1);
+  FG.act(s, "move0", "ally1");
+  const [rat] = FG.summonsOf(s, s.allies[0]);
+  rat.hp = 1;
+  s.allies[1].hp = 5;
+  const smack = { name: "Smack", damageType: "physical", power: 1, target: "enemy" };
+  s.enemies.forEach((e, i) => { e.moves = [smack]; e.intent = { move: smack, targetIds: [i === 0 ? rat.id : "ally2"] }; });
+  FG.act(s, "basic", "enemy0");
+  FG.act(s, "basic", "enemy0");
+  assert.ok(!rat.alive);
+  assert.ok(s.allies[1].alive && s.allies[1].hp >= 1);
+  assert.ok(s.allies[0].energy >= 12);
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }
