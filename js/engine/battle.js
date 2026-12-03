@@ -41,7 +41,7 @@ FG.startBattle = (characters, encounter, seed = 1) => {
     rng: FG.makeRng(seed),
     allies: characters.map((c, i) => FG.createAlly(c, i)),
     encounter, waveIndex: 0, enemies: [],
-    sp: B().startSp, round: 1, active: 0,
+    sp: B().startSp, round: 1, active: 0, actionCount: 0,   // actionCount: how many units have acted so far
     phase: "player", result: null, log: [],
     summons: [], summonSeq: 0,   // rats and other summoned helpers (see addSummon)
     events: [],   // structured events (damage, heal, ...) the UI replays; see emit()
@@ -95,6 +95,7 @@ FG.act = (state, key, targetId) => {
   const targets = resolveTargets(state, unit, entry.ability, targetId);
   if (!targets.length) throw new Error("No valid target");
 
+  state.actionCount += 1;
   state.sp = cap(state.sp - (entry.ability.cost || 0) + (entry.ability.spGain || 0), B().maxSp);
   if (key === "ultimate") unit.energy = 0;
   else gainEnergy(unit, FG.energyGain(key, entry.ability));
@@ -258,6 +259,69 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   }
 };
 
+// ---- buffs and debuffs (rules in data/buffs.js) ----
+
+const STAT_NAME = { atk: "ATK", matk: "MATK", def: "DEF", mdef: "MDEF" };
+
+// Describe one effect from an ability as a buff: { key, name, good, icon, description?, parts }.
+// The key says what counts as "the same buff": same name and same values never stack.
+FG.buffSpec = effect => {
+  if (effect.type === "buff") {
+    const def = FG.NAMED_BUFFS[effect.id];
+    if (!def) throw new Error(`Unknown named buff ${effect.id}`);
+    return { key: effect.id, name: def.name, good: def.good !== false, icon: def.icon, description: def.description,
+      parts: def.effects.map(p => ({ ...p })) };
+  }
+  const v = effect.value || 0, el = effect.element ? ` ${effect.element}` : "";
+  let name, good, icon;
+  if (effect.type === "statMod") { name = `${STAT_NAME[effect.stat]} ${v > 0 ? "Up" : "Down"}`; good = v > 0; icon = effect.stat; }
+  else if (effect.type === "damageDealt") { name = `Damage ${v > 0 ? "Up" : "Down"}`; good = v > 0; icon = "dmg"; }
+  else if (effect.type === "damageTaken") { name = v < 0 ? `Guard${el}` : `Vulnerable${el}`; good = v < 0; icon = v < 0 ? "guard" : "vuln"; }
+  else if (effect.type === "summonBoost") { name = "Summon Damage Up"; good = true; icon = "dmg"; }
+  else if (effect.type === "taunt") { name = "Taunt"; good = true; icon = "taunt"; }
+  else throw new Error(`Bad effect type ${effect.type}`);
+  return { key: effect.type === "taunt" ? "taunt" : `${name}:${v}`, name, good, icon,
+    parts: [{ type: effect.type, stat: effect.stat, element: effect.element, value: v }] };
+};
+
+// A unit's active buffs and debuffs as a list, oldest first: [{ key, name, good, icon, turns, parts }].
+FG.buffList = unit => {
+  const out = new Map();
+  for (const e of unit.effects) {
+    if (!out.has(e.buffKey)) out.set(e.buffKey, { key: e.buffKey, name: e.name, good: e.good, icon: e.icon,
+      description: e.description, turns: e.turns, parts: [] });
+    out.get(e.buffKey).parts.push(e);
+  }
+  return [...out.values()];
+};
+
+// Make room for one more buff (or debuff): the oldest of that kind is dispelled when the unit is full.
+const makeRoom = (state, target, good) => {
+  const same = FG.buffList(target).filter(b => b.good === good);
+  if (same.length < (good ? B().maxBuffs : B().maxDebuffs)) return;
+  const oldest = same[0];
+  target.effects = target.effects.filter(e => e.buffKey !== oldest.key);
+  log(state, `  ${target.name} loses ${oldest.name}`);
+  emit(state, { type: "effect", targetId: target.id, label: `${oldest.name} dispelled`, good: !good, shieldAfter: FG.shieldTotal(target) });
+};
+
+const applyBuff = (state, target, spec, duration) => {
+  const existing = target.effects.filter(e => e.buffKey === spec.key);
+  if (existing.length) {
+    for (const e of existing) e.turns = Math.max(e.turns, duration);
+    log(state, `  ${target.name}: ${spec.name} refreshed`);
+    emit(state, { type: "effect", targetId: target.id, label: `${spec.name} refreshed`, good: spec.good });
+    return;
+  }
+  makeRoom(state, target, spec.good);
+  for (const part of spec.parts) {
+    target.effects.push({ ...part, turns: duration, buffKey: spec.key, name: spec.name, good: spec.good,
+      icon: spec.icon, description: spec.description });
+  }
+  log(state, `  ${target.name}: ${spec.name}`);
+  emit(state, { type: "effect", targetId: target.id, label: spec.name, good: spec.good });
+};
+
 const applyEffect = (state, caster, target, effect) => {
   if (!target.alive) return;
   if (effect.type === "heal") {
@@ -270,26 +334,17 @@ const applyEffect = (state, caster, target, effect) => {
   } else if (effect.type === "shield") {
     const scale = effect.scale || "def";
     const value = Math.round(effect.power / 100 * FG.currentStat(caster, scale));
-    target.effects.push({ type: "shield", value, turns: effect.duration });
+    const have = target.effects.find(e => e.type === "shield");
+    if (have) { have.value = Math.max(have.value, value); have.turns = Math.max(have.turns, effect.duration); }   // one Shield at a time
+    else {
+      makeRoom(state, target, true);
+      target.effects.push({ type: "shield", value, turns: effect.duration, buffKey: "shield", name: "Shield", good: true, icon: "shield" });
+    }
     log(state, `  ${target.name} gains a ${value} shield`);
     emit(state, { type: "effect", targetId: target.id, label: "Shield", good: true, shieldAfter: FG.shieldTotal(target) });
   } else {
-    // statMod, damageDealt, damageTaken, taunt
-    target.effects.push({ type: effect.type, stat: effect.stat, element: effect.element,
-      value: effect.value || 0, turns: effect.duration });
-    const { label } = effectLabel(effect);
-    log(state, `  ${target.name}: ${label}`);
-    emit(state, { type: "effect", targetId: target.id, ...effectLabel(effect) });
+    applyBuff(state, target, FG.buffSpec(effect), effect.duration);
   }
-};
-
-const effectLabel = e => {
-  const up = e.value > 0;
-  if (e.type === "taunt") return { label: "Taunt", good: true };
-  if (e.type === "summonBoost") return { label: "Rats ▲", good: true };
-  if (e.type === "statMod") return { label: `${e.stat.toUpperCase()} ${up ? "▲" : "▼"}`, good: up };
-  if (e.type === "damageDealt") return { label: `DMG ${up ? "▲" : "▼"}`, good: up };
-  return up ? { label: "Vulnerable", good: false } : { label: "Guard", good: true };   // damageTaken
 };
 
 // Effects last for a number of the owner's own turns.
@@ -340,6 +395,7 @@ const runEnemyPhase = state => {
     const move = enemy.moves[enemy.moveIndex % enemy.moves.length];
     enemy.moveIndex += 1;
     const targets = chooseEnemyTargets(state, enemy, move);
+    state.actionCount += 1;
     useAbility(state, enemy, move, targets);
     tickEffects(enemy);
     if (!living(state.allies).length || !living(state.enemies).length) break;
@@ -388,3 +444,13 @@ const planIntents = state => {
 };
 FG.planIntents = planIntents;
 FG.findTaunter = state => enemyTaunter(state);   // for the UI: who is forcing single-target attacks
+
+// Turn order for display: who is left to act this round (in order), then the whole next round.
+// Allies go left to right, then enemies left to right (enemy lettering follows the same order).
+FG.turnOrder = state => {
+  const entry = u => ({ id: u.id, side: u.side, letter: u.side === "enemy" ? String.fromCharCode(65 + u.slot) : "" });
+  if (state.phase !== "player") return { action: state.actionCount + 1, now: [], next: [] };
+  const allies = living(state.allies), foes = living(state.enemies);
+  const now = allies.filter(a => state.allies.indexOf(a) >= state.active).concat(foes);
+  return { action: state.actionCount + 1, now: now.map(entry), next: allies.concat(foes).map(entry) };
+};

@@ -7,13 +7,14 @@
 //   target      relative to the caster: "enemy" | "allEnemies" | "ally" | "allAllies" | "self"
 //   cost        skill points spent (moves)
 //   spGain      skill points gained (basic attacks)
-//   effects     [{ type, ... }]  applied to every target of the ability (or to the caster with to:"self")
+//   effects     [{ type, ... }]  (see data/buffs.js for buff stacking rules)  applied to every target of the ability (or to the caster with to:"self")
 //     heal         { power, scale }              scale = "matk" (default) | "atk" | "def" | "mdef"
 //     shield       { power, scale, duration }    scale defaults to "def"
 //     statMod      { stat, value, duration }     value is additive, e.g. 0.3 = +30%, -0.2 = -20%
 //     damageDealt  { value, duration }
 //     damageTaken  { value, duration, element? } negative = takes less (optionally only from one element)
 //     taunt        { duration }                  single-target enemy attacks must hit this unit
+//     buff         { id, duration }              a NAMED buff from data/buffs.js (can do several things at once)
 //
 //   aoe         "split" (on allEnemies: power is the TOTAL, shared evenly) | "spread" (on enemy: full hit on the
 //               target, adjacentPower — default 45% of power — on the enemies beside it). Omit for a Full AoE.
@@ -114,19 +115,19 @@ FG.describeAbility = (a, side = "ally") => {
   return text;
 };
 
-// Describe an effect that is currently active on a unit (runtime form: { type, stat, value, element, turns }).
-FG.describeActiveEffect = e => {
+// Describe a buff or debuff that is active on a unit (an entry of FG.buffList), for tooltips and profiles.
+FG.describeBuff = b => {
   const pct = v => `${v > 0 ? "+" : ""}${Math.round(v * 100)}%`;
-  const left = `${e.turns} turn${e.turns > 1 ? "s" : ""} left`;
-  const text = {
-    statMod: () => `${e.stat.toUpperCase()} ${pct(e.value)}`,
-    summonBoost: () => `Summons deal ${pct(e.value)} damage`,
-    damageDealt: () => `Damage dealt ${pct(e.value)}`,
-    damageTaken: () => `Damage taken ${pct(e.value)}${e.element ? " from " + e.element : ""}`,
-    taunt: () => "Taunt: single-target attacks must hit this unit",
-    shield: () => `Shield: absorbs ${e.value} more damage`,
-  }[e.type]();
-  return `${text} (${left})`;
+  const part = e => ({
+    statMod: () => `${pct(e.value)} ${e.stat.toUpperCase()}`,
+    damageDealt: () => `${pct(e.value)} damage dealt`,
+    damageTaken: () => `${pct(e.value)} damage taken${e.element ? " from " + e.element : ""}`,
+    summonBoost: () => `${pct(e.value)} damage from summons`,
+    taunt: () => "single-target attacks must hit this unit",
+    shield: () => `absorbs ${e.value} more damage`,
+  }[e.type]());
+  const text = b.description || b.parts.map(part).join(", ");
+  return `${text} (${b.turns} turn${b.turns > 1 ? "s" : ""} left)`;
 };
 
 // How much a heal/shield effect would give right now, for tooltips.

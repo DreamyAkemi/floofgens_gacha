@@ -116,3 +116,11 @@ SSR / SR / R means how rare to pull, not how strong.
 **Summons** (Jello's rats): fragile units riding on an ally's card. Enemies can target them (weight 0.6 vs 1 for a character; taunts still win) and enemy AoE hits them for half. Max 3 per owner, a new one replaces the oldest. Rats act right after Jello (`ratFollow` on his basic, `byRats` on Stampede/Plague). Passive **Expendables** (`ratExplosion`): any rat that dies blasts a random enemy and gives Jello energy; if an enemy killed it, its host also takes a small blast that never kills (leaves 1 HP). If the host is knocked out its rats vanish (blast enemies only).
 
 Jello's numbers (rat 90 HP, basic 80% + 40%/rat, Stampede 50/25 per rat, Plague 60% full AoE per rat, ult cost 120) are a first pass: tune with `node tools/simulate.js`.
+
+## Buffs, debuffs, stacks, turn order
+
+- **Buff database:** `data/buffs.js`. Generic buffs (ATK Up, MATK Down, Guard, Vulnerable, Taunt, Shield...) are named automatically from an ability's effects. **Named buffs** (e.g. "A Hero's Shield": +50% DEF & MDEF) are listed in `FG.NAMED_BUFFS` and applied with `{ type:"buff", id, duration }`.
+- **Stacking:** same name + same values = never doubled, re-applying only refreshes the duration. Different name or different values stack.
+- **Limit:** 5 buffs and 5 debuffs per unit (`maxBuffs` / `maxDebuffs`). A new one pushes out the oldest of its kind (the bottom badge on the card).
+- **Character stacks:** a unit can carry `unit.stack = { name, count, max }`; its card shows beads in the middle under the portrait (the spot freed by the ultimate gauge, now bottom right). No character uses it yet.
+- **Turn order:** bar along the bottom with the action counter (one unit playing = one action), who is left this round, then next round. Enemies are lettered A, B, C... left to right. `FG.turnOrder(state)` feeds it, so turn manipulation can later just reorder what it returns.

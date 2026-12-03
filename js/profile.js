@@ -38,9 +38,9 @@ FG.statsHtml = (base, unit) => {
 };
 
 FG.buffsHtml = unit => {
-  if (!unit.effects.length) return '<p class="muted">No buffs or debuffs right now.</p>';
-  return unit.effects.map(e => `<div class="buff ${FG.statusGood(e) ? "good" : "bad"}">
-    <b>${FG.statusLabel[e.type](e)}</b> ${FG.escapeText(FG.describeActiveEffect(e))}</div>`).join("");
+  if (!FG.buffList(unit).length) return '<p class="muted">No buffs or debuffs right now.</p>';
+  return FG.buffList(unit).reverse().map(b => `<div class="buff ${b.good ? "good" : "bad"}">
+    <b>${FG.escapeText(b.name)}</b> ${FG.escapeText(FG.describeBuff(b))}</div>`).join("");
 };
 
 // c: a character from the roster. unit (optional): that character's live battle unit.

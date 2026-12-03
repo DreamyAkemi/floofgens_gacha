@@ -40,6 +40,7 @@ FG.cardExtras = unit => {
   if (unit.side !== "ally") return bars + FG.weakCircle(unit.weaknesses);
   return `<div class="role-badge" title="${unit.role}"><img src="${FG.asset(FG.UI_ASSETS.roleIcons[unit.role])}" alt="${unit.role}"></div>
     <div class="ult-gauge" title="Ultimate: fills as you act and get hit"><div class="ult-core"><img src="assets/icons/ultimate.svg" alt="Ultimate"></div></div>
+    <div class="fcard-stacks"></div>
     ${bars}<div class="fcard-summons"></div>`;
 };
 
@@ -51,17 +52,6 @@ FG.makeCard = unit => {
   card.innerHTML = FG.cardHtml(unit) + FG.cardExtras(unit);
   return card;
 };
-
-FG.statusLabel = {
-  statMod: e => `${e.stat.toUpperCase()} ${e.value > 0 ? "▲" : "▼"}`,
-  damageDealt: e => `DMG ${e.value > 0 ? "▲" : "▼"}`,
-  damageTaken: e => e.value < 0 ? `Guard${e.element ? " " + e.element : ""}` : "Vulnerable",
-  summonBoost: () => "Summons ▲",
-  taunt: () => "Taunt",
-  shield: () => "Shield",
-};
-FG.statusGood = e => e.type === "taunt" || e.type === "shield" ||
-  (e.type === "damageTaken" ? e.value < 0 : e.value > 0);
 
 // Refresh the changing parts of a card. view.hp / view.shield / view.down hold what to show
 // right now (the board replays engine events one by one).
@@ -83,21 +73,25 @@ FG.updateCard = (card, unit, view) => {
     card.classList.toggle("ult-ready", pct >= 100 && !down);
   }
 
-  // Buffs and debuffs show as small icons on the card's right edge: the stat, plus a blue arrow up or a red arrow down.
-  // Details (amount, turns left) are in the right-click profile. Several effects on one stat count as one icon.
-  const groups = new Map();
-  for (const e of down ? [] : unit.effects) {
-    const good = FG.statusGood(e);
-    const icon = e.type === "statMod" ? e.stat : e.type === "damageDealt" || e.type === "summonBoost" ? "dmg"
-      : e.type === "damageTaken" ? (e.value < 0 ? "guard" : "vuln") : e.type;
-    const arrow = e.type === "statMod" || e.type === "damageDealt" || e.type === "summonBoost" ? (e.value > 0 ? "up" : "down") : "";
-    const key = `${icon}:${arrow}:${good}`;
-    if (!groups.has(key)) groups.set(key, { icon, arrow, good, labels: [] });
-    groups.get(key).labels.push(`${FG.statusLabel[e.type](e)} (${e.turns} turn${e.turns > 1 ? "s" : ""})`);
+  // Buffs and debuffs show as small icons on the card's right edge, newest on top (the oldest, which is
+  // the first to be pushed out, sits at the bottom). Details are in the right-click profile.
+  const badge = b => {
+    const icon = b.icon && FG.UI_ASSETS.statusIcons[b.icon] ? FG.UI_ASSETS.statusIcons[b.icon]
+      : b.good ? FG.UI_ASSETS.icons.buff : FG.UI_ASSETS.icons.debuff;
+    const stat = b.parts.length === 1 && ["statMod", "damageDealt", "summonBoost"].includes(b.parts[0].type);
+    const arrow = stat ? (b.parts[0].value > 0 ? "up" : "down") : "";
+    return `<span class="st ${b.good ? "good" : "bad"}" title="${FG.escapeText(b.name)}: ${FG.escapeText(FG.describeBuff(b))}"><img src="${FG.asset(icon)}" alt="">${
+      arrow ? `<i class="ar ${arrow}">${arrow === "up" ? "▲" : "▼"}</i>` : ""}</span>`;
+  };
+  card.querySelector(".fcard-status").innerHTML = down ? "" : FG.buffList(unit).reverse().map(badge).join("");
+
+  // Character stacks (for kits with a stack mechanic): unit.stack = { name, count, max } shows as beads.
+  const stacks = card.querySelector(".fcard-stacks");
+  if (stacks) {
+    const s = down ? null : unit.stack;
+    stacks.innerHTML = s ? Array.from({ length: s.max }, (_, i) => `<i class="${i < s.count ? "on" : ""}"></i>`).join("") : "";
+    stacks.title = s ? `${s.name}: ${s.count}/${s.max}` : "";
   }
-  card.querySelector(".fcard-status").innerHTML = [...groups.values()].map(g =>
-    `<span class="st ${g.good ? "good" : "bad"}" title="${g.labels.join(", ")}"><img src="${FG.asset(FG.UI_ASSETS.statusIcons[g.icon])}" alt="">${
-      g.arrow ? `<i class="ar ${g.arrow}">${g.arrow === "up" ? "▲" : "▼"}</i>` : ""}</span>`).join("");
 };
 
 FG.floatText = (card, text, kind) => {

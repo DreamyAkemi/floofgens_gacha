@@ -51,6 +51,7 @@
             <div class="ability-desc" id="ability-desc"></div>
           </div>
         </div>
+        <div class="turn-order" id="turn-order" title="Turn order"></div>
         <div class="inventory" id="inventory" title="Inventory"></div>
         <div class="result" id="result" hidden></div>
       </div></div>`;
@@ -158,6 +159,24 @@
     }
   };
 
+  // ---- turn order bar ----
+
+  const drawTurnOrder = () => {
+    const order = FG.turnOrder(S);
+    const units = unitsById();
+    const icon = (t, cur) => {
+      const u = units[t.id];
+      return t.side === "ally"
+        ? `<span class="to-icon ${cur ? "cur" : ""}" title="${FG.escapeText(u.name)}" style="background-image:url('${u.char.image}')"></span>`
+        : `<span class="to-icon enemy ${cur ? "cur" : ""}" title="${FG.escapeText(u.name)}"><img src="${FG.asset(FG.UI_ASSETS.enemyIcon)}" alt=""><i class="let">${t.letter}</i></span>`;
+    };
+    FG.$("turn-order").innerHTML = order.now.length
+      ? `<span class="to-action"><small>ACTION</small><b>${order.action}</b></span>
+         ${order.now.map((t, i) => icon(t, i === 0)).join("")}<span class="to-sep"></span>
+         <span class="to-next" style="display:contents">${order.next.map(t => icon(t, false)).join("")}</span>`
+      : "";
+  };
+
   // ---- drawing ----
 
   const refreshAll = () => {
@@ -170,6 +189,7 @@
       cards[u.id].classList.remove("targetable");
     }
     drawRats();
+    drawTurnOrder();
     drawIntents();
     FG.$("sp-pips").innerHTML = Array.from({ length: FG.BATTLE.maxSp }, (_, i) =>
       `<i class="pip ${i < S.sp ? "full" : ""}"></i>`).join("");

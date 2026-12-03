@@ -177,6 +177,60 @@ test("a rat killed by an enemy explodes: non-lethal blast on its host, energy fo
   assert.ok(s.allies[0].energy >= 12);
 });
 
+const rally = (value, extra = {}) => ({ name: "T", target: "ally", effects: [Object.assign({ type: "statMod", stat: "atk", value, duration: 2 }, extra)] });
+const castOn = (s, caster, target, ability) => {
+  s.allies[caster].kit.moves[0] = ability; s.sp = 5; s.active = caster; s.phase = "player";
+  FG.act(s, "move0", target);
+};
+
+test("buffs: same name and value never stack (refresh), different values do", () => {
+  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
+  const t = s.allies[1];
+  castOn(s, 0, t.id, rally(0.3));
+  castOn(s, 0, t.id, rally(0.3));
+  assert.strictEqual(FG.buffList(t).length, 1);
+  assert.strictEqual(FG.statMultiplier(t, "atk"), 1.3);
+  castOn(s, 0, t.id, rally(0.2));
+  assert.strictEqual(FG.buffList(t).length, 2);
+  assert.ok(Math.abs(FG.statMultiplier(t, "atk") - 1.5) < 1e-9);
+});
+
+test("named buffs do several things at once and are unique by name", () => {
+  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
+  const t = s.allies[1];
+  const hero = { name: "H", target: "ally", effects: [{ type: "buff", id: "heroShield", duration: 3 }] };
+  castOn(s, 0, t.id, hero);
+  castOn(s, 0, t.id, hero);
+  assert.strictEqual(FG.buffList(t).length, 1);
+  assert.strictEqual(FG.statMultiplier(t, "def"), 1.5);
+  assert.strictEqual(FG.statMultiplier(t, "mdef"), 1.5);
+});
+
+test("at most 5 buffs and 5 debuffs: the oldest is dispelled first", () => {
+  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
+  const t = s.allies[1];
+  for (let i = 1; i <= 6; i++) castOn(s, 0, t.id, rally(i / 100));
+  const names = FG.buffList(t).map(b => b.key);
+  assert.strictEqual(names.length, 5);
+  assert.ok(!names.includes("ATK Up:0.01"));
+  castOn(s, 0, t.id, rally(-0.1));                       // a debuff does not count against the buff limit
+  assert.strictEqual(FG.buffList(t).filter(b => b.good).length, 5);
+  assert.strictEqual(FG.buffList(t).filter(b => !b.good).length, 1);
+});
+
+test("turn order counts actions and lists who is left, then the next round", () => {
+  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
+  let o = FG.turnOrder(s);
+  assert.strictEqual(o.action, 1);
+  assert.strictEqual(o.now.length, 3 + s.enemies.length);
+  assert.strictEqual(o.next.length, 3 + s.enemies.length);
+  FG.act(s, "basic", "enemy0");
+  o = FG.turnOrder(s);
+  assert.strictEqual(o.action, 2);
+  assert.strictEqual(o.now.length, 2 + s.enemies.length);
+  assert.strictEqual(o.now[o.now.length - 1].letter, String.fromCharCode(64 + s.enemies.length));
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }
