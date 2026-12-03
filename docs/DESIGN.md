@@ -174,7 +174,7 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 - **Rallying Cheer** (ultimate, 90 energy): named buff `rallyingCheer` on every ally, 2T on their own turns: SPD +10% and Weakness DMG x1.7 (`weaknessMod`: `FG.weaknessMultiplier` takes the larger of the base x1.5 and the caster's `weaknessMod`).
 - **Encore!** (passive, hook `damageDealt`): whenever he deals damage, every buff he gave allies (himself included) lasts 1T longer, once per action. Works through `sourceId` on effects.
 - Visuals: orange / yellow cheer lines, stars and sparkles (`cheerLines`, `stars`, `sparkles` in js/vfx.js); a spinning baton for Baton Pass; squeaks and a happy arpeggio (`cheer`, `cheerBig`).
-- Not in `FG.ALPHA.characters` yet (data/alpha.js): only playable in dev mode until he is given out.
+- Unlocked in `FG.ALPHA.characters` (data/alpha.js) for testing; remove him from that list to make him a reward again.
 
 ## Alpha v0.1 balance (Knotanother + Jello + Mlem)
 - Rule: every basic attack gives +1 SP (enforced by a test). Mlem's ultimate costs 60; Jello's passive always adds a rat (100%).
