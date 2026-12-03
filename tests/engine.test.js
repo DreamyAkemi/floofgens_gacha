@@ -689,6 +689,23 @@ test("Self buffs keep their full duration after the action that applied them (Kn
   assert.strictEqual(braced().turns, 2, "2T right after using it");
 });
 
+test("turn order preview counts buffs down: an expiring SPD buff already shifts later turns", () => {
+  const s = start([char("Mlem"), char("Knotanother"), char("Jello")], FG.encounters.alphaEasy, 3);
+  const mlem = s.allies[0];
+  mlem.effects = [{ type: "statMod", stat: "spd", value: 5, turns: 1, buffKey: "x", name: "x", good: true }];   // huge SPD, expires after his turn
+  FG.resetTimeline(s);
+  assert.strictEqual(s.current, mlem);
+  const real = [];
+  const shown = FG.turnOrder(s, 14).list.filter(t => t.side === "ally").map(t => t.id);
+  // play the real thing: each actor just uses its basic attack; compare the first 8 actors with the preview
+  s.autoEnemies = true;
+  for (let i = 0; i < 6 && s.phase === "player"; i++) {
+    real.push(s.current.id);
+    FG.act(s, "basic", "enemy0");
+  }
+  assert.strictEqual(JSON.stringify(shown.slice(0, real.length)), JSON.stringify(real), "preview matches what actually happened");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

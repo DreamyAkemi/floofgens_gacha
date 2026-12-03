@@ -697,21 +697,35 @@ FG.planIntents = planIntents;
 FG.findTaunter = state => enemyTaunter(state);   // for the UI: who is forcing single-target attacks
 
 // Turn order for display: the unit acting now, then the next turns projected from current speeds
-// (no side effects).
+// (no side effects). The projection also counts buffs and debuffs down the way the battle will (end of each
+// simulated action), so a SPD buff that is about to run out already shifts the later turns.
 FG.turnOrder = (state, count = 10) => {
   if (state.phase !== "player" && state.phase !== "enemy") return { action: state.actionCount + 1, list: [] };
   const entry = u => ({ id: u.id, side: u.side, letter: u.side === "enemy" ? String.fromCharCode(65 + u.slot) : "" });
-  const sim = new Map(timeline(state).map(u => [u, { dist: u.dist, spd: SPD(u) }]));
-  let time = state.time;
+  const units = timeline(state);
+  const sim = new Map(units.map(u => [u, { dist: u.dist, fx: u.effects.map(e => ({ ...e })), spd: 1 }]));
+  const speed = u => Math.max(1, FG.currentStat({ stats: u.stats, effects: sim.get(u).fx }, "spd"));
+  const refresh = () => { for (const u of sim.keys()) sim.get(u).spd = speed(u); };
+  // an action ends: same counting rules as tickEffects
+  const tick = actor => {
+    for (const e of sim.get(actor).fx) if (e.tickOn !== "source") { if (e.skipTick) e.skipTick = false; else e.turns -= 1; }
+    for (const [, v] of sim) {
+      for (const e of v.fx) if (e.tickOn === "source" && e.sourceId === actor.id) { if (e.skipTick) e.skipTick = false; else e.turns -= 1; }
+    }
+    for (const [, v] of sim) v.fx = v.fx.filter(e => e.turns > 0);
+    refresh();
+  };
+  refresh();
   const list = [entry(state.current)];
   sim.get(state.current).dist = B().turnDistance;
+  tick(state.current);
   while (list.length < count && sim.size) {
     let actor = null, best = Infinity;
     for (const [u, v] of sim) if (v.dist / v.spd < best - 1e-9) { actor = u; best = v.dist / v.spd; }
     for (const [u, v] of sim) if (u !== actor) v.dist = Math.max(0, v.dist - best * v.spd);
-    time += best;
     sim.get(actor).dist = B().turnDistance;
     list.push(entry(actor));
+    tick(actor);
   }
   return { action: state.actionCount + 1, list };
 };
