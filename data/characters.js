@@ -140,7 +140,7 @@ FG.characters = [
     },
     "passive": {
       "name": "I love rats",
-      "description": "After any enemy's turn, 65% chance to inflict 1 stack of [Rats] on it. At the start of the turn of an enemy with [Rats], all stacks detonate, dealing (30% MATK per [Rats] stack, Blast) Light Magic damage to it and adjacent targets. Jello gains 8 energy per detonation. If an enemy with [Rats] is defeated, its stacks pass to a random adjacent enemy target.",
+      "description": "After an enemy's turn, there is a 65% chance to inflict 1 stack of [Rats] on the enemy. At the start of an enemy's turn with [Rats], all stacks detonate, dealing (30% MATK per [Rats] stack, Blast) Light Magic damage to it and adjacent targets. Jello gains 8 energy per detonation. If an enemy with [Rats] is defeated, its stacks pass to a random adjacent enemy target.",
       "hook": "infestation", "definitions": [{ "stack": "rats" }], "chance": 65, "energy": 8
     }
   },
