@@ -165,7 +165,7 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 - Enemy AI targeting is uniform random (x1.5 weight for a weak ally); Knot being hit most often is Cover's redirect, not the AI.
 - Tests: "Knot: ..." in tests/engine.test.js.
 
-## Oarebt (Light Support, turn manipulation and damage buffer; limited reward character)
+## Oarebt (Light Support, turn manipulation and damage buffer; reward character)
 
 - Stats: HP 650, ATK 45, MATK 45 (the lowest of the roster), DEF 65, MDEF 65, SPD 101 (just behind Jello at 102 and above the enemies at 100, so she acts after the damage dealers). No sustain: she buffs and moves turns.
 - **Sparkle Squeak** (basic, +1 SP): 25% MATK Light Magic, Single.

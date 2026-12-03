@@ -83,7 +83,6 @@ FG.characters = [
     "element": "Dark",
     "role": "Mage",
     "weakness": "Fire",
-    "limited": true,
     "lore": "",
     "basic": null,
     "moves": [],
@@ -272,7 +271,6 @@ FG.characters = [
     "element": "Light",
     "role": "Support",
     "weakness": "Dark",
-    "limited": true,
     "lore": "",
     "stats": { "hp": 650, "atk": 45, "matk": 45, "def": 65, "mdef": 65, "spd": 101 },
     "basic": {
