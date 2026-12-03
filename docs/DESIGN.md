@@ -167,10 +167,10 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 
 ## Oarebt (Light Support, turn manipulation and damage buffer; limited reward character)
 
-- Stats: HP 650, ATK 45, MATK 45 (the lowest of the roster), DEF 65, MDEF 65, SPD 110. No sustain: he buffs and moves turns.
+- Stats: HP 650, ATK 45, MATK 45 (the lowest of the roster), DEF 65, MDEF 65, SPD 99 (just behind Jello, so she acts after the damage dealers). No sustain: he buffs and moves turns.
 - **Sparkle Squeak** (basic, +1 SP): 25% MATK Light Magic, Single.
 - **Baton Pass** (free: no SP cost, no SP gain; charges 15 energy): another ally's next turn comes right after his (effect `batonPass`: that unit's distance is set to 0 and `freeTurn` is set, so `FG.act` does not add that turn to `actionCount`). Cannot target himself.
-- **Pep Talk** (free, 15 energy): one ally gets ATK +20% and MATK +20%, 2T. Two ordinary `statMod` buffs.
+- **Pep Talk** (1 SP): one ally gets ATK +20% and MATK +20%, 2T. Two ordinary `statMod` buffs.
 - **Rallying Cheer** (ultimate, 90 energy): named buff `rallyingCheer` on every ally, 2T on their own turns: SPD +10% and Weakness DMG x1.7 (`weaknessMod`: `FG.weaknessMultiplier` takes the larger of the base x1.5 and the caster's `weaknessMod`).
 - **Encore!** (passive, hook `damageDealt`): whenever he deals damage, every buff he gave allies (himself included) lasts 1T longer, once per action. Works through `sourceId` on effects.
 - Visuals: orange / yellow cheer lines, stars and sparkles (`cheerLines`, `stars`, `sparkles` in js/vfx.js); a spinning baton for Baton Pass; squeaks and a happy arpeggio (`cheer`, `cheerBig`).

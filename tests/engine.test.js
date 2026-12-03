@@ -725,15 +725,19 @@ const oarebtTurn = () => {
   return s;
 };
 
-test("Oarebt: Sparkle Squeak is 25% MATK Light Magic and gives +1 SP; his two skills cost no SP", () => {
+test("Oarebt: Sparkle Squeak is 25% MATK Light Magic and gives +1 SP; Baton Pass is free, Pep Talk costs 1 SP", () => {
   const o = FG.getKit(char("Oarebt"));
   assert.strictEqual(o.basic.spGain, 1);
   assert.ok(o.basic.description.includes("(25% MATK, Single) Light Magic"));
-  for (const m of o.moves) assert.ok(!m.cost && !m.spGain, `${m.name} is SP neutral`);
+  assert.ok(!o.moves[0].cost && !o.moves[0].spGain, "Baton Pass is SP neutral");
+  assert.strictEqual(o.moves[1].cost, 1);
   const s = oarebtTurn(), sp = s.sp;
-  FG.act(s, "move1", "ally1");
-  assert.strictEqual(s.sp, sp, "Pep Talk did not change SP");
-  assert.ok(s.allies[0].energy >= 15, "skills still charge the ultimate");
+  FG.act(s, "move0", "ally1");
+  assert.strictEqual(s.sp, sp, "Baton Pass did not change SP");
+  assert.ok(s.allies[0].energy >= 15, "free skills still charge the ultimate");
+  const s2 = oarebtTurn();
+  FG.act(s2, "move1", "ally1");
+  assert.strictEqual(s2.sp, sp - 1, "Pep Talk costs 1 SP");
 });
 
 test("Oarebt: Pep Talk gives ATK and MATK +20% for 2T on the target ally", () => {

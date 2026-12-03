@@ -274,7 +274,7 @@ FG.characters = [
     "weakness": "Dark",
     "limited": true,
     "lore": "",
-    "stats": { "hp": 650, "atk": 45, "matk": 45, "def": 65, "mdef": 65, "spd": 110 },
+    "stats": { "hp": 650, "atk": 45, "matk": 45, "def": 65, "mdef": 65, "spd": 99 },
     "basic": {
       "name": "Sparkle Squeak", "vfx": "sparkle",
       "description": "Squeaks a burst of sparkles at one enemy, dealing (25% MATK, Single) Light Magic damage.",
@@ -290,7 +290,7 @@ FG.characters = [
       {
         "name": "Pep Talk", "vfx": "pepTalk",
         "description": "Grants (ATK +20%, 2T) and (MATK +20%, 2T) to one ally target.",
-        "target": "ally", "energy": 15,
+        "target": "ally", "cost": 1,
         "effects": [{ "type": "statMod", "stat": "atk", "value": 0.2, "duration": 2 }, { "type": "statMod", "stat": "matk", "value": 0.2, "duration": 2 }]
       }
     ],
