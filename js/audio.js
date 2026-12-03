@@ -220,6 +220,15 @@
                  o.frequency.setValueAtTime(a, t + at); o.frequency.exponentialRampToValueAtTime(b, t + at + 0.08); o.connect(g); g.connect(sfxBus);
                  o.start(t + at); o.stop(t + at + 0.12); lfo.start(t + at); lfo.stop(t + at + 0.12); };
                chirp(0, 1500, 2500, 0.3); chirp(0.1, 1800, 3000, 0.26); },
+    // Infestation: a whole swarm squeaking for about two seconds, loud at first and fading out
+    squeakSwarm: () => { const t = ctx.currentTime;
+               for (let i = 0; i < 26; i++) {
+                 const at = Math.pow(Math.random(), 0.8) * 1.9, f0 = 1200 + Math.random() * 900, v = 0.2 * (1 - at / 2.6) * (0.6 + Math.random() * 0.4);
+                 const o = osc("sine", f0), lfo = osc("sine", 30 + Math.random() * 20), d = ctx.createGain(); d.gain.value = 90; lfo.connect(d); d.connect(o.frequency);
+                 const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t + at); g.gain.linearRampToValueAtTime(v, t + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.09);
+                 o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f0 * (1.5 + Math.random() * 0.6), t + at + 0.08);
+                 o.connect(g); g.connect(sfxBus); o.start(t + at); o.stop(t + at + 0.12); lfo.start(t + at); lfo.stop(t + at + 0.12);
+               } },
     boom:    () => { const t = ctx.currentTime;   // a real explosion: blast crack, deep sub thump, long rumble, falling debris
                noise(sfxBus, t, 0.12, 0.8, 6000, 0.6, "highpass");
                tone(sfxBus, 95, t, 1.1, 1, "sine", 22, 0.004); tone(sfxBus, 160, t, 0.5, 0.6, "sawtooth", 40, 0.004);
