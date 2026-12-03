@@ -306,6 +306,14 @@ const emitAoeFx = (state, caster, ability, targets, hits) => {
 };
 
 const useAbility = (state, caster, ability, targets) => {
+  if (caster.side === "enemy" && !state.queuedHits) {   // run the action, then the reactions to it
+    state.queuedHits = [];
+    try { useAbilityNow(state, caster, ability, targets); } finally { const q = state.queuedHits; state.queuedHits = null; for (const [t, c, amount] of q) if (c.alive) runHooks(state, "unitHit", t, c, amount); }
+    return;
+  }
+  useAbilityNow(state, caster, ability, targets);
+};
+const useAbilityNow = (state, caster, ability, targets) => {
   log(state, `${caster.name} uses ${ability.name}`);
   emit(state, { type: "act", casterId: caster.id, name: ability.name, cost: ability.cost || 0, spGain: ability.spGain || 0, dtype: ability.damageType, vfx: ability.vfx, element: FG.abilityElement(caster, ability),
     ult: Boolean(caster.kit && caster.kit.ultimate === ability) });
@@ -384,7 +392,8 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
       for (const a of state.allies) a.effects = a.effects.filter(e => !(e.type === "cover" && e.sourceId === target.id));
     }
   } else if (target.side === "ally" && !target.isSummon && caster.side === "enemy") {
-    runHooks(state, "unitHit", target, caster, remaining);
+    if (state.queuedHits) state.queuedHits.push([target, caster, remaining]);   // an enemy action finishes before any reaction (Knot's counter) happens
+    else runHooks(state, "unitHit", target, caster, remaining);
   }
 };
 

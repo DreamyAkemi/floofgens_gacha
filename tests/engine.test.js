@@ -623,6 +623,19 @@ test("Mlem: ult 150% MATK, Overclocked is Cosmic DMG +30%, Littering extends eve
   assert.ok(mlem.moves.find(m => m.name === "Littering").description.includes("all debuffs on the target"));
 });
 
+test("Knot's counter waits until an enemy's whole action has finished", () => {
+  const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
+  s.enemies.forEach(e => { e.hp = e.maxHp = 100000; });
+  aim(s, sweep, "ally0");
+  s.phase = "enemy"; s.activeEnemy = s.enemies[0]; s.rng = rng(0.99);
+  const mark = s.events.length;
+  FG.stepEnemy(s);
+  const ev = s.events.slice(mark);
+  const counter = ev.findIndex(e => e.type === "act" && e.name === "Counter");
+  const lastHit = ev.map((e, i) => e.type === "damage" && s.allies.some(a => a.id === e.targetId) ? i : -1).reduce((a, b) => Math.max(a, b), -1);
+  assert.ok(counter > lastHit, `counter (${counter}) comes after every hit of the sweep (${lastHit})`);
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }
