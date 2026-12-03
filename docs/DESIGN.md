@@ -158,7 +158,7 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 9. **Who is hit:** say `enemy target(s)` or `ally target(s)` (singular or plural as fits), or just `target`, `adjacent targets`. Never "characters", "neighbours", "team" and the like.
 
 ## Knotanother (Earth Tank, counter cover)
-- Stats: HP 1500, ATK 100, MATK 55, DEF 115, MDEF 95, SPD 84. Basic Headbutt 25% ATK; Cover (1 SP); Brace (1 SP); Fortress (90 energy, no damage: grants [Fortress] to every ally).
+- Stats: HP 1500, ATK 100, MATK 55, DEF 115, MDEF 95, SPD 84. Basic Headbutt 25% ATK; Cover (1 SP); Brace (1 SP); Fortress (90 energy, regenerates 1 SP, no damage: grants [Fortress] to every ally).
 - **Cover** (`effect type "cover"`): one covered ally per caster. Every enemy **single-target** attack that would hit the covered ally hits the protector instead (`FG.coverRedirect`). **Area attacks are not stopped.** Cannot target self. Lasts N of the *protector's* own turns (`tickOn:"source"`, not ticked in the applying action). Ends when the protector is defeated.
 - **Fortress** (ultimate, 90 energy): named buff `fortress` on every ally, DMG Taken -50%, 1T. It is a `tickOn:"source"` buff (counts Knot's turns, not the holder's), so it lasts until Knot's next turn: use it right before a big hit.
 - **Counter** passive (`FG.PASSIVES.counter`, hooks `unitHit`, `waveStart`): counters every hit he survives (each AoE hit too), Earth Physical `counterPower`% ATK, +`energy` energy per counter; **Brace** (`counterBoost` +50%, DMG Taken -30%) scales it. He starts every wave with Braced (2T).

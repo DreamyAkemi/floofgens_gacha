@@ -430,7 +430,7 @@ test("Knot's Fortress: every ally takes 50% less damage until Knot's next turn, 
   const foeHp = s.enemies.map(e => e.hp), spBefore = s.sp;
   FG.act(s, "ultimate");
   assert.deepStrictEqual(s.enemies.map(e => e.hp), foeHp, "no damage");
-  assert.strictEqual(s.sp, spBefore, "no skill point change");
+  assert.strictEqual(s.sp, Math.min(FG.BATTLE.maxSp, spBefore + 1), "regenerates 1 skill point");
   for (const a of s.allies) {
     const f = a.effects.find(e => e.buffKey === "fortress");
     assert.ok(f, `${a.name} has Fortress`);

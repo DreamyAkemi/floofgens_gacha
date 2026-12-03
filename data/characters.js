@@ -174,8 +174,8 @@ FG.characters = [
     ],
     "ultimate": {
       "name": "Fortress", "vfx": "fortress",
-      "description": "Grants [Fortress] to all ally targets.",
-      "target": "allAllies", "energyCost": 90,
+      "description": "Grants [Fortress] to all ally targets. Regenerates 1 skill point.",
+      "target": "allAllies", "energyCost": 90, "spGain": 1,
       "effects": [{ "type": "buff", "id": "fortress", "duration": 1 }]
     },
     "passive": {
