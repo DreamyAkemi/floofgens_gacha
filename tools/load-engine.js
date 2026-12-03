@@ -1,0 +1,21 @@
+// Loads the same browser scripts into Node (shared FG global) for tests and the simulator.
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const FILES = [
+  "data/constants.js", "data/characters.js", "data/battle-config.js", "data/buffs.js", "data/stats.js", "data/enemies.js", "data/alpha.js",
+  "js/engine/rng.js", "js/engine/damage.js", "js/engine/abilities.js", "data/dev-overrides.js", "js/engine/overrides.js",
+  "js/engine/battle.js", "js/engine/passives.js", "js/engine/autoplay.js",
+];
+
+module.exports = () => {
+  const ctx = { console };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  for (const f of FILES) {
+    const file = path.join(__dirname, "..", f);
+    vm.runInContext(fs.readFileSync(file, "utf8"), ctx, { filename: file });
+  }
+  return ctx.FG;
+};

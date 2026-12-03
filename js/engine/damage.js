@@ -1,0 +1,50 @@
+// Damage rules. Pure functions: nothing here changes battle state.
+//
+// damage = power% x ATK_or_MATK x (defScale / (defScale + DEF_or_MDEF)) x weakness
+// Buffs and debuffs add up inside a bucket (stat, damage dealt, damage taken);
+// the buckets multiply with each other. Weakness is one separate multiplier.
+
+FG.effectSum = (unit, type, match = () => true) =>
+  unit.effects.filter(e => e.type === type && match(e)).reduce((sum, e) => sum + e.value, 0);
+
+// Total shield points a unit is carrying (shown as a blue bar over HP).
+FG.shieldTotal = unit => unit.effects.filter(e => e.type === "shield").reduce((n, e) => n + e.value, 0);
+
+FG.statMultiplier = (unit, stat) =>
+  Math.max(FG.BATTLE.statFloor, 1 + FG.effectSum(unit, "statMod", e => e.stat === stat));
+
+FG.currentStat = (unit, stat) => unit.stats[stat] * FG.statMultiplier(unit, stat);
+
+FG.abilityElement = (caster, ability) => ability.element || caster.element;
+
+// Does this element hit the target's weakness?
+// Cosmic counts as a hit on enemies weak to Light OR Dark (one is enough; no stacking).
+// Implanted weaknesses (effects of type "implant", e.g. Mlem's) count like natural ones.
+FG.weaknessList = target => (target.side === "enemy" ? target.weaknesses : [target.weakness])
+  .concat(target.effects.filter(e => e.type === "implant").map(e => e.element));
+
+FG.isWeaknessHit = (target, element) => {
+  const list = FG.weaknessList(target);
+  return list.includes(element) || (element === "Cosmic" && (list.includes("Light") || list.includes("Dark")));
+};
+
+FG.weaknessMultiplier = (target, element) =>
+  !FG.isWeaknessHit(target, element) ? 1
+    : target.side === "enemy" ? FG.BATTLE.weaknessEnemy : FG.BATTLE.weaknessAlly;
+
+// Expected damage of an attack ability, before shields.
+FG.calcDamage = (caster, ability, target) => {
+  const magic = ability.damageType === "magic";
+  const attack = FG.currentStat(caster, magic ? "matk" : "atk");
+  const defence = FG.currentStat(target, magic ? "mdef" : "def");
+  const element = FG.abilityElement(caster, ability);
+
+  const dealt = Math.max(FG.BATTLE.dealtFloor, 1 + FG.effectSum(caster, "damageDealt", e => !e.element || e.element === element));
+  const taken = Math.max(FG.BATTLE.takenFloor,
+    1 + FG.effectSum(target, "damageTaken", e => !e.element || e.element === element));
+  const weak = FG.isWeaknessHit(target, element);
+
+  const base = (ability.power / 100) * attack * (FG.BATTLE.defScale / (FG.BATTLE.defScale + defence));
+  const amount = Math.max(1, Math.round(base * dealt * taken * FG.weaknessMultiplier(target, element)));
+  return { amount, weak, element };
+};

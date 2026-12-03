@@ -1,0 +1,80 @@
+// Passive handlers: the logic behind a character's passive. A passive in data/characters.js names one with
+// `hook: "<id>"` and carries its numbers; the engine calls the handler's functions at hook points
+// (see runHooks in battle.js for the list). Handlers use FG.engine for damage, energy, stacks, events.
+
+// Jello: rats are a stack debuff on enemies (FG.STACK_TYPES.rats).
+//   chance     % that an enemy gets a rat after its turn
+//   reapplyChance  % per detonated stack to be inflicted again (every detonation, ultimate included)
+//   (damage per rat lives in FG.STACK_TYPES.rats.damagePerStack)
+//   energy     energy Jello gets per detonation (not per rat)
+FG.PASSIVES = {
+  infestation: {
+    enemyTurnEnd(state, owner, enemy, p) {
+      if (state.rng.next() * 100 < p.chance) FG.engine.addStacks(state, enemy, "rats", 1, owner.id);
+    },
+    enemyTurnStart(state, owner, enemy) {
+      if (FG.stacksOf(enemy, "rats")) FG.STACK_TYPES.rats.detonate(state, owner, enemy, "Rat Swarm");
+    },
+    // an enemy that dies carrying rats hands them to a neighbour
+    unitDown(state, owner, unit) {
+      if (unit.side !== "enemy") return;
+      const n = FG.stacksOf(unit, "rats");
+      if (!n) return;
+      const next = FG.engine.neighbours(state, unit);
+      if (!next.length) return;
+      FG.engine.addStacks(state, next[Math.floor(state.rng.next() * next.length)], "rats", n, owner.id);
+    },
+  },
+};
+
+// Set off all rats on `enemy`: one Blast (100% on it, half on its neighbours) scaled by the count; returns the count.
+FG.STACK_TYPES.rats.detonate = (state, caster, enemy, name = "Rat Swarm") => {
+  const p = caster.char.passive;
+  const n = FG.engine.takeStacks(enemy, "rats");
+  if (!n) return 0;
+  FG.engine.emit(state, { type: "stacks", targetId: enemy.id, stackId: "rats", stackCount: 0 });
+  const hit = { name, damageType: "magic", element: "Light", power: FG.STACK_TYPES.rats.damagePerStack * n, target: "enemy", aoe: "blast" };
+  FG.engine.emit(state, { type: "act", casterId: caster.id, name: `${name} x${n}`, cost: 0, spGain: 0, passive: true, say: `Rats explode! (x${n})` });
+  FG.engine.log(state, `${caster.name}: ${name} x${n}`);
+  const hits = FG.engine.expandHits(state, caster, hit, [enemy]);
+  FG.engine.emitAoeFx(state, caster, hit, [enemy], hits);
+  for (const { unit, mult } of hits) {
+    if (unit.alive) FG.engine.dealDamage(state, caster, hit, unit, { mult });
+  }
+  FG.engine.gainEnergy(caster, p.energy);
+  // each detonated stack has a chance to be inflicted again (Jello's passive, so every detonation gets it)
+  let back = 0;
+  for (let i = 0; i < n; i++) if (state.rng.next() * 100 < (p.reapplyChance || 0)) back += 1;
+  if (back && enemy.alive) FG.engine.addStacks(state, enemy, "rats", back, caster.id);
+  return n;
+};
+
+// Mlem: implants weaknesses and gets faster (and hits harder with Cosmic) the more he debuffs.
+//   definitions      { implant: turns } for the free wave-start implant, { buff: "overclocked", duration } for the speed buff
+FG.PASSIVES.whiteEnergyDrink = {
+  waveStart(state, owner, p) {
+    const foes = FG.engine.living(state.enemies);
+    if (foes.length) FG.engine.implantWeakness(state, owner, foes[Math.floor(state.rng.next() * foes.length)], p.definitions.find(d => d.implant).implant);
+  },
+  debuffApplied(state, owner, caster, target, p) {
+    if (caster === owner) FG.engine.applyEffect(state, owner, owner, { type: "buff", id: "overclocked", duration: p.definitions.find(d => d.buff === "overclocked").duration });
+  },
+};
+
+// Knotanother: counters every attack that hits him (and does not defeat him).
+//   counterPower  % ATK of Earth Physical damage per counter (Counter DMG buffs raise it)
+//   energy        energy gained per counter, on top of the usual energy for being hit
+FG.PASSIVES.counter = {
+  waveStart(state, owner, p) {   // starts every wave braced
+    const d = (p.definitions || []).find(x => x.buff === "braced");
+    if (d) FG.engine.applyEffect(state, owner, owner, { type: "buff", id: "braced", duration: d.duration });
+  },
+  unitHit(state, owner, target, attacker, amount, p) {
+    if (target !== owner || !attacker.alive) return;
+    const power = Math.round(p.counterPower * Math.max(0, 1 + FG.effectSum(owner, "counterBoost")));
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Counter", cost: 0, spGain: 0, passive: true, say: `${owner.name} counters!` });
+    FG.engine.log(state, `${owner.name}: Counter`);
+    FG.engine.dealDamage(state, owner, { name: "Counter", damageType: "physical", element: "Earth", power, target: "enemy" }, attacker, {});
+    FG.engine.gainEnergy(owner, p.energy);
+  },
+};

@@ -1,0 +1,46 @@
+// Team select: pick 3 characters (order matters), then start the fight chosen on the stage screen.
+FG.renderTeamSelect = () => {
+  const { team, encounter } = FG.setup;
+  const enc = FG.encounters[encounter];
+  const root = FG.$("battle-setup");
+  root.innerHTML = `
+    <div class="screen-head"><h2>Choose your team</h2><button class="btn" id="back-team">← Back</button></div>
+    <div class="panel setup-wrap">
+      <p class="muted" style="margin:0">Fighting: <strong>${FG.escapeText(enc.name)}</strong>. Pick 3 characters. They act left to right, so order matters. Click a chosen one to remove it.</p>
+
+      <div class="setup-section">YOUR PARTY</div>
+      <div class="party-slots">${[0, 1, 2].map(i => team[i]
+        ? `<button class="slot filled" data-remove="${i}">${slotCard(team[i])}</button>`
+        : `<div class="slot empty">${i + 1}</div>`).join("")}</div>
+      <div class="setup-actions">
+        <button class="btn" id="random-team">Random party</button>
+        <button class="btn primary" id="start-battle" ${team.length === 3 ? "" : "disabled"}>Start battle</button>
+      </div>
+
+      <div class="setup-section">ROSTER</div>
+      <div class="roster-mini">${FG.characters.slice().sort((a, b) => FG.isPlayable(b) - FG.isPlayable(a)).map(c => `
+        <button class="chip ${team.includes(c) ? "picked" : ""} ${FG.isPlayable(c) ? "" : "locked"}" data-pick="${FG.characters.indexOf(c)}" ${team.includes(c) || team.length >= 3 || !FG.isPlayable(c) ? "disabled" : ""} ${FG.isPlayable(c) ? "" : 'title="Coming soon"'}>
+          <img src="${c.image}" alt="">
+          <span class="chip-name">${FG.escapeText(c.name)}</span>
+          <span class="chip-meta" style="color:${FG.ELEMENTS[c.element].color}">${FG.elementIcon(c.element)}</span>
+          <span class="chip-role">${c.role}</span>
+        </button>`).join("")}</div>
+    </div>`;
+
+  FG.$("back-team").onclick = () => FG.show("stages");
+  root.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => {
+    if (team.length < 3) team.push(FG.characters[b.dataset.pick]);
+    FG.renderTeamSelect();
+  });
+  root.querySelectorAll("[data-remove]").forEach(b => b.onclick = () => { team.splice(Number(b.dataset.remove), 1); FG.renderTeamSelect(); });
+  FG.$("random-team").onclick = () => {
+    FG.setup.team = FG.characters.filter(FG.isPlayable).sort(() => Math.random() - 0.5).slice(0, 3);
+    FG.renderTeamSelect();
+  };
+  FG.$("start-battle").onclick = () => FG.startBoard(team.slice(), FG.encounters[FG.setup.encounter]);
+};
+
+const slotCard = c => `
+  <div class="slot-art" style="--el:${FG.ELEMENTS[c.element].color}"><img src="${c.image}" alt=""></div>
+  <div class="slot-name">${FG.escapeText(c.name)}</div>
+  <div class="slot-meta">${c.rarity} · ${c.element} · ${c.role}</div>`;

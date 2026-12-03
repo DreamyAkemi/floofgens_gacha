@@ -1,0 +1,127 @@
+// Card markup shared by the battle screens: the tabletop "card" look from the mockup.
+// Frame colour follows rarity, background follows element.
+
+// Placeholder creature art for enemies (swap in real art later with an `image` field on the enemy).
+FG.enemyArt = (def, boss) => {
+  const el = def.moves.find(m => m.element);
+  const color = el ? FG.ELEMENTS[el.element].color : "#aab";
+  const horns = boss ? `<path d="M30 40 18 12l22 18ZM90 40 102 12 80 30Z" fill="#2a2030"/>` : "";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+    ${horns}
+    <path d="M60 22c28 0 46 22 44 50-1 20-14 32-44 32S17 92 16 72c-2-28 16-50 44-50Z" fill="${color}" stroke="#241c2c" stroke-width="5"/>
+    <ellipse cx="44" cy="62" rx="9" ry="12" fill="#fff"/><ellipse cx="76" cy="62" rx="9" ry="12" fill="#fff"/>
+    <circle cx="46" cy="65" r="5" fill="#241c2c"/><circle cx="74" cy="65" r="5" fill="#241c2c"/>
+    <path d="M44 88q16 12 32 0" fill="none" stroke="#241c2c" stroke-width="5" stroke-linecap="round"/></svg>`;
+  return "data:image/svg+xml," + encodeURIComponent(svg);
+};
+
+// Round badge holding the enemy's weakness icons (no text), centred on the bottom of its frame.
+FG.weakCircle = elements => `<div class="weak-circle n${elements.length}" title="Weak to ${elements.join(", ")}">${
+  elements.map(e => FG.elementIcon(e)).join("")}</div>`;
+
+// unit: a battle unit (ally or enemy). Fixed pieces only; HP/energy/status are filled in by FG.updateCard.
+FG.cardHtml = unit => {
+  const isAlly = unit.side === "ally";
+  const def = isAlly ? null : FG.enemies[unit.defId];
+  const art = isAlly ? unit.char.image : (def.image || FG.enemyArt(def, def.stats.hp > 2000));
+  const tint = isAlly ? FG.ELEMENTS[unit.element].color : "#c9a15a";
+  return `
+    <div class="fcard-inner">
+      <div class="fcard-art" style="--el:${tint}"><img src="${art}" alt=""></div>
+      <div class="fcard-name">${FG.escapeText(unit.name)}</div>
+      <div class="fcard-float"></div>
+    </div>`;
+};
+
+// Pieces outside the clipped inner area. The HP bar sits inside the frame at the bottom (the frame
+// image hides its edges); an enemy's weakness list hangs below the frame.
+FG.cardExtras = unit => {
+  const bars = '<div class="fcard-status"></div><div class="fcard-bars"><div class="hp"><i></i><b class="shield-fill"></b><span></span></div></div>';
+  if (unit.side !== "ally") {
+    return bars + FG.weakCircle(unit.weaknesses) +
+      `<div class="id-badge" title="Enemy ${String.fromCharCode(65 + unit.slot)}">${String.fromCharCode(65 + unit.slot)}</div>`;
+  }
+  return `<div class="role-badge" title="${unit.role}"><img src="${FG.asset(FG.UI_ASSETS.roleIcons[unit.role])}" alt="${unit.role}"></div>
+    <div class="ult-gauge" title="Ultimate: fills as you act and get hit"><div class="ult-core"><img src="assets/icons/ultimate.svg" alt="Ultimate"></div></div>
+    <div class="fcard-stacks"></div>
+    ${bars}<div class="fcard-summons"></div>`;
+};
+
+FG.makeCard = unit => {
+  const card = document.createElement("div");
+  card.className = `fcard ${unit.side} rarity-${unit.side === "ally" ? unit.char.rarity : "E"}`;
+  card.dataset.id = unit.id;
+  if (unit.side === "enemy" && unit.stats.hp > 2000) card.classList.add("boss");
+  card.innerHTML = FG.cardHtml(unit) + FG.cardExtras(unit);
+  return card;
+};
+
+// Refresh the changing parts of a card. view.hp / view.shield / view.down hold what to show
+// right now (the board replays engine events one by one).
+FG.updateCard = (card, unit, view) => {
+  const hp = view.hp[unit.id] ?? unit.hp;
+  const shield = view.shield[unit.id] ?? FG.shieldTotal(unit);
+  const down = view.down[unit.id] ?? !unit.alive;
+  card.classList.toggle("down", down);
+  card.querySelector(".hp i").style.setProperty("--hp", `${100 * hp / unit.maxHp}%`);
+  card.querySelector(".shield-fill").style.width = `${Math.min(100, 100 * shield / unit.maxHp)}%`;
+  card.querySelector(".hp span").textContent = shield ? `${hp} / ${unit.maxHp}  +${shield}` : `${hp} / ${unit.maxHp}`;
+  card.querySelector(".hp").classList.toggle("shielded", shield > 0);
+
+  const gauge = card.querySelector(".ult-gauge");
+  if (gauge) {
+    const pct = Math.round(100 * unit.energy / FG.ultCost(unit));
+    gauge.style.setProperty("--p", pct);
+    gauge.title = `Ultimate ${pct}%`;
+    card.classList.toggle("ult-ready", pct >= 100 && !down);
+  }
+
+  // Buffs and debuffs show as small icons on the card's right edge, newest on top (the oldest, which is
+  // the first to be pushed out, sits at the bottom). Details are in the right-click profile.
+  const badge = b => {
+    const icon = b.icon && b.icon.startsWith("el:") ? (FG.ELEMENTS[b.icon.slice(3)] || FG.ELEMENT_NONE).icon
+      : b.icon && FG.UI_ASSETS.statusIcons[b.icon] ? FG.UI_ASSETS.statusIcons[b.icon]
+      : b.good ? FG.UI_ASSETS.icons.buff : FG.UI_ASSETS.icons.debuff;
+    const stat = b.parts.length === 1 && ["statMod", "damageDealt", "summonBoost"].includes(b.parts[0].type);
+    const arrow = stat ? (b.parts[0].value > 0 ? "up" : "down") : "";
+    return `<span class="st ${b.good ? "good" : "bad"}" title="${FG.escapeText(b.name)}: ${FG.escapeText(FG.describeBuff(b))}"><img src="${FG.asset(icon)}" alt="">${
+      arrow ? `<i class="ar ${arrow}">${arrow === "up" ? "▲" : "▼"}</i>` : ""}${
+      b.count ? `<i class="cnt">x${b.count}</i>` : ""}</span>`;
+  };
+  // stack counts the replay has reached so far (view.stacks) win over the unit's final state
+  let list = FG.buffList(unit);
+  for (const [id, count] of Object.entries((view.stacks && view.stacks[unit.id]) || {})) {
+    const key = `stacks:${id}`, def = FG.STACK_TYPES[id], at = list.findIndex(b => b.key === key);
+    const shown = { key, name: def.name, good: def.good, icon: def.icon, turns: Infinity, count, parts: [{ type: "stacks", count }],
+      description: def.description.replace("{dmg}", def.damagePerStack) };
+    if (at >= 0) list = list.filter((b, i) => i !== at || count > 0).map(b => b.key === key ? { ...b, count } : b);
+    else if (count > 0) list = [...list, shown];
+  }
+  card.querySelector(".fcard-status").innerHTML = down ? "" : list.reverse().map(badge).join("");
+
+  // Character stacks (for kits with a stack mechanic): unit.stack = { name, count, max } shows as beads.
+  const stacks = card.querySelector(".fcard-stacks");
+  if (stacks) {
+    const s = down ? null : unit.stack;
+    stacks.innerHTML = s ? Array.from({ length: s.max }, (_, i) => `<i class="${i < s.count ? "on" : ""}"></i>`).join("") : "";
+    stacks.title = s ? `${s.name}: ${s.count}/${s.max}` : "";
+  }
+};
+
+// Attack visuals on a card: kind "split" (wave), "blast" (circle explosion), "full" (big burst); colour = element.
+FG.playFx = (card, kind, color, { delay = 0, small = false } = {}) => {
+  const fx = document.createElement("span");
+  fx.className = `fx fx-${kind}${small ? " small" : ""}`;
+  fx.style.setProperty("--fx", color);
+  fx.style.animationDelay = `${delay}ms`;
+  card.querySelector(".fcard-float").append(fx);
+  setTimeout(() => fx.remove(), 1200 + delay);
+};
+
+FG.floatText = (card, text, kind) => {
+  const span = document.createElement("span");
+  span.className = `float ${kind}`;
+  span.textContent = text;
+  card.querySelector(".fcard-float").append(span);
+  setTimeout(() => span.remove(), 1400);
+};

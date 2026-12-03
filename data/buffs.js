@@ -1,0 +1,61 @@
+// Buffs and debuffs.
+//
+// GENERIC buffs come straight from an ability's effects and are named automatically:
+//   { type:"statMod", stat:"atk", value:0.3, duration:2 }   -> "ATK Up"   (value < 0 -> "ATK Down")
+//   { type:"damageDealt", value:0.2, ... }                  -> "Damage Up" / "Damage Down"
+//   { type:"damageTaken", value:-0.3, element? }            -> "Guard" / "Vulnerable"
+//   { type:"taunt" }                                        -> "Taunt"
+//   { type:"shield", power, scale, duration }               -> "Shield"
+//
+// NAMED buffs live below. One named buff can do several things at once and is unique by its name.
+// An ability applies one with { type:"buff", id:"heroShield", duration:3 }.
+//   name         shown on the card and in profiles
+//   good         true = buff, false = debuff
+//   icon         key of FG.UI_ASSETS.statusIcons (optional; defaults to the generic buff / debuff icon)
+//   description  optional; generated from `effects` when missing
+//   effects      parts, same shapes as generic effects without duration: statMod, damageDealt, damageTaken, taunt
+//
+// Stacking rules (see applyBuff in js/engine/battle.js):
+//   * the same buff (same name and same values) is never doubled: applying it again only refreshes its duration
+//   * buffs with a different name or different values stack
+//   * a unit carries at most FG.BATTLE.maxBuffs buffs and FG.BATTLE.maxDebuffs debuffs; a new one pushes out the oldest
+// STACK debuffs (e.g. Jello's rats): a counter on a unit, shown as an icon with "x3". They count toward the
+// debuff limit, never expire by time, and are managed by the owner's passive (see js/engine/passives.js).
+//   name, icon, max (highest count), description (shown in tooltips; {n} is the current count)
+FG.STACK_TYPES = {
+  //   damagePerStack  % MATK of Light Magic damage per stack when they detonate (Blast); the one place this number lives
+  rats: { name: "Rats", icon: "rat", max: 5, good: false, damagePerStack: 33,
+    line: "Max 5 stacks, detonates at the start of the target's turn, dealing ({dmg}% MATK per stack, Blast) Light Magic damage to the target and adjacent targets",
+    description: "{n} {stacks}. Detonates at the start of the target's turn, dealing ({dmg}% MATK per stack, Blast) Light Magic damage to the target and adjacent targets." },
+};
+
+// The implanted weakness (Mlem's Zero-Day / passive): one debuff, text defined once.
+FG.IMPLANT = { name: "Weakness", good: false, line: duration => `Implants an elemental weakness, ${duration}T` };
+
+// Knot's cover: a unique buff on an ally (one Cover at a time), text defined once.
+FG.COVER = { name: "Covered", good: true, line: duration => `Attacks aimed at this ally hit the covering ally instead, ${duration}T` };
+
+FG.NAMED_BUFFS = {
+  braced: {
+    name: "Braced", good: true, icon: "guard",
+    effects: [{ type: "damageTaken", value: -0.3 }, { type: "counterBoost", value: 0.5 }],
+  },
+  corrupted: {
+    name: "Corrupted", good: false, icon: "def",
+    effects: [
+      { type: "statMod", stat: "def", value: -0.2 },
+      { type: "statMod", stat: "mdef", value: -0.2 },
+    ],
+  },
+  overclocked: {
+    name: "Overclocked", good: true, icon: "spd",
+    effects: [{ type: "statMod", stat: "spd", value: 0.2 }, { type: "damageDealt", element: "Cosmic", value: 0.2 }],
+  },
+  heroShield: {
+    name: "A Hero's Shield", good: true, icon: "guard",
+    effects: [
+      { type: "statMod", stat: "def", value: 0.5 },
+      { type: "statMod", stat: "mdef", value: 0.5 },
+    ],
+  },
+};

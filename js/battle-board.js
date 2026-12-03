@@ -1,0 +1,542 @@
+// The battle board: enemies on top, party at the bottom, a felt mat with skill points between them.
+// The engine finishes each action instantly; this file replays its events step by step.
+(() => {
+  let S = null;                 // engine state
+  let team = [], encounter = null;
+  let shownEnemies = [];        // the enemy row currently on screen (can lag behind S during a wave change)
+  let view = { hp: {}, shield: {}, down: {}, stacks: {} };
+  let cards = {};               // unit id -> card element
+  let pendingKey = null;        // ability waiting for a target
+  let busy = false;
+  let fast = false;
+
+  const root = () => FG.$("battle-board");
+  const sleep = ms => new Promise(r => setTimeout(r, fast ? ms / 5 : ms));
+  const unitsById = () => Object.fromEntries([...S.allies, ...S.summons, ...shownEnemies, ...S.enemies].map(u => [u.id, u]));
+
+  FG.startBoard = (chosenTeam, enc) => {
+    team = chosenTeam; encounter = enc;
+    FG.applyUiAssets();
+    S = FG.startBattle(team, enc, Math.floor(Math.random() * 1e6), { autoEnemies: false });   // enemy turns are played one at a time (runEnemyTurns)
+    shownEnemies = S.enemies;
+    pendingKey = null; busy = false;
+    FG.hideScreens();
+    root().hidden = false;
+    buildBoard();
+    syncView();
+    refreshAll();
+    if (S.phase === "enemy") {                 // a fast enemy can open the fight
+      busy = true;
+      runEnemyTurns(S.events.length, shownEnemies).then(() => { busy = false; syncView(); refreshAll(); });
+    }
+  };
+
+  const buildBoard = () => {
+    root().innerHTML = `
+      <div class="rotate-note">Please turn your device sideways to play.</div>
+      <div class="stage-box" id="stage-box"><div class="table">
+        <div class="table-top">
+          <span class="ribbon" id="wave-label"></span>
+          <span class="hint">Right-click abilities, enemy moves and characters for details</span>
+          <span class="top-btns"><button class="btn small" id="fast-btn">⏩ Fast</button> <button class="btn small" id="leave-btn">Leave battle</button></span>
+        </div>
+        <div class="row enemies" id="enemy-row"></div>
+        <div class="mat">
+          <div class="mat-spacer"></div>
+          <div class="mat-banner" id="banner"></div>
+          <div class="mat-spacer"></div>
+        </div>
+        <div class="row allies" id="ally-row"></div>
+        <div class="action-band">
+          <div class="action-panel">
+            <div class="actions" id="actions"></div>
+          </div>
+        </div>
+        <div class="chat" id="chat" title="Battle log"></div>
+        <div class="bottom-bar">
+          <div class="turn-order" id="turn-order" title="Turn order"></div>
+          <div class="sp-row"><span class="mat-label">SP</span><span id="sp-pips"></span></div>
+        </div>
+        <div class="inventory" id="inventory" title="Inventory"></div>
+        <div class="result" id="result" hidden></div>
+      </div></div>`;
+    cards = {};
+    for (const a of S.allies) {
+      const card = FG.makeCard(a);
+      card.onclick = () => onCardClick(a.id);
+      cards[a.id] = card;
+      FG.$("ally-row").append(card);
+    }
+    buildEnemyRow();
+    drawInventory();
+    chatSay({ system: `Wave 1: ${S.enemies.map(e => e.name).join(", ")}` });
+    fitStage();
+    fitNames();
+    FG.$("fast-btn").onclick = e => { fast = !fast; e.target.classList.toggle("on", fast); };
+    FG.$("leave-btn").onclick = () => FG.showSetup();
+  };
+
+  const buildEnemyRow = () => {
+    const row = FG.$("enemy-row");
+    row.innerHTML = "";
+    row.dataset.n = shownEnemies.length;      // the stylesheet shrinks cards when there are 4-5 enemies
+    for (const e of shownEnemies) {
+      const slot = document.createElement("div");
+      slot.className = "enemy-slot";
+      slot.innerHTML = '<div class="intent"></div>';
+      const card = FG.makeCard(e);
+      card.onclick = () => onCardClick(e.id);
+      cards[e.id] = card;
+      slot.append(card);
+      row.append(slot);
+    }
+    fitNames();
+  };
+
+  // Long names shrink to fit their card and the ribbon instead of wrapping.
+  const fitNames = () => {
+    document.querySelectorAll("#battle-board .fcard-name").forEach(el => FG.fitText(el, 9));
+    FG.fitText(FG.$("banner"), 13);
+  };
+  // The board is drawn at a fixed 1600x900 and scaled to the space available (see .table in battle.css).
+  const STAGE_W = 1600, STAGE_H = 900;
+  const fitStage = () => {
+    const box = FG.$("stage-box");
+    if (!box || FG.$("battle-board").hidden) return;
+    const availW = box.parentElement.clientWidth;
+    const availH = innerHeight - box.getBoundingClientRect().top - 12;
+    const s = Math.max(0.3, Math.min(availW / STAGE_W, availH / STAGE_H, 1.5));
+    box.style.width = `${STAGE_W * s}px`;
+    box.style.height = `${STAGE_H * s}px`;
+    box.firstElementChild.style.setProperty("--s", s);
+  };
+  const refit = () => { fitStage(); if (!FG.$("battle-board").hidden) fitNames(); };
+  addEventListener("resize", refit);
+  addEventListener("orientationchange", refit);
+  // The middle ribbon turns red while enemies act.
+  const setRibbonSide = enemy => document.querySelector("#battle-board .mat").classList.toggle("enemy-turn", enemy);
+  const setBanner = text => { FG.$("banner").textContent = text; FG.fitText(FG.$("banner"), 13); };
+
+  // ---- inventory bar (items come later; for now it shows the empty slots) ----
+
+  const drawInventory = () => {
+    FG.$("inventory").innerHTML = '<div class="inv-title">Items</div>' +
+      Array.from({ length: FG.INVENTORY_SLOTS }, (_, i) => {
+        const item = FG.ITEMS[FG.loadout[i]];
+        return item
+          ? `<button class="inv-slot full" data-slot="${i}" title="${FG.escapeText(item.name)}"><img src="${item.icon}" alt=""></button>`
+          : `<div class="inv-slot" title="Empty slot"></div>`;
+      }).join("");
+  };
+
+  // ---- chat-style battle log ----
+
+  // A tiny cut of the character's face (or a red enemy icon) stands in for the name.
+  const chatFace = u => u.isSummon
+    ? `<span class="chat-face rat" title="${FG.escapeText(u.name)}">🐀</span>`
+    : u.side === "ally"
+    ? `<span class="chat-face" title="${FG.escapeText(u.name)}" style="background-image:url('${u.char.image}')"><i class="let ally">${u.slot + 1}</i></span>`
+    : `<span class="chat-face enemy" title="${FG.escapeText(u.name)}"><img src="${FG.asset(FG.UI_ASSETS.enemyIcon)}" alt=""><i class="let">${String.fromCharCode(65 + u.slot)}</i></span>`;
+  const chatSay = ({ unit, text, system, sub, cls = "" }) => {
+    const box = FG.$("chat");
+    const row = document.createElement("div");
+    if (system) { row.className = "chat-line system"; row.textContent = system; }
+    else if (sub) {   // an indented result line: "↳ [face] : what happened to them"
+      row.className = `chat-line sub ${cls}`;
+      row.innerHTML = `<span class="chat-hook">↳</span>${chatFace(unit)}<span class="chat-colon">:</span><span class="chat-text">${text}</span>`;
+    }
+    else { row.className = "chat-line"; row.innerHTML = `${chatFace(unit)}<span class="chat-colon">:</span><span class="chat-text">${text}</span>`; }
+    box.append(row);
+    while (box.children.length > 80) box.firstChild.remove();
+    box.scrollTop = box.scrollHeight;
+  };
+
+
+  const syncView = () => {
+    view = { hp: {}, shield: {}, down: {}, rats: {}, stacks: {} };
+    for (const r of S.summons.filter(r => r.alive)) view.rats[r.id] = { hostId: r.hostId, name: r.name, hp: r.hp, maxHp: r.maxHp };
+    for (const u of [...S.allies, ...shownEnemies]) {
+      view.hp[u.id] = u.hp; view.shield[u.id] = FG.shieldTotal(u); view.down[u.id] = !u.alive;
+    }
+  };
+
+  // ---- summons (rats) sit on the card of the ally they ride ----
+
+  const drawRats = () => {
+    for (const a of S.allies) {
+      const box = cards[a.id].querySelector(".fcard-summons");
+      if (!box) continue;
+      box.innerHTML = Object.entries(view.rats).filter(([, r]) => r.hostId === a.id).map(([id, r]) =>
+        `<span class="rat" data-id="${id}" title="${FG.escapeText(r.name)} ${r.hp}/${r.maxHp} HP"><b>🐀</b><i style="--hp:${Math.round(100 * r.hp / r.maxHp)}%"></i></span>`).join("");
+    }
+  };
+
+  // ---- turn order bar ----
+
+  const drawTurnOrder = () => {
+    const order = FG.turnOrder(S);
+    const units = unitsById();
+    const icon = (t, cur) => {
+      const u = units[t.id];
+      return t.side === "ally"
+        ? `<span class="to-icon ${cur ? "cur" : ""}" title="${FG.escapeText(u.name)}" style="background-image:url('${u.char.image}')"><i class="let ally">${u.slot + 1}</i></span>`
+        : `<span class="to-icon enemy ${cur ? "cur" : ""}" title="${FG.escapeText(u.name)}"><img src="${FG.asset(FG.UI_ASSETS.enemyIcon)}" alt=""><i class="let">${t.letter}</i></span>`;
+    };
+    FG.$("turn-order").innerHTML = order.list.length
+      ? `<span class="to-action"><small>ACTION</small><b>${order.action}</b></span>` + order.list.map((t, i) =>
+          icon(t, i === 0)).join("")
+      : "";
+  };
+
+  // ---- drawing ----
+
+  const refreshAll = () => {
+    const playing = S.phase === "player";
+    FG.$("wave-label").textContent =
+      `Wave ${S.waveIndex + 1} of ${encounter.waves.length}`;
+    for (const u of [...S.allies, ...shownEnemies]) {
+      FG.updateCard(cards[u.id], u, view);
+      cards[u.id].classList.toggle("active", playing && u === S.allies[S.active]);
+      cards[u.id].classList.remove("targetable");
+    }
+    drawRats();
+    drawTurnOrder();
+    drawIntents();
+    FG.$("sp-pips").innerHTML = Array.from({ length: FG.BATTLE.maxSp }, (_, i) =>
+      `<i class="pip ${i < S.sp ? "full" : ""}"></i>`).join("");
+    drawActions();
+    if (!busy) setBanner(playing ? `${S.allies[S.active].name}'s turn` : "");
+    setRibbonSide(S.phase === "enemy");
+    if (S.phase === "won" || S.phase === "lost") showResult();
+  };
+
+  // Who an enemy's announced move will hit (null = the whole team). A taunt overrides the announced target.
+  const intentTargets = e => {
+    const { move } = e.intent;
+    if (move.target === "allEnemies") return null;
+    const taunter = FG.findTaunter(S);
+    if (taunter) return [taunter];
+    return FG.coverRedirect(S, e.intent.targetIds.map(id => S.allies.concat(S.summons).find(a => a.id === id)).filter(t => t && t.alive));
+  };
+
+  const drawIntents = () => {
+    for (const e of shownEnemies) {
+      const box = cards[e.id].parentElement.querySelector(".intent");
+      if (!e.alive || !e.intent || !S.enemies.includes(e)  ) { box.innerHTML = ""; continue; }
+      const { move } = e.intent;
+      const targets = intentTargets(e);
+      const who = !targets ? "all" : targets.length ? targets.map(t => t.isSummon ? `${t.name} (${S.allies.find(a => a.id === t.hostId).name})` : t.name).join(", ") : "?";
+      const danger = targets && targets.some(t => t.weakness === move.element);
+      box.className = `intent ${danger ? "danger" : ""}`;
+      box.innerHTML = `<span class="i-el">${FG.elementIcon(move.element)}</span><span class="i-txt"><b>${FG.escapeText(move.name)}</b> → ${FG.escapeText(who)}${danger ? " ⚠" : ""}</span>`;
+    }
+  };
+
+  // Ability type icon: physical / magic damage, heal, buff or debuff.
+  const typeIcon = a => {
+    const I = Object.fromEntries(Object.entries(FG.UI_ASSETS.icons).map(([k, v]) => [k, FG.asset(v)]));
+    if (a.damageType) return a.damageType === "magic" ? I.magic : I.physical;
+    const fx = a.effects || [];
+    if (fx.some(e => e.type === "heal")) return I.heal;
+    const bad = fx.some(e => (e.type === "statMod" && e.value < 0) || (e.type === "damageDealt" && e.value < 0) ||
+      (e.type === "damageTaken" && e.value > 0));
+    return bad ? I.debuff : I.buff;
+  };
+  // Element shown on abilities that have one (damage moves; none for plain buffs).
+  const abilityEl = a => a.damageType ? FG.abilityElement(S.allies[S.active], a) : a.element || null;
+
+  const drawActions = () => {
+    const box = FG.$("actions");
+    if (S.phase !== "player") { box.innerHTML = ""; return; }
+    const unit = S.allies[S.active];
+    const actions = FG.getActions(S);
+    box.innerHTML = `<div class="ability-row">` +
+      actions.map(({ key, ability, usable }, i) => {
+        const cost = key === "ultimate" ? `${Math.floor(100 * unit.energy / FG.ultCost(unit))}%`
+          : ability.spGain ? `+${ability.spGain} SP` : ability.cost ? `-${ability.cost} SP` : "Free";
+        const off = !(usable && !busy);
+        const ael = abilityEl(ability);
+        return `<button class="ability ${key} ${ael ? "has-el" : ""} ${key === pendingKey ? "pending" : ""} ${off ? "disabled" : ""}" data-key="${key}" aria-disabled="${off}"${ael ? ` style="--ael:${(FG.ELEMENTS[ael] || FG.ELEMENT_NONE).color}"` : ""}>
+          <img class="a-icon" src="${typeIcon(ability)}" alt="">
+          <span class="a-text"><span class="a-name">${FG.escapeText(ability.name)}</span><span class="a-cost">${cost}</span></span>
+          ${ael ? `<span class="a-el" title="${ael}">${FG.elementIcon(ael)}</span>` : ""}
+          <span class="a-tag">${key === "basic" ? "Basic" : key === "ultimate" ? "Ultimate" : "Skill"} · ${i + 1}</span></button>`;
+      }).join("") + "</div>";
+    box.querySelectorAll(".ability").forEach(b => {
+      b.onclick = () => { if (!b.classList.contains("disabled")) onAbility(b.dataset.key); };
+    });
+  };
+
+  // ---- choosing an action ----
+
+  const onAbility = key => {
+    if (busy || S.phase !== "player") return;
+    const entry = FG.getActions(S).find(a => a.key === key);
+    if (!entry || !entry.usable) return;
+    const kind = entry.ability.target;
+    if (kind === "enemy" || kind === "ally") {
+      const alive = FG.validTargets(S, S.allies[S.active], entry.ability);
+      if (alive.length === 1) return perform(key, alive[0].id);      // only one choice
+      pendingKey = pendingKey === key ? null : key;
+      markTargets(entry);
+    } else perform(key);
+  };
+
+  const markTargets = entry => {
+    for (const id in cards) cards[id].classList.remove("targetable");
+    if (pendingKey) {
+      for (const u of FG.validTargets(S, S.allies[S.active], entry.ability)) cards[u.id].classList.add("targetable");
+      setBanner(`Choose a target for ${entry.ability.name}`);
+    } else setBanner(`${S.allies[S.active].name}'s turn`);
+    drawActions();
+  };
+
+  // ---- right-click info ----
+
+  const pop = document.createElement("div");
+  pop.id = "info-pop";
+  pop.className = "info-pop";
+  pop.hidden = true;
+  document.body.append(pop);
+  const hidePop = () => { pop.hidden = true; };
+  const showPop = (html, x, y, cls = "") => {
+    pop.className = `info-pop ${cls}`;
+    pop.innerHTML = html;
+    pop.hidden = false;
+    pop.style.left = `${Math.max(8, Math.min(x + 14, innerWidth - pop.offsetWidth - 8))}px`;
+    pop.style.top = `${Math.max(8, Math.min(y + 14, innerHeight - pop.offsetHeight - 8))}px`;
+  };
+  document.addEventListener("click", hidePop, true);
+  document.addEventListener("scroll", hidePop, true);
+  addEventListener("resize", hidePop);
+
+  const dmgLine = (name, d) => `<div class="pop-row"><span>${FG.escapeText(name)}</span><b>${d.amount}${d.weak ? ' <em class="weak">weakness!</em>' : ""}</b></div>`;
+
+  const abilityInfo = (unit, entry) => {
+    const a = entry.ability;
+    const kind = entry.key === "basic" ? "Basic attack" : entry.key === "ultimate" ? "Ultimate" : "Skill";
+    const cost = entry.key === "ultimate" ? "Needs a full gauge. Costs no skill points."
+      : a.spGain ? `Gives +${a.spGain} skill point.` : `Costs ${a.cost || 0} skill point${(a.cost || 0) === 1 ? "" : "s"}.`;
+    let rows = "";
+    if (a.damageType) {
+      const element = FG.abilityElement(unit, a);
+      rows += `<div class="pop-meta">${a.damageType === "magic" ? "Magic" : "Physical"} damage · ${FG.elementIcon(element)} ${element}</div>`;
+      rows += '<div class="pop-sub">Estimated damage right now</div>' +
+        S.enemies.filter(e => e.alive).map(e => dmgLine(e.name, FG.calcDamage(unit, a, e))).join("");
+      if (a.target === "allEnemies") rows += '<div class="pop-note">Hits every enemy.</div>';
+    }
+    for (const e of a.effects || []) {
+      if (e.type === "heal") rows += `<div class="pop-row"><span>Heals</span><b>~${FG.estimateEffect(unit, e)} HP</b></div>`;
+      if (e.type === "shield") rows += `<div class="pop-row"><span>Shield</span><b>~${FG.estimateEffect(unit, e)} for ${e.duration} turn${e.duration > 1 ? "s" : ""}</b></div>`;
+    }
+    const reason = entry.usable ? "" : `<div class="pop-note bad">Can't use now: ${entry.reason}.</div>`;
+    return `<div class="pop-title">${FG.escapeText(a.name)}</div>
+      <div class="pop-meta">${kind} · ${cost}</div>
+      <div class="desc">${FG.richText(FG.abilityText(a, "ally", unit.element))}</div>${rows}${reason}`;
+  };
+
+  const intentInfo = enemy => {
+    const { move } = enemy.intent;
+    const targets = intentTargets(enemy);
+    const list = targets ? targets : S.allies.filter(a => a.alive);
+    const rows = list.map(t => dmgLine(t.name, FG.calcDamage(enemy, move, t))).join("");
+    const forced = targets && FG.findTaunter(S) ? '<div class="pop-note">A taunt is forcing this target.</div>' : "";
+    return `<div class="pop-title">${FG.escapeText(move.name)}</div>
+      <div class="pop-meta">${FG.escapeText(enemy.name)} · ${move.damageType === "magic" ? "Magic" : "Physical"} · ${FG.elementIcon(move.element)} ${move.element}</div>
+      <div class="desc">${FG.richText(FG.describeAbility(move, "enemy"))}</div>
+      <div class="pop-sub">Estimated damage to ${targets ? "its target" : "each of you"}</div>${rows}${forced}`;
+  };
+
+  document.addEventListener("contextmenu", e => {
+    const board = FG.$("battle-board");
+    if (board.hidden || !board.contains(e.target)) return;
+    e.preventDefault();
+    const ability = e.target.closest(".ability");
+    const intent = e.target.closest(".intent");
+    const card = e.target.closest(".fcard");
+    if (ability) {
+      const entry = FG.getActions(S).find(a => a.key === ability.dataset.key);
+      if (entry) showPop(abilityInfo(S.allies[S.active], entry), e.clientX, e.clientY);
+    } else if (intent) {
+      const enemy = shownEnemies.find(en => cards[en.id].parentElement.contains(intent));
+      if (enemy && enemy.alive && enemy.intent && S.enemies.includes(enemy)) showPop(intentInfo(enemy), e.clientX, e.clientY);
+    } else if (card) {
+      hidePop();
+      const unit = [...S.allies, ...shownEnemies].find(u => cards[u.id] === card);
+      if (unit) unit.side === "ally" ? FG.openProfile(unit.char, unit) : FG.openEnemyInfo(unit);
+    }
+  });
+
+  const onCardClick = id => {
+    if (pendingKey && cards[id].classList.contains("targetable")) perform(pendingKey, id);
+  };
+
+  document.addEventListener("keydown", e => {
+    if (FG.$("battle-board").hidden || FG.$("battle-main").hidden || busy || !S || S.phase !== "player") return;
+    if (e.key === "Escape") hidePop();
+    if (e.key === "Escape" && pendingKey) { pendingKey = null; markTargets(null); }
+    const n = Number(e.key);
+    if (n >= 1 && n <= 4) { const a = FG.getActions(S)[n - 1]; if (a) onAbility(a.key); }
+  });
+
+  // ---- running an action and replaying what happened ----
+
+  // Enemies take their turns one by one, the board updating in between.
+  const runEnemyTurns = async (cursor, before) => {
+    while (S.phase === "enemy") {
+      refreshAll();
+      await sleep(250);
+      FG.stepEnemy(S);
+      await replay(S.events.slice(cursor), before);
+      cursor = S.events.length;
+    }
+  };
+
+  const perform = async (key, targetId) => {
+    busy = true;
+    pendingKey = null;
+    let cursor = S.events.length;
+    const before = shownEnemies;
+    try { FG.act(S, key, targetId); }
+    catch (err) { busy = false; console.warn(err.message); refreshAll(); return; }
+    drawActions();
+    for (const id in cards) cards[id].classList.remove("targetable", "active");
+    await replay(S.events.slice(cursor), before);
+    cursor = S.events.length;
+    await runEnemyTurns(cursor, before);
+    busy = false;
+    shownEnemies = S.enemies;
+    if (before !== shownEnemies) buildEnemyRow();
+    syncView();
+    refreshAll();
+  };
+
+  // One short line for the middle ribbon: what is happening right now (null = leave the ribbon alone).
+  const narrate = (ev, units) => {
+    const who = id => { const u = units[id]; return u ? (u.side === "enemy" ? `${u.name} ${String.fromCharCode(65 + u.slot)}` : u.name) : "Someone"; };
+    if (ev.type === "act") {
+      if (ev.say) return ev.say;
+      return ev.ult ? `${who(ev.casterId)} unleashes ${ev.name}!` : `${who(ev.casterId)} uses ${ev.name}`;
+    }
+    if (ev.type === "damage") return ev.weak && ev.amount && units[ev.targetId] ? `Weakness! ${who(ev.targetId)} takes ${ev.amount}` : null;
+    if (ev.type === "down") return `${who(ev.targetId)} is defeated!`;
+    if (ev.type === "effect" && ev.kind === "gain") {
+      if (/ Weakness$/.test(ev.name || "")) return `${who(ev.targetId)} gains ${/^[AEIOU]/.test(ev.name) ? "an" : "a"} ${ev.name.replace(" Weakness", "")} weakness!`;
+      if (ev.name === "Covered") return `${who(ev.targetId)} is covered`;
+      if (/ x\d+$/.test(ev.label || "")) return `${ev.label} on ${who(ev.targetId)}`;
+    }
+    return null;
+  };
+
+  const replay = async (events, before) => {
+    const units = unitsById();
+    for (const ev of events) {
+      const unit = units[ev.targetId], card = cards[ev.targetId], caster = cards[ev.casterId];
+      const say = narrate(ev, units);
+      if (say) setBanner(say);
+      const rat = ev.targetId && view.rats[ev.targetId];
+      if (ev.type === "summon") {
+        view.rats[ev.id] = { hostId: ev.hostId, name: ev.name, hp: ev.hp, maxHp: ev.maxHp };
+        drawRats();
+        FG.floatText(cards[ev.hostId], `+${ev.name}`, "good");
+        chatSay({ sub: true, cls: "good", unit: units[ev.hostId], text: `Gains a <b>${FG.escapeText(ev.name)}</b> companion` });
+        await sleep(300);
+      } else if (ev.type === "summonAct") {
+        const host = cards[ev.hostId];
+        host.classList.add("acting");
+        await sleep(220);
+        host.classList.remove("acting");
+      } else if (ev.type === "summonDown") {
+        const r = view.rats[ev.id];
+        delete view.rats[ev.id];
+        drawRats();
+        const why = ev.cause === "enemy" ? "is killed" : ev.cause === "replaced" ? "is pushed out" : "scurries off";
+        chatSay({ sub: true, cls: "down", unit: { isSummon: true, name: r ? r.name : "Rat" }, text: `${why}` });
+        await sleep(300);
+      } else if (ev.type === "damage" && rat) {
+        rat.hp = ev.hpAfter;
+        drawRats();
+        FG.floatText(cards[rat.hostId], `-${ev.amount}`, "dmg");
+        chatSay({ sub: true, cls: "dmg", unit: { isSummon: true, name: rat.name }, text: `Loses <b>−${ev.amount}</b> HP` });
+        await sleep(350);
+      } else if (ev.type === "fx") {
+        const color = (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color;
+        ev.ids.forEach((id, i) => cards[id] && FG.playFx(cards[id], ev.kind, color, {
+          delay: ev.kind === "split" ? i * 130 : 0, small: ev.kind === "blast" && id !== ev.primaryId }));
+        await sleep(ev.kind === "split" ? 350 + ev.ids.length * 100 : 450);
+      } else if (ev.type === "act") {
+        const enemyActs = ev.casterId.startsWith("enemy");
+        setRibbonSide(enemyActs);
+        const sp = ev.spGain ? ` (+${ev.spGain} SP)` : ev.cost ? ` (−${ev.cost} SP)` : ev.ult ? " (Ultimate)" : "";
+        chatSay({ unit: units[ev.casterId], text: `${ev.passive ? "Passive:" : "Uses"} <b>${FG.escapeText(ev.name)}</b>${sp}` });
+        if (caster) caster.classList.add("acting");
+        await sleep(600);
+        if (caster) caster.classList.remove("acting");
+      } else if (ev.type === "damage" && card) {
+        view.hp[ev.targetId] = ev.hpAfter;
+        view.shield[ev.targetId] = ev.shieldAfter;
+        FG.updateCard(card, unit, view);
+        FG.floatText(card, ev.amount ? `-${ev.amount}` : "Blocked", ev.weak ? "weak" : "dmg");
+        chatSay({ sub: true, cls: ev.weak ? "weak" : "dmg", unit, text: ev.amount
+          ? `Loses <b>−${ev.amount}</b> HP${ev.weak ? " (weak!)" : ""}` : "Takes no damage (shield)" });
+        card.classList.add("hit"); setTimeout(() => card.classList.remove("hit"), 400);
+        await sleep(420);
+      } else if (ev.type === "heal" && card) {
+        view.hp[ev.targetId] = ev.hpAfter;
+        FG.updateCard(card, unit, view);
+        FG.floatText(card, `+${ev.amount}`, "heal");
+        chatSay({ sub: true, cls: "heal", unit, text: `Recovers <b>+${ev.amount}</b> HP` });
+        await sleep(350);
+      } else if (ev.type === "pause") {
+        await sleep(ev.ms);
+      } else if (ev.type === "stacks" && card) {
+        (view.stacks[ev.targetId] = view.stacks[ev.targetId] || {})[ev.stackId] = ev.stackCount;
+        FG.updateCard(card, unit, view);
+        await sleep(200);
+      } else if (ev.type === "effect" && card) {
+        if (ev.stackId) { (view.stacks[ev.targetId] = view.stacks[ev.targetId] || {})[ev.stackId] = ev.stackCount; FG.updateCard(card, unit, view); }
+        if (ev.shieldAfter !== undefined) { view.shield[ev.targetId] = ev.shieldAfter; FG.updateCard(card, unit, view); }
+        FG.floatText(card, ev.label, ev.good ? "good" : "bad");
+        const nm = `<b>${FG.escapeText(ev.name || ev.label)}</b>`;
+        chatSay({ sub: true, cls: ev.good ? "good" : "bad", unit, text: ev.kind === "refresh" ? `${nm} refreshed` : ev.kind === "extend" ? `${nm}`
+          : ev.kind === "dispel" ? `Loses ${nm} (pushed out)` : ev.good ? `Gains ${nm}` : `Suffers ${nm}` });
+        await sleep(ev.stackId ? 320 : 180);
+      } else if (ev.type === "down" && card) {
+        view.down[ev.targetId] = true;
+        chatSay({ sub: true, cls: "down", unit, text: "Is defeated" });
+        FG.updateCard(card, unit, view);
+        await sleep(350);
+      } else if (ev.type === "end") {
+        chatSay({ system: ev.result === "won" ? "Victory!" : "Defeat" });
+      } else if (ev.type === "wave") {
+        if (ev.index > 0) {
+          setBanner(`Wave ${ev.index + 1}`);
+          chatSay({ system: `Wave ${ev.index + 1}: ${S.enemies.map(e => e.name).join(", ")}` });
+          await sleep(700);
+          shownEnemies = S.enemies;
+          buildEnemyRow();
+          for (const u of S.enemies) { view.hp[u.id] = u.hp; view.shield[u.id] = 0; view.down[u.id] = false; FG.updateCard(cards[u.id], u, view); }
+          Object.assign(units, unitsById());
+          await sleep(500);
+        }
+      }
+    }
+  };
+
+  const showResult = () => {
+    const won = S.result === "won";
+    const survivors = S.allies.filter(a => a.alive).length;
+    const box = FG.$("result");
+    box.hidden = false;
+    box.innerHTML = `<div class="result-card ${won ? "won" : "lost"}">
+      <h2>${won ? "Victory!" : "Defeat"}</h2>
+      <p class="muted">${won ? `Cleared in ${S.actionCount} actions with ${survivors} of 3 standing.` : "Your party fell. Try a different lineup or order."}</p>
+      <div class="setup-actions">
+        <button class="btn primary" id="again">Play again</button>
+        <button class="btn" id="change">Change party</button>
+      </div></div>`;
+    FG.$("again").onclick = () => FG.startBoard(team, encounter);
+    FG.$("change").onclick = () => FG.showSetup();
+  };
+  FG.board = { state: () => S, refresh: () => { syncView(); refreshAll(); } };   // used by the dev panel
+})();

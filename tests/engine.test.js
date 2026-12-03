@@ -1,0 +1,597 @@
+// Run with: node tests/engine.test.js
+const assert = require("assert");
+const FG = require("../tools/load-engine")();
+
+// Most tests assume the classic order (allies left to right, then enemies), so they start with equal speed.
+const start = (chars, enc, seed, spd = 100) => {
+  const s = FG.startBattle(chars, enc, seed, { autoEnemies: false });
+  if (spd) { for (const u of s.allies.concat(s.enemies)) u.stats.spd = spd; FG.resetTimeline(s); }
+  s.autoEnemies = true;
+  while (s.phase === "enemy") FG.stepEnemy(s);
+  return s;
+};
+const char = name => FG.characters.find(c => c.name === name);
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+
+const enemy = (weaknesses, stats = {}) => {
+  const e = FG.createEnemy("mossling", 0);
+  e.weaknesses = weaknesses;
+  Object.assign(e.stats, stats);
+  return e;
+};
+
+const strike = { damageType: "physical", power: 100, target: "enemy" };
+
+test("damage formula: power x ATK x 100/(100+DEF)", () => {
+  const ally = FG.createAlly(char("DRLa"), 0);           // Fighter, ATK 120
+  const foe = enemy([], { def: 100 });
+  assert.strictEqual(FG.calcDamage(ally, strike, foe).amount, 60);
+});
+
+test("weakness is x1.5 on enemies and x1.25 on allies", () => {
+  const ally = FG.createAlly(char("DRLa"), 0);            // Water
+  const foe = enemy(["Water"], { def: 100 });
+  assert.strictEqual(FG.calcDamage(ally, strike, foe).amount, 90);
+  const weakAlly = FG.createAlly(char("Bob"), 0);         // weak to Thunder
+  const hit = { damageType: "physical", power: 100, element: "Thunder", target: "enemy" };
+  const hitOther = Object.assign({}, hit, { element: "Fire" });
+  const e = Object.assign(FG.createEnemy("mossling", 0), { stats: { atk: 100, matk: 100 } });
+  weakAlly.stats.def = 100;
+  assert.strictEqual(FG.calcDamage(e, hit, weakAlly).amount, Math.round(0.5 * 100 * 1.25));
+  assert.strictEqual(FG.calcDamage(e, hitOther, weakAlly).amount, 50);
+});
+
+test("Cosmic hits enemies weak to Light or Dark for exactly x1.5 (no stacking)", () => {
+  const mlem = FG.createAlly(char("Mlem"), 0);
+  const cosmic = { damageType: "physical", power: 100, target: "enemy" };
+  const base = FG.calcDamage(mlem, cosmic, enemy(["Fire"], { def: 100 })).amount;
+  assert.strictEqual(FG.calcDamage(mlem, cosmic, enemy(["Light"], { def: 100 })).amount, Math.round(base * 1.5));
+  assert.strictEqual(FG.calcDamage(mlem, cosmic, enemy(["Dark"], { def: 100 })).amount, Math.round(base * 1.5));
+  assert.strictEqual(FG.calcDamage(mlem, cosmic, enemy(["Light", "Dark"], { def: 100 })).amount, Math.round(base * 1.5));
+});
+
+test("buffs and debuffs add within a bucket (not multiply)", () => {
+  const ally = FG.createAlly(char("DRLa"), 0);
+  ally.effects.push({ type: "statMod", stat: "atk", value: 0.3, turns: 2 },
+                    { type: "statMod", stat: "atk", value: 0.3, turns: 2 });
+  assert.strictEqual(FG.statMultiplier(ally, "atk"), 1.6);          // not 1.69
+  ally.effects.push({ type: "statMod", stat: "atk", value: -5, turns: 2 });
+  assert.strictEqual(FG.statMultiplier(ally, "atk"), FG.BATTLE.statFloor);
+});
+
+test("elemental damage-taken reduction only applies to that element", () => {
+  const ally = FG.createAlly(char("Soloko"), 0);
+  ally.effects.push({ type: "damageTaken", value: -0.5, element: "Fire", turns: 3 });
+  const e = FG.createEnemy("emberImp", 0);
+  const fire = { damageType: "magic", power: 100, element: "Fire", target: "enemy" };
+  const wind = { damageType: "magic", power: 100, element: "Wind", target: "enemy" };
+  const fireDmg = FG.calcDamage(e, fire, ally).amount, windDmg = FG.calcDamage(e, wind, ally).amount;
+  assert.ok(Math.abs(fireDmg * 2 - windDmg) <= 1);
+});
+
+const team = () => ["DRLa", "Soloko", "Jello"].map(char);
+
+test("battle starts with 4/5 skill points; basic gives +1, moves cost", () => {
+  const s = start(team(), FG.encounters.meadow, 1);
+  assert.strictEqual(s.sp, 4);
+  FG.act(s, "basic", "enemy0");
+  assert.strictEqual(s.sp, 5);                                   // capped at max
+  FG.act(s, "move0");                                            // Soloko's Provoke: self, cost 1
+  assert.strictEqual(s.sp, 4);
+});
+
+test("cannot use a move without enough skill points, or an ultimate without energy", () => {
+  const s = start(team(), FG.encounters.meadow, 1);
+  s.sp = 0;
+  assert.throws(() => FG.act(s, "move0", "enemy0"));
+  assert.throws(() => FG.act(s, "ultimate", "enemy0"));
+});
+
+test("with equal speed: allies act left to right, then enemies; the action counter advances", () => {
+  const s = start(team(), FG.encounters.meadow, 1);
+  assert.strictEqual(s.active, 0);
+  FG.act(s, "basic", "enemy0"); assert.strictEqual(s.active, 1);
+  FG.act(s, "basic", "enemy0"); assert.strictEqual(s.active, 2);
+  FG.act(s, "basic", "enemy0");
+  assert.strictEqual(s.actionCount, 5);
+  assert.strictEqual(s.active, 0);
+});
+
+test("a taunting ally draws single-target enemy attacks", () => {
+  const s = start(team(), FG.encounters.meadow, 3);
+  FG.act(s, "basic", "enemy0");                                   // DRLa
+  FG.act(s, "move0", "ally1");                                    // Soloko: Provoke
+  const before = s.allies.map(a => a.hp);
+  for (const e of s.enemies) e.moves = [{ name: "Hit", damageType: "physical", power: 100, element: "Earth", target: "enemy" }];
+  FG.act(s, "basic", "enemy0");
+  const hit = s.allies.map((a, i) => a.hp < before[i]);
+  assert.deepStrictEqual(hit, [false, true, false]);
+});
+
+test("KO'd allies stay down and are skipped", () => {
+  const s = start(team(), FG.encounters.meadow, 1);
+  s.allies[1].hp = 0; s.allies[1].alive = false;
+  FG.act(s, "basic", "enemy0");
+  assert.strictEqual(s.active, 2);
+});
+
+test("battle ends in victory when the last wave dies", () => {
+  const s = start(team(), FG.encounters.meadow, 1);
+  s.enemies.forEach(e => { e.hp = 1; });
+  FG.act(s, "basic", "enemy0");
+  FG.act(s, "basic", "enemy1");
+  assert.strictEqual(s.result, "won");
+});
+
+test("same seed gives the same battle", () => {
+  const play = () => {
+    const s = start(team(), FG.encounters.cavern, 99);
+    for (let i = 0; i < 6 && s.phase === "player"; i++) {
+      const t = s.enemies.find(e => e.alive);
+      FG.act(s, "basic", t.id);
+    }
+    return s.log.join("\n");
+  };
+  assert.strictEqual(play(), play());
+});
+
+test("every character weakness is valid (never Cosmic, never own element)", () => {
+  for (const c of FG.characters) {
+    assert.ok(FG.WEAKNESS_ELEMENTS.includes(c.weakness), c.name);
+    assert.notStrictEqual(c.weakness, c.element, c.name);
+  }
+});
+
+test("energy: basic +10, skills +15/25/35 by SP cost, ultimate cost is per character", () => {
+  const jello = FG.createAlly(char("Jello"), 0);
+  assert.strictEqual(FG.ultCost(jello), 100);
+  assert.strictEqual(FG.energyGain("basic", jello.kit.basic), 10);
+  assert.strictEqual(FG.energyGain("move1", { cost: 2 }), 25);
+  assert.strictEqual(FG.energyGain("move0", { cost: 3 }), 35);
+  assert.strictEqual(FG.energyGain("ultimate", jello.kit.ultimate), 0);
+});
+
+const manual = (...args) => { const s = start(...args); s.autoEnemies = false; return s; };
+const jelloTeam = () => [char("Jello"), char("Soloko"), char("DRLa")];
+const rng = v => ({ next: () => v });   // fixed dice: 0.01 always succeeds a chance roll, 0.99 always fails
+
+test("Blast AoE: 100% on the target, half on each neighbour", () => {
+  const s = start(jelloTeam(), FG.encounters.cavern, 1);
+  const hit = { name: "T", damageType: "magic", element: "None", power: 100, target: "enemy", aoe: "blast" };
+  const row = FG.engine.expandHits(s, s.allies[0], hit, [s.enemies[1]]);
+  assert.strictEqual(JSON.stringify(row.map(h => [h.unit.slot, h.mult])), "[[1,1],[0,0.5],[2,0.5]]");
+});
+
+test("None element never hits a weakness", () => {
+  const s = start(jelloTeam(), FG.encounters.cavern, 1);
+  for (const e of s.enemies) assert.ok(!FG.calcDamage(s.allies[0], { damageType: "magic", element: "None", power: 100 }, e).weak);
+});
+
+test("Call the Pack: 2 rats on the target only, capped at 5, and it takes a debuff slot", () => {
+  const s = start(jelloTeam(), FG.encounters.cavern, 1);
+  FG.act(s, "move0", "enemy1");
+  assert.strictEqual(s.enemies.map(e => FG.stacksOf(e, "rats")).join(), "0,2,0");
+  assert.strictEqual(FG.buffList(s.enemies[1])[0].count, 2);
+  for (let i = 0; i < 3; i++) { s.active = 0; s.phase = "player"; s.sp = 5; FG.act(s, "move0", "enemy1"); }
+  assert.strictEqual(FG.stacksOf(s.enemies[1], "rats"), 5);
+  assert.strictEqual(FG.buffList(s.enemies[1]).filter(b => !b.good).length, 1);
+});
+
+test("detonation damage, energy and neighbours", () => {
+  const s = manual(jelloTeam(), FG.encounters.cavern, 1);
+  const [a, b, c] = s.enemies;
+  a.hp = a.maxHp = b.hp = b.maxHp = c.hp = c.maxHp = 100000;
+  FG.engine.addStacks(s, b, "rats", 3, "ally0");
+  const energy = s.allies[0].energy;
+  s.rng = rng(0.99);                                  // no rats come back from the detonation
+  const smack = { name: "Smack", damageType: "physical", power: 1, target: "enemy" };
+  b.moves = [smack]; b.intent = { move: smack, targetIds: ["ally1"] };
+  s.phase = "enemy"; s.activeEnemy = b;
+  FG.stepEnemy(s);
+  assert.strictEqual(FG.stacksOf(b, "rats"), 1, "all 3 detonated; the passive then adds 1 after its turn");
+  const dealt = u => u.maxHp - u.hp;
+  assert.ok(dealt(a) > 0 && dealt(c) > 0);
+  assert.ok(dealt(b) > dealt(a) && Math.abs(dealt(a) * 2 - dealt(b)) < dealt(b) * 0.15, "neighbours take about half");
+  assert.strictEqual(s.allies[0].energy - energy, 8, "one energy gain per detonation, not per rat");
+});
+
+test("passive: every enemy gets a rat after its turn", () => {
+  for (const [roll, expected] of [[0.01, 1], [0.99, 1]]) {
+    const s = manual(jelloTeam(), FG.encounters.cavern, 1);
+    s.phase = "enemy"; s.activeEnemy = s.enemies[0];
+    s.rng = rng(roll);
+    FG.stepEnemy(s);
+    assert.strictEqual(FG.stacksOf(s.enemies[0], "rats"), expected, `roll ${roll}`);
+  }
+});
+
+test("an enemy that dies carrying rats hands them to a neighbour", () => {
+  const s = manual(jelloTeam(), FG.encounters.cavern, 1);
+  const [a, b] = s.enemies;
+  FG.engine.addStacks(s, a, "rats", 4, "ally0");
+  s.rng = rng(0);
+  a.hp = 1;
+  FG.act(s, "basic", "enemy0");
+  assert.ok(!a.alive);
+  assert.strictEqual(FG.stacksOf(b, "rats"), 4);
+});
+
+test("Gnaw: needs rats, damage scales with them, stacks stay", () => {
+  const s = manual(jelloTeam(), FG.encounters.cavern, 1);
+  assert.strictEqual(FG.getActions(s).find(a => a.key === "move1").usable, false);
+  s.sp = 5;
+  const [a, b] = s.enemies;
+  a.hp = a.maxHp = b.hp = b.maxHp = 100000;
+  FG.engine.addStacks(s, a, "rats", 2, "ally0");
+  FG.engine.addStacks(s, b, "rats", 4, "ally0");
+  assert.throws(() => FG.act(s, "move1", "enemy2"));          // no rats there
+  FG.act(s, "move1", "enemy0");
+  const one = a.maxHp - a.hp;
+  assert.strictEqual(FG.stacksOf(a, "rats"), 3, "stacks stay, and Gnaw adds one");
+  a.hp = a.maxHp;
+  s.active = 0; s.phase = "player"; s.sp = 5;
+  FG.act(s, "move1", "enemy0");
+  assert.ok(Math.abs((a.maxHp - a.hp) / one - 1.5) < 0.05, "3 rats hit 1.5x as hard as 2");
+});
+
+test("Infestation (ultimate): 2 rats on everyone, everything detonates, 30% per rat comes back (passive)", () => {
+  const s = manual(jelloTeam(), FG.encounters.cavern, 1);
+  for (const e of s.enemies) e.hp = e.maxHp = 100000;
+  s.allies[0].energy = 100;
+  s.rng = rng(0.1);                                    // every reapply roll succeeds
+  FG.act(s, "ultimate");
+  assert.ok(s.enemies.every(e => FG.stacksOf(e, "rats") >= 2), "2 rats came back on each");
+  s.active = 0; s.phase = "player"; s.allies[0].energy = 100;
+  s.rng = rng(0.9);                                    // none come back
+  const before = s.enemies.map(e => e.hp);
+  FG.act(s, "ultimate");
+  assert.ok(s.enemies.every((e, i) => e.hp < before[i]));
+});
+
+const mlemTeam = () => [char("Mlem"), char("Jello"), char("DRLa")];   // party elements: Light, Water (never Cosmic)
+
+test("Mlem: Implant picks a party element the enemy is not weak to; one implant per enemy", () => {
+  const s = manual(mlemTeam(), FG.encounters.cavern, 1);
+  for (const e of s.enemies) e.effects = e.effects.filter(x => x.type !== "implant");   // ignore the wave-start implant
+  s.sp = 5;
+  FG.act(s, "move0", "enemy0");                       // Ember Imp is already weak to Water, so only Light is left
+  const imp = s.enemies[0].effects.filter(e => e.type === "implant");
+  assert.strictEqual(imp.length, 1);
+  assert.strictEqual(imp[0].element, "Light");
+  assert.strictEqual(FG.buffList(s.enemies[0]).filter(b => !b.good).length, 1);
+  assert.ok(FG.isWeaknessHit(s.enemies[0], "Light"));
+  s.active = 0; s.phase = "player"; s.sp = 5;
+  FG.act(s, "move0", "enemy0");                       // nothing new is possible: the implant is refreshed, not duplicated
+  assert.strictEqual(s.enemies[0].effects.filter(e => e.type === "implant").length, 1);
+  assert.ok(!FG.partyElements(s).includes("Cosmic"));
+});
+
+test("Mlem: implanted weakness gives x1.5 and Cosmic counts an implanted Light", () => {
+  const s = manual(mlemTeam(), FG.encounters.cavern, 1);
+  const e = s.enemies[2];                             // Bolt Beetle: weak to Earth and Fire
+  e.effects = [];
+  const hit = { damageType: "magic", power: 100, element: "Water", target: "enemy" };
+  const before = FG.calcDamage(s.allies[2], hit, e).amount;
+  e.effects.push({ type: "implant", element: "Water", turns: 3, buffKey: "implant", name: "Water Weakness", good: false });
+  assert.ok(Math.abs(FG.calcDamage(s.allies[2], hit, e).amount / before - 1.5) < 0.02);
+  e.effects = [{ type: "implant", element: "Light", turns: 3, buffKey: "implant", name: "Light Weakness", good: false }];
+  assert.ok(FG.calcDamage(s.allies[0], { damageType: "magic", power: 100, target: "enemy" }, e).weak);
+});
+
+test("Mlem passive: one implant at wave start; debuffing gives +20% SPD that only refreshes", () => {
+  const s = manual(mlemTeam(), FG.encounters.cavern, 1);
+  assert.strictEqual(s.enemies.filter(e => e.effects.some(x => x.type === "implant")).length, 1);
+  const mlem = s.allies[0];
+  assert.strictEqual(FG.statMultiplier(mlem, "spd"), 1.2);      // the wave-start implant already counted as a debuff
+  s.sp = 5;
+  FG.act(s, "move0", "enemy1");
+  assert.strictEqual(FG.statMultiplier(mlem, "spd"), 1.2);
+  assert.strictEqual(FG.buffList(mlem).filter(b => b.name === "Overclocked").length, 1);
+});
+
+test("Can Throw makes Mlem's debuffs on the target last 1 turn longer", () => {
+  const s = manual(mlemTeam(), FG.encounters.cavern, 1);
+  for (const e of s.enemies) e.effects = [];
+  s.sp = 5;
+  FG.act(s, "move0", "enemy0");
+  const turns = () => s.enemies[0].effects.find(e => e.type === "implant").turns;
+  const t = turns();
+  s.active = 0; s.phase = "player";
+  FG.act(s, "move1", "enemy0");
+  assert.strictEqual(turns(), t + 1);
+});
+
+test("Sugar Crash is a Blast: the main target and its neighbours all get the one-slot DEF/MDEF debuff", () => {
+  const s = manual(mlemTeam(), FG.encounters.cavern, 1);
+  for (const e of s.enemies) e.effects = [];
+  const def = s.enemies.map(e => FG.currentStat(e, "def"));
+  s.allies[0].energy = FG.ultCost(s.allies[0]);
+  FG.act(s, "ultimate", "enemy0");                    // enemy A is at the edge: only B is beside it
+  assert.ok(Math.abs(FG.currentStat(s.enemies[0], "def") / def[0] - 0.8) < 0.001);
+  assert.ok(Math.abs(FG.currentStat(s.enemies[1], "def") / def[1] - 0.8) < 0.001);
+  assert.strictEqual(FG.currentStat(s.enemies[2], "def"), def[2]);
+  assert.strictEqual(FG.buffList(s.enemies[1]).filter(b => !b.good).length, 1);
+  s.active = 0; s.phase = "player"; s.allies[0].energy = FG.ultCost(s.allies[0]);
+  FG.act(s, "ultimate", "enemy1");                    // the middle enemy hits all three
+  assert.ok(s.enemies.every((e, i) => FG.currentStat(e, "def") < def[i]));
+});
+
+test("wording rules: every kit text uses the standard damage format, bracketed unique buffs and their definition lines", () => {
+  const stats = /\b(ATK|MATK|DEF|MDEF|SPD)\b(?! [+-]\d+%)(?= [+-])/;   // a stat followed by a sign must have the % after it
+  for (const c of FG.characters) {
+    const abilities = [c.basic, ...(c.moves || []), c.ultimate, c.passive].filter(Boolean);
+    for (const a of abilities) {
+      const d = a.description || "", where = `${c.name} / ${a.name}`;
+      if (a.damageType && (a.power || a.perStack)) {
+        assert.ok(/\(\d+% (ATK|MATK)( per [^,)]+)?, (Single|Split|Blast|Full)\)/.test(d), `${where}: damage must read "(X% STAT, Shape)"`);
+        assert.ok(/(Neutral|Physical|Magic)/.test(d) && /(Physical|Magic) damage/.test(d), `${where}: needs "<Element> Physical|Magic damage"`);
+      }
+      if (/per \[Rats\] stack, Blast/.test(d)) assert.ok(d.includes(`(${FG.STACK_TYPES.rats.damagePerStack}% MATK per [Rats] stack, Blast)`), `${where}: rat damage differs from FG.STACK_TYPES.rats.damagePerStack`);
+      assert.ok(!/turns? longer|lasts \d turn/.test(d), `${where}: say "increases the duration ... by 1T"`);
+      assert.ok(!stats.test(d), `${where}: put the % after the stat value (SPD +20%)`);
+      assert.ok(!/\n\[[^\]]+\] :/.test(d), `${where}: do not write definition lines by hand, they are generated from the buff data`);
+      for (const line of FG.definitionLines(a)) {
+        assert.ok(d.includes(line.split(" : ")[0]), `${where}: ${line.split(" : ")[0]} is not named (in brackets) in the text`);
+        assert.ok(FG.abilityText(a).includes("\n" + line), `${where}: definition line missing from the shown text`);
+      }
+    }
+  }
+});
+
+const knotTurn = s => { s.active = 0; s.phase = "player"; return s; };
+const knotTeam = () => [char("Knotanother"), char("Mlem"), char("DRLa")];
+const smack = { name: "Smack", damageType: "physical", power: 30, target: "enemy" };
+const sweep = { name: "Sweep", damageType: "physical", power: 30, target: "allEnemies" };
+// make every enemy use `move`, aimed at the given ally ids
+const aim = (s, move, ...ids) => s.enemies.forEach((e, i) => { e.moves = [move]; e.intent = { move, targetIds: [ids[i % ids.length]] }; });
+
+test("Knot: Cover is one at a time, never on himself, and single-target attacks hit Knot instead", () => {
+  const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
+  assert.ok(!FG.validTargets(s, s.allies[0], s.allies[0].kit.moves[0]).includes(s.allies[0]));
+  s.sp = 5;
+  FG.act(s, "move0", "ally1");                                   // cover Mlem
+  assert.ok(s.allies[1].effects.some(e => e.type === "cover"));
+  s.active = 0; s.phase = "player"; s.sp = 5;
+  FG.act(s, "move0", "ally2");                                   // now cover Jello: Mlem is released
+  assert.ok(!s.allies[1].effects.some(e => e.type === "cover"));
+  assert.ok(s.allies[2].effects.some(e => e.type === "cover"));
+  assert.strictEqual(FG.coverRedirect(s, [s.allies[2]])[0], s.allies[0]);
+  assert.strictEqual(FG.coverRedirect(s, [s.allies[1]])[0], s.allies[1]);
+});
+
+test("Knot: a covered ally's hits (single-target and AoE) land on Knot and are countered", () => {
+  const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
+  s.sp = 5;
+  FG.act(s, "move0", "ally2");                                   // cover Jello
+  const knot = s.allies[0], jello = s.allies[2];
+  s.enemies.forEach(e => { e.hp = e.maxHp = 100000; });
+  aim(s, smack, "ally2");
+  s.phase = "enemy"; s.activeEnemy = s.enemies[0]; s.rng = rng(0.99);
+  const jelloHp = jello.hp, knotHp = knot.hp;
+  FG.stepEnemy(s);
+  assert.strictEqual(jello.hp, jelloHp, "Jello was covered");
+  assert.ok(knot.hp < knotHp, "Knot took it");
+  assert.ok(s.enemies[0].maxHp - s.enemies[0].hp > 0, "and countered");
+  // an AoE: the covered ally takes nothing, Knot takes his own hit plus the covered ally's, and counters each
+  const weaken = { name: "Sweep", damageType: "physical", power: 30, target: "allEnemies", effects: [{ type: "statMod", stat: "def", value: -0.15, duration: 2 }] };
+  aim(s, weaken, "ally2");
+  s.phase = "enemy"; s.activeEnemy = s.enemies[1];
+  const mark = s.events.length, ally1 = s.allies[1], ally1Hp = ally1.hp;
+  FG.stepEnemy(s);
+  assert.strictEqual(jello.hp, jelloHp, "the covered ally takes no AoE damage");
+  assert.ok(ally1.hp < ally1Hp, "uncovered allies still do");
+  assert.strictEqual(s.events.slice(mark).filter(e => e.type === "damage" && e.targetId === knot.id).length, 2, "Knot took two hits");
+  assert.strictEqual(s.events.slice(mark).filter(e => e.type === "act" && e.name === "Counter").length, 2, "and countered twice");
+  assert.ok(!jello.effects.some(e => e.stat === "def"), "debuffs of the AoE go to Knot too");
+  assert.ok(knot.effects.some(e => e.stat === "def"));
+});
+
+test("Knot passive: starts every wave with Braced (2T)", () => {
+  const s = manual(knotTeam(), FG.encounters.alphaHard, 1);
+  const braced = s.allies[0].effects.find(e => e.buffKey === "braced");
+  assert.ok(braced, "braced at battle start");
+  assert.strictEqual(braced.turns, 2);
+  s.allies[0].effects = [];
+  s.enemies.forEach(e => { e.hp = 1; });
+  for (let i = 0; i < 6 && s.waveIndex === 0; i++) {
+    s.phase = "player"; s.active = 0; s.sp = 5;
+    const foe = s.enemies.find(e => e.alive);
+    if (foe) FG.act(s, "basic", foe.id);
+  }
+  assert.strictEqual(s.waveIndex, 1);
+  assert.ok(s.allies[0].effects.some(e => e.buffKey === "braced"), "braced again at wave 2");
+});
+
+test("Knot: counter hits Earth Physical, gives extra energy, scales with Brace, and not when he dies", () => {
+  const s = manual(knotTeam(), FG.encounters.cavern, 1);
+  const knot = s.allies[0], foe = s.enemies[0];
+  knot.effects = [];                                             // ignore the Braced he starts the wave with
+  foe.hp = foe.maxHp = 100000;
+  aim(s, smack, "ally0");
+  s.rng = rng(0.99);
+  const hit = () => { aim(s, smack, "ally0"); s.phase = "enemy"; s.activeEnemy = foe; foe.hp = foe.maxHp; knot.energy = 0; FG.stepEnemy(s); return { dmg: foe.maxHp - foe.hp, energy: knot.energy }; };
+  const base = hit();
+  assert.ok(base.dmg > 0);
+  assert.strictEqual(base.energy, FG.BATTLE.energyOnHit + 5, "10 for being hit + 5 for the counter");
+  FG.engine.applyEffect(s, knot, knot, { type: "buff", id: "braced", duration: 2 });
+  const braced = hit();
+  assert.ok(Math.abs(braced.dmg / base.dmg - 1.5) < 0.06, `Brace raises counters by 50% (${braced.dmg} vs ${base.dmg})`);
+  knot.hp = 1; foe.hp = foe.maxHp; aim(s, smack, "ally0");
+  s.phase = "enemy"; s.activeEnemy = foe; FG.stepEnemy(s);
+  assert.ok(!knot.alive);
+  assert.strictEqual(foe.hp, foe.maxHp, "no counter from a defeated Knot");
+});
+
+test("Knot: one counter per hit of an AoE, and Fortress covers everyone for 1T only", () => {
+  const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
+  const knot = s.allies[0];
+  s.enemies.forEach(e => { e.hp = e.maxHp = 100000; });
+  knot.energy = FG.ultCost(knot);
+  assert.strictEqual(FG.ultCost(knot), 90);
+  FG.act(s, "ultimate", "enemy1");
+  assert.ok(s.allies[1].effects.some(e => e.type === "cover") && s.allies[2].effects.some(e => e.type === "cover"));
+  assert.strictEqual(s.allies[1].effects.find(e => e.type === "cover").turns, 1);
+  s.active = 0; s.phase = "player";
+  FG.act(s, "basic", "enemy1");                                  // Knot's next turn ends: Fortress is over
+  assert.ok(!s.allies[1].effects.some(e => e.type === "cover"));
+  const before = s.enemies.map(e => e.hp);
+  aim(s, sweep, "ally0");
+  s.phase = "enemy"; s.activeEnemy = s.enemies[0]; s.rng = rng(0.99);
+  FG.stepEnemy(s);
+  assert.ok(s.enemies[0].hp < before[0], "Knot countered the AoE hit");
+});
+
+test("Knot: cover ends when he is defeated", () => {
+  const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
+  s.sp = 5;
+  FG.act(s, "move0", "ally1");
+  const knot = s.allies[0];
+  knot.hp = 1;
+  aim(s, smack, "ally1");
+  s.phase = "enemy"; s.activeEnemy = s.enemies[0]; s.rng = rng(0.99);
+  FG.stepEnemy(s);
+  assert.ok(!knot.alive);
+  assert.ok(!s.allies[1].effects.some(e => e.type === "cover"));
+});
+
+test("wording: counter numbers in Knot's text match his data", () => {
+  const p = char("Knotanother").passive;
+  assert.ok(p.description.includes(`(${p.counterPower}% ATK, Single)`));
+  assert.ok(p.description.includes(`${p.energy} energy`));
+});
+
+test("every character's basic attack gives +1 SP", () => {
+  for (const c of FG.characters) assert.strictEqual(FG.getKit(c).basic.spGain, 1, c.name);
+});
+
+test("alpha: the playable characters and both fights exist and are laid out as designed", () => {
+  for (const n of FG.ALPHA.characters) assert.ok(char(n), n);
+  const alpha = Object.entries(FG.encounters).filter(([, e]) => e.alpha).map(([id]) => id);
+  assert.deepStrictEqual(alpha, ["alphaEasy", "alphaHard"]);
+  const easy = FG.encounters.alphaEasy, hard = FG.encounters.alphaHard;
+  assert.strictEqual(easy.waves.length, 1);
+  assert.strictEqual(easy.waves[0].length, 3);
+  assert.strictEqual(hard.waves.length, 2);
+  assert.strictEqual(hard.waves[0].length, 2);
+  assert.strictEqual(hard.waves[1].indexOf("voidTitan"), 1, "boss in the middle");
+  assert.strictEqual(hard.waves[1].length, 3);
+  for (const e of [easy, hard]) for (const w of e.waves) for (const id of w) assert.ok(FG.enemies[id], id);
+});
+
+test("Void Titan: Gather Void exposes it and boosts its next hit; Void Nova is the big AoE; Pulse weakens", () => {
+  assert.ok(FG.enemies.voidTitan.moves.map(m => m.name).join() === "Crushing Blow,Withering Pulse,Crushing Blow,Gather Void,Void Nova");
+  const gather = FG.enemies.voidTitan.moves[3], nova = FG.enemies.voidTitan.moves[4], pulse = FG.enemies.voidTitan.moves[1];
+  assert.ok(gather.effects.some(e => e.type === "damageDealt" && e.value > 0) && gather.effects.some(e => e.type === "damageTaken" && e.value > 0));
+  assert.strictEqual(nova.target, "allEnemies");
+  assert.ok(nova.power > pulse.power * 2);
+  assert.ok(pulse.effects.some(e => e.stat === "def" && e.value < 0));
+});
+
+test("an announced target is not frozen to the protector: when the cover ends, the enemy hits who it picked", () => {
+  const s = manual(knotTeam(), FG.encounters.cavern, 1);
+  const knot = s.allies[0], mlem = s.allies[1], foe = s.enemies[0];
+  foe.moves = [smack]; foe.moveIndex = 0;
+  foe.hp = foe.maxHp = 100000;
+  s.rng = rng(0.5);
+  FG.planIntents(s);
+  foe.intent = { move: smack, targetIds: [mlem.id] };            // it picked Mlem
+  knotTurn(s); s.sp = 5;
+  FG.act(s, "move0", "ally1");                                   // Knot covers Mlem: the hit would go to Knot...
+  assert.strictEqual(FG.coverRedirect(s, [mlem])[0], knot);
+  assert.deepStrictEqual(Array.from(foe.intent.targetIds), [mlem.id], "the intent still names Mlem");
+  mlem.effects = mlem.effects.filter(e => e.type !== "cover");   // ...but the cover ends first
+  const knotHp = knot.hp, mlemHp = mlem.hp;
+  s.phase = "enemy"; s.activeEnemy = foe;
+  FG.stepEnemy(s);
+  assert.ok(mlem.hp < mlemHp && knot.hp === knotHp, "Mlem takes it");
+});
+
+const rally = (value, extra = {}) => ({ name: "T", target: "ally", effects: [Object.assign({ type: "statMod", stat: "atk", value, duration: 2 }, extra)] });
+const castOn = (s, caster, target, ability) => {
+  s.allies[caster].kit.moves[0] = ability; s.sp = 5; s.active = caster; s.phase = "player";
+  FG.act(s, "move0", target);
+};
+
+test("buffs: same name and value never stack (refresh), different values do", () => {
+  const s = start(team(), FG.encounters.meadow, 1);
+  const t = s.allies[1];
+  castOn(s, 0, t.id, rally(0.3));
+  castOn(s, 0, t.id, rally(0.3));
+  assert.strictEqual(FG.buffList(t).length, 1);
+  assert.strictEqual(FG.statMultiplier(t, "atk"), 1.3);
+  castOn(s, 0, t.id, rally(0.2));
+  assert.strictEqual(FG.buffList(t).length, 2);
+  assert.ok(Math.abs(FG.statMultiplier(t, "atk") - 1.5) < 1e-9);
+});
+
+test("named buffs do several things at once and are unique by name", () => {
+  const s = start(team(), FG.encounters.meadow, 1);
+  const t = s.allies[1];
+  const hero = { name: "H", target: "ally", effects: [{ type: "buff", id: "heroShield", duration: 3 }] };
+  castOn(s, 0, t.id, hero);
+  castOn(s, 0, t.id, hero);
+  assert.strictEqual(FG.buffList(t).length, 1);
+  assert.strictEqual(FG.statMultiplier(t, "def"), 1.5);
+  assert.strictEqual(FG.statMultiplier(t, "mdef"), 1.5);
+});
+
+test("at most 5 buffs and 5 debuffs: the oldest is dispelled first", () => {
+  const s = start(team(), FG.encounters.meadow, 1);
+  const t = s.allies[1];
+  for (let i = 1; i <= 6; i++) castOn(s, 0, t.id, rally(i / 100));
+  const names = FG.buffList(t).map(b => b.key);
+  assert.strictEqual(names.length, 5);
+  assert.ok(!names.includes("ATK Up:0.01"));
+  castOn(s, 0, t.id, rally(-0.1));                       // a debuff does not count against the buff limit
+  assert.strictEqual(FG.buffList(t).filter(b => b.good).length, 5);
+  assert.strictEqual(FG.buffList(t).filter(b => !b.good).length, 1);
+});
+
+test("turn order counts actions and projects the next turns", () => {
+  const s = start(team(), FG.encounters.meadow, 1);
+  let o = FG.turnOrder(s, 8);
+  assert.strictEqual(o.action, 1);
+  assert.strictEqual(o.list.length, 8);
+  assert.strictEqual(o.list[0].id, "ally0");
+  FG.act(s, "basic", "enemy0");
+  o = FG.turnOrder(s, 8);
+  assert.strictEqual(o.action, 2);
+  assert.strictEqual(o.list[0].id, "ally1");
+  const enemies = o.list.filter(t => t.side === "enemy");
+  assert.ok(enemies.length && enemies[0].letter === "A");
+});
+
+test("speed timeline: a faster unit acts first and more often", () => {
+  const s = FG.startBattle(team(), FG.encounters.meadow, 1, { autoEnemies: false });
+  const fastest = s.allies.concat(s.enemies).sort((a, b) => b.stats.spd - a.stats.spd)[0];
+  assert.strictEqual(FG.turnOrder(s, 12).list[0].id, fastest.id);
+  const a = s.allies[0]; a.stats.spd = 300; FG.resetTimeline(s);
+  const list = FG.turnOrder(s, 10).list.map(t => t.id);
+  assert.strictEqual(list[0], a.id);
+  assert.ok(list.filter(id => id === a.id).length >= 3);
+});
+
+test("turn manipulation: shiftTurn moves a unit earlier or later; speed buffs count", () => {
+  const s = start(team(), FG.encounters.meadow, 1);
+  const last = s.enemies[s.enemies.length - 1];
+  last.stats.spd = 60; FG.resetTimeline(s);
+  const pos = () => FG.turnOrder(s, 12).list.map(t => t.id).indexOf(last.id);
+  const base = pos();
+  FG.shiftTurn(last, -100);                               // delayed: a full turn further away
+  const delayed = pos();
+  assert.ok(delayed > base);
+  FG.shiftTurn(last, 60);                                 // advanced again
+  assert.ok(pos() < delayed);
+  const e = s.allies[2];
+  castOn(s, 0, e.id, { name: "Haste", target: "ally", effects: [{ type: "statMod", stat: "spd", value: 0.5, duration: 3 }] });
+  assert.strictEqual(FG.statMultiplier(e, "spd"), 1.5);
+});
+
+let failed = 0;
+for (const [name, fn] of tests) {
+  try { fn(); console.log("  ok  ", name); }
+  catch (e) { failed++; console.log("  FAIL", name, "\n      ", e.message); }
+}
+console.log(failed ? `\n${failed} failed` : `\nall ${tests.length} passed`);
+process.exit(failed ? 1 : 0);

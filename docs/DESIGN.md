@@ -1,0 +1,174 @@
+# FloofQuest: Design Doc (draft)
+
+Browser-based, free, turn-based RPG built on the FloofGens character archive.
+Inspired by Honkai: Star Rail (weaknesses, shared skill points) and Pokemon Masters (3-ally teams, move variety).
+No backend and no accounts: progress lives in the browser (localStorage) with export/import save codes.
+
+## Roadmap
+1. Define elements, roles, rarity, battle rules (this doc) (done)
+2. Restructure code; extend character data (done)
+3. Battle engine (pure JS, no UI, seeded RNG), tested headless (first version done, with placeholder kits)
+4. Battle simulator that auto-plays many fights, for balance checks (first version done)
+5. Board UI (first version done: party select, tabletop board, card look)
+6. Character kits (abilities/passive/lore), stats, roster expansion (22 now, 30 planned)
+7. Gacha + save system
+
+## Elements
+Water, Fire, Wind, Thunder, Earth, Light, Dark, Cosmic.
+- Cosmic is an ally-only attacking element. Enemies never use it, nobody is weak to it, and no enemy is weak to it.
+- Enemies have no element of their own, only a list of weaknesses (1-3 each). Enemy attacks do have an element.
+- Hitting an enemy weakness: x1.5 damage.
+- A Cosmic attack counts as a weakness hit against enemies weak to Light or to Dark. Only one of the two is needed.
+- Allies each have exactly one weakness (fixed per character, stored in the character data). Being hit by it: x1.25 damage.
+- An ally's weakness is never Cosmic and never their own element.
+- The weakness multiplier is applied once and never stacks above its value.
+- No weakness-break / toughness mechanic (maybe later).
+
+## Roles (generic, gameplay-relevant)
+| Role | Job |
+|---|---|
+| Fighter | High single-target damage |
+| Mage | AoE damage; less single-target than Fighter |
+| Support | Healing and/or niche buffs |
+| Tank | Provoke or shields |
+| Saboteur | Debuffs that make enemies less dangerous |
+
+Flavour "classes" (e.g. knight, witch) are separate, cosmetic, and do not affect gameplay.
+
+## Stats
+HP, ATK, MATK, DEF, MDEF. Fixed per character: no levels, no duplicates. (Equipment may come later.)
+Enemies use the same stats, plus a weakness list and a move cycle.
+
+Base stats come from the role (data/stats.js); individual characters can override numbers.
+- Fighter: high ATK, low MDEF
+- Mage: high MATK, low DEF
+- Support: average; some have higher DEF/MDEF/HP, some are squishy (override per character)
+- Tank: high HP, DEF and MDEF
+- Saboteur: average, a bit squishy
+
+## Damage
+- Each ability is Physical (ATK vs DEF) or Magic (MATK vs MDEF).
+- Base formula: `power% x ATK_or_MATK x (100 / (100 + DEF_or_MDEF)) x weakness multiplier`
+- Buffs/debuffs are additive within a bucket; buckets multiply together:
+  - Stat modifiers (ATK/MATK/DEF/MDEF +/- %)
+  - Damage dealt %
+  - Damage taken % (this is where "take 50% less Fire damage for 3 turns" lives)
+  - Weakness multiplier (single value, see Elements)
+- Bucket totals have a floor so stacked debuffs cannot reduce a stat to zero.
+
+## Battle rules
+- Team of 3 vs an enemy group, fights of 1-3 waves.
+- Turns follow a speed timeline (see "Speed and turn order" below). There are no rounds.
+- Shared team resource (skill points): max 5, start at 4.
+  - Basic attack: free, +1 point.
+  - Moves: cost 1+ points (some give or cost more).
+- Each character has:
+  - Basic attack
+  - 2 moves: any mix of attack/support (2 attack, 2 support, or 1 each)
+  - 1 ultimate: needs a full personal energy meter, costs no points. Energy fills from acting and from being hit.
+  - 1 passive
+- A KO'd ally stays down for the rest of the fight (no revive for now).
+- Enemy intent is shown: each enemy displays its next action (target, attack, element).
+- Enemy weaknesses are shown up front.
+- Tank provoke forces single-target attacks onto the Tank; otherwise enemy targeting is weighted random.
+- Enemies follow a short repeating move cycle; bosses can have a big telegraphed attack.
+- Status effects for v1: stat buffs/debuffs, shield, damage over time, taunt, stun, cleanse.
+- Winning fights can later reward free gacha currency.
+
+## Rarity
+SSR / SR / R means how rare to pull, not how strong.
+- SR: community characters. SSR: staff characters.
+- R: generic characters, to be added later.
+
+## Open questions
+- Per-character stat overrides (templates are in; Support especially needs variety).
+- Placeholder kits and enemy numbers in the engine are not balanced; real tuning waits for real kits.
+- Passives are not wired into the engine yet.
+- Role names are placeholders for now.
+- Character kits (abilities/passive) based on personality; keep each character distinct.
+- Exact energy gain numbers, DEF scaling constant, and skill costs (tune with the simulator).
+
+## Board UI notes
+- Tabletop look: wood table, felt mat in the middle with skill-point coins and the battle log.
+- Cards follow the mockup: one frame for everyone, name on top, portrait on an element-tinted background. Element icon (top-left) and role icon (top-right) sit on the frame corners, the HP bar hangs below the frame, allies have an ultimate gauge and enemies a round weakness badge at the bottom of the frame.
+- Enemies have placeholder creature art. Give an enemy an `image` field in data/enemies.js to use real art.
+- Controls: click an ability (or press 1-4), then click a highlighted target. Esc cancels. "Fast" speeds up the replay.
+
+### Battle art (wooden table, parchment cards)
+- Look: wooden table with props in the corners, parchment cards (one card for every character, no change by rarity), green ribbons, parchment labels and buttons.
+- Cards: name on the paper at the top, portrait on a gradient of its two dominant colours, HP bar on the portrait's lower edge, round role stamp on the top-left corner (Tank, Fighter, Mage, Support, Saboteur). Enemies show their weaknesses in a small tab hanging below the card.
+- Enemies: up to 5 on screen (cards shrink to fit). Allies: always 3.
+- Summons: shown as small round icons on the side of their summoner. The slot exists on each ally card; the engine does not support summons yet.
+- Action row: the active character's portrait sits in the bottom-left corner of the board, cut off by the board edges; ability cards (with a Basic / Skill / Ultimate tag, type icon and faint element icon) to its right; the description sits on a soft dark pill under them.
+- Layout: the board is drawn on a fixed 1600x900 stage (same 16:9 shape as the table picture, so nothing is squashed) and scaled to fit the window. Phones held upright get a "turn your device" note. SP coins sit centred between the party and the abilities.
+- Battle log: chat box beside the party, one line per action with a tiny face crop (red icon for enemies).
+- Art assets: data/ui-assets.js lists every piece; the CSS falls back to a plain look when one is set to null.
+
+## Energy, AoE types and summons
+
+**Energy** (all numbers in `data/battle-config.js`): basic +10; skills +15 / +25 / +35 for an SP cost of 1 / 2 / 3; an ally hit for damage +10; using the ultimate gives none. Each ultimate has its own `energyCost` (stronger ult = bigger bar; default 100).
+
+**AoE types** (engine features any ability can use):
+- **AoE** `aoe:"split"` on `allEnemies`: `power` is the total, shared evenly by living enemies.
+- **Blast AoE** `aoe:"blast"` on `enemy`: full hit on the target, `adjacentPower` (default 50%) on the enemies beside it in the row.
+- **Full AoE**: plain `allEnemies`, everyone takes the full hit (keep it rare / ultimates).
+
+**Summons** (engine support kept for later kits; no current character uses them): fragile units riding on an ally's card, targetable by enemies (weight 0.6), max N per owner, passive `ratExplosion` when one dies.
+
+**Stack debuffs** (`FG.STACK_TYPES` in data/buffs.js): a counter on a unit shown as an icon with "x3". They take a debuff slot, never expire by time, and are capped per type (rats: 5). Effect `{type:"stacks", id, count, chance?, adjacent?}` adds them; `perStack:{id,power}` makes an ability scale with them without consuming; `detonate:"rats"` (+ `reapplyChance`) sets them off.
+
+**Passive hooks** (`FG.PASSIVES` in js/engine/passives.js): a passive names a handler with `hook:"id"`. Hook points: `enemyTurnStart`, `enemyTurnEnd`, `unitDown` (add new ones in `runHooks` callers when a kit needs them). Non-elemental damage: `element:"None"`.
+
+**Jello** (Light Mage, rats as enemy debuffs): passive I love rats: after any enemy's turn it always gets +1 rat; at the start of that enemy's turn its rats detonate as a Blast (33% MATK Light per rat, half on neighbours), Jello gets 8 energy per detonation, and every detonated stack (ultimate included) has a 30% chance to be inflicted again (`reapplyChance` on the passive, applied in the rat `detonate`); an enemy dying with rats passes them to a random neighbour. Basic Cheese Toss (33% non-elemental, 50% for +1 rat), Call the Pack (1 SP: +2 rats), Gnaw (2 SP: 55% Neutral per rat, rats stay, then +1 rat), ultimate Infestation (+2 rats to all, detonate everything). Numbers are a first pass: tune with `node tools/simulate.js`.
+
+## Buffs, debuffs, stacks, turn order
+
+- **Buff database:** `data/buffs.js`. Generic buffs (ATK Up, MATK Down, Guard, Vulnerable, Taunt, Shield...) are named automatically from an ability's effects. **Named buffs** (e.g. "A Hero's Shield": +50% DEF & MDEF) are listed in `FG.NAMED_BUFFS` and applied with `{ type:"buff", id, duration }`.
+- **Stacking:** same name + same values = never doubled, re-applying only refreshes the duration. Different name or different values stack.
+- **Limit:** 5 buffs and 5 debuffs per unit (`maxBuffs` / `maxDebuffs`). A new one pushes out the oldest of its kind (the bottom badge on the card).
+- **Character stacks:** a unit can carry `unit.stack = { name, count, max }`; its card shows beads in the middle under the portrait (the spot freed by the ultimate gauge, now bottom right). No character uses it yet.
+- **Turn order:** bar along the bottom with the action counter (one unit playing = one action), the next turns projected from current speeds. Enemies are lettered A, B, C... left to right. `FG.turnOrder(state)` feeds it, so turn manipulation can later just reorder what it returns.
+
+## Speed and turn order (SPD)
+
+- Every unit has an **SPD** stat (role presets in `data/stats.js`, per-character `stats.spd`, enemy `stats.spd`). There is no fixed "allies then enemies" round any more.
+- **Timeline:** every unit runs a distance (`turnDistance`, 10000). The unit with the least time left (distance / SPD) acts next; the clock runs forward and everyone else's distance shrinks by what was covered. Changing SPD mid-fight (buffs, debuffs) takes effect immediately on the remaining distance. Ties: allies left to right, then enemies left to right.
+- There are **no rounds**: only actions (one unit playing = one action). A faster unit simply acts more often.
+- **Turn manipulation:** `FG.shiftTurn(unit, percent)` moves a unit's next turn closer (+) or further (-) by a % of a full turn (use it for advance / delay effects).
+- **Enemy intents:** every enemy always shows its next move; the next one is announced as soon as it has acted.
+- The turn bar is a projection of the timeline (`FG.turnOrder`). A fast enemy can open the fight.
+- Balance note: the placeholder speeds are a first guess. Re-tune with the simulator once real kits exist.
+
+
+**Mlem** (Cosmic Saboteur, fragile and fast): Zero-Day (Implant, 2 SP) puts one random weakness on an enemy, picked from the living party's elements (never Cosmic, never one the enemy already has); effect `{type:"implant", duration}` is a single debuff slot, one implant per enemy, a new one replaces the old (refreshes if nothing is left). Implanted weaknesses count in `FG.weaknessList`. Littering (1 SP, `extendDebuffs`) lengthens debuffs Mlem applied (effects carry `sourceId`). Matrix Breach (ultimate) is a Blast (110% MATK Cosmic; effects of a Blast land on every enemy it hits) with named debuff Corrupted (-20% DEF/MDEF, 3T). Passive Fueled by Taurine (hook `whiteEnergyDrink`): free implant on a random enemy at wave start; hook `debuffApplied` gives him the named buff Overclocked (SPD +20% and Cosmic DMG +20%, 2T, refreshes). New hook points: `waveStart`, `debuffApplied`.
+
+## Ability wording
+
+These are rules, not suggestions. `FG.describeAbility` generates text that follows them for placeholder kits, and the test "wording rules" in tests/engine.test.js checks every hand-written kit text.
+
+1. **Damage:** `Deals (X% STAT, Shape) Element Type damage to <who>.` STAT is ATK or MATK (`per [Rats] stack` when it scales with stacks). Shape is `Single`, `Split`, `Blast` or `Full`. Element is the damage element (`Neutral` for non-elemental), Type is `Physical` or `Magic`.
+   Example: `Hurls cheese at one enemy, dealing (30% MATK, Single) Neutral Magic damage.`
+2. **Blast** already means 100% on the target and 50% on adjacent enemies, so never spell the 50% out: write `to the target and adjacent targets`. A Blast's effects land on every enemy it hits.
+3. **Generic buffs and debuffs:** a stat always reads `STAT +20%` or `STAT -20%` (the % after the stat, always signed), with the duration as `2T`: `Gains (SPD +20%, 2T)`, `Grants (ATK +20%, 2T) to all allies`, `Inflicts (DEF -20%, 2T) on one enemy`.
+4. **Unique (named) buffs, debuffs and stacks:** the text uses the name in brackets, `gains [Overclocked]` / `Inflicts [Corrupted] on ...`, and the description ends with a definition line on its own line: `[Overclocked] : SPD +20%, Cosmic DMG +20%, 2T`. The lines are never written by hand: they are generated from the buff data (`FG.buffLine`, `FG.stackLine`, `FG.implantLine`) and appended by `FG.abilityText`, so a buff reads the same everywhere. Passives that name a buff without applying it through `effects` list it in `definitions`.
+5. **Durations:** say the duration "increases by 1T" or "is extended by 1T". Never "lasts 1 turn longer".
+6. Always give the percentage and the stat it scales from; chances as `N% chance to ...`; stacks as `1 stack of [Rats]`.
+7. One short sentence per effect, mechanics first. Passives start with when they trigger.
+8. **Colours:** in every description the names of buffs and debuffs are coloured, buffs green and debuffs red (`FG.richText`); elements, numbers and everything else are not. Definition lines sit under a separator line.
+9. **Who is hit:** say `enemy target(s)` or `ally target(s)` (singular or plural as fits), or just `target`, `adjacent targets`. Never "characters", "neighbours", "team" and the like.
+
+## Knotanother (Earth Tank, counter cover)
+- Stats: HP 1500, ATK 100, MATK 55, DEF 115, MDEF 95, SPD 84. Basic Headbutt 25% ATK; Cover (1 SP); Brace (1 SP); Fortress (90 energy, regenerates 1 SP).
+- **Cover** (`effect type "cover"`): one covered ally per caster. Every enemy attack that would hit the covered ally, single-target **or AoE**, hits the protector instead (`FG.coverRedirect`; for AoE it is applied per hit in `useAbility`, so the protector takes a hit for each covered ally, and the AoE's debuffs go to him too). Cannot target self. Lasts N of the *protector's* own turns (`tickOn:"source"`, not ticked in the applying action). Ends when the protector is defeated. Fortress uses `all:true, to:"allies"`, 1T.
+- **Counter** passive (`FG.PASSIVES.counter`, hooks `unitHit`, `waveStart`): counters every hit he survives (each AoE hit too), Earth Physical `counterPower`% ATK, +`energy` energy per counter; **Brace** (`counterBoost` +50%, DMG Taken -30%) scales it. He starts every wave with Braced (2T).
+- Enemy AI targeting is uniform random (x1.5 weight for a weak ally); Knot being hit most often is Cover's redirect, not the AI.
+- Tests: "Knot: ..." in tests/engine.test.js.
+
+## Alpha v0.1 balance (Knotanother + Jello + Mlem)
+- Rule: every basic attack gives +1 SP (enforced by a test). Mlem's ultimate costs 60; Jello's passive always adds a rat (100%).
+- SP: battle starts at 4; only Basic attacks (+1) give SP. There is no SP at turn start (tried and removed: the party sat at 5 SP all the time).
+- **Alpha gating** (`data/alpha.js`): only Knotanother, Jello and Mlem can be picked, and only the two fights marked `alpha: true` can be started; everything else shows greyed out ("Coming soon"). Open the site with `?dev` to unlock everything.
+- **Meadow Scuffle** (`alphaEasy`): one wave, Mossling + Gale Wisp + Bolt Beetle. Bot wins ~100%.
+- **The Void Titan** (`alphaHard`): wave 1 = two Void Spawn (500 HP, fragile); wave 2 = Void Spawn (1000 HP), **Void Titan** (3000 HP, middle, weak to Water + Earth; left wave-2 Void Spawn weak to Water + Fire, so Mlem's implant matters; right one 1000 HP, Light + Fire), Void Spawn. Titan cycle (5 moves): Crushing Blow (single), Withering Pulse (small Full AoE, DEF and MDEF -15% for 3T), Crushing Blow, **Gather Void** (telegraph: it deals +80% damage but takes +30% for 2T), **Void Nova** (big Full AoE). Cover cannot stop the AoEs, so Brace / Fortress timing and burst during Gather Void matter. Bot wins ~78%; the team has no healing, so chip damage is permanent.
+- **Tutorials** (`js/tutorial.js`): title-screen button; topics are listed in `FG.TUTORIALS`, text pulls numbers from `FG.BATTLE`. Screenshots live in `assets/tutorial/` (crops of the real board).
+- Measure with `node tools/team-report.js [fights] [Name1,Name2,Name3] [encounterId]` (auto-play bot: see each fight above; humans should do at least as well).
