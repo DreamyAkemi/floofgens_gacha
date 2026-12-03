@@ -445,6 +445,11 @@
         FG.floatText(cards[rat.hostId], `-${ev.amount}`, "dmg");
         chatSay({ sub: true, cls: "dmg", unit: { isSummon: true, name: rat.name }, text: `Loses <b>−${ev.amount}</b> HP` });
         await sleep(350);
+      } else if (ev.type === "fx") {
+        const color = (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color;
+        ev.ids.forEach((id, i) => cards[id] && FG.playFx(cards[id], ev.kind, color, {
+          delay: ev.kind === "split" ? i * 130 : 0, small: ev.kind === "blast" && id !== ev.primaryId }));
+        await sleep(ev.kind === "split" ? 350 + ev.ids.length * 100 : 450);
       } else if (ev.type === "act") {
         setBanner("");
         const sp = ev.spGain ? ` (+${ev.spGain} SP)` : ev.cost ? ` (−${ev.cost} SP)` : ev.ult ? " (Ultimate)" : "";

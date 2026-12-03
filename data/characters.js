@@ -114,7 +114,7 @@ FG.characters = [
     "stats": { "hp": 780, "atk": 55, "matk": 130, "def": 40, "mdef": 65, "spd": 102 },
     "basic": {
       "name": "Cheese Toss",
-      "description": "Hurls cheese for 90% non-elemental magic damage to one enemy. 50% chance to leave a rat on it.",
+      "description": "Hurls cheese for 90% Neutral magic damage to one enemy. 50% chance to leave a rat on it.",
       "damageType": "magic", "element": "None", "power": 90, "target": "enemy", "spGain": 1,
       "effects": [{ "type": "stacks", "id": "rats", "count": 1, "chance": 50 }]
     },
@@ -127,13 +127,13 @@ FG.characters = [
       },
       {
         "name": "Gnaw",
-        "description": "The rats on one enemy chew for 55% Light magic damage each. They stay put and keep stacking.",
-        "damageType": "magic", "target": "enemy", "cost": 2, "perStack": { "id": "rats", "power": 55 }
+        "description": "The rats on one enemy chew for 55% Neutral magic damage each. They stay put and keep stacking.",
+        "damageType": "magic", "element": "None", "target": "enemy", "cost": 2, "perStack": { "id": "rats", "power": 55 }
       }
     ],
     "ultimate": {
       "name": "Plague of Rats",
-      "description": "2 rats land on every enemy, then every rat on the field detonates as a Blast. Each detonated rat has a 20% chance to come back.",
+      "description": "2 rats land on every enemy, then every rat on the field detonates as a Light Blast. Each detonated rat has a 20% chance to come back.",
       "target": "allEnemies", "energyCost": 100, "detonate": "rats", "reapplyChance": 20,
       "effects": [{ "type": "stacks", "id": "rats", "count": 2 }]
     },

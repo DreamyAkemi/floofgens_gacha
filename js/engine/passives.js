@@ -34,7 +34,9 @@ FG.STACK_TYPES.rats.detonate = (state, caster, enemy, name = "Rat Swarm") => {
   const hit = { name, damageType: "magic", element: "Light", power: p.perStack * n, target: "enemy", aoe: "blast" };
   FG.engine.emit(state, { type: "act", casterId: caster.id, name: `${name} x${n}`, cost: 0, spGain: 0, passive: true });
   FG.engine.log(state, `${caster.name}: ${name} x${n}`);
-  for (const { unit, mult } of FG.engine.expandHits(state, caster, hit, [enemy])) {
+  const hits = FG.engine.expandHits(state, caster, hit, [enemy]);
+  FG.engine.emitAoeFx(state, caster, hit, [enemy], hits);
+  for (const { unit, mult } of hits) {
     if (unit.alive) FG.engine.dealDamage(state, caster, hit, unit, { mult });
   }
   FG.engine.gainEnergy(caster, p.energy);

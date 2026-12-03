@@ -13,7 +13,7 @@ FG.ELEMENTS = {
 };
 
 // Non-elemental damage: set `element: "None"` on an ability. Nobody is weak to it, so it never gets a weakness bonus.
-FG.ELEMENT_NONE = { icon: "assets/icons/none.svg", color: "#d8d0c0" };
+FG.ELEMENT_NONE = { icon: "assets/icons/none.svg", color: "#a8a8a8" };
 
 // Elements that can be a weakness. Cosmic is an ally-only attacking element:
 // enemies never use it and nobody is weak to it.

@@ -98,6 +98,16 @@ FG.updateCard = (card, unit, view) => {
   }
 };
 
+// Attack visuals on a card: kind "split" (wave), "blast" (circle explosion), "full" (big burst); colour = element.
+FG.playFx = (card, kind, color, { delay = 0, small = false } = {}) => {
+  const fx = document.createElement("span");
+  fx.className = `fx fx-${kind}${small ? " small" : ""}`;
+  fx.style.setProperty("--fx", color);
+  fx.style.animationDelay = `${delay}ms`;
+  card.querySelector(".fcard-float").append(fx);
+  setTimeout(() => fx.remove(), 1200 + delay);
+};
+
 FG.floatText = (card, text, kind) => {
   const span = document.createElement("span");
   span.className = `float ${kind}`;

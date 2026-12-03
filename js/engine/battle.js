@@ -268,6 +268,13 @@ const expandHits = (state, caster, ability, targets) => {
   return targets.map(unit => ({ unit, mult: 1 }));
 };
 
+// Visual effect for area attacks: the UI plays a wave (split), a circle explosion (blast) or a bigger burst (full).
+const emitAoeFx = (state, caster, ability, targets, hits) => {
+  const kind = ability.aoe === "split" ? "split" : ability.aoe === "blast" ? "blast"
+    : (ability.target === "allEnemies" || ability.target === "allAllies") && targets.length > 1 ? "full" : null;
+  if (kind) emit(state, { type: "fx", kind, element: FG.abilityElement(caster, ability), primaryId: targets[0].id, ids: hits.map(h => h.unit.id) });
+};
+
 const useAbility = (state, caster, ability, targets) => {
   log(state, `${caster.name} uses ${ability.name}`);
   emit(state, { type: "act", casterId: caster.id, name: ability.name, cost: ability.cost || 0, spGain: ability.spGain || 0,
@@ -286,7 +293,9 @@ const useAbility = (state, caster, ability, targets) => {
         if (n && ability.damageType) dealDamage(state, caster, { ...ability, power: ability.perStack.power * n }, unit, {});
       }
     } else {
-      for (const { unit, mult } of expandHits(state, caster, ability, targets)) {
+      const hits = expandHits(state, caster, ability, targets);
+      if (ability.damageType && ability.power) emitAoeFx(state, caster, ability, targets, hits);
+      for (const { unit, mult } of hits) {
         if (ability.damageType && ability.power) dealDamage(state, caster, ability, unit, { mult });
       }
     }
@@ -585,4 +594,4 @@ FG.turnOrder = (state, count = 10) => {
 };
 
 // Internals for FG.PASSIVES handlers (js/engine/passives.js).
-FG.engine = { dealDamage, expandHits, emit, log, gainEnergy, living, addStacks, takeStacks, neighbours };
+FG.engine = { emitAoeFx, dealDamage, expandHits, emit, log, gainEnergy, living, addStacks, takeStacks, neighbours };

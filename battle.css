@@ -447,3 +447,18 @@
 /* slot badges on the chat portraits (A/B/C for enemies, 1/2/3 for allies) */
 .chat-face .let{position:absolute;right:-6px;bottom:-6px;min-width:14px;height:14px;border-radius:7px;background:#8a2a22;border:1.5px solid #f6e7bd;color:#fff;font:800 9px/11px var(--serif);text-align:center}
 .chat-face .let.ally{background:#4a2f1a;border-color:#e2c27a}
+
+/* attack visuals (FG.playFx): colour comes from the element via --fx */
+.fx{position:absolute;pointer-events:none;opacity:0;animation-fill-mode:both}
+.fx-blast{left:50%;top:48%;width:190%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%) scale(0);
+  background:radial-gradient(circle,#fff 0,var(--fx) 28%,color-mix(in srgb,var(--fx) 55%,transparent) 55%,transparent 70%);
+  box-shadow:0 0 0 5px color-mix(in srgb,var(--fx) 80%,transparent);animation:fxBlast .55s ease-out}
+.fx-blast.small{width:125%}
+.fx-full{left:50%;top:48%;width:300%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%) scale(0);
+  background:radial-gradient(circle,#fff 0,var(--fx) 30%,color-mix(in srgb,var(--fx) 60%,transparent) 55%,transparent 72%);
+  box-shadow:0 0 0 9px color-mix(in srgb,var(--fx) 85%,transparent),0 0 40px 12px var(--fx);animation:fxBlast .7s ease-out}
+.fx-split{top:-10%;bottom:-10%;left:-30%;width:60%;border-radius:50% / 40%;transform:translateX(-120%) skewX(-12deg);
+  background:linear-gradient(90deg,transparent,var(--fx) 40%,#fff 55%,var(--fx) 70%,transparent);
+  box-shadow:0 0 18px 4px var(--fx);animation:fxWave .6s ease-in-out}
+@keyframes fxBlast{0%{opacity:1;transform:translate(-50%,-50%) scale(.05)}70%{opacity:.9}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+@keyframes fxWave{0%{opacity:1;transform:translateX(-60%) skewX(-12deg)}100%{opacity:0;transform:translateX(260%) skewX(-12deg)}}
