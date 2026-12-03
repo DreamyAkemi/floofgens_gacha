@@ -124,3 +124,13 @@ Jello's numbers (rat 90 HP, basic 80% + 40%/rat, Stampede 50/25 per rat, Plague 
 - **Limit:** 5 buffs and 5 debuffs per unit (`maxBuffs` / `maxDebuffs`). A new one pushes out the oldest of its kind (the bottom badge on the card).
 - **Character stacks:** a unit can carry `unit.stack = { name, count, max }`; its card shows beads in the middle under the portrait (the spot freed by the ultimate gauge, now bottom right). No character uses it yet.
 - **Turn order:** bar along the bottom with the action counter (one unit playing = one action), who is left this round, then next round. Enemies are lettered A, B, C... left to right. `FG.turnOrder(state)` feeds it, so turn manipulation can later just reorder what it returns.
+
+## Speed and turn order (SPD)
+
+- Every unit has an **SPD** stat (role presets in `data/stats.js`, per-character `stats.spd`, enemy `stats.spd`). There is no fixed "allies then enemies" round any more.
+- **Timeline:** every unit runs a distance (`turnDistance`, 10000). The unit with the least time left (distance / SPD) acts next; the clock runs forward and everyone else's distance shrinks by what was covered. Changing SPD mid-fight (buffs, debuffs) takes effect immediately on the remaining distance. Ties: allies left to right, then enemies left to right.
+- **Round** = `roundLength` (100) time units; a unit with SPD 100 acts once per round. A faster unit acts more often.
+- **Turn manipulation:** `FG.shiftTurn(unit, percent)` moves a unit's next turn closer (+) or further (-) by a % of a full turn (use it for advance / delay effects).
+- **Enemy intents:** every enemy always shows its next move; the next one is announced as soon as it has acted.
+- The turn bar is a projection of the timeline (`FG.turnOrder`), with a divider where a new round starts. A fast enemy can open the fight.
+- Balance note: the placeholder speeds are a first guess. Re-tune with the simulator once real kits exist.

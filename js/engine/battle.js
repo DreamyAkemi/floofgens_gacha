@@ -1,8 +1,10 @@
 // Turn-based battle engine. No DOM here, so it runs in the browser and in Node tests.
 //
 // Flow: startBattle -> repeat { getActions / act } until state.phase is "won" or "lost".
-// Round order: your living characters act left to right, then enemies act left to right.
-// Each enemy shows its next move ("intent") at the start of the round.
+// Turn order: a speed timeline. Every unit has a distance to run (FG.BATTLE.turnDistance); each tick the unit
+// with the least time left (distance / SPD) acts next, and everyone else's distance shrinks by the time passed.
+// Ties go to allies left to right, then enemies left to right. A "round" is FG.BATTLE.roundLength time units
+// (a unit with SPD 100 acts once per round). Each enemy always shows its next move ("intent").
 
 const B = () => FG.BATTLE;
 const living = list => list.filter(u => u.alive);
@@ -13,7 +15,7 @@ FG.createAlly = (c, slot) => {
   return {
     id: `ally${slot}`, side: "ally", name: c.name, slot, char: c,
     element: c.element, weakness: c.weakness, role: c.role,
-    stats, hp: stats.hp, maxHp: stats.hp, alive: true, energy: 0, effects: [],
+    stats, hp: stats.hp, maxHp: stats.hp, alive: true, energy: 0, effects: [], dist: B().turnDistance,
     kit: FG.getKit(c), moveIndex: 0,
   };
 };
@@ -32,23 +34,25 @@ FG.createEnemy = (id, slot, wave = 0) => {
     id: wave === 0 ? `enemy${slot}` : `enemy${slot}w${wave}`, side: "enemy", name: def.name, slot, defId: id,
     weaknesses: def.weaknesses.slice(), role: "Enemy",
     stats: Object.assign({}, def.stats), hp: def.stats.hp, maxHp: def.stats.hp,
-    alive: true, energy: 0, effects: [], moves: def.moves, moveIndex: 0, intent: null,
+    alive: true, energy: 0, effects: [], dist: B().turnDistance, moves: def.moves, moveIndex: 0, intent: null,
   };
 };
 
-FG.startBattle = (characters, encounter, seed = 1) => {
+// opts.autoEnemies: false when a UI wants to play enemy turns one at a time (see FG.stepEnemy).
+FG.startBattle = (characters, encounter, seed = 1, opts = {}) => {
   const state = {
     rng: FG.makeRng(seed),
     allies: characters.map((c, i) => FG.createAlly(c, i)),
     encounter, waveIndex: 0, enemies: [],
-    sp: B().startSp, round: 1, active: 0, actionCount: 0, enemyIndex: 0, autoEnemies: true,   // actionCount: how many units have acted so far
+    sp: B().startSp, round: 1, active: 0, actionCount: 0, autoEnemies: opts.autoEnemies !== false,   // actionCount: how many units have acted so far
+    time: 0, current: null, activeEnemy: null,                                   // the speed timeline (see nextTurn)
     phase: "player", result: null, log: [],
     summons: [], summonSeq: 0,   // rats and other summoned helpers (see addSummon)
     events: [],   // structured events (damage, heal, ...) the UI replays; see emit()
   };
   spawnWave(state);
-  state.active = firstLivingAlly(state);
-  planIntents(state);
+  nextTurn(state);
+  runAutoEnemies(state);
   return state;
 };
 
@@ -56,12 +60,12 @@ const spawnWave = state => {
   state.enemies = state.encounter.waves[state.waveIndex].map((id, i) => FG.createEnemy(id, i, state.waveIndex));
   log(state, `Wave ${state.waveIndex + 1}: ${state.enemies.map(e => e.name).join(", ")}`);
   emit(state, { type: "wave", index: state.waveIndex });
+  planIntents(state);
 };
 
 const log = (state, text) => state.log.push(text);
 // Events: act, damage, heal, effect, down, wave, end. Damage/heal carry hpAfter so a UI can replay HP changes.
 const emit = (state, event) => state.events.push(event);
-const firstLivingAlly = state => state.allies.findIndex(a => a.alive);
 
 // ---- abilities available to the active character ----
 
@@ -102,7 +106,9 @@ FG.act = (state, key, targetId) => {
 
   useAbility(state, unit, entry.ability, targets);
   tickEffects(unit);
+  unit.dist = B().turnDistance;
   afterAction(state);
+  runAutoEnemies(state);
 };
 
 const sideOf = (state, unit) => unit.side === "ally" ? state.allies : state.enemies;
@@ -261,7 +267,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
 
 // ---- buffs and debuffs (rules in data/buffs.js) ----
 
-const STAT_NAME = { atk: "ATK", matk: "MATK", def: "DEF", mdef: "MDEF" };
+const STAT_NAME = { atk: "ATK", matk: "MATK", def: "DEF", mdef: "MDEF", spd: "SPD" };
 
 // Describe one effect from an ability as a buff: { key, name, good, icon, description?, parts }.
 // The key says what counts as "the same buff": same name and same values never stack.
@@ -358,14 +364,45 @@ const tickEffects = unit => {
 
 // ---- turn flow ----
 
-const afterAction = state => {
-  if (checkOutcome(state)) return;
-  const next = state.allies.findIndex((a, i) => i > state.active && a.alive);
-  if (next !== -1) { state.active = next; return; }
-  runEnemyPhase(state);
+// ---- the speed timeline ----
+
+const SPD = u => Math.max(1, FG.currentStat(u, "spd"));
+const timeline = state => living(state.allies).concat(living(state.enemies));   // tie order: allies, then enemies
+const eta = u => u.dist / SPD(u);
+
+// Run the clock up to the next unit to act and make it the current one.
+const nextTurn = state => {
+  let actor = null, best = Infinity;
+  for (const u of timeline(state)) if (eta(u) < best - 1e-9) { actor = u; best = eta(u); }
+  for (const u of timeline(state)) if (u !== actor) u.dist = Math.max(0, u.dist - best * SPD(u));
+  actor.dist = 0;
+  state.time += best;
+  if (!state.started) { state.started = true; state.time = 0; }   // the first turn happens at time 0 (round 1)
+  state.round = Math.floor(state.time / B().roundLength) + 1;
+  state.current = actor;
+  if (actor.side === "ally") { state.phase = "player"; state.active = state.allies.indexOf(actor); }
+  else { state.phase = "enemy"; state.activeEnemy = actor; }
 };
 
-// Returns true if the battle (or the wave) just ended.
+// Restart the timeline from scratch (everyone at full distance). Used by tests after editing speeds.
+FG.resetTimeline = state => {
+  for (const u of state.allies.concat(state.enemies)) u.dist = B().turnDistance;
+  state.time = 0;
+  state.started = false;
+  nextTurn(state);
+};
+
+// Turn manipulation: move a unit toward (+) or away from (-) its next turn by a % of a full turn.
+FG.shiftTurn = (unit, percent) => {
+  unit.dist = Math.min(B().turnDistance, Math.max(0, unit.dist - B().turnDistance * percent / 100));
+};
+
+const afterAction = state => {
+  if (checkOutcome(state)) return;
+  nextTurn(state);
+};
+
+// Returns true if the battle just ended. A cleared wave that is not the last brings in the next one.
 const checkOutcome = state => {
   if (!living(state.allies).length) {
     state.phase = "lost"; state.result = "lost"; log(state, "Defeat");
@@ -376,49 +413,31 @@ const checkOutcome = state => {
     if (state.waveIndex + 1 < state.encounter.waves.length) {
       state.waveIndex += 1;
       spawnWave(state);
-      startRound(state);
-    } else {
-      state.phase = "won"; state.result = "won"; log(state, "Victory");
-      emit(state, { type: "end", result: "won" });
+      return false;
     }
+    state.phase = "won"; state.result = "won"; log(state, "Victory");
+    emit(state, { type: "end", result: "won" });
     return true;
   }
   return false;
 };
 
-const startRound = state => {
-  state.round += 1;
-  state.active = firstLivingAlly(state);
-  planIntents(state);
-};
-
-// The enemy phase runs one enemy at a time (so a UI can show each turn: turn order, buffs, gauges).
-// With state.autoEnemies (the default, used by tests and the simulator) it runs to the end by itself;
-// otherwise the caller repeats FG.stepEnemy(state) while state.phase === "enemy".
-const runEnemyPhase = state => {
-  state.phase = "enemy";
-  state.enemyIndex = 0;
-  if (state.autoEnemies) while (state.phase === "enemy") FG.stepEnemy(state);
-};
+// Enemy turns: with state.autoEnemies (the default, used by tests and the simulator) they play by themselves;
+// otherwise the caller repeats FG.stepEnemy(state) while state.phase === "enemy" (so a UI can show each turn).
+const runAutoEnemies = state => { while (state.autoEnemies && state.phase === "enemy") FG.stepEnemy(state); };
 
 FG.stepEnemy = state => {
   if (state.phase !== "enemy") throw new Error("Not the enemy phase");
-  while (state.enemyIndex < state.enemies.length && !state.enemies[state.enemyIndex].alive) state.enemyIndex += 1;
-  const enemy = state.enemies[state.enemyIndex];
-  if (enemy) {
-    state.enemyIndex += 1;
-    const move = enemy.moves[enemy.moveIndex % enemy.moves.length];
-    enemy.moveIndex += 1;
-    const targets = chooseEnemyTargets(state, enemy, move);
-    state.actionCount += 1;
-    useAbility(state, enemy, move, targets);
-    tickEffects(enemy);
-  }
-  const more = state.enemies.some((e, i) => i >= state.enemyIndex && e.alive);
-  if (more && living(state.allies).length && living(state.enemies).length) return;
-  state.phase = "player";
-  if (checkOutcome(state)) return;
-  startRound(state);
+  const enemy = state.activeEnemy;
+  const move = enemy.moves[enemy.moveIndex % enemy.moves.length];
+  enemy.moveIndex += 1;
+  const targets = chooseEnemyTargets(state, enemy, move);
+  state.actionCount += 1;
+  useAbility(state, enemy, move, targets);
+  tickEffects(enemy);
+  enemy.dist = B().turnDistance;
+  planIntent(state, enemy);
+  afterAction(state);
 };
 
 // Use the announced target if it is still standing; a taunt or a fallen target changes it.
@@ -452,24 +471,32 @@ const pickEnemyTargets = (state, enemy, move) => {
 };
 
 // Decide (and show) what every living enemy will do this round.
-const planIntents = state => {
-  for (const enemy of living(state.enemies)) {
-    const move = enemy.moves[enemy.moveIndex % enemy.moves.length];
-    const targets = pickEnemyTargets(state, enemy, move);
-    enemy.intent = { move, targetIds: targets.map(t => t.id) };
-  }
+const planIntent = (state, enemy) => {
+  const move = enemy.moves[enemy.moveIndex % enemy.moves.length];
+  const targets = pickEnemyTargets(state, enemy, move);
+  enemy.intent = { move, targetIds: targets.map(t => t.id) };
 };
+const planIntents = state => { for (const enemy of living(state.enemies)) planIntent(state, enemy); };
 FG.planIntents = planIntents;
 FG.findTaunter = state => enemyTaunter(state);   // for the UI: who is forcing single-target attacks
 
-// Turn order for display: who is left to act this round (in order), then the whole next round.
-// Allies go left to right, then enemies left to right (enemy lettering follows the same order).
-FG.turnOrder = state => {
-  const entry = u => ({ id: u.id, side: u.side, letter: u.side === "enemy" ? String.fromCharCode(65 + u.slot) : "" });
-  if (state.phase !== "player" && state.phase !== "enemy") return { action: state.actionCount + 1, now: [], next: [] };
-  const allies = living(state.allies), foes = living(state.enemies);
-  const now = state.phase === "enemy"
-    ? state.enemies.filter((e, i) => e.alive && i >= state.enemyIndex)
-    : allies.filter(a => state.allies.indexOf(a) >= state.active).concat(foes);
-  return { action: state.actionCount + 1, now: now.map(entry), next: allies.concat(foes).map(entry) };
+// Turn order for display: the unit acting now, then the next turns projected from current speeds
+// (no side effects). `round` lets a UI draw a divider where a new round starts.
+FG.turnOrder = (state, count = 10) => {
+  if (state.phase !== "player" && state.phase !== "enemy") return { action: state.actionCount + 1, list: [] };
+  const entry = (u, time) => ({ id: u.id, side: u.side, letter: u.side === "enemy" ? String.fromCharCode(65 + u.slot) : "",
+    round: Math.floor(time / B().roundLength) + 1 });
+  const sim = new Map(timeline(state).map(u => [u, { dist: u.dist, spd: SPD(u) }]));
+  let time = state.time;
+  const list = [entry(state.current, time)];
+  sim.get(state.current).dist = B().turnDistance;
+  while (list.length < count && sim.size) {
+    let actor = null, best = Infinity;
+    for (const [u, v] of sim) if (v.dist / v.spd < best - 1e-9) { actor = u; best = v.dist / v.spd; }
+    for (const [u, v] of sim) if (u !== actor) v.dist = Math.max(0, v.dist - best * v.spd);
+    time += best;
+    sim.get(actor).dist = B().turnDistance;
+    list.push(entry(actor, time));
+  }
+  return { action: state.actionCount + 1, list };
 };

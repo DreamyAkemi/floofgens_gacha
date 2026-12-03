@@ -17,8 +17,7 @@
   FG.startBoard = (chosenTeam, enc) => {
     team = chosenTeam; encounter = enc;
     FG.applyUiAssets();
-    S = FG.startBattle(team, enc, Math.floor(Math.random() * 1e6));
-    S.autoEnemies = false;   // the board plays enemy turns one at a time (see perform)
+    S = FG.startBattle(team, enc, Math.floor(Math.random() * 1e6), { autoEnemies: false });   // enemy turns are played one at a time (runEnemyTurns)
     shownEnemies = S.enemies;
     pendingKey = null; busy = false;
     FG.hideScreens();
@@ -26,6 +25,10 @@
     buildBoard();
     syncView();
     refreshAll();
+    if (S.phase === "enemy") {                 // a fast enemy can open the fight
+      busy = true;
+      runEnemyTurns(S.events.length, shownEnemies).then(() => { busy = false; syncView(); refreshAll(); });
+    }
   };
 
   const buildBoard = () => {
@@ -173,10 +176,9 @@
         ? `<span class="to-icon ${cur ? "cur" : ""}" title="${FG.escapeText(u.name)}" style="background-image:url('${u.char.image}')"></span>`
         : `<span class="to-icon enemy ${cur ? "cur" : ""}" title="${FG.escapeText(u.name)}"><img src="${FG.asset(FG.UI_ASSETS.enemyIcon)}" alt=""><i class="let">${t.letter}</i></span>`;
     };
-    FG.$("turn-order").innerHTML = order.now.length
-      ? `<span class="to-action"><small>ACTION</small><b>${order.action}</b></span>
-         ${order.now.map((t, i) => icon(t, i === 0)).join("")}<span class="to-sep"></span>
-         <span class="to-next" style="display:contents">${order.next.map(t => icon(t, false)).join("")}</span>`
+    FG.$("turn-order").innerHTML = order.list.length
+      ? `<span class="to-action"><small>ACTION</small><b>${order.action}</b></span>` + order.list.map((t, i) =>
+          `${i && t.round !== order.list[i - 1].round ? '<span class="to-sep"></span>' : ""}${icon(t, i === 0)}`).join("")
       : "";
   };
 
@@ -213,8 +215,7 @@
   const drawIntents = () => {
     for (const e of shownEnemies) {
       const box = cards[e.id].parentElement.querySelector(".intent");
-      const acted = S.phase === "enemy" && S.enemies.indexOf(e) < S.enemyIndex;   // already moved this round
-      if (!e.alive || !e.intent || !S.enemies.includes(e) || acted) { box.innerHTML = ""; continue; }
+      if (!e.alive || !e.intent || !S.enemies.includes(e)  ) { box.innerHTML = ""; continue; }
       const { move } = e.intent;
       const targets = intentTargets(e);
       const who = !targets ? "all" : targets.length ? targets.map(t => t.isSummon ? `${t.name} (${S.allies.find(a => a.id === t.hostId).name})` : t.name).join(", ") : "?";
@@ -382,6 +383,17 @@
 
   // ---- running an action and replaying what happened ----
 
+  // Enemies take their turns one by one, the board updating in between.
+  const runEnemyTurns = async (cursor, before) => {
+    while (S.phase === "enemy") {
+      refreshAll();
+      await sleep(250);
+      FG.stepEnemy(S);
+      await replay(S.events.slice(cursor), before);
+      cursor = S.events.length;
+    }
+  };
+
   const perform = async (key, targetId) => {
     busy = true;
     pendingKey = null;
@@ -393,13 +405,7 @@
     for (const id in cards) cards[id].classList.remove("targetable", "active");
     await replay(S.events.slice(cursor), before);
     cursor = S.events.length;
-    while (S.phase === "enemy") {                 // enemies take their turns one by one, the board updating in between
-      refreshAll();
-      await sleep(250);
-      FG.stepEnemy(S);
-      await replay(S.events.slice(cursor), before);
-      cursor = S.events.length;
-    }
+    await runEnemyTurns(cursor, before);
     busy = false;
     shownEnemies = S.enemies;
     if (before !== shownEnemies) buildEnemyRow();

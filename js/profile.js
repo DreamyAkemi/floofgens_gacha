@@ -24,7 +24,7 @@ FG.kitHtml = (c, kit = c) => {
 FG.elementBadge = element => `<span class="el-badge" title="${element}">${FG.elementIcon(element)}</span>`;
 
 FG.statsHtml = (base, unit) => {
-  const cells = [["HP", "hp"], ["ATK", "atk"], ["MATK", "matk"], ["DEF", "def"], ["MDEF", "mdef"]].map(([label, key]) => {
+  const cells = [["HP", "hp"], ["ATK", "atk"], ["MATK", "matk"], ["DEF", "def"], ["MDEF", "mdef"], ["SPD", "spd"]].map(([label, key]) => {
     if (key === "hp") {
       const shown = unit ? `${unit.hp} / ${unit.maxHp}` : base.hp;
       return `<div><span class="muted">${label}</span> <strong>${shown}</strong></div>`;

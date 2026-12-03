@@ -1,5 +1,8 @@
 // Tunable battle numbers. Change them here, then re-run `node tools/simulate.js` to see the effect.
 FG.BATTLE = {
+  turnDistance: 10000,   // distance every unit runs before it acts; time to act = distance / SPD
+  roundLength: 100,      // time units per round (a unit with SPD 100 acts once per round)
+
   maxSp: 5,
   startSp: 4,
 

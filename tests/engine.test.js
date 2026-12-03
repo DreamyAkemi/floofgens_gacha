@@ -2,6 +2,14 @@
 const assert = require("assert");
 const FG = require("../tools/load-engine")();
 
+// Most tests assume the classic order (allies left to right, then enemies), so they start with equal speed.
+const start = (chars, enc, seed, spd = 100) => {
+  const s = FG.startBattle(chars, enc, seed, { autoEnemies: false });
+  if (spd) { for (const u of s.allies.concat(s.enemies)) u.stats.spd = spd; FG.resetTimeline(s); }
+  s.autoEnemies = true;
+  while (s.phase === "enemy") FG.stepEnemy(s);
+  return s;
+};
 const char = name => FG.characters.find(c => c.name === name);
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
@@ -65,7 +73,7 @@ test("elemental damage-taken reduction only applies to that element", () => {
 const team = () => ["DRLa", "Soloko", "Jello"].map(char);
 
 test("battle starts with 4/5 skill points; basic gives +1, moves cost", () => {
-  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
+  const s = start(team(), FG.encounters.meadow, 1);
   assert.strictEqual(s.sp, 4);
   FG.act(s, "basic", "enemy0");
   assert.strictEqual(s.sp, 5);                                   // capped at max
@@ -74,14 +82,14 @@ test("battle starts with 4/5 skill points; basic gives +1, moves cost", () => {
 });
 
 test("cannot use a move without enough skill points, or an ultimate without energy", () => {
-  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
+  const s = start(team(), FG.encounters.meadow, 1);
   s.sp = 0;
   assert.throws(() => FG.act(s, "move0", "enemy0"));
   assert.throws(() => FG.act(s, "ultimate", "enemy0"));
 });
 
 test("allies act left to right, then enemies; round counter advances", () => {
-  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
+  const s = start(team(), FG.encounters.meadow, 1);
   assert.strictEqual(s.active, 0);
   FG.act(s, "basic", "enemy0"); assert.strictEqual(s.active, 1);
   FG.act(s, "basic", "enemy0"); assert.strictEqual(s.active, 2);
@@ -91,7 +99,7 @@ test("allies act left to right, then enemies; round counter advances", () => {
 });
 
 test("a taunting ally draws single-target enemy attacks", () => {
-  const s = FG.startBattle(team(), FG.encounters.meadow, 3);
+  const s = start(team(), FG.encounters.meadow, 3);
   FG.act(s, "basic", "enemy0");                                   // DRLa
   FG.act(s, "move0", "ally1");                                    // Soloko: Provoke
   const before = s.allies.map(a => a.hp);
@@ -102,14 +110,14 @@ test("a taunting ally draws single-target enemy attacks", () => {
 });
 
 test("KO'd allies stay down and are skipped", () => {
-  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
+  const s = start(team(), FG.encounters.meadow, 1);
   s.allies[1].hp = 0; s.allies[1].alive = false;
   FG.act(s, "basic", "enemy0");
   assert.strictEqual(s.active, 2);
 });
 
 test("battle ends in victory when the last wave dies", () => {
-  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
+  const s = start(team(), FG.encounters.meadow, 1);
   s.enemies.forEach(e => { e.hp = 1; });
   FG.act(s, "basic", "enemy0");
   FG.act(s, "basic", "enemy1");
@@ -118,7 +126,7 @@ test("battle ends in victory when the last wave dies", () => {
 
 test("same seed gives the same battle", () => {
   const play = () => {
-    const s = FG.startBattle(team(), FG.encounters.cavern, 99);
+    const s = start(team(), FG.encounters.cavern, 99);
     for (let i = 0; i < 6 && s.phase === "player"; i++) {
       const t = s.enemies.find(e => e.alive);
       FG.act(s, "basic", t.id);
@@ -145,7 +153,7 @@ test("energy: basic +10, skills +15/25/35 by SP cost, ultimate cost is per chara
 });
 
 test("Jello: rats ride an ally, are capped at 3 and the oldest is replaced", () => {
-  const s = FG.startBattle([char("Jello"), char("Soloko"), char("DRLa")], FG.encounters.meadow, 1);
+  const s = start([char("Jello"), char("Soloko"), char("DRLa")], FG.encounters.meadow, 1);
   FG.act(s, "move0", "ally1");
   assert.strictEqual(FG.summonsOf(s, s.allies[0]).length, 2);
   s.active = 0; s.phase = "player"; s.sp = 5;
@@ -156,14 +164,14 @@ test("Jello: rats ride an ally, are capped at 3 and the oldest is replaced", () 
 });
 
 test("Stampede needs a rat; split and spread AoE share damage as designed", () => {
-  const s = FG.startBattle([char("Jello"), char("Soloko"), char("DRLa")], FG.encounters.swarm, 1);
+  const s = start([char("Jello"), char("Soloko"), char("DRLa")], FG.encounters.swarm, 1);
   assert.strictEqual(FG.getActions(s).find(a => a.key === "move1").usable, false);
   const mage = FG.createAlly(char("Mello"), 0);
   assert.ok(mage.kit.moves[0].aoe === "split");
 });
 
 test("a rat killed by an enemy explodes: non-lethal blast on its host, energy for Jello", () => {
-  const s = FG.startBattle([char("Jello"), char("Soloko"), char("DRLa")], FG.encounters.meadow, 1);
+  const s = start([char("Jello"), char("Soloko"), char("DRLa")], FG.encounters.meadow, 1);
   FG.act(s, "move0", "ally1");
   const [rat] = FG.summonsOf(s, s.allies[0]);
   rat.hp = 1;
@@ -184,7 +192,7 @@ const castOn = (s, caster, target, ability) => {
 };
 
 test("buffs: same name and value never stack (refresh), different values do", () => {
-  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
+  const s = start(team(), FG.encounters.meadow, 1);
   const t = s.allies[1];
   castOn(s, 0, t.id, rally(0.3));
   castOn(s, 0, t.id, rally(0.3));
@@ -196,7 +204,7 @@ test("buffs: same name and value never stack (refresh), different values do", ()
 });
 
 test("named buffs do several things at once and are unique by name", () => {
-  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
+  const s = start(team(), FG.encounters.meadow, 1);
   const t = s.allies[1];
   const hero = { name: "H", target: "ally", effects: [{ type: "buff", id: "heroShield", duration: 3 }] };
   castOn(s, 0, t.id, hero);
@@ -207,7 +215,7 @@ test("named buffs do several things at once and are unique by name", () => {
 });
 
 test("at most 5 buffs and 5 debuffs: the oldest is dispelled first", () => {
-  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
+  const s = start(team(), FG.encounters.meadow, 1);
   const t = s.allies[1];
   for (let i = 1; i <= 6; i++) castOn(s, 0, t.id, rally(i / 100));
   const names = FG.buffList(t).map(b => b.key);
@@ -218,17 +226,44 @@ test("at most 5 buffs and 5 debuffs: the oldest is dispelled first", () => {
   assert.strictEqual(FG.buffList(t).filter(b => !b.good).length, 1);
 });
 
-test("turn order counts actions and lists who is left, then the next round", () => {
-  const s = FG.startBattle(team(), FG.encounters.meadow, 1);
-  let o = FG.turnOrder(s);
+test("turn order counts actions and projects the next turns", () => {
+  const s = start(team(), FG.encounters.meadow, 1);
+  let o = FG.turnOrder(s, 8);
   assert.strictEqual(o.action, 1);
-  assert.strictEqual(o.now.length, 3 + s.enemies.length);
-  assert.strictEqual(o.next.length, 3 + s.enemies.length);
+  assert.strictEqual(o.list.length, 8);
+  assert.strictEqual(o.list[0].id, "ally0");
   FG.act(s, "basic", "enemy0");
-  o = FG.turnOrder(s);
+  o = FG.turnOrder(s, 8);
   assert.strictEqual(o.action, 2);
-  assert.strictEqual(o.now.length, 2 + s.enemies.length);
-  assert.strictEqual(o.now[o.now.length - 1].letter, String.fromCharCode(64 + s.enemies.length));
+  assert.strictEqual(o.list[0].id, "ally1");
+  const enemies = o.list.filter(t => t.side === "enemy");
+  assert.ok(enemies.length && enemies[0].letter === "A");
+});
+
+test("speed timeline: a faster unit acts first and more often", () => {
+  const s = FG.startBattle(team(), FG.encounters.meadow, 1, { autoEnemies: false });
+  const fastest = s.allies.concat(s.enemies).sort((a, b) => b.stats.spd - a.stats.spd)[0];
+  assert.strictEqual(FG.turnOrder(s, 12).list[0].id, fastest.id);
+  const a = s.allies[0]; a.stats.spd = 300; FG.resetTimeline(s);
+  const list = FG.turnOrder(s, 10).list.map(t => t.id);
+  assert.strictEqual(list[0], a.id);
+  assert.ok(list.filter(id => id === a.id).length >= 3);
+});
+
+test("turn manipulation: shiftTurn moves a unit earlier or later; speed buffs count", () => {
+  const s = start(team(), FG.encounters.meadow, 1);
+  const last = s.enemies[s.enemies.length - 1];
+  last.stats.spd = 60; FG.resetTimeline(s);
+  const pos = () => FG.turnOrder(s, 12).list.map(t => t.id).indexOf(last.id);
+  const base = pos();
+  FG.shiftTurn(last, -100);                               // delayed: a full turn further away
+  const delayed = pos();
+  assert.ok(delayed > base);
+  FG.shiftTurn(last, 60);                                 // advanced again
+  assert.ok(pos() < delayed);
+  const e = s.allies[2];
+  castOn(s, 0, e.id, { name: "Haste", target: "ally", effects: [{ type: "statMod", stat: "spd", value: 0.5, duration: 3 }] });
+  assert.strictEqual(FG.statMultiplier(e, "spd"), 1.5);
 });
 
 let failed = 0;
