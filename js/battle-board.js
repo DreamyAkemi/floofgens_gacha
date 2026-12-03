@@ -131,14 +131,19 @@
   // ---- chat-style battle log ----
 
   // A tiny cut of the character's face (or a red enemy icon) stands in for the name.
-  const chatFace = u => u.side === "ally"
+  const chatFace = u => u.isSummon
+    ? `<span class="chat-face rat" title="${FG.escapeText(u.name)}">🐀</span>`
+    : u.side === "ally"
     ? `<span class="chat-face" title="${FG.escapeText(u.name)}" style="background-image:url('${u.char.image}')"><i class="let ally">${u.slot + 1}</i></span>`
     : `<span class="chat-face enemy" title="${FG.escapeText(u.name)}"><img src="${FG.asset(FG.UI_ASSETS.enemyIcon)}" alt=""><i class="let">${String.fromCharCode(65 + u.slot)}</i></span>`;
   const chatSay = ({ unit, text, system, sub, cls = "" }) => {
     const box = FG.$("chat");
     const row = document.createElement("div");
     if (system) { row.className = "chat-line system"; row.textContent = system; }
-    else if (sub) { row.className = `chat-line sub ${cls}`; row.innerHTML = text; }
+    else if (sub) {   // an indented result line: "↳ [face] : what happened to them"
+      row.className = `chat-line sub ${cls}`;
+      row.innerHTML = `<span class="chat-hook">↳</span>${chatFace(unit)}<span class="chat-colon">:</span><span class="chat-text">${text}</span>`;
+    }
     else { row.className = "chat-line"; row.innerHTML = `${chatFace(unit)}<span class="chat-colon">:</span><span class="chat-text">${text}</span>`; }
     box.append(row);
     while (box.children.length > 80) box.firstChild.remove();
@@ -422,7 +427,7 @@
         view.rats[ev.id] = { hostId: ev.hostId, name: ev.name, hp: ev.hp, maxHp: ev.maxHp };
         drawRats();
         FG.floatText(cards[ev.hostId], `+${ev.name}`, "good");
-        chatSay({ sub: true, cls: "good", text: `${FG.escapeText(ev.name)} joins ${FG.escapeText(units[ev.hostId].name)}` });
+        chatSay({ sub: true, cls: "good", unit: units[ev.hostId], text: `Gains a <b>${FG.escapeText(ev.name)}</b> companion` });
         await sleep(300);
       } else if (ev.type === "summonAct") {
         const host = cards[ev.hostId];
@@ -434,17 +439,18 @@
         delete view.rats[ev.id];
         drawRats();
         const why = ev.cause === "enemy" ? "is killed" : ev.cause === "replaced" ? "is pushed out" : "scurries off";
-        chatSay({ sub: true, cls: "down", text: `${FG.escapeText(r ? r.name : "Rat")} ${why}` });
+        chatSay({ sub: true, cls: "down", unit: { isSummon: true, name: r ? r.name : "Rat" }, text: `${why}` });
         await sleep(300);
       } else if (ev.type === "damage" && rat) {
         rat.hp = ev.hpAfter;
         drawRats();
         FG.floatText(cards[rat.hostId], `-${ev.amount}`, "dmg");
-        chatSay({ sub: true, cls: "dmg", text: `${FG.escapeText(rat.name)} <b>−${ev.amount}</b>` });
+        chatSay({ sub: true, cls: "dmg", unit: { isSummon: true, name: rat.name }, text: `Loses <b>−${ev.amount}</b> HP` });
         await sleep(350);
       } else if (ev.type === "act") {
         setBanner("");
-        chatSay({ unit: units[ev.casterId], text: FG.escapeText(ev.name) });
+        const sp = ev.spGain ? ` (+${ev.spGain} SP)` : ev.cost ? ` (−${ev.cost} SP)` : ev.ult ? " (Ultimate)" : "";
+        chatSay({ unit: units[ev.casterId], text: `Uses <b>${FG.escapeText(ev.name)}</b>${sp}` });
         if (caster) caster.classList.add("acting");
         await sleep(600);
         if (caster) caster.classList.remove("acting");
@@ -453,23 +459,26 @@
         view.shield[ev.targetId] = ev.shieldAfter;
         FG.updateCard(card, unit, view);
         FG.floatText(card, ev.amount ? `-${ev.amount}` : "Blocked", ev.weak ? "weak" : "dmg");
-        chatSay({ sub: true, cls: ev.weak ? "weak" : "dmg", text: `${FG.escapeText(unit.name)} <b>−${ev.amount}</b>${ev.weak ? " weakness!" : ""}` });
+        chatSay({ sub: true, cls: ev.weak ? "weak" : "dmg", unit, text: ev.amount
+          ? `Loses <b>−${ev.amount}</b> HP${ev.weak ? " (weak!)" : ""}` : "Takes no damage (shield)" });
         card.classList.add("hit"); setTimeout(() => card.classList.remove("hit"), 400);
         await sleep(420);
       } else if (ev.type === "heal" && card) {
         view.hp[ev.targetId] = ev.hpAfter;
         FG.updateCard(card, unit, view);
         FG.floatText(card, `+${ev.amount}`, "heal");
-        chatSay({ sub: true, cls: "heal", text: `${FG.escapeText(unit.name)} <b>+${ev.amount}</b> HP` });
+        chatSay({ sub: true, cls: "heal", unit, text: `Recovers <b>+${ev.amount}</b> HP` });
         await sleep(350);
       } else if (ev.type === "effect" && card) {
         if (ev.shieldAfter !== undefined) { view.shield[ev.targetId] = ev.shieldAfter; FG.updateCard(card, unit, view); }
         FG.floatText(card, ev.label, ev.good ? "good" : "bad");
-        chatSay({ sub: true, cls: ev.good ? "good" : "bad", text: `${FG.escapeText(unit.name)}: ${FG.escapeText(ev.label)}` });
+        const nm = `<b>${FG.escapeText(ev.name || ev.label)}</b>`;
+        chatSay({ sub: true, cls: ev.good ? "good" : "bad", unit, text: ev.kind === "refresh" ? `${nm} refreshed`
+          : ev.kind === "dispel" ? `Loses ${nm} (pushed out)` : ev.good ? `Gains ${nm}` : `Suffers ${nm}` });
         await sleep(180);
       } else if (ev.type === "down" && card) {
         view.down[ev.targetId] = true;
-        chatSay({ sub: true, cls: "down", text: `${FG.escapeText(unit.name)} is down` });
+        chatSay({ sub: true, cls: "down", unit, text: "Is defeated" });
         FG.updateCard(card, unit, view);
         await sleep(350);
       } else if (ev.type === "end") {

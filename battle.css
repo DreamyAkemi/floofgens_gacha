@@ -323,7 +323,11 @@
 .chat-face img{width:18px;height:18px}
 .chat-colon{flex:none;color:#e6cf9f}
 .chat-text{font-weight:700;color:#fff3cf}
-.chat-line.sub{display:block;margin:0 0 3px 44px;font-size:12px;color:#ecdcb8}
+.chat-line.sub{display:flex;align-items:center;gap:5px;margin:0 0 4px 14px;font-size:12px;color:#ecdcb8}
+.chat-hook{color:#d9b97a;font-size:14px;line-height:1;margin-right:-1px}
+.chat-line.sub .chat-face{width:26px;height:20px;background-size:215%}
+.chat-line.sub .chat-face .let{right:-5px;bottom:-5px;min-width:12px;height:12px;border-radius:6px;font-size:8px;line-height:9px}
+.chat-face.rat{display:grid;place-items:center;font-size:13px;background:#6b4a2a}
 .chat-line.sub b{color:#fff}
 .chat-line.sub.dmg b{color:#ff9d8a}
 .chat-line.sub.weak{color:#ffd96a}.chat-line.sub.weak b{color:#ffd96a}

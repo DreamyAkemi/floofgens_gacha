@@ -211,7 +211,8 @@ const expandHits = (state, caster, ability, targets) => {
 
 const useAbility = (state, caster, ability, targets) => {
   log(state, `${caster.name} uses ${ability.name}`);
-  emit(state, { type: "act", casterId: caster.id, name: ability.name });
+  emit(state, { type: "act", casterId: caster.id, name: ability.name, cost: ability.cost || 0, spGain: ability.spGain || 0,
+    ult: Boolean(caster.kit && caster.kit.ultimate === ability) });
   const host = targets[0] || caster;
   const fx = ability.effects || [];
   for (const effect of fx.filter(e => e.type === "summon")) addSummons(state, caster, host, effect);
@@ -308,7 +309,7 @@ const makeRoom = (state, target, good) => {
   const oldest = same[0];
   target.effects = target.effects.filter(e => e.buffKey !== oldest.key);
   log(state, `  ${target.name} loses ${oldest.name}`);
-  emit(state, { type: "effect", targetId: target.id, label: `${oldest.name} dispelled`, good: !good, shieldAfter: FG.shieldTotal(target) });
+  emit(state, { type: "effect", targetId: target.id, label: `${oldest.name} dispelled`, kind: "dispel", name: oldest.name, good, shieldAfter: FG.shieldTotal(target) });
 };
 
 const applyBuff = (state, target, spec, duration) => {
@@ -316,7 +317,7 @@ const applyBuff = (state, target, spec, duration) => {
   if (existing.length) {
     for (const e of existing) e.turns = Math.max(e.turns, duration);
     log(state, `  ${target.name}: ${spec.name} refreshed`);
-    emit(state, { type: "effect", targetId: target.id, label: `${spec.name} refreshed`, good: spec.good });
+    emit(state, { type: "effect", targetId: target.id, label: `${spec.name} refreshed`, kind: "refresh", name: spec.name, good: spec.good });
     return;
   }
   makeRoom(state, target, spec.good);
@@ -325,7 +326,7 @@ const applyBuff = (state, target, spec, duration) => {
       icon: spec.icon, description: spec.description });
   }
   log(state, `  ${target.name}: ${spec.name}`);
-  emit(state, { type: "effect", targetId: target.id, label: spec.name, good: spec.good });
+  emit(state, { type: "effect", targetId: target.id, label: spec.name, kind: "gain", name: spec.name, good: spec.good });
 };
 
 // For tools (the dev panel): put one buff / debuff effect on a unit, with the normal stacking rules.
@@ -350,7 +351,7 @@ const applyEffect = (state, caster, target, effect) => {
       target.effects.push({ type: "shield", value, turns: effect.duration, buffKey: "shield", name: "Shield", good: true, icon: "shield" });
     }
     log(state, `  ${target.name} gains a ${value} shield`);
-    emit(state, { type: "effect", targetId: target.id, label: "Shield", good: true, shieldAfter: FG.shieldTotal(target) });
+    emit(state, { type: "effect", targetId: target.id, label: "Shield", kind: "gain", name: "Shield", good: true, shieldAfter: FG.shieldTotal(target) });
   } else {
     applyBuff(state, target, FG.buffSpec(effect), effect.duration);
   }
