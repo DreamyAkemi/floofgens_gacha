@@ -112,20 +112,35 @@ FG.buffLine = (id, duration) => {
   const def = FG.NAMED_BUFFS[id];
   return `[${def.name}] : ${def.effects.map(partText).join(", ")}, ${duration}T`;
 };
+// The definition line of the implanted weakness (Mlem): one text, used by every ability that names [Weakness]
+FG.implantLine = duration => `[${FG.IMPLANT.name}] : ${FG.IMPLANT.line(duration)}`;
 // The definition line of a stack debuff: "[Rats] : Max 5 stacks, ..."
 FG.stackLine = id => `[${FG.STACK_TYPES[id].name}] : ${FG.STACK_TYPES[id].line}`;
 
 // Every unique buff / debuff / stack an ability names, as its definition lines (for descriptions and tests).
+//   `definitions` lists things an ability names without having them in `effects` (passives):
+//   { buff, duration } | { implant: duration } | { stack: id }
 FG.definitionLines = ability => {
   const out = [];
   for (const e of ability.effects || []) {
     if (e.type === "buff") out.push(FG.buffLine(e.id, e.duration));
     else if (e.type === "stacks") out.push(FG.stackLine(e.id));
+    else if (e.type === "implant") out.push(FG.implantLine(e.duration));
+  }
+  for (const d of ability.definitions || []) {
+    if (d.buff) out.push(FG.buffLine(d.buff, d.duration));
+    else if (d.implant) out.push(FG.implantLine(d.implant));
+    else if (d.stack) out.push(FG.stackLine(d.stack));
   }
   if (ability.perStack) out.push(FG.stackLine(ability.perStack.id));
   if (ability.detonate) out.push(FG.stackLine(ability.detonate));
   return [...new Set(out)];
 };
+
+// The full text shown for an ability: its hand-written description followed by the generated definition lines of every
+// unique buff, debuff and stack it names (so each one reads the same everywhere). Without a description it is generated.
+FG.abilityText = (a, side = "ally", element = null) =>
+  a.description ? [a.description, ...FG.definitionLines(a)].join("\n") : FG.describeAbility(a, side, element);
 
 // Standard text for an ability, used when it has no hand-written description.
 // side: "enemy" when describing an enemy's move ("enemy" then means one of the player's characters).

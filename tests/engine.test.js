@@ -329,9 +329,10 @@ test("wording rules: every kit text uses the standard damage format, bracketed u
       }
       assert.ok(!/turns? longer|lasts \d turn/.test(d), `${where}: say "increases the duration ... by 1T"`);
       assert.ok(!stats.test(d), `${where}: put the % after the stat value (SPD +20%)`);
+      assert.ok(!/\n\[[^\]]+\] :/.test(d), `${where}: do not write definition lines by hand, they are generated from the buff data`);
       for (const line of FG.definitionLines(a)) {
-        assert.ok(d.includes("\n" + line) || d.endsWith(line), `${where}: missing definition line "${line}"`);
-        assert.ok(d.includes(line.split(" : ")[0]), `${where}: name not bracketed in text`);
+        assert.ok(d.includes(line.split(" : ")[0]), `${where}: ${line.split(" : ")[0]} is not named (in brackets) in the text`);
+        assert.ok(FG.abilityText(a).includes("\n" + line), `${where}: definition line missing from the shown text`);
       }
     }
   }

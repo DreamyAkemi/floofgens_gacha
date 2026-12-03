@@ -332,7 +332,7 @@
     const reason = entry.usable ? "" : `<div class="pop-note bad">Can't use now: ${entry.reason}.</div>`;
     return `<div class="pop-title">${FG.escapeText(a.name)}</div>
       <div class="pop-meta">${kind} · ${cost}</div>
-      <div class="desc">${FG.richText(a.description || FG.describeAbility(a, "ally", unit.element))}</div>${rows}${reason}`;
+      <div class="desc">${FG.richText(FG.abilityText(a, "ally", unit.element))}</div>${rows}${reason}`;
   };
 
   const intentInfo = enemy => {

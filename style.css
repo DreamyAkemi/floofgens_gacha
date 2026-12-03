@@ -97,8 +97,9 @@ dialog::backdrop{background:#0b0603cc}
 /* profile: portrait + facts on top, abilities full width below */
 .detail{align-items:center}
 .detail h3.wide,h3.wide{font:small-caps 800 15px Georgia,serif;letter-spacing:1.5px;color:#8a5b32;margin:18px 0 6px;border-bottom:1px solid #b9935e}
-.kit-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 22px}
-@media(max-width:750px){.kit-grid{grid-template-columns:1fr}}
+.kit-grid{column-count:2;column-gap:22px}
+.kit-grid .kit-ability{break-inside:avoid}
+@media(max-width:750px){.kit-grid{column-count:1}}
 .detail img.role-ico{width:26px;height:26px;display:inline-block}
 
 .kit-ability .desc{margin:2px 0 0}

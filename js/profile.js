@@ -11,8 +11,9 @@ FG.abilityBlock = (label, ability, element, owner, path) => {
     : label === "ULTIMATE" ? ` <span class="cost">${ability.energyCost || FG.BATTLE.energyDefaultUlt} Energy</span>` : "";
   return `<div class="kit-ability"><div class="kit-label">${label}</div>
     ${FG.editable("strong", ability.name, owner, `${path}.name`)}${cost}
-    ${FG.devOn && owner ? FG.editable("p", ability.description || FG.describeAbility(ability, "ally", element), owner, `${path}.description`, "muted")
-      : `<div class="muted desc">${FG.richText(ability.description || FG.describeAbility(ability, "ally", element))}</div>`}</div>`;
+    ${FG.devOn && owner ? FG.editable("p", ability.description || FG.describeAbility(ability, "ally", element).split("\n")[0], owner, `${path}.description`, "muted")
+        + (ability.description ? `<div class="muted desc">${FG.richText(FG.definitionLines(ability).join("\n"))}</div>` : "")
+      : `<div class="muted desc">${FG.richText(FG.abilityText(ability, "ally", element))}</div>`}</div>`;
 };
 
 // kit (optional): the abilities a battle unit is actually using, placeholders included.

@@ -44,13 +44,13 @@ FG.STACK_TYPES.rats.detonate = (state, caster, enemy, name = "Rat Swarm") => {
 };
 
 // Mlem: implants weaknesses and gets faster (and hits harder with Cosmic) the more he debuffs.
-//   implantDuration  turns (of the enemy) the free wave-start implant lasts
+//   definitions      { implant: turns } for the free wave-start implant, { buff: "overclocked", duration } for the speed buff
 FG.PASSIVES.whiteEnergyDrink = {
   waveStart(state, owner, p) {
     const foes = FG.engine.living(state.enemies);
-    if (foes.length) FG.engine.implantWeakness(state, owner, foes[Math.floor(state.rng.next() * foes.length)], p.implantDuration);
+    if (foes.length) FG.engine.implantWeakness(state, owner, foes[Math.floor(state.rng.next() * foes.length)], p.definitions.find(d => d.implant).implant);
   },
-  debuffApplied(state, owner, caster) {
-    if (caster === owner) FG.engine.applyEffect(state, owner, owner, { type: "buff", id: "overclocked", duration: 2 });
+  debuffApplied(state, owner, caster, target, p) {
+    if (caster === owner) FG.engine.applyEffect(state, owner, owner, { type: "buff", id: "overclocked", duration: p.definitions.find(d => d.buff === "overclocked").duration });
   },
 };

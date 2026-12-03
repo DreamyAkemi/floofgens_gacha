@@ -114,34 +114,34 @@ FG.characters = [
     "stats": { "hp": 780, "atk": 55, "matk": 130, "def": 40, "mdef": 65, "spd": 102 },
     "basic": {
       "name": "Cheese Toss",
-      "description": "Hurls cheese at one enemy, dealing (30% MATK, Single) Neutral Magic damage. 50% chance to inflict 1 stack of [Rats] on the target.\n[Rats] : Max 5 stacks, detonates at the start of the target's turn",
+      "description": "Hurls cheese at one enemy, dealing (30% MATK, Single) Neutral Magic damage. 50% chance to inflict 1 stack of [Rats] on the target.",
       "damageType": "magic", "element": "None", "power": 30, "target": "enemy", "spGain": 1,
       "effects": [{ "type": "stacks", "id": "rats", "count": 1, "chance": 50 }]
     },
     "moves": [
       {
         "name": "Call the Pack",
-        "description": "Inflicts 2 stacks of [Rats] on one enemy.\n[Rats] : Max 5 stacks, detonates at the start of the target's turn",
+        "description": "Inflicts 2 stacks of [Rats] on one enemy.",
         "target": "enemy", "cost": 1,
         "effects": [{ "type": "stacks", "id": "rats", "count": 2 }]
       },
       {
         "name": "Gnaw",
-        "description": "Deals (50% MATK per [Rats] stack, Single) Neutral Magic damage to one enemy, then inflicts 1 stack of [Rats] on it. The stacks are not consumed. Can only target an enemy with [Rats].\n[Rats] : Max 5 stacks, detonates at the start of the target's turn",
+        "description": "Deals (50% MATK per [Rats] stack, Single) Neutral Magic damage to one enemy, then inflicts 1 stack of [Rats] on it. The stacks are not consumed. Can only target an enemy with [Rats].",
         "damageType": "magic", "element": "None", "target": "enemy", "cost": 2, "perStack": { "id": "rats", "power": 50 },
         "effects": [{ "type": "stacks", "id": "rats", "count": 1 }]
       }
     ],
     "ultimate": {
       "name": "Infestation",
-      "description": "Inflicts 2 stacks of [Rats] on every enemy, then detonates all [Rats] stacks on the field, dealing (30% MATK per [Rats] stack, Blast) Light Magic damage to each affected enemy and adjacent targets. Each detonated stack has a 20% chance to be inflicted again.\n[Rats] : Max 5 stacks, detonates at the start of the target's turn",
+      "description": "Inflicts 2 stacks of [Rats] on every enemy, then detonates all [Rats] stacks on the field, dealing (30% MATK per [Rats] stack, Blast) Light Magic damage to each affected enemy and adjacent targets. Each detonated stack has a 20% chance to be inflicted again.",
       "target": "allEnemies", "energyCost": 100, "detonate": "rats", "reapplyChance": 20,
       "effects": [{ "type": "stacks", "id": "rats", "count": 2 }]
     },
     "passive": {
       "name": "I love rats",
-      "description": "After any enemy's turn, 65% chance to inflict 1 stack of [Rats] on it. At the start of the turn of an enemy with [Rats], all stacks detonate, dealing (30% MATK per [Rats] stack, Blast) Light Magic damage to it and adjacent targets. Jello gains 8 energy per detonation. If an enemy with [Rats] is defeated, its stacks pass to a random adjacent enemy.\n[Rats] : Max 5 stacks, detonates at the start of the target's turn",
-      "hook": "infestation", "chance": 65, "damagePerStack": 30, "energy": 8
+      "description": "After any enemy's turn, 65% chance to inflict 1 stack of [Rats] on it. At the start of the turn of an enemy with [Rats], all stacks detonate, dealing (30% MATK per [Rats] stack, Blast) Light Magic damage to it and adjacent targets. Jello gains 8 energy per detonation. If an enemy with [Rats] is defeated, its stacks pass to a random adjacent enemy.",
+      "hook": "infestation", "definitions": [{ "stack": "rats" }], "chance": 65, "damagePerStack": 30, "energy": 8
     }
   },
   {
@@ -187,7 +187,7 @@ FG.characters = [
     "moves": [
       {
         "name": "Zero-Day",
-        "description": "Implants a random [Weakness] on one enemy, chosen from the elements your party can use (never Cosmic, never one the enemy already has). An enemy can only carry one implant: a new one replaces the old.\n[Weakness] : DMG Taken +50% from the chosen element, 3T",
+        "description": "Implants a random [Weakness] on one enemy, chosen from the elements your party can use (never Cosmic, never one the enemy already has). An enemy can only carry one implant: a new one replaces the old.",
         "target": "enemy", "cost": 2,
         "effects": [{ "type": "implant", "duration": 3 }]
       },
@@ -200,14 +200,15 @@ FG.characters = [
     ],
     "ultimate": {
       "name": "Matrix Breach",
-      "description": "Deals (110% MATK, Blast) Cosmic Magic damage to the target and adjacent targets. Inflicts [Corrupted] on every enemy hit.\n[Corrupted] : DEF -20%, MDEF -20%, 3T",
-      "damageType": "magic", "power": 110, "aoe": "blast", "target": "enemy", "energyCost": 110,
+      "description": "Deals (110% MATK, Blast) Cosmic Magic damage to the target and adjacent targets. Inflicts [Corrupted] on every enemy hit.",
+      "damageType": "magic", "power": 110, "aoe": "blast", "target": "enemy", "energyCost": 70,
       "effects": [{ "type": "buff", "id": "corrupted", "duration": 3 }]
     },
     "passive": {
       "name": "Fueled by Taurine",
-      "description": "At the start of each wave, implants a random [Weakness] on a random enemy. Whenever Mlem debuffs an enemy, he gains [Overclocked].\n[Overclocked] : SPD +20%, Cosmic DMG +20%, 2T\n[Weakness] : Implants an elemental weakness, 3T",
-      "hook": "whiteEnergyDrink", "implantDuration": 3
+      "description": "At the start of each wave, implants a random [Weakness] on a random enemy. Whenever Mlem debuffs an enemy, he gains [Overclocked].",
+      "hook": "whiteEnergyDrink",
+      "definitions": [{ "implant": 3 }, { "buff": "overclocked", "duration": 2 }]
     }
   },
   {

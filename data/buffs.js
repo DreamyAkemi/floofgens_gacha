@@ -28,6 +28,9 @@ FG.STACK_TYPES = {
     description: "{n} rat(s) gnawing. They all blast when this unit's turn starts, and the blast hits its neighbours too." },
 };
 
+// The implanted weakness (Mlem's Zero-Day / passive): one debuff, text defined once.
+FG.IMPLANT = { name: "Weakness", good: false, line: duration => `Implants an elemental weakness, ${duration}T` };
+
 FG.NAMED_BUFFS = {
   corrupted: {
     name: "Corrupted", good: false, icon: "def",
