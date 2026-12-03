@@ -8,6 +8,7 @@ FG.asset = path => path && `${path}?v=${FG.UI_VERSION}`;
 
 FG.UI_ASSETS = {
   background:    "assets/ui/battle-background.webp",  // parchment board with leaf corners (corners keep their shape, the middle stretches)
+  menuCardFrame: "assets/ui/menu_card_frame.webp",    // frame of the character cards in the Characters menu (circle slot at the bottom holds the role icon)
   cardFrame:     "assets/ui/card-frame.webp",         // parchment card every character/enemy sits on
   nameRibbon:    "assets/ui/name-ribbon.webp",        // green banner under the active character's portrait
   ribbon:        "assets/ui/ribbon.webp",             // brown torn ribbon (not used yet)

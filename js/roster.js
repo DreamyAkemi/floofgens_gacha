@@ -53,14 +53,16 @@ const drawGrid = () => {
     card.dataset.rarity = c.rarity;
     card.setAttribute("aria-label", `${c.name}, ${c.rarity}, ${c.element}, ${c.role}`);
     card.innerHTML = `
-      <div class="art" style="--el:${FG.ELEMENTS[c.element].color}"><img src="${c.image}" alt=""></div>
+      <div class="art"><img src="${c.image}" alt=""></div>
+      <span class="frame"></span>
       <div class="nm">${FG.escapeText(c.name)}</div>
-      <span class="role" title="${c.role}"><img src="${FG.asset(FG.UI_ASSETS.roleIcons[c.role])}" alt="${c.role}"></span>
+      <span class="rar rarity-label rarity-${c.rarity}">${c.rarity}</span>
       <span class="el" title="${c.element}">${FG.elementIcon(c.element)}</span>
+      <span class="role" title="${c.role}"><img src="${FG.asset(FG.UI_ASSETS.roleIcons[c.role])}" alt="${c.role}"></span>
       ${FG.isPlayable(c) ? "" : '<span class="soon">COMING SOON</span>'}
-      ${c.limited ? '<span class="limited">LIMITED</span>' : ""}
-      <div class="foot">${c.rarity} · ${c.role}</div>`;
+      ${c.limited ? '<span class="limited">LIMITED</span>' : ""}`;
     card.onclick = () => FG.openProfile(c);
     grid.append(card);
   }
+  grid.querySelectorAll(".nm").forEach(n => FG.fitText(n, 9));
 };
