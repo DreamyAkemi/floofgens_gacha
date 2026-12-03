@@ -174,9 +174,9 @@ FG.characters = [
     ],
     "ultimate": {
       "name": "Fortress", "vfx": "fortress",
-      "description": "Knotanother gains [Fortress]. Regenerates 1 skill point.",
+      "description": "Knotanother gains [Fortress] and [Braced]. Regenerates 1 skill point.",
       "target": "self", "energyCost": 90, "spGain": 1,
-      "effects": [{ "type": "buff", "id": "fortress", "duration": 1 }]
+      "effects": [{ "type": "buff", "id": "fortress", "duration": 1 }, { "type": "buff", "id": "braced", "duration": 2 }]
     },
     "passive": {
       "name": "Counter",
