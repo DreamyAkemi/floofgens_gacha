@@ -2,18 +2,18 @@
 window.FG = window.FG || {};
 
 FG.ELEMENTS = {
-  Water:   { icon: "assets/icons/water.svg",   color: "#65cffa" },
-  Fire:    { icon: "assets/icons/fire.svg",    color: "#ff825d" },
-  Wind:    { icon: "assets/icons/wind.svg",    color: "#8de7bf" },
-  Thunder: { icon: "assets/icons/thunder.svg", color: "#ffd84d" },
-  Earth:   { icon: "assets/icons/earth.svg",   color: "#d6ab72" },
-  Light:   { icon: "assets/icons/light.svg",   color: "#ffe092" },
-  Dark:    { icon: "assets/icons/dark.svg",    color: "#c2a0f4" },
-  Cosmic:  { icon: "assets/icons/cosmic.svg",  color: "#cfa7ff" },
+  Water:   { icon: "assets/icons/water.webp",   color: "#65cffa" },
+  Fire:    { icon: "assets/icons/fire.webp",    color: "#ff825d" },
+  Wind:    { icon: "assets/icons/wind.webp",    color: "#8de7bf" },
+  Thunder: { icon: "assets/icons/thunder.webp", color: "#ffd84d" },
+  Earth:   { icon: "assets/icons/earth.webp",   color: "#d6ab72" },
+  Light:   { icon: "assets/icons/light.webp",   color: "#ffe092" },
+  Dark:    { icon: "assets/icons/dark.webp",    color: "#c2a0f4" },
+  Cosmic:  { icon: "assets/icons/cosmic.webp",  color: "#cfa7ff" },
 };
 
 // Non-elemental damage: set `element: "None"` on an ability. Nobody is weak to it, so it never gets a weakness bonus.
-FG.ELEMENT_NONE = { icon: "assets/icons/none.svg", color: "#a8a8a8" };
+FG.ELEMENT_NONE = { icon: "assets/icons/none.webp", color: "#a8a8a8" };
 
 // Elements that can be a weakness. Cosmic is an ally-only attacking element:
 // enemies never use it and nobody is weak to it.
