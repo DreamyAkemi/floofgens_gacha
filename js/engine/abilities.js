@@ -6,7 +6,7 @@
 //   element     omit to use the caster's own element
 //   target      relative to the caster: "enemy" | "allEnemies" | "ally" | "allAllies" | "self"
 //   cost        skill points spent (moves)
-//   spGain      skill points gained (basic attacks)
+//   spGain      skill points gained (basic attacks, and Knot's ultimate)
 //   effects     [{ type, ... }]  (see data/buffs.js for buff stacking rules)  applied to every target of the ability (or to the caster with to:"self")
 //     heal         { power, scale }              scale = "matk" (default) | "atk" | "def" | "mdef"
 //     shield       { power, scale, duration }    scale defaults to "def"

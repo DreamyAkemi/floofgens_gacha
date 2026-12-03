@@ -428,7 +428,7 @@ test("Knot: one counter per hit of an AoE, and Fortress covers everyone for 1T o
   const knot = s.allies[0];
   s.enemies.forEach(e => { e.hp = e.maxHp = 100000; });
   knot.energy = FG.ultCost(knot);
-  assert.strictEqual(FG.ultCost(knot), 80);
+  assert.strictEqual(FG.ultCost(knot), 90);
   FG.act(s, "ultimate", "enemy1");
   assert.ok(s.allies[1].effects.some(e => e.type === "cover") && s.allies[2].effects.some(e => e.type === "cover"));
   assert.strictEqual(s.allies[1].effects.find(e => e.type === "cover").turns, 1);

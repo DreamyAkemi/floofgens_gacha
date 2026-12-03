@@ -4,7 +4,7 @@
   let S = null;                 // engine state
   let team = [], encounter = null;
   let shownEnemies = [];        // the enemy row currently on screen (can lag behind S during a wave change)
-  let view = { hp: {}, shield: {}, down: {} };
+  let view = { hp: {}, shield: {}, down: {}, stacks: {} };
   let cards = {};               // unit id -> card element
   let pendingKey = null;        // ability waiting for a target
   let busy = false;
@@ -153,7 +153,7 @@
 
 
   const syncView = () => {
-    view = { hp: {}, shield: {}, down: {}, rats: {} };
+    view = { hp: {}, shield: {}, down: {}, rats: {}, stacks: {} };
     for (const r of S.summons.filter(r => r.alive)) view.rats[r.id] = { hostId: r.hostId, name: r.name, hp: r.hp, maxHp: r.maxHp };
     for (const u of [...S.allies, ...shownEnemies]) {
       view.hp[u.id] = u.hp; view.shield[u.id] = FG.shieldTotal(u); view.down[u.id] = !u.alive;
@@ -487,13 +487,20 @@
         FG.floatText(card, `+${ev.amount}`, "heal");
         chatSay({ sub: true, cls: "heal", unit, text: `Recovers <b>+${ev.amount}</b> HP` });
         await sleep(350);
+      } else if (ev.type === "pause") {
+        await sleep(ev.ms);
+      } else if (ev.type === "stacks" && card) {
+        (view.stacks[ev.targetId] = view.stacks[ev.targetId] || {})[ev.stackId] = ev.stackCount;
+        FG.updateCard(card, unit, view);
+        await sleep(200);
       } else if (ev.type === "effect" && card) {
+        if (ev.stackId) { (view.stacks[ev.targetId] = view.stacks[ev.targetId] || {})[ev.stackId] = ev.stackCount; FG.updateCard(card, unit, view); }
         if (ev.shieldAfter !== undefined) { view.shield[ev.targetId] = ev.shieldAfter; FG.updateCard(card, unit, view); }
         FG.floatText(card, ev.label, ev.good ? "good" : "bad");
         const nm = `<b>${FG.escapeText(ev.name || ev.label)}</b>`;
         chatSay({ sub: true, cls: ev.good ? "good" : "bad", unit, text: ev.kind === "refresh" ? `${nm} refreshed` : ev.kind === "extend" ? `${nm}`
           : ev.kind === "dispel" ? `Loses ${nm} (pushed out)` : ev.good ? `Gains ${nm}` : `Suffers ${nm}` });
-        await sleep(180);
+        await sleep(ev.stackId ? 320 : 180);
       } else if (ev.type === "down" && card) {
         view.down[ev.targetId] = true;
         chatSay({ sub: true, cls: "down", unit, text: "Is defeated" });

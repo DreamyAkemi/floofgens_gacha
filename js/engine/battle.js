@@ -220,7 +220,7 @@ const addStacks = (state, target, id, n, ownerId) => {
   e.ownerId = ownerId;
   log(state, `  ${target.name}: ${def.name} x${e.count}`);
   emit(state, { type: "effect", targetId: target.id, label: `${def.name} x${e.count}`, kind: added ? "gain" : "refresh",
-    name: `${def.name} x${e.count}`, good: def.good });
+    name: `${def.name} x${e.count}`, good: def.good, stackId: id, stackCount: e.count });
   return added;
 };
 
@@ -346,6 +346,7 @@ const useAbility = (state, caster, ability, targets) => {
   for (const effect of fx.filter(e => e.to === "self" && e.type !== "summon")) applyEffect(state, caster, caster, effect);
   for (const effect of fx.filter(e => e.to === "allies")) for (const ally of living(sideOf(state, caster))) applyEffect(state, caster, ally, effect);
   if (ability.detonate) {   // set the stacks off now (the stack type's detonate decides whether some come back)
+    emit(state, { type: "pause", ms: 600 });   // lets the screen show the new stacks before they go off
     for (const unit of living(opposingSide(state, caster))) {
       if (FG.stacksOf(unit, ability.detonate)) FG.STACK_TYPES[ability.detonate].detonate(state, caster, unit, ability.name);
     }

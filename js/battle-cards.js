@@ -88,7 +88,16 @@ FG.updateCard = (card, unit, view) => {
       arrow ? `<i class="ar ${arrow}">${arrow === "up" ? "▲" : "▼"}</i>` : ""}${
       b.count ? `<i class="cnt">x${b.count}</i>` : ""}</span>`;
   };
-  card.querySelector(".fcard-status").innerHTML = down ? "" : FG.buffList(unit).reverse().map(badge).join("");
+  // stack counts the replay has reached so far (view.stacks) win over the unit's final state
+  let list = FG.buffList(unit);
+  for (const [id, count] of Object.entries((view.stacks && view.stacks[unit.id]) || {})) {
+    const key = `stacks:${id}`, def = FG.STACK_TYPES[id], at = list.findIndex(b => b.key === key);
+    const shown = { key, name: def.name, good: def.good, icon: def.icon, turns: Infinity, count, parts: [{ type: "stacks", count }],
+      description: def.description.replace("{dmg}", def.damagePerStack) };
+    if (at >= 0) list = list.filter((b, i) => i !== at || count > 0).map(b => b.key === key ? { ...b, count } : b);
+    else if (count > 0) list = [...list, shown];
+  }
+  card.querySelector(".fcard-status").innerHTML = down ? "" : list.reverse().map(badge).join("");
 
   // Character stacks (for kits with a stack mechanic): unit.stack = { name, count, max } shows as beads.
   const stacks = card.querySelector(".fcard-stacks");

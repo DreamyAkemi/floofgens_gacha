@@ -158,7 +158,7 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 9. **Who is hit:** say `enemy target(s)` or `ally target(s)` (singular or plural as fits), or just `target`, `adjacent targets`. Never "characters", "neighbours", "team" and the like.
 
 ## Knotanother (Earth Tank, counter cover)
-- Stats: HP 1500, ATK 100, MATK 55, DEF 115, MDEF 95, SPD 84. Basic Headbutt 25% ATK; Cover (1 SP); Brace (1 SP); Fortress (80 energy).
+- Stats: HP 1500, ATK 100, MATK 55, DEF 115, MDEF 95, SPD 84. Basic Headbutt 25% ATK; Cover (1 SP); Brace (1 SP); Fortress (90 energy, regenerates 1 SP).
 - **Cover** (`effect type "cover"`): one covered ally per caster. Every enemy attack that would hit the covered ally, single-target **or AoE**, hits the protector instead (`FG.coverRedirect`; for AoE it is applied per hit in `useAbility`, so the protector takes a hit for each covered ally, and the AoE's debuffs go to him too). Cannot target self. Lasts N of the *protector's* own turns (`tickOn:"source"`, not ticked in the applying action). Ends when the protector is defeated. Fortress uses `all:true, to:"allies"`, 1T.
 - **Counter** passive (`FG.PASSIVES.counter`, hooks `unitHit`, `waveStart`): counters every hit he survives (each AoE hit too), Earth Physical `counterPower`% ATK, +`energy` energy per counter; **Brace** (`counterBoost` +50%, DMG Taken -30%) scales it. He starts every wave with Braced (2T).
 - Enemy AI targeting is uniform random (x1.5 weight for a weak ally); Knot being hit most often is Cover's redirect, not the AI.

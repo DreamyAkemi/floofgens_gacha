@@ -174,8 +174,8 @@ FG.characters = [
     ],
     "ultimate": {
       "name": "Fortress",
-      "description": "Deals (110% ATK, Blast) Earth Physical damage to the target and adjacent targets. Grants [Covered] to all ally targets.",
-      "damageType": "physical", "power": 110, "aoe": "blast", "target": "enemy", "energyCost": 80,
+      "description": "Deals (110% ATK, Blast) Earth Physical damage to the target and adjacent targets. Grants [Covered] to all ally targets. Regenerates 1 skill point.",
+      "damageType": "physical", "power": 110, "aoe": "blast", "target": "enemy", "energyCost": 90, "spGain": 1,
       "effects": [{ "type": "cover", "duration": 1, "all": true, "to": "allies" }]
     },
     "passive": {
