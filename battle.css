@@ -368,3 +368,5 @@
 .fcard-summons .rat b{font-size:17px;line-height:26px;font-weight:400}
 .fcard-summons .rat i{position:absolute;left:3px;right:3px;bottom:-6px;height:5px;border-radius:3px;background:#2a1a0e;overflow:hidden}
 .fcard-summons .rat i:after{content:"";position:absolute;inset:0;width:var(--hp);background:linear-gradient(#3f8a3a,#2c6a2c)}
+
+.ability .a-icon,.ability .a-text{position:relative;z-index:1}

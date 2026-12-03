@@ -220,13 +220,12 @@
     const actions = FG.getActions(S);
     box.innerHTML = `<div class="ability-row">` +
       actions.map(({ key, ability, usable }, i) => {
-        const cost = key === "ultimate" ? "ULT"
+        const cost = key === "ultimate" ? `${Math.floor(100 * unit.energy / FG.ultCost(unit))}%`
           : ability.spGain ? `+${ability.spGain} SP` : ability.cost ? `-${ability.cost} SP` : "Free";
-        const energyFill = key === "ultimate" ? `<i class="ult-fill" style="--e:${Math.round(100 * unit.energy / FG.ultCost(unit))}"></i>` : "";
         const off = !(usable && !busy);
         const ael = abilityEl(ability);
         return `<button class="ability ${key} ${ael ? "has-el" : ""} ${key === pendingKey ? "pending" : ""} ${off ? "disabled" : ""}" data-key="${key}" aria-disabled="${off}"${ael ? ` style="--ael:${FG.ELEMENTS[ael].color}"` : ""}>
-          ${energyFill}<img class="a-icon" src="${typeIcon(ability)}" alt="">
+          <img class="a-icon" src="${typeIcon(ability)}" alt="">
           <span class="a-text"><span class="a-name">${FG.escapeText(ability.name)}</span><span class="a-cost">${cost}</span></span>
           ${ael ? `<span class="a-el" title="${ael}">${FG.elementIcon(ael)}</span>` : ""}
           <span class="a-tag">${key === "basic" ? "Basic" : key === "ultimate" ? "Ultimate" : "Skill"} · ${i + 1}</span></button>`;

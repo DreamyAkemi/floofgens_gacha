@@ -1,7 +1,8 @@
 // Character profile dialog.
 FG.abilityBlock = (label, ability) => {
   if (!ability) return "";
-  const cost = ability.cost ? ` <span class="cost">${ability.cost} SP</span>` : "";
+  const cost = ability.cost ? ` <span class="cost">${ability.cost} SP</span>`
+    : label === "ULTIMATE" ? ` <span class="cost">${ability.energyCost || FG.BATTLE.energyDefaultUlt} Energy</span>` : "";
   return `<div class="kit-ability"><div class="kit-label">${label}</div>
     <strong>${FG.escapeText(ability.name)}</strong>${cost}
     <p class="muted">${FG.escapeText(ability.description || FG.describeAbility(ability))}</p></div>`;
