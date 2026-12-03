@@ -472,7 +472,7 @@
       if (!ev.amount) a.play("block");
       else { a.play(ev.dtype === "physical" ? "hitPhys" : ev.dtype === "magic" ? "hitMagic" : "hit"); if (ev.weak) a.play("weakPing"); }
     }
-    else if (ev.type === "fx" && ev.style === "ratExplosion") { a.play("boom"); shake(); }
+    else if (ev.type === "fx" && ev.style === "ratExplosion") a.play("squeak");
     else if (ev.type === "heal") a.play("heal");
     else if (ev.type === "effect" && ev.kind === "gain") a.play(ev.stackId === "rats" ? "squeak" : ev.stackId ? "stack" : ev.good ? "buff" : "debuff");
     else if (ev.type === "summon") a.play("summon");
@@ -488,7 +488,7 @@
     let actCtx = { caster: null, color: "#fff" };   // the action being played, for effects that need the caster
     for (let ix = 0; ix < events.length; ix++) {
       const ev = events[ix], prev = events[ix - 1];
-      if (dashed && (ev.type === "act" || (prev && prev.type === "damage" && ev.type !== "damage" && ev.type !== "fx"))) { FG.vfx.undash(dashed); dashed = null; }
+      if (dashed && (ev.type === "act" || (prev && prev.type === "damage" && ev.type !== "damage" && ev.type !== "fx") || ev.type === "stacks" || (ev.type === "effect" && ev.stackId))) { FG.vfx.undash(dashed); dashed = null; await sleep(260); }   // let them get back to their place before anything else shows
       const unit = units[ev.targetId], card = cards[ev.targetId], caster = cards[ev.casterId];
       const say = narrate(ev, units);
       if (say) setBanner(say);
@@ -519,7 +519,9 @@
         chatSay({ sub: true, cls: "dmg", unit: { isSummon: true, name: rat.name }, text: `Loses <b>−${ev.amount}</b> HP` });
         await sleep(350);
       } else if (ev.type === "fx") {
-        if (ev.style === "ratExplosion") {   // the explosion goes off right here, and the damage numbers follow at once
+        if (ev.style === "ratExplosion") {   // the rats show up on the target first, then the explosion goes off and the damage numbers follow at once
+          await sleep(FG.vfx.ratsAppear(cards[ev.primaryId]));
+          FG.audio.play("boom"); shake();
           ev.ids.forEach(id => cards[id] && FG.vfx.explode(cards[id], id === ev.primaryId ? 1 : 0.6));
         } else {
           const color = (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color;
@@ -543,16 +545,16 @@
         }
         actCtx = { caster, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color };
         if (ev.ult && units[ev.casterId]) { FG.vfx.cutIn(units[ev.casterId], ev.name); await sleep(1150); }
-        if (!ev.passive && caster) {
+        if ((!ev.passive || ev.counter) && caster) {
           const foes = aheadIds.filter(id => units[id].side !== units[ev.casterId].side);
-          castMs = FG.vfx.cast(ev.vfx, { caster, targets: (ev.vfx === "fortress" ? foes : aheadIds.filter(id => ev.vfx !== "swarm" || units[id].side !== units[ev.casterId].side)).slice(0, 5).map(id => cards[id]), color: actCtx.color });
+          castMs = FG.vfx.cast(ev.vfx, { caster, targets: foes.slice(0, 5).map(id => cards[id]), color: actCtx.color });
           if (!castMs && !ev.ult && ev.dtype) {   // step toward whoever this attack is about to hit
             dashing = FG.vfx.dash(caster, foes.slice(0, 3).map(id => cards[id]));
             if (dashing) dashed = caster;
           }
         }
         if (caster) caster.classList.add("acting");
-        await sleep(castMs || (dashing ? 320 : ev.ult ? 200 : 600));
+        await sleep(castMs || (dashing ? 320 : ev.ult ? 200 : ev.passive ? 250 : 600));
         if (caster) caster.classList.remove("acting");
       } else if (ev.type === "damage" && card) {
         view.hp[ev.targetId] = ev.hpAfter;

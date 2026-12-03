@@ -209,12 +209,14 @@ FG.vfx = (() => {
     debuff: card => rise(R(card), "#ff7a7a", "chev", 7),
     rat:    card => { const r = R(card); burst(r.cx, r.cy + r.h * 0.1, 7, { speed: [50, 150], life: [0.35, 0.6], size: [10, 16], shape: "soft", color: "#4a3a30", add: false, alpha: 0.6, g: 120 });
                       for (let i = 0; i < 3; i++) ratDot({ x: r.cx, y: r.cy + r.h * 0.1 }, { x: r.cx + rand(-70, 70), y: r.cy + rand(-30, 60) }, { life: 0.45, delay: i * 0.05, wob: 20 }); },
+    ratGather: card => { const r = R(card), c0 = { x: r.cx, y: r.cy + r.h * 0.1 }; for (let i = 0; i < 9; i++) { const a = rand(0, 6.283), d = rand(70, 110);
+      ratDot({ x: c0.x + Math.cos(a) * d, y: c0.y + Math.sin(a) * d * 0.7 }, c0, { life: rand(0.35, 0.5), delay: i * 0.03, wob: 12 }); }
+      burst(c0.x, c0.y, 8, { speed: [20, 90], life: [0.35, 0.6], size: [10, 16], shape: "soft", color: "#4a3a30", add: false, alpha: 0.5, delay: 0.3 }); },
     brace:  card => { const r = R(card); ring(r.cx, r.cy, { r0: 20, r1: 120, life: 0.6, w0: 10, color: "#ffd96a" }); rise(r, "#ffd96a", "chev", 8); flash(r.cx, r.cy, 120, 0.35, "#ffd07a"); },
     glitch: (card, color) => { IMPACT.glitch(R(card), color || "#ff4de0"); },
-    cover:  (card, color, caster) => {
-      const t = R(card); bubble(t.cx, t.cy, Math.max(t.w, t.h) * 0.62, { color: "#7fd0ff", life: 1.1 });
-      if (caster && caster !== card) { const a = R(caster); beam({ x: a.cx, y: a.cy }, { x: t.cx, y: t.cy }, { color: "#ffd96a", life: 0.6 }); }
-      sparksAt(t.cx, t.cy, "#bfe8ff", 10, [60, 200]); },
+    cover:  (card, color, caster) => {   // the tether itself is persistent (setTether); this is the snap when it forms
+      const t = R(card); ring(t.cx, t.cy, { r0: 10, r1: 90, life: 0.5, w0: 6, color: "#3fd66a" }); sparksAt(t.cx, t.cy, "#9dffb4", 10, [60, 200]);
+      if (caster && caster !== card) { const a = R(caster); sparksAt(a.cx, a.cy, "#9dffb4", 8, [60, 160]); } },
   };
 
   // ================= public effects =================
@@ -235,17 +237,45 @@ FG.vfx = (() => {
     if (reduced()) return;
     const n = ev.name || "";
     if (ev.stackId === "rats") EFFECT.rat(card);
-    else if (n === "Covered") { EFFECT.cover(card, color, casterCard); setCovered(card, true); }
+    else if (n === "Covered") { EFFECT.cover(card, color, casterCard); setCovered(card, true, casterCard && casterCard.dataset.uid); }
     else if (n === "Braced") EFFECT.brace(card);
     else if (/ Weakness$/.test(n)) EFFECT.glitch(card, color);
     else if (ev.good) EFFECT.buff(card);
     else EFFECT.debuff(card);
   };
   const heal = card => { if (!reduced()) EFFECT.heal(card); };
+  const ratsAppear = card => { if (reduced() || !card) return 0; EFFECT.ratGather(card); return 650; };
   const explode = (card, scale) => { if (!reduced()) explosion(card, scale); };
 
-  // a persistent bubble on an ally that is covered
-  const setCovered = (card, on) => {
+  // a persistent green tether from the protector's card edge to the covered ally
+  const tethers = new Map();   // covered card -> its canvas object
+  const setTether = (card, srcId) => {
+    const have = tethers.get(card);
+    if (!srcId) { if (have) { have.dead = true; tethers.delete(card); } return; }
+    if (have) { have.srcId = srcId; return; }
+    const o = add({ persist: true, life: Infinity, srcId, dead: false,
+      draw(c, o) {
+        const src = document.querySelector(`.fcard[data-uid="${o.srcId}"]`);
+        if (!src || src.classList.contains("down") || card.classList.contains("down") || !card.isConnected) return;
+        const a = src.getBoundingClientRect(), b = card.getBoundingClientRect(), right = b.left + b.width / 2 > a.left + a.width / 2;
+        const x0 = right ? a.right : a.left, x1 = right ? b.left : b.right, y0 = a.top + a.height * 0.5, y1 = b.top + b.height * 0.5;
+        const mx = (x0 + x1) / 2, my = (y0 + y1) / 2 - 34 - Math.abs(x1 - x0) * 0.12, fadeIn = Math.min(1, o.age / 0.35);
+        const path = () => { c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(mx, my, x1, y1); };
+        c.globalAlpha = fadeIn; c.lineCap = "round";
+        c.strokeStyle = "#0f3a1c"; c.lineWidth = 11; path(); c.stroke();
+        c.shadowColor = "#3fd66a"; c.shadowBlur = 14 + Math.sin(o.age * 4) * 4; c.strokeStyle = "#3fd66a"; c.lineWidth = 7; path(); c.stroke();
+        c.shadowBlur = 0; c.strokeStyle = "#c9ffd8"; c.lineWidth = 2.5; path(); c.stroke();
+        for (const [x, y] of [[x0, y0], [x1, y1]]) { c.fillStyle = "#3fd66a"; c.strokeStyle = "#0f3a1c"; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 7, 0, 6.283); c.fill(); c.stroke(); c.fillStyle = "#e6ffec"; c.beginPath(); c.arc(x, y, 3, 0, 6.283); c.fill(); }
+        for (let i = 0; i < 3; i++) {   // light pulses running along the rope
+          const p = (o.age * 0.7 + i / 3) % 1, q = 1 - p, x = q * q * x0 + 2 * q * p * mx + p * p * x1, y = q * q * y0 + 2 * q * p * my + p * p * y1;
+          c.fillStyle = "#fff"; c.globalAlpha = fadeIn * 0.9; c.beginPath(); c.arc(x, y, 3.2, 0, 6.283); c.fill(); }
+      } });
+    Object.defineProperty(o, "life", { get: () => (o.dead ? 0 : Infinity) });
+    tethers.set(card, o);
+  };
+  const setCovered = (card, on, srcId) => { if (card) setTether(card, on ? srcId : null); };
+  // the older blue bubble, kept for shields later: setBubble(card, true)
+  const setBubble = (card, on) => {
     if (!card) return;
     const has = card.querySelector(".cover-bubble");
     if (on && !has) card.append(Object.assign(document.createElement("i"), { className: "cover-bubble" }));
@@ -294,7 +324,7 @@ FG.vfx = (() => {
   const defeat = () => { if (!reduced()) later(make("defeat-fade", null, {}), 6000); };
 
   // resolves once every canvas effect has played out (or after maxMs), so the next action never starts on top of this one
-  const settle = (maxMs = 1400) => new Promise(res => { const t0 = performance.now(); const chk = () => (!objs.length || performance.now() - t0 > maxMs ? res() : setTimeout(chk, 40)); chk(); });
-  return { settle, embers, impact, cast: castFor, effect, heal, explode, setCovered, dash, undash, cutIn, banner, confetti, defeat };
+  const settle = (maxMs = 1400) => new Promise(res => { const t0 = performance.now(); const chk = () => (!objs.some(o => !o.persist) || performance.now() - t0 > maxMs ? res() : setTimeout(chk, 40)); chk(); });
+  return { settle, embers, impact, cast: castFor, effect, heal, explode, ratsAppear, setCovered, setBubble, dash, undash, cutIn, banner, confetti, defeat };
 })();
 FG.vfx.embers();
