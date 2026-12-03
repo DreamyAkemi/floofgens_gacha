@@ -195,11 +195,6 @@
 .ability .a-el .element-icon{width:100%;height:100%;display:block;margin:0}
 .ability .a-cost{font-size:11px;font-weight:700;background:var(--brown-dark);color:var(--cream);border-radius:9px;padding:1px 9px}
 .ult-fill{position:absolute;left:0;bottom:0;height:4px;width:calc(var(--e,0)*1%);background:#b97a1a}
-.ability-desc:empty{display:none}
-/* description under the abilities: plain light text on a soft dark pill, so it stays readable on the wood at any length */
-.ability-desc{position:relative;z-index:1;width:fit-content;max-width:92%;margin:12px auto 0;padding:6px 18px;text-align:center;font:600 15px/1.35 var(--serif);color:#fff3d6;
-  background:#2a170acc;border-radius:12px;text-shadow:0 1px 2px #000}
-
 /* ---------- right-click info card ---------- */
 .info-pop{position:fixed;z-index:1000;max-width:310px;padding:10px 13px;background:var(--paper,#ecd8ab);color:#3b2614;border:2px solid #6d4527;
   box-shadow:3px 4px 0 #0006;font:13px system-ui,sans-serif;pointer-events:none}
@@ -468,4 +463,14 @@
 .dv-edit:focus{outline:2px solid #3b82f6;background:#fff8e0}
 .dv-edit.lore:empty::before{content:"(no lore yet - click to write)";opacity:.5}
 
-.kit-ability p,.ability-desc,.pop p{white-space:pre-line}
+.kit-ability p,.desc{white-space:normal}
+
+/* descriptions: buff names green, debuff names red; definition lines under a separator */
+.bf-good{color:#1f7a35;font-weight:700}
+.bf-bad{color:#b3261e;font-weight:700}
+.desc{margin:2px 0 0}
+.desc .defs{margin-top:6px;padding-top:5px;border-top:1px solid #8a5b3299;font-size:.95em;line-height:1.35}
+.info-pop .desc{margin:6px 0 0}
+/* board spacing: no description bar under the abilities any more */
+.row.allies{margin-top:38px}
+.action-band{margin-top:0}

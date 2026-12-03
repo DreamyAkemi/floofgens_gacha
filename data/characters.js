@@ -180,33 +180,33 @@ FG.characters = [
     "lore": "",
     "stats": { "hp": 720, "atk": 80, "matk": 105, "def": 35, "mdef": 45, "spd": 112 },
     "basic": {
-      "name": "Quick Claw",
+      "name": "Scratch.exe",
       "description": "Claws one enemy, dealing (20% ATK, Single) Cosmic Physical damage.",
       "damageType": "physical", "power": 20, "target": "enemy", "spGain": 1
     },
     "moves": [
       {
-        "name": "Implant",
+        "name": "Zero-Day",
         "description": "Implants a random [Weakness] on one enemy, chosen from the elements your party can use (never Cosmic, never one the enemy already has). An enemy can only carry one implant: a new one replaces the old.\n[Weakness] : DMG Taken +50% from the chosen element, 3T",
         "target": "enemy", "cost": 2,
         "effects": [{ "type": "implant", "duration": 3 }]
       },
       {
-        "name": "Can Throw",
+        "name": "Littering",
         "description": "Hurls an empty can at one enemy, dealing (40% MATK, Single) Cosmic Magic damage. Increases the duration of all debuffs Mlem applied on the target by 1T.",
         "damageType": "magic", "power": 40, "target": "enemy", "cost": 1,
         "effects": [{ "type": "extendDebuffs", "turns": 1 }]
       }
     ],
     "ultimate": {
-      "name": "Sugar Crash",
-      "description": "Deals (110% MATK, Blast) Cosmic Magic damage to the target and adjacent targets. Inflicts [Cosmic Rend] on every enemy hit.\n[Cosmic Rend] : DEF -20%, MDEF -20%, 3T",
+      "name": "Matrix Breach",
+      "description": "Deals (110% MATK, Blast) Cosmic Magic damage to the target and adjacent targets. Inflicts [Corrupted] on every enemy hit.\n[Corrupted] : DEF -20%, MDEF -20%, 3T",
       "damageType": "magic", "power": 110, "aoe": "blast", "target": "enemy", "energyCost": 110,
-      "effects": [{ "type": "buff", "id": "cosmicRend", "duration": 3 }]
+      "effects": [{ "type": "buff", "id": "corrupted", "duration": 3 }]
     },
     "passive": {
-      "name": "White Energy Drink",
-      "description": "At the start of each wave, implants a random [Weakness] on a random enemy (same rules as Implant). Whenever Mlem debuffs an enemy, he gains [White Energy] (refreshes, does not stack).\n[White Energy] : SPD +20%, 2T\n[Weakness] : DMG Taken +50% from the implanted element, 3T",
+      "name": "Fueled by Taurine",
+      "description": "At the start of each wave, implants a random [Weakness] on a random enemy. Whenever Mlem debuffs an enemy, he gains [Overclocked].\n[Overclocked] : SPD +20%, Cosmic DMG +20%, 2T\n[Weakness] : Implants an elemental weakness, 3T",
       "hook": "whiteEnergyDrink", "implantDuration": 3
     }
   },

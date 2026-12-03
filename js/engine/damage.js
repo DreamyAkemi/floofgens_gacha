@@ -39,7 +39,7 @@ FG.calcDamage = (caster, ability, target) => {
   const defence = FG.currentStat(target, magic ? "mdef" : "def");
   const element = FG.abilityElement(caster, ability);
 
-  const dealt = Math.max(FG.BATTLE.dealtFloor, 1 + FG.effectSum(caster, "damageDealt"));
+  const dealt = Math.max(FG.BATTLE.dealtFloor, 1 + FG.effectSum(caster, "damageDealt", e => !e.element || e.element === element));
   const taken = Math.max(FG.BATTLE.takenFloor,
     1 + FG.effectSum(target, "damageTaken", e => !e.element || e.element === element));
   const weak = FG.isWeaknessHit(target, element);

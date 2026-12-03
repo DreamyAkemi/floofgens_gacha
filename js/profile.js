@@ -11,7 +11,8 @@ FG.abilityBlock = (label, ability, element, owner, path) => {
     : label === "ULTIMATE" ? ` <span class="cost">${ability.energyCost || FG.BATTLE.energyDefaultUlt} Energy</span>` : "";
   return `<div class="kit-ability"><div class="kit-label">${label}</div>
     ${FG.editable("strong", ability.name, owner, `${path}.name`)}${cost}
-    ${FG.editable("p", ability.description || FG.describeAbility(ability, "ally", element), owner, `${path}.description`, "muted")}</div>`;
+    ${FG.devOn && owner ? FG.editable("p", ability.description || FG.describeAbility(ability, "ally", element), owner, `${path}.description`, "muted")
+      : `<div class="muted desc">${FG.richText(ability.description || FG.describeAbility(ability, "ally", element))}</div>`}</div>`;
 };
 
 // kit (optional): the abilities a battle unit is actually using, placeholders included.
@@ -47,7 +48,7 @@ FG.statsHtml = (base, unit) => {
 FG.buffsHtml = unit => {
   if (!FG.buffList(unit).length) return '<p class="muted">No buffs or debuffs right now.</p>';
   return FG.buffList(unit).reverse().map(b => `<div class="buff ${b.good ? "good" : "bad"}">
-    <b>${FG.escapeText(b.name)}</b> ${FG.escapeText(FG.describeBuff(b))}</div>`).join("");
+    <b class="${b.good ? "bf-good" : "bf-bad"}">${FG.escapeText(b.name)}</b> ${FG.escapeText(FG.describeBuff(b))}</div>`).join("");
 };
 
 // c: a character from the roster. unit (optional): that character's live battle unit.
@@ -83,7 +84,7 @@ FG.openEnemyInfo = unit => {
   const moves = def.moves.filter((m, i, all) => all.findIndex(x => x.name === m.name) === i).map(m => `
     <div class="kit-ability"><div class="kit-label">${m.damageType ? m.damageType.toUpperCase() : "MOVE"} · ${m.element}</div>
       <strong>${FG.escapeText(m.name)}</strong>
-      <p class="muted">${FG.escapeText(FG.describeAbility(m, "enemy"))}</p></div>`).join("");
+      <div class="muted desc">${FG.richText(FG.describeAbility(m, "enemy"))}</div></div>`).join("");
   FG.$("detail").innerHTML = `
     <div class="detail">
       <img src="${def.image || FG.enemyArt(def, unit.maxHp > 2000)}" alt="${FG.escapeText(unit.name)}">

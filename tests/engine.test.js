@@ -287,7 +287,7 @@ test("Mlem passive: one implant at wave start; debuffing gives +20% SPD that onl
   s.sp = 5;
   FG.act(s, "move0", "enemy1");
   assert.strictEqual(FG.statMultiplier(mlem, "spd"), 1.2);
-  assert.strictEqual(mlem.effects.filter(e => e.name === "White Energy").length, 1);
+  assert.strictEqual(FG.buffList(mlem).filter(b => b.name === "Overclocked").length, 1);
 });
 
 test("Can Throw makes Mlem's debuffs on the target last 1 turn longer", () => {

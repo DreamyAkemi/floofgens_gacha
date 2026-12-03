@@ -50,7 +50,6 @@
         <div class="action-band">
           <div class="action-panel">
             <div class="actions" id="actions"></div>
-            <div class="ability-desc" id="ability-desc"></div>
           </div>
         </div>
         <div class="chat" id="chat" title="Battle log"></div>
@@ -245,7 +244,7 @@
 
   const drawActions = () => {
     const box = FG.$("actions");
-    if (S.phase !== "player") { box.innerHTML = ""; FG.$("ability-desc").textContent = ""; return; }
+    if (S.phase !== "player") { box.innerHTML = ""; return; }
     const unit = S.allies[S.active];
     const actions = FG.getActions(S);
     box.innerHTML = `<div class="ability-row">` +
@@ -260,15 +259,8 @@
           ${ael ? `<span class="a-el" title="${ael}">${FG.elementIcon(ael)}</span>` : ""}
           <span class="a-tag">${key === "basic" ? "Basic" : key === "ultimate" ? "Ultimate" : "Skill"} · ${i + 1}</span></button>`;
       }).join("") + "</div>";
-    const describe = key => {
-      const a = actions.find(x => x.key === key);
-      FG.$("ability-desc").textContent = a ? `${a.ability.name}: ${a.ability.description || FG.describeAbility(a.ability, "ally", S.allies[S.active].element)}${a.usable ? "" : "  (" + a.reason + ")"}` : "";
-    };
-    describe(pendingKey || "basic");
     box.querySelectorAll(".ability").forEach(b => {
       b.onclick = () => { if (!b.classList.contains("disabled")) onAbility(b.dataset.key); };
-      b.onmouseenter = b.onfocus = () => describe(b.dataset.key);
-      b.onmouseleave = () => describe(pendingKey || "basic");
     });
   };
 
@@ -337,7 +329,7 @@
     const reason = entry.usable ? "" : `<div class="pop-note bad">Can't use now: ${entry.reason}.</div>`;
     return `<div class="pop-title">${FG.escapeText(a.name)}</div>
       <div class="pop-meta">${kind} · ${cost}</div>
-      <p>${FG.escapeText(a.description || FG.describeAbility(a, "ally", unit.element))}</p>${rows}${reason}`;
+      <div class="desc">${FG.richText(a.description || FG.describeAbility(a, "ally", unit.element))}</div>${rows}${reason}`;
   };
 
   const intentInfo = enemy => {
@@ -348,7 +340,7 @@
     const forced = targets && FG.findTaunter(S) ? '<div class="pop-note">A taunt is forcing this target.</div>' : "";
     return `<div class="pop-title">${FG.escapeText(move.name)}</div>
       <div class="pop-meta">${FG.escapeText(enemy.name)} · ${move.damageType === "magic" ? "Magic" : "Physical"} · ${FG.elementIcon(move.element)} ${move.element}</div>
-      <p>${FG.escapeText(FG.describeAbility(move, "enemy"))}</p>
+      <div class="desc">${FG.richText(FG.describeAbility(move, "enemy"))}</div>
       <div class="pop-sub">Estimated damage to ${targets ? "its target" : "each of you"}</div>${rows}${forced}`;
   };
 

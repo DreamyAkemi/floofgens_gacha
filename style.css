@@ -100,3 +100,6 @@ dialog::backdrop{background:#0b0603cc}
 .kit-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 22px}
 @media(max-width:750px){.kit-grid{grid-template-columns:1fr}}
 .detail img.role-ico{width:26px;height:26px;display:inline-block}
+
+.kit-ability .desc{margin:2px 0 0}
+.buff b.bf-good{color:#1f7a35}.buff b.bf-bad{color:#b3261e}

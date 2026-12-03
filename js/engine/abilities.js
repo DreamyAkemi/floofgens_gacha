@@ -102,12 +102,12 @@ const STAT_LABEL = { atk: "ATK", matk: "MATK", def: "DEF", mdef: "MDEF", spd: "S
 const signed = v => `${v > 0 ? "+" : "-"}${Math.round(Math.abs(v) * 100)}%`;
 const partText = p => ({
   statMod: () => `${STAT_LABEL[p.stat]} ${signed(p.value)}`,
-  damageDealt: () => `DMG Dealt ${signed(p.value)}`,
-  damageTaken: () => `DMG Taken ${signed(p.value)}${p.element ? ` (${p.element})` : ""}`,
+  damageDealt: () => `${p.element ? p.element + " " : ""}DMG ${signed(p.value)}`,
+  damageTaken: () => `${p.element ? p.element + " " : ""}DMG Taken ${signed(p.value)}`,
   taunt: () => "Taunt",
 }[p.type]());
 
-// The definition line of a unique (named) buff or debuff: "[White Energy] : SPD +20%, 2T"
+// The definition line of a unique (named) buff or debuff: "[Overclocked] : SPD +20%, Cosmic DMG +20%, 2T"
 FG.buffLine = (id, duration) => {
   const def = FG.NAMED_BUFFS[id];
   return `[${def.name}] : ${def.effects.map(partText).join(", ")}, ${duration}T`;
@@ -180,3 +180,23 @@ FG.describeBuff = b => {
 // How much a heal/shield effect would give right now, for tooltips.
 FG.estimateEffect = (caster, e) =>
   Math.round(e.power / 100 * FG.currentStat(caster, e.scale || (e.type === "shield" ? "def" : "matk")));
+
+// Description text as HTML: names of buffs and debuffs are coloured (buffs green, debuffs red, nothing else),
+// and the definition lines ("[Name] : ...") go below a separator line.
+FG.richText = text => {
+  const esc = FG.escapeText;
+  const good = {};
+  for (const b of Object.values(FG.NAMED_BUFFS)) good[b.name] = b.good !== false;
+  for (const s of Object.values(FG.STACK_TYPES)) good[s.name] = s.good;
+  good.Weakness = false;
+  const name = s => s.replace(/\[([^\]]+)\]/g, (m, n) => good[n] === undefined ? m : `<span class="${good[n] ? "bf-good" : "bf-bad"}">[${n}]</span>`);
+  // generic buffs read "(SPD +20%, 2T)": coloured by whether the change helps (damage TAKEN going down helps)
+  const generic = s => s.replace(/\(([^()]*[+-]\d+%[^()]*)\)/g, (m, inner) => {
+    const up = inner.includes("+");
+    return `<span class="${(inner.includes("DMG Taken") ? !up : up) ? "bf-good" : "bf-bad"}">(${inner})</span>`;
+  });
+  const lines = String(text).split("\n");
+  const body = lines.filter(l => !/^\[[^\]]+\] :/.test(l)).map(l => generic(name(esc(l)))).join("<br>");
+  const defs = lines.filter(l => /^\[[^\]]+\] :/.test(l)).map(l => `<div>${name(esc(l))}</div>`).join("");
+  return body + (defs ? `<div class="defs">${defs}</div>` : "");
+};
