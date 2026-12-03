@@ -19,12 +19,13 @@ FG.abilityElement = (caster, ability) => ability.element || caster.element;
 
 // Does this element hit the target's weakness?
 // Cosmic counts as a hit on enemies weak to Light OR Dark (one is enough; no stacking).
+// Implanted weaknesses (effects of type "implant", e.g. Mlem's) count like natural ones.
+FG.weaknessList = target => (target.side === "enemy" ? target.weaknesses : [target.weakness])
+  .concat(target.effects.filter(e => e.type === "implant").map(e => e.element));
+
 FG.isWeaknessHit = (target, element) => {
-  if (target.side === "enemy") {
-    return target.weaknesses.includes(element) ||
-      (element === "Cosmic" && (target.weaknesses.includes("Light") || target.weaknesses.includes("Dark")));
-  }
-  return target.weakness === element;
+  const list = FG.weaknessList(target);
+  return list.includes(element) || (element === "Cosmic" && (list.includes("Light") || list.includes("Dark")));
 };
 
 FG.weaknessMultiplier = (target, element) =>

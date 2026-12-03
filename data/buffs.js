@@ -28,6 +28,17 @@ FG.STACK_TYPES = {
 };
 
 FG.NAMED_BUFFS = {
+  cosmicRend: {
+    name: "Cosmic Rend", good: false, icon: "def",
+    effects: [
+      { type: "statMod", stat: "def", value: -0.2 },
+      { type: "statMod", stat: "mdef", value: -0.2 },
+    ],
+  },
+  whiteEnergy: {
+    name: "White Energy", good: true, icon: "spd",
+    effects: [{ type: "statMod", stat: "spd", value: 0.2 }],
+  },
   heroShield: {
     name: "A Hero's Shield", good: true, icon: "guard",
     effects: [

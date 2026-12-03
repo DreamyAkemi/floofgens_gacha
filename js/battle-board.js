@@ -476,7 +476,7 @@
         if (ev.shieldAfter !== undefined) { view.shield[ev.targetId] = ev.shieldAfter; FG.updateCard(card, unit, view); }
         FG.floatText(card, ev.label, ev.good ? "good" : "bad");
         const nm = `<b>${FG.escapeText(ev.name || ev.label)}</b>`;
-        chatSay({ sub: true, cls: ev.good ? "good" : "bad", unit, text: ev.kind === "refresh" ? `${nm} refreshed`
+        chatSay({ sub: true, cls: ev.good ? "good" : "bad", unit, text: ev.kind === "refresh" ? `${nm} refreshed` : ev.kind === "extend" ? `${nm}`
           : ev.kind === "dispel" ? `Loses ${nm} (pushed out)` : ev.good ? `Gains ${nm}` : `Suffers ${nm}` });
         await sleep(180);
       } else if (ev.type === "down" && card) {

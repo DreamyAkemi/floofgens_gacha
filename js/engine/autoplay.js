@@ -38,7 +38,9 @@ FG.autoChoose = function (state) {
       score += enemies.reduce((sum, e) => sum + (FG.stacksOf(e, ability.detonate) + extra) * per * 1.5, 0);
     }
     for (const e of ability.effects || []) {
-      if (e.type === "stacks") {   // rats are worth the damage they will do later, discounted by the chance
+      if (e.type === "implant") score += 200 * Math.min(2, enemies.length) / 2 + 60;
+      else if (e.type === "extendDebuffs") score += 40;
+      else if (e.type === "stacks") {   // rats are worth the damage they will do later, discounted by the chance
         const per = FG.calcDamage(unit, { damageType: "magic", power: unit.char.passive.perStack }, enemies[0]).amount;
         score += (e.count + (e.adjacent || 0) * 2) * (e.chance === undefined ? 1 : e.chance / 100) * per * 0.8;
       } else if (e.type === "summon") score += (e.fill ? 3 - rats : Math.min(e.count, 3 - rats)) * 70 + 20;
@@ -56,8 +58,9 @@ FG.autoChoose = function (state) {
     if (ability.cost && state.sp - ability.cost < 1) score *= 0.7;       // conserve points
     if (key === "ultimate") score *= 1.5;
     if (!targetId && ability.target === "enemy") {   // no damage to compare: the middle enemy has the most neighbours
-      const pool = FG.validTargets(state, unit, ability);
-      targetId = pool[Math.floor(pool.length / 2)].id;
+      let pool = FG.validTargets(state, unit, ability);
+      if ((ability.effects || []).some(e => e.type === "implant")) pool = pool.filter(e => !e.effects.some(x => x.type === "implant")).concat(pool);
+      targetId = (pool.length > 3 ? pool[0] : pool[Math.floor(pool.length / 2)]).id;
     }
     if (!best || score > best.score) best = { key, targetId: targetId || (ability.target === "ally" ? lowest(allies).id : undefined), score };
   }

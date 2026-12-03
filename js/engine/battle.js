@@ -61,6 +61,7 @@ const spawnWave = state => {
   log(state, `Wave ${state.waveIndex + 1}: ${state.enemies.map(e => e.name).join(", ")}`);
   emit(state, { type: "wave", index: state.waveIndex });
   planIntents(state);
+  runHooks(state, "waveStart");
 };
 
 const log = (state, text) => state.log.push(text);
@@ -242,6 +243,8 @@ const neighbours = (state, unit) => {
 //   enemyTurnStart(enemy)  before an enemy acts (it may die here, then it skips its turn)
 //   enemyTurnEnd(enemy)    after an enemy acted and is still alive
 //   unitDown(unit)         a unit just reached 0 HP (its effects are still there)
+//   waveStart()            a wave of enemies just appeared (wave 1 included)
+//   debuffApplied(caster, target)  a debuff (or implanted weakness) was just put on `target` by `caster`
 // Add a new hook point here when a kit first needs one.
 const runHooks = (state, name, ...args) => {
   for (const owner of living(state.allies)) {
@@ -398,21 +401,58 @@ const makeRoom = (state, target, good) => {
   emit(state, { type: "effect", targetId: target.id, label: `${oldest.name} dispelled`, kind: "dispel", name: oldest.name, good, shieldAfter: FG.shieldTotal(target) });
 };
 
-const applyBuff = (state, target, spec, duration) => {
+const applyBuff = (state, target, spec, duration, caster) => {
   const existing = target.effects.filter(e => e.buffKey === spec.key);
   if (existing.length) {
     for (const e of existing) e.turns = Math.max(e.turns, duration);
     log(state, `  ${target.name}: ${spec.name} refreshed`);
     emit(state, { type: "effect", targetId: target.id, label: `${spec.name} refreshed`, kind: "refresh", name: spec.name, good: spec.good });
+    if (!spec.good && caster) runHooks(state, "debuffApplied", caster, target);
     return;
   }
   makeRoom(state, target, spec.good);
   for (const part of spec.parts) {
     target.effects.push({ ...part, turns: duration, buffKey: spec.key, name: spec.name, good: spec.good,
-      icon: spec.icon, description: spec.description });
+      icon: spec.icon, description: spec.description, sourceId: caster && caster.id });
   }
   log(state, `  ${target.name}: ${spec.name}`);
   emit(state, { type: "effect", targetId: target.id, label: spec.name, kind: "gain", name: spec.name, good: spec.good });
+  if (!spec.good && caster) runHooks(state, "debuffApplied", caster, target);
+};
+
+// Elements the living party can hit with (own elements and elements named in kits), never Cosmic or Neutral.
+FG.partyElements = state => {
+  const out = new Set();
+  for (const a of living(state.allies)) {
+    out.add(a.element);
+    for (const { ability } of FG.abilityList(a)) if (ability.element) out.add(ability.element);
+  }
+  return [...out].filter(e => FG.WEAKNESS_ELEMENTS.includes(e));
+};
+
+// Implant a random weakness on `target` for `duration` of its turns. Only one implant per unit: a new one replaces the old.
+// Picks from the party's elements that the target is not already weak to (and is not the current implant);
+// if nothing is left the current implant is refreshed instead. Returns true if something happened.
+const implantWeakness = (state, caster, target, duration) => {
+  if (!target.alive) return false;
+  const cur = target.effects.find(e => e.type === "implant");
+  const fresh = FG.partyElements(state).filter(el => !FG.weaknessList(target).includes(el));   // natural weaknesses and the current implant are out
+  if (!fresh.length) {
+    if (!cur) return false;
+    cur.turns = Math.max(cur.turns, duration);
+    emit(state, { type: "effect", targetId: target.id, label: `${cur.name} refreshed`, kind: "refresh", name: cur.name, good: false });
+    runHooks(state, "debuffApplied", caster, target);
+    return true;
+  }
+  const element = fresh[Math.floor(state.rng.next() * fresh.length)];
+  if (cur) target.effects = target.effects.filter(e => e !== cur); else makeRoom(state, target, false);
+  const name = `${element} Weakness`;
+  target.effects.push({ type: "implant", element, turns: duration, buffKey: "implant", name, good: false, icon: `el:${element}`,
+    description: `Weak to ${element}: takes x${B().weaknessEnemy} damage from it`, sourceId: caster.id });
+  log(state, `  ${target.name}: ${name}`);
+  emit(state, { type: "effect", targetId: target.id, label: name, kind: "gain", name, good: false });
+  runHooks(state, "debuffApplied", caster, target);
+  return true;
 };
 
 // For tools (the dev panel): put one buff / debuff effect on a unit, with the normal stacking rules.
@@ -420,7 +460,16 @@ FG.addBuff = (state, target, effect, duration = 3) => applyBuff(state, target, F
 
 const applyEffect = (state, caster, target, effect) => {
   if (!target.alive) return;
-  if (effect.type === "stacks") {
+  if (effect.type === "implant") {
+    implantWeakness(state, caster, target, effect.duration);
+  } else if (effect.type === "extendDebuffs") {   // debuffs the caster put on this target last longer
+    const mine = target.effects.filter(e => !e.good && e.sourceId === caster.id && e.turns !== Infinity);
+    for (const e of mine) e.turns += effect.turns;
+    if (mine.length) {
+      log(state, `  ${target.name}: debuffs +${effect.turns}T`);
+      emit(state, { type: "effect", targetId: target.id, label: `Debuffs +${effect.turns}T`, kind: "extend", name: `Debuffs +${effect.turns}T`, good: false });
+    }
+  } else if (effect.type === "stacks") {
     if (effect.chance !== undefined && state.rng.next() * 100 >= effect.chance) return;
     addStacks(state, target, effect.id, effect.count, caster.id);
     for (const next of neighbours(state, target)) addStacks(state, next, effect.id, effect.adjacent || 0, caster.id);
@@ -443,7 +492,7 @@ const applyEffect = (state, caster, target, effect) => {
     log(state, `  ${target.name} gains a ${value} shield`);
     emit(state, { type: "effect", targetId: target.id, label: "Shield", kind: "gain", name: "Shield", good: true, shieldAfter: FG.shieldTotal(target) });
   } else {
-    applyBuff(state, target, FG.buffSpec(effect), effect.duration);
+    applyBuff(state, target, FG.buffSpec(effect), effect.duration, caster);
   }
 };
 
@@ -594,4 +643,4 @@ FG.turnOrder = (state, count = 10) => {
 };
 
 // Internals for FG.PASSIVES handlers (js/engine/passives.js).
-FG.engine = { emitAoeFx, dealDamage, expandHits, emit, log, gainEnergy, living, addStacks, takeStacks, neighbours };
+FG.engine = { applyEffect, implantWeakness, emitAoeFx, dealDamage, expandHits, emit, log, gainEnergy, living, addStacks, takeStacks, neighbours };

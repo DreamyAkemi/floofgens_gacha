@@ -79,7 +79,8 @@ FG.updateCard = (card, unit, view) => {
   // Buffs and debuffs show as small icons on the card's right edge, newest on top (the oldest, which is
   // the first to be pushed out, sits at the bottom). Details are in the right-click profile.
   const badge = b => {
-    const icon = b.icon && FG.UI_ASSETS.statusIcons[b.icon] ? FG.UI_ASSETS.statusIcons[b.icon]
+    const icon = b.icon && b.icon.startsWith("el:") ? (FG.ELEMENTS[b.icon.slice(3)] || FG.ELEMENT_NONE).icon
+      : b.icon && FG.UI_ASSETS.statusIcons[b.icon] ? FG.UI_ASSETS.statusIcons[b.icon]
       : b.good ? FG.UI_ASSETS.icons.buff : FG.UI_ASSETS.icons.debuff;
     const stat = b.parts.length === 1 && ["statMod", "damageDealt", "summonBoost"].includes(b.parts[0].type);
     const arrow = stat ? (b.parts[0].value > 0 ? "up" : "down") : "";

@@ -168,7 +168,7 @@ test("None element never hits a weakness", () => {
   for (const e of s.enemies) assert.ok(!FG.calcDamage(s.allies[0], { damageType: "magic", element: "None", power: 100 }, e).weak);
 });
 
-test("Pied Piper: 2 rats on the target only, capped at 5, and it takes a debuff slot", () => {
+test("Call the Pack: 2 rats on the target only, capped at 5, and it takes a debuff slot", () => {
   const s = start(jelloTeam(), FG.encounters.cavern, 1);
   FG.act(s, "move0", "enemy1");
   assert.strictEqual(s.enemies.map(e => FG.stacksOf(e, "rats")).join(), "0,2,0");
@@ -235,7 +235,7 @@ test("Gnaw: needs rats, damage scales with them, stacks stay", () => {
   assert.ok(Math.abs((a.maxHp - a.hp) / one - 1.5) < 0.05, "3 rats hit 1.5x as hard as 2");
 });
 
-test("Plague of Rats: 2 rats on everyone, everything detonates, 20% per rat comes back", () => {
+test("Infestation (ultimate): 2 rats on everyone, everything detonates, 20% per rat comes back", () => {
   const s = manual(jelloTeam(), FG.encounters.cavern, 1);
   for (const e of s.enemies) e.hp = e.maxHp = 100000;
   s.allies[0].energy = 100;
@@ -247,6 +247,71 @@ test("Plague of Rats: 2 rats on everyone, everything detonates, 20% per rat come
   const before = s.enemies.map(e => e.hp);
   FG.act(s, "ultimate");
   assert.ok(s.enemies.every((e, i) => e.hp < before[i]));
+});
+
+const mlemTeam = () => [char("Mlem"), char("Jello"), char("DRLa")];   // party elements: Light, Water (never Cosmic)
+
+test("Mlem: Implant picks a party element the enemy is not weak to; one implant per enemy", () => {
+  const s = manual(mlemTeam(), FG.encounters.cavern, 1);
+  for (const e of s.enemies) e.effects = e.effects.filter(x => x.type !== "implant");   // ignore the wave-start implant
+  s.sp = 5;
+  FG.act(s, "move0", "enemy0");                       // Ember Imp is already weak to Water, so only Light is left
+  const imp = s.enemies[0].effects.filter(e => e.type === "implant");
+  assert.strictEqual(imp.length, 1);
+  assert.strictEqual(imp[0].element, "Light");
+  assert.strictEqual(FG.buffList(s.enemies[0]).filter(b => !b.good).length, 1);
+  assert.ok(FG.isWeaknessHit(s.enemies[0], "Light"));
+  s.active = 0; s.phase = "player"; s.sp = 5;
+  FG.act(s, "move0", "enemy0");                       // nothing new is possible: the implant is refreshed, not duplicated
+  assert.strictEqual(s.enemies[0].effects.filter(e => e.type === "implant").length, 1);
+  assert.ok(!FG.partyElements(s).includes("Cosmic"));
+});
+
+test("Mlem: implanted weakness gives x1.5 and Cosmic counts an implanted Light", () => {
+  const s = manual(mlemTeam(), FG.encounters.cavern, 1);
+  const e = s.enemies[2];                             // Bolt Beetle: weak to Earth and Fire
+  e.effects = [];
+  const hit = { damageType: "magic", power: 100, element: "Water", target: "enemy" };
+  const before = FG.calcDamage(s.allies[2], hit, e).amount;
+  e.effects.push({ type: "implant", element: "Water", turns: 3, buffKey: "implant", name: "Water Weakness", good: false });
+  assert.ok(Math.abs(FG.calcDamage(s.allies[2], hit, e).amount / before - 1.5) < 0.02);
+  e.effects = [{ type: "implant", element: "Light", turns: 3, buffKey: "implant", name: "Light Weakness", good: false }];
+  assert.ok(FG.calcDamage(s.allies[0], { damageType: "magic", power: 100, target: "enemy" }, e).weak);
+});
+
+test("Mlem passive: one implant at wave start; debuffing gives +20% SPD that only refreshes", () => {
+  const s = manual(mlemTeam(), FG.encounters.cavern, 1);
+  assert.strictEqual(s.enemies.filter(e => e.effects.some(x => x.type === "implant")).length, 1);
+  const mlem = s.allies[0];
+  assert.strictEqual(FG.statMultiplier(mlem, "spd"), 1.2);      // the wave-start implant already counted as a debuff
+  s.sp = 5;
+  FG.act(s, "move0", "enemy1");
+  assert.strictEqual(FG.statMultiplier(mlem, "spd"), 1.2);
+  assert.strictEqual(mlem.effects.filter(e => e.name === "White Energy").length, 1);
+});
+
+test("Can Throw makes Mlem's debuffs on the target last 1 turn longer", () => {
+  const s = manual(mlemTeam(), FG.encounters.cavern, 1);
+  for (const e of s.enemies) e.effects = [];
+  s.sp = 5;
+  FG.act(s, "move0", "enemy0");
+  const turns = () => s.enemies[0].effects.find(e => e.type === "implant").turns;
+  const t = turns();
+  s.active = 0; s.phase = "player";
+  FG.act(s, "move1", "enemy0");
+  assert.strictEqual(turns(), t + 1);
+});
+
+test("Sugar Crash hits everyone and lowers DEF and MDEF by 20% in a single debuff slot", () => {
+  const s = manual(mlemTeam(), FG.encounters.cavern, 1);
+  for (const e of s.enemies) e.effects = [];
+  const def = s.enemies.map(e => FG.currentStat(e, "def"));
+  s.allies[0].energy = FG.ultCost(s.allies[0]);
+  FG.act(s, "ultimate");
+  s.enemies.forEach((e, i) => {
+    assert.ok(Math.abs(FG.currentStat(e, "def") / def[i] - 0.8) < 0.001);
+    assert.strictEqual(FG.buffList(e).filter(b => !b.good).length, 1);
+  });
 });
 
 const rally = (value, extra = {}) => ({ name: "T", target: "ally", effects: [Object.assign({ type: "statMod", stat: "atk", value, duration: 2 }, extra)] });

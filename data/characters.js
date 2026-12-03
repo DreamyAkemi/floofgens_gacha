@@ -178,10 +178,37 @@ FG.characters = [
     "role": "Saboteur",
     "weakness": "Earth",
     "lore": "",
-    "basic": null,
-    "moves": [],
-    "ultimate": null,
-    "passive": null
+    "stats": { "hp": 720, "atk": 80, "matk": 105, "def": 35, "mdef": 45, "spd": 112 },
+    "basic": {
+      "name": "Sugar Jab",
+      "description": "A quick jab at one enemy, dealing (30% ATK, Single) Neutral Physical damage.",
+      "damageType": "physical", "element": "None", "power": 30, "target": "enemy", "spGain": 1
+    },
+    "moves": [
+      {
+        "name": "Implant",
+        "description": "Implants a random weakness on one enemy for 3 turns, chosen from the elements your party can use (never Cosmic, never one the enemy already has). An enemy can only carry one implant: a new one replaces the old.",
+        "target": "enemy", "cost": 2,
+        "effects": [{ "type": "implant", "duration": 3 }]
+      },
+      {
+        "name": "Can Throw",
+        "description": "Hurls an empty can at one enemy, dealing (40% MATK, Single) Cosmic Magic damage. Every debuff Mlem has on the target lasts 1 turn longer.",
+        "damageType": "magic", "power": 40, "target": "enemy", "cost": 1,
+        "effects": [{ "type": "extendDebuffs", "turns": 1 }]
+      }
+    ],
+    "ultimate": {
+      "name": "Sugar Crash",
+      "description": "Deals (90% MATK, Full) Cosmic Magic damage to all enemies and lowers their DEF and MDEF by 20% for 3 turns.",
+      "damageType": "magic", "power": 90, "target": "allEnemies", "energyCost": 110,
+      "effects": [{ "type": "buff", "id": "cosmicRend", "duration": 3 }]
+    },
+    "passive": {
+      "name": "White Energy Drink",
+      "description": "At the start of each wave, implants a random weakness on a random enemy (same rules as Implant). Whenever Mlem debuffs an enemy, he gains +20% SPD for 2 turns (does not stack, only refreshes).",
+      "hook": "whiteEnergyDrink", "implantDuration": 3
+    }
   },
   {
     "name": "Naain",
