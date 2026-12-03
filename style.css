@@ -175,17 +175,18 @@ dialog::backdrop{background:#0b0603cc}
 .t-def>span:first-child{font-weight:800;color:#8a5b32}
 @media(max-width:700px){.t-stats{grid-template-columns:1fr}}
 
-/* ---------- character menu cards: beige card, drawn frame, role icon in the bottom circle ---------- */
+/* ---------- character menu cards: beige card, drawn frame, rarity tag, big element badge, role icon in the bottom circle ---------- */
 .char-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
-.ccard{aspect-ratio:937/1300;border:0;background:var(--paper-2);box-shadow:3px 4px 0 #0005}
+.ccard{aspect-ratio:760/967;border:0;background:var(--paper-2);box-shadow:3px 4px 0 #0005;overflow:visible}
 .ccard[data-rarity="SSR"],.ccard[data-rarity="R"]{border:0;box-shadow:3px 4px 0 #0005}
-.ccard[data-rarity="SSR"]{box-shadow:0 0 0 2px #f2c14e88,3px 4px 0 #0005}
-.ccard .art{position:absolute;left:4.5%;right:4.5%;top:12%;bottom:17%;overflow:hidden;background:var(--paper-2)}
+.ccard .art{position:absolute;left:6%;right:7%;top:5%;bottom:17%;overflow:hidden;background:var(--paper-2)}
 .ccard .art img{position:absolute;inset:0;width:100%;height:100%;left:auto;top:auto;object-fit:cover;object-position:center 15%}
-.ccard .frame{position:absolute;inset:0;pointer-events:none;background:var(--asset-menuCardFrame, none) center/100% 100% no-repeat;filter:brightness(.78) saturate(1.5)}
-.ccard .nm{top:4.6%;left:25%;right:25%;width:auto;font-size:17px;white-space:nowrap;text-align:center;text-shadow:0 0 3px var(--paper-2),0 0 3px var(--paper-2)}
-.ccard .rar{position:absolute;left:6.5%;top:4.6%;margin:0;font-size:16px;font-weight:900;letter-spacing:.5px;filter:drop-shadow(0 1px 1px #fff8)}
-.ccard .el{right:6%;top:5%;width:22px;height:22px}
-.ccard .role{left:50%;top:87.7%;width:23%;height:auto;aspect-ratio:1;transform:translate(-50%,-50%)}
+.ccard .frame{position:absolute;inset:0;pointer-events:none;background:var(--asset-menuCardFrame, none) center/100% 100% no-repeat}
+.ccard .role-bg{position:absolute;left:48.7%;top:86.2%;width:25.3%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#f6ead0 55%,#e2c78f)}
+.ccard .nm{top:15%;left:6%;right:7%;width:auto;font-size:19px;white-space:nowrap;text-align:center;text-shadow:0 0 4px var(--cream),0 0 4px var(--cream),0 0 8px var(--cream)}
+.ccard .rar{position:absolute;left:-5%;top:-4%;width:48%;filter:drop-shadow(0 2px 2px #0008)}
+.ccard .el{right:-3%;top:-3%;width:25%;height:auto;aspect-ratio:1;padding:3%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#6b4326,#2c1a0d);
+  border:3px solid #e2b04a;box-shadow:0 0 10px color-mix(in srgb,var(--el) 85%,transparent),0 3px 5px #000a}
+.ccard .role{left:48.7%;top:86.2%;width:22%;height:auto;aspect-ratio:1;transform:translate(-50%,-50%)}
 .ccard .limited{bottom:19%}
 .ccard.locked .soon{top:46%}

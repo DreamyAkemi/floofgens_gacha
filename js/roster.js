@@ -55,9 +55,10 @@ const drawGrid = () => {
     card.innerHTML = `
       <div class="art"><img src="${c.image}" alt=""></div>
       <span class="frame"></span>
+      <span class="role-bg"></span>
       <div class="nm">${FG.escapeText(c.name)}</div>
-      <span class="rar rarity-label rarity-${c.rarity}">${c.rarity}</span>
-      <span class="el" title="${c.element}">${FG.elementIcon(c.element)}</span>
+      <img class="rar" src="${FG.asset(FG.UI_ASSETS.rarityTags[c.rarity])}" alt="${c.rarity}">
+      <span class="el" style="--el:${FG.ELEMENTS[c.element].color}" title="${c.element}">${FG.elementIcon(c.element)}</span>
       <span class="role" title="${c.role}"><img src="${FG.asset(FG.UI_ASSETS.roleIcons[c.role])}" alt="${c.role}"></span>
       ${FG.isPlayable(c) ? "" : '<span class="soon">COMING SOON</span>'}
       ${c.limited ? '<span class="limited">LIMITED</span>' : ""}`;
