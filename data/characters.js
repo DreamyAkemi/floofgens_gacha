@@ -140,8 +140,8 @@ FG.characters = [
     },
     "passive": {
       "name": "I love rats",
-      "description": "After an enemy's turn, there is a 65% chance to inflict 1 stack of [Rats] on the enemy. At the start of an enemy's turn with [Rats], all stacks detonate, dealing (30% MATK per [Rats] stack, Blast) Light Magic damage to it and adjacent targets. Jello gains 8 energy per detonation. If an enemy with [Rats] is defeated, its stacks pass to a random adjacent enemy target.",
-      "hook": "infestation", "definitions": [{ "stack": "rats" }], "chance": 65, "energy": 8
+      "description": "After an enemy's turn, there is a 75% chance to inflict 1 stack of [Rats] on the enemy. At the start of an enemy's turn with [Rats], all stacks detonate, dealing (30% MATK per [Rats] stack, Blast) Light Magic damage to it and adjacent targets. Jello gains 8 energy per detonation. If an enemy with [Rats] is defeated, its stacks pass to a random adjacent enemy target.",
+      "hook": "infestation", "definitions": [{ "stack": "rats" }], "chance": 75, "energy": 8
     }
   },
   {
@@ -228,7 +228,7 @@ FG.characters = [
     "ultimate": {
       "name": "Matrix Breach",
       "description": "Deals (110% MATK, Blast) Cosmic Magic damage to the target and adjacent targets. Inflicts [Corrupted] on every enemy hit.",
-      "damageType": "magic", "power": 110, "aoe": "blast", "target": "enemy", "energyCost": 70,
+      "damageType": "magic", "power": 110, "aoe": "blast", "target": "enemy", "energyCost": 60,
       "effects": [{ "type": "buff", "id": "corrupted", "duration": 3 }]
     },
     "passive": {

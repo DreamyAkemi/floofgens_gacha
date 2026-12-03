@@ -196,8 +196,8 @@ test("detonation damage, energy and neighbours", () => {
   assert.strictEqual(s.allies[0].energy - energy, 8, "one energy gain per detonation, not per rat");
 });
 
-test("passive: 65% chance of a rat after an enemy's turn", () => {
-  for (const [roll, expected] of [[0.64, 1], [0.66, 0]]) {
+test("passive: 75% chance of a rat after an enemy's turn", () => {
+  for (const [roll, expected] of [[0.74, 1], [0.76, 0]]) {
     const s = manual(jelloTeam(), FG.encounters.cavern, 1);
     s.phase = "enemy"; s.activeEnemy = s.enemies[0];
     s.rng = rng(roll);
@@ -434,6 +434,10 @@ test("wording: counter numbers in Knot's text match his data", () => {
   const p = char("Knotanother").passive;
   assert.ok(p.description.includes(`(${p.counterPower}% ATK, Single)`));
   assert.ok(p.description.includes(`${p.energy} energy`));
+});
+
+test("every character's basic attack gives +1 SP", () => {
+  for (const c of FG.characters) assert.strictEqual(FG.getKit(c).basic.spGain, 1, c.name);
 });
 
 const rally = (value, extra = {}) => ({ name: "T", target: "ally", effects: [Object.assign({ type: "statMod", stat: "atk", value, duration: 2 }, extra)] });

@@ -162,3 +162,9 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 - **Cover** (`effect type "cover"`): one covered ally per caster; single-target enemy attacks aimed at them hit the protector instead (`FG.coverRedirect`). AoE attacks are never redirected. Cannot target self. Lasts N of the *protector's* own turns (`tickOn:"source"`, not ticked in the applying action). Ends when the protector is defeated. Fortress uses `all:true, to:"allies"`, 1T.
 - **Counter** passive (`FG.PASSIVES.counter`, hook `unitHit(target, attacker, amount)`): fires on every hit he survives (each AoE hit too), Earth Physical `counterPower`% ATK, +`energy` energy per counter. **Brace** (`counterBoost` +50%, DMG Taken -30%) scales it.
 - Tests: "Knot: ..." in tests/engine.test.js.
+
+## Alpha v0.1 balance (Knotanother + Jello + Mlem)
+- Rule: every basic attack gives +1 SP (enforced by a test). Mlem's ultimate costs 60; Jello's rat chance is 75%.
+- Alpha fights (`FG.encounters`): `alphaFight` "Mossy Hollow" (2 waves) and `alphaBoss` "Void Titan" (boss + 2 Void Spawn). Boss pattern: Titan Smash, Gather Void (charge: +60% damage dealt for its next action), Void Nova (AoE), Titan Smash. Cover does not stop Void Nova, so Brace / Fortress timing matters.
+- Regular enemies' ATK/MATK were scaled to 65%. Void Titan 3000 HP, ATK 108 / MATK 162; Void Spawn 500 HP.
+- Measure with `node tools/team-report.js [fights] [Name1,Name2,Name3] [encounterId]` (auto-play bot: ~79% win on Mossy Hollow, ~94% on Void Titan; humans should do at least as well).
