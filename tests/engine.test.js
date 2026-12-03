@@ -795,6 +795,19 @@ test("Oarebt: Encore! adds 1T to buffs he gave allies whenever he deals damage, 
   assert.deepStrictEqual(after, before.map(t => t + 1), "+1T, once");
 });
 
+test("wording: generic buffs read 'STAT +20% for 3T' without parentheses, several to the same targets in one sentence, and are coloured", () => {
+  const ab = { target: "ally", effects: [{ type: "statMod", stat: "atk", value: 0.2, duration: 3 }, { type: "statMod", stat: "matk", value: 0.2, duration: 3 }] };
+  assert.strictEqual(FG.describeAbility(ab), "Grants ATK +20% for 3T and MATK +20% for 3T to one ally target.");
+  const foe = { target: "ally", effects: [{ type: "statMod", stat: "def", value: -0.2, duration: 2 }, { type: "damageTaken", value: 0.1, duration: 2 }] };
+  assert.strictEqual(FG.describeAbility(foe, "enemy"), "Inflicts DEF -20% for 2T and DMG Taken +10% for 2T on one enemy target.");
+  FG.escapeText = FG.escapeText || (x => String(x));   // (util.js is browser-only)
+  const html = FG.richParts(FG.describeAbility(ab)).body;
+  assert.ok(html.includes('<span class="bf-good">ATK +20% for 3T</span>') && html.includes('<span class="bf-good">MATK +20% for 3T</span>'));
+  assert.ok(FG.richParts("Inflicts DEF -20% for 2T on x.").body.includes('<span class="bf-bad">DEF -20% for 2T</span>'));
+  assert.ok(FG.richParts("Grants DMG Taken -10% for 2T to x.").body.includes('<span class="bf-good">DMG Taken -10% for 2T</span>'));
+  assert.ok(!/\(/.test(char("Oarebt").moves[1].description), "no parentheses in Pep Talk");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

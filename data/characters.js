@@ -289,7 +289,7 @@ FG.characters = [
       },
       {
         "name": "Pep Talk", "vfx": "pepTalk",
-        "description": "Grants (ATK +20%, 3T) and (MATK +20%, 3T) to one ally target.",
+        "description": "Grants ATK +20% for 3T and MATK +20% for 3T to one ally target.",
         "target": "ally", "cost": 1,
         "effects": [{ "type": "statMod", "stat": "atk", "value": 0.2, "duration": 3 }, { "type": "statMod", "stat": "matk", "value": 0.2, "duration": 3 }]
       }
