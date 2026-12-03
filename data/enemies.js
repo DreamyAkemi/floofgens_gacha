@@ -6,7 +6,7 @@
 FG.enemies = {
   mossling: {
     name: "Mossling", weaknesses: ["Fire", "Wind"],
-    stats: { hp: 550, atk: 142, matk: 135, def: 55, mdef: 45, spd: 95 },
+    stats: { hp: 1100, atk: 142, matk: 135, def: 55, mdef: 45, spd: 95 },
     moves: [
       { name: "Vine Lash", damageType: "physical", power: 100, element: "Earth", target: "enemy" },
       { name: "Spore Puff", damageType: "magic", power: 70, element: "Earth", target: "allEnemies" },
@@ -14,7 +14,7 @@ FG.enemies = {
   },
   emberImp: {
     name: "Ember Imp", weaknesses: ["Water", "Earth"],
-    stats: { hp: 450, atk: 105, matk: 247, def: 40, mdef: 55, spd: 105 },
+    stats: { hp: 900, atk: 105, matk: 247, def: 40, mdef: 55, spd: 105 },
     moves: [
       { name: "Flame Dart", damageType: "magic", power: 110, element: "Fire", target: "enemy" },
       { name: "Flame Dart", damageType: "magic", power: 110, element: "Fire", target: "enemy" },
@@ -23,7 +23,7 @@ FG.enemies = {
   },
   galeWisp: {
     name: "Gale Wisp", weaknesses: ["Thunder", "Earth"],
-    stats: { hp: 420, atk: 90, matk: 236, def: 35, mdef: 65, spd: 115 },
+    stats: { hp: 840, atk: 90, matk: 236, def: 35, mdef: 65, spd: 115 },
     moves: [
       { name: "Cutting Gust", damageType: "magic", power: 100, element: "Wind", target: "enemy" },
       { name: "Whirlwind", damageType: "magic", power: 65, element: "Wind", target: "allEnemies" },
@@ -31,7 +31,7 @@ FG.enemies = {
   },
   stoneGolem: {
     name: "Stone Golem", weaknesses: ["Wind", "Water"],
-    stats: { hp: 900, atk: 165, matk: 112, def: 110, mdef: 40, spd: 80 },
+    stats: { hp: 1800, atk: 165, matk: 112, def: 110, mdef: 40, spd: 80 },
     moves: [
       { name: "Rock Slam", damageType: "physical", power: 120, element: "Earth", target: "enemy" },
       { name: "Rock Slam", damageType: "physical", power: 120, element: "Earth", target: "enemy" },
@@ -40,7 +40,7 @@ FG.enemies = {
   },
   shadeWraith: {
     name: "Shade Wraith", weaknesses: ["Light", "Thunder"],
-    stats: { hp: 500, atk: 90, matk: 259, def: 90, mdef: 70, spd: 110 },
+    stats: { hp: 1000, atk: 90, matk: 259, def: 90, mdef: 70, spd: 110 },
     moves: [
       { name: "Soul Drain", damageType: "magic", power: 105, element: "Dark", target: "enemy" },
       { name: "Soul Drain", damageType: "magic", power: 105, element: "Dark", target: "enemy" },
@@ -49,7 +49,7 @@ FG.enemies = {
   },
   boltBeetle: {
     name: "Bolt Beetle", weaknesses: ["Earth", "Fire"],
-    stats: { hp: 500, atk: 158, matk: 112, def: 70, mdef: 50, spd: 100 },
+    stats: { hp: 1000, atk: 158, matk: 112, def: 70, mdef: 50, spd: 100 },
     moves: [
       { name: "Shock Ram", damageType: "physical", power: 110, element: "Thunder", target: "enemy" },
       { name: "Static Field", damageType: "magic", power: 65, element: "Thunder", target: "allEnemies" },
@@ -57,7 +57,7 @@ FG.enemies = {
   },
   voidTitan: {
     name: "Void Titan", weaknesses: ["Light", "Dark", "Thunder"],
-    stats: { hp: 3200, atk: 180, matk: 270, def: 80, mdef: 80, spd: 90 },
+    stats: { hp: 6400, atk: 180, matk: 270, def: 80, mdef: 80, spd: 90 },
     moves: [
       { name: "Titan Smash", damageType: "physical", power: 120, element: "Dark", target: "enemy" },
       { name: "Void Nova", damageType: "magic", power: 70, element: "Dark", target: "allEnemies" },
