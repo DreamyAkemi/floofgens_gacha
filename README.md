@@ -1,4 +1,4 @@
-# FloofGens
+# FloofQuest
 
 Open index.html in your browser (no build or server required).
 
