@@ -25,7 +25,7 @@ FG.TUTORIALS = [
       <h4>Taking your turn</h4>
       <ul>
         <li>The character whose turn it is glows, and their abilities appear at the bottom. Click one (or press <b>1</b>–<b>4</b>), then click the target.</li>
-        <li><b>Right-click</b> any ability, enemy move or character to read exactly what it does. In this game the text is the rule: read it.</li>
+        <li><b>Hover</b> any ability, enemy move or buff icon (or <b>right-click</b> a character) to read exactly what it does. In this game the text is the rule: read it.</li>
         <li>The <b>Fast</b> button speeds up animations. <b>Leave battle</b> takes you back to team select.</li>
       </ul>` },
 
@@ -138,7 +138,7 @@ FG.TUTORIALS = [
         <li><b>Area</b> moves hit several or all of you.</li>
         <li><b>Taunt</b> forces single-target attacks onto the taunting character.</li>
         <li><b>Cover</b> sends every attack that would hit a covered ally, single-target or area, to the one covering them instead. If the protector covers several allies, they take a hit for each.</li>
-        <li>Bosses have patterns. Some moves are warnings (a charging boss usually hits hard next). Right-click the boss's moves to read them.</li>
+        <li>Bosses have patterns. Some moves are warnings (a charging boss usually hits hard next). Hover the boss's moves to read them.</li>
       </ul>
       ${T.box("Tip", "The intent line above an enemy updates if you cover someone or an enemy dies. Check it again before you commit.")}` },
 

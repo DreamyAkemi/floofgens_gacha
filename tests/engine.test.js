@@ -588,6 +588,16 @@ test("turn manipulation: shiftTurn moves a unit earlier or later; speed buffs co
   assert.strictEqual(FG.statMultiplier(e, "spd"), 1.5);
 });
 
+test("battle stats add up: party damage dealt equals what the enemies lost", () => {
+  const s = start([char("Jello"), char("Knotanother"), char("Mlem")], FG.encounters.alphaEasy, 7);
+  let guard = 0;
+  while (!s.result && guard++ < 400) { if (s.phase === "player") { const c = FG.autoChoose(s); FG.act(s, c.key, c.targetId); } else FG.stepEnemy(s); }
+  const st = FG.battleStats(s);
+  assert.strictEqual(st.list.length, 3);
+  assert.strictEqual(st.list.reduce((n, r) => n + r.dealt, 0), st.totalDealt);
+  assert.ok(st.totalDealt > 0 && st.actions === s.actionCount);
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

@@ -484,3 +484,23 @@
 @keyframes fq-shake{0%{translate:0 0}15%{translate:-3px 2px}30%{translate:3px -2px}45%{translate:-2px -1px}60%{translate:2px 1px}80%{translate:-1px 0}100%{translate:0 0}}
 .stage-box.shake{animation:fq-shake .4s ease-out}
 @media(prefers-reduced-motion:reduce){.stage-box.shake{animation:none}}
+
+/* hover popups must never catch the mouse (they would flicker) */
+.info-pop{pointer-events:none}
+.info-pop .pop-title{font-weight:800}
+
+/* end-of-battle statistics */
+.result-card{max-width:min(94vw,760px)}
+.stat-table{margin:14px 0 6px;text-align:left;font-size:14px}
+.stat-row{display:grid;grid-template-columns:34px 110px minmax(120px,1fr) repeat(5,58px);gap:8px;align-items:center;padding:4px 2px;border-bottom:1px dashed #6d452744}
+.stat-row.head{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#6b5233;border-bottom:2px solid #6d4527}
+.stat-row.total{font-weight:800;border-bottom:0;border-top:2px solid #6d4527;margin-top:2px}
+.stat-face{width:30px;height:30px;border-radius:50%;background-size:cover;background-position:center top;border:2px solid #6d4527}
+.stat-name{font-weight:700;white-space:nowrap}
+.stat-n{text-align:right;font-variant-numeric:tabular-nums}
+.stat-bar{position:relative;height:22px;background:#6d452722;border-radius:4px;overflow:hidden}
+.stat-bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#e0a94a,#c9742a);border-radius:4px}
+.stat-bar b{position:absolute;right:6px;top:2px;font-size:13px}
+.stat-bar-h{text-align:left}
+.stat-row.total .stat-bar-h{padding-left:2px}
+.fcard-status .st{pointer-events:auto;cursor:help}

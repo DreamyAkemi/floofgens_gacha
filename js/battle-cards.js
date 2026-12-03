@@ -86,7 +86,7 @@ FG.updateCard = (card, unit, view) => {
       : b.good ? FG.UI_ASSETS.icons.buff : FG.UI_ASSETS.icons.debuff;
     const stat = b.parts.length === 1 && ["statMod", "damageDealt", "summonBoost"].includes(b.parts[0].type);
     const arrow = stat ? (b.parts[0].value > 0 ? "up" : "down") : "";
-    return `<span class="st ${b.good ? "good" : "bad"}" title="${FG.escapeText(b.name)}: ${FG.escapeText(FG.describeBuff(b))}"><img src="${FG.asset(icon)}" alt="">${
+    return `<span class="st ${b.good ? "good" : "bad"}" data-tip-name="${FG.escapeText(b.name)}" data-tip-desc="${FG.escapeText(FG.describeBuff(b))}"><img src="${FG.asset(icon)}" alt="">${
       arrow ? `<i class="ar ${arrow}">${arrow === "up" ? "▲" : "▼"}</i>` : ""}${
       b.count ? `<i class="cnt">x${b.count}</i>` : ""}</span>`;
   };

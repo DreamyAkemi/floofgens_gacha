@@ -38,7 +38,7 @@
       <div class="stage-box" id="stage-box"><div class="table">
         <div class="table-top">
           <span class="ribbon" id="wave-label"></span>
-          <span class="hint">Right-click abilities, enemy moves and characters for details</span>
+          <span class="hint">Hover abilities, enemy moves and buffs for details. Right-click a character for their profile</span>
           <span class="top-btns"><button class="btn small" id="fast-btn">⏩ Fast</button> <button class="btn small" id="leave-btn">Leave battle</button></span>
         </div>
         <div class="row enemies" id="enemy-row"></div>
@@ -294,12 +294,13 @@
 
   // ---- right-click info ----
 
+  let hoverEl = null;
   const pop = document.createElement("div");
   pop.id = "info-pop";
   pop.className = "info-pop";
   pop.hidden = true;
   document.body.append(pop);
-  const hidePop = () => { pop.hidden = true; };
+  const hidePop = () => { pop.hidden = true; hoverEl = null; };
   const showPop = (html, x, y, cls = "") => {
     pop.className = `info-pop ${cls}`;
     pop.innerHTML = html;
@@ -366,6 +367,30 @@
       const unit = [...S.allies, ...shownEnemies].find(u => cards[u.id] === card);
       if (unit) unit.side === "ally" ? FG.openProfile(unit.char, unit) : FG.openEnemyInfo(unit);
     }
+  });
+
+  // ---- hover info: abilities, enemy intents and buff/debuff icons (right-click on a card still opens its profile) ----
+  const hoverHtml = el => {
+    const ability = el.closest(".ability"), intent = el.closest(".intent"), st = el.closest(".st[data-tip-name]");
+    if (st) return `<div class="pop-title">${st.dataset.tipName}</div><div class="desc">${st.dataset.tipDesc}</div>`;
+    if (ability && S && S.phase === "player") { const entry = FG.getActions(S).find(a => a.key === ability.dataset.key); if (entry) return abilityInfo(S.allies[S.active], entry); }
+    if (intent) { const enemy = shownEnemies.find(en => cards[en.id].parentElement.contains(intent)); if (enemy && enemy.alive && enemy.intent && S.enemies.includes(enemy)) return intentInfo(enemy); }
+    return "";
+  };
+  document.addEventListener("mouseover", e => {
+    const board = FG.$("battle-board");
+    if (board.hidden || !board.contains(e.target)) return;
+    const el = e.target.closest(".ability, .intent, .st[data-tip-name]");
+    if (el === hoverEl) return;
+    hoverEl = el;
+    if (!el) { hidePop(); return; }
+    const html = hoverHtml(el);
+    if (!html) { hidePop(); return; }
+    const r = el.getBoundingClientRect();
+    showPop(html, r.left, r.top - 8);
+    const below = r.top < pop.offsetHeight + 24;   // not enough room above: drop below the element
+    pop.style.top = `${Math.max(8, Math.min(below ? r.bottom + 6 : r.top - pop.offsetHeight - 6, innerHeight - pop.offsetHeight - 8))}px`;
+    pop.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - pop.offsetWidth / 2, innerWidth - pop.offsetWidth - 8))}px`;
   });
 
   const onCardClick = id => {
@@ -588,12 +613,29 @@
 
   const showResult = () => {
     const won = S.result === "won";
-    const survivors = S.allies.filter(a => a.alive).length;
+    const st = FG.battleStats(S);
     const box = FG.$("result");
     box.hidden = false;
+    const top = key => Math.max(1, ...st.list.map(r => r[key]));
+    const n = v => v.toLocaleString();
+    const rows = st.list.map(r => `<div class="stat-row">
+        <span class="stat-face" style="background-image:url('${r.char.image}')"></span>
+        <span class="stat-name">${FG.escapeText(r.name)}</span>
+        <span class="stat-bar" title="Damage dealt"><i style="width:${Math.round(100 * r.dealt / top("dealt"))}%"></i><b>${n(r.dealt)}</b></span>
+        <span class="stat-n" title="Damage taken">${n(r.taken)}</span>
+        <span class="stat-n" title="Healing done">${n(r.healed)}</span>
+        <span class="stat-n" title="Actions taken">${r.actions}</span>
+        <span class="stat-n" title="Enemies finished off">${r.kills}</span>
+        <span class="stat-n" title="Biggest single hit">${n(r.biggest)}</span></div>`).join("");
     box.innerHTML = `<div class="result-card ${won ? "won" : "lost"}">
       <h2>${won ? "Victory!" : "Defeat"}</h2>
-      <p class="muted">${won ? `Cleared in ${S.actionCount} actions with ${survivors} of 3 standing.` : "Your party fell. Try a different lineup or order."}</p>
+      <p class="muted">${won ? `Cleared in ${st.actions} actions with ${st.standing} of ${S.allies.length} standing.` : "Your party fell. Try a different lineup or order."}</p>
+      <div class="stat-table">
+        <div class="stat-row head"><span></span><span class="stat-name"></span><span class="stat-bar-h">Damage dealt</span><span class="stat-n">Taken</span><span class="stat-n">Healed</span><span class="stat-n">Actions</span><span class="stat-n">KOs</span><span class="stat-n">Best hit</span></div>
+        ${rows}
+        <div class="stat-row total"><span></span><span class="stat-name">Party</span><span class="stat-bar-h">${n(st.totalDealt)}</span><span class="stat-n">${n(st.totalTaken)}</span><span class="stat-n"></span><span class="stat-n">${st.actions}</span><span class="stat-n"></span><span class="stat-n"></span></div>
+      </div>
+      <p class="muted">Party health left: ${n(st.hpLeft)} / ${n(st.hpMax)}</p>
       <div class="setup-actions">
         <button class="btn primary" id="again">Play again</button>
         <button class="btn" id="change">Change party</button>
