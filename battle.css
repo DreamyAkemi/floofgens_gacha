@@ -69,7 +69,7 @@
   clip-path:polygon(0 0,100% 0,calc(100% - 14px) 50%,100% 100%,0 100%)}
 .hint{font:italic 13px var(--serif);color:#5b4226}
 .top-btns{justify-self:end;display:flex;gap:8px}
-.row{display:flex;justify-content:center;align-items:flex-end;gap:24px;flex-wrap:wrap}
+.row{display:flex;justify-content:center;align-items:flex-end;gap:32px;flex-wrap:wrap}
 .enemies[data-n="4"]{--cw:144px}
 .enemies[data-n="5"]{--cw:128px}
 .enemy-slot{display:flex;flex-direction:column;align-items:center;gap:6px}
@@ -121,7 +121,8 @@
 .weak-circle .element-icon{width:17px;height:17px}
 .weak-circle.n3 .element-icon{width:15px;height:15px}
 /* buff/debuff indicators: small round badges hanging on the card's right edge */
-.fcard-status{position:absolute;z-index:3;right:-12px;top:16%;max-height:76%;display:flex;flex-direction:column;flex-wrap:wrap;gap:3px;pointer-events:none}
+.fcard-status{position:absolute;z-index:3;right:-12px;top:16%;max-height:76%;display:flex;flex-direction:column;flex-wrap:wrap-reverse;gap:3px;pointer-events:none}
+.fcard-status.buffs{right:auto;left:-12px;flex-wrap:wrap}
 .fcard-status .st{position:relative;width:24px;height:24px;border-radius:50%;background:#4a2f1a;border:2px solid #d9b97a;box-sizing:border-box;padding:3px;box-shadow:1px 2px 2px #0008}
 .fcard-status .st.good{border-color:#5fcf7a;background:#1f4a2a}
 .fcard-status .st.bad{border-color:#d86a5a;background:#5a2420}

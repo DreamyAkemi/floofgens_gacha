@@ -36,7 +36,7 @@ FG.cardHtml = unit => {
 // Pieces outside the clipped inner area. The HP bar sits inside the frame at the bottom (the frame
 // image hides its edges); an enemy's weakness list hangs below the frame.
 FG.cardExtras = unit => {
-  const bars = '<div class="fcard-status"></div><div class="fcard-bars"><div class="hp"><i></i><b class="shield-fill"></b><span></span></div></div>';
+  const bars = '<div class="fcard-status buffs"></div><div class="fcard-status debuffs"></div><div class="fcard-bars"><div class="hp"><i></i><b class="shield-fill"></b><span></span></div></div>';
   if (unit.side !== "ally") {
     return bars + FG.weakCircle(unit.weaknesses) +
       `<div class="id-badge" title="Enemy ${String.fromCharCode(65 + unit.slot)}">${String.fromCharCode(65 + unit.slot)}</div>`;
@@ -99,7 +99,10 @@ FG.updateCard = (card, unit, view) => {
     if (at >= 0) list = list.filter((b, i) => i !== at || count > 0).map(b => b.key === key ? { ...b, count } : b);
     else if (count > 0) list = [...list, shown];
   }
-  card.querySelector(".fcard-status").innerHTML = down ? "" : list.reverse().map(badge).join("");
+  // buffs sit on the card's left edge, debuffs on the right edge
+  list.reverse();
+  card.querySelector(".fcard-status.buffs").innerHTML = down ? "" : list.filter(b => b.good).map(badge).join("");
+  card.querySelector(".fcard-status.debuffs").innerHTML = down ? "" : list.filter(b => !b.good).map(badge).join("");
 
   // Character stacks (for kits with a stack mechanic): unit.stack = { name, count, max } shows as beads.
   const stacks = card.querySelector(".fcard-stacks");
