@@ -96,7 +96,7 @@ FG.enemies.voidSpawnGuard = { ...FG.enemies.voidSpawn, stats: { ...FG.enemies.vo
 // `alpha: true` marks the fights playable in the v0.1 alpha (see data/alpha.js).
 FG.encounters = {
   // Alpha test fights (v0.1)
-  alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 24, blurb: "Three monsters in one wave: one that puts you to sleep, one that hits hard and one that rallies the others. A good first fight.", waves: [["mossling", "galeWisp", "boltBeetle"]] },
+  alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 28, blurb: "Three monsters in one wave: one that puts you to sleep, one that hits hard and one that rallies the others. A good first fight.", waves: [["mossling", "galeWisp", "boltBeetle"]] },
   alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Medium", par: 60, blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
   meadow:  { name: "Meadow Skirmish", waves: [["mossling", "galeWisp"]] },
   cavern:  { name: "Crystal Cavern",  waves: [["emberImp", "stoneGolem", "boltBeetle"], ["shadeWraith", "mossling", "galeWisp"]] },

@@ -43,6 +43,6 @@ FG.battleScore = (state, st) => {
   const survival = Math.round(3000 * (st.hpMax ? st.hpLeft / st.hpMax : 0));
   const damage = Math.round(2000 * st.totalDealt / Math.max(1, st.totalDealt + st.totalTaken));
   const total = speed + survival + damage;
-  const grade = total >= 9000 ? "S" : total >= 7500 ? "A" : total >= 5500 ? "B" : total >= 3500 ? "C" : "D";
+  const grade = total >= 8500 ? "S" : total >= 6000 ? "A" : total >= 4500 ? "B" : total >= 3000 ? "C" : "D";
   return { total, speed, survival, damage, grade, par };
 };
