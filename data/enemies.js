@@ -57,7 +57,7 @@ FG.enemies = {
     ],
   },
   voidTitan: {
-    name: "Void Titan", weaknesses: ["Light", "Earth"],
+    name: "Void Titan", weaknesses: ["Water", "Earth"],
     stats: { hp: 3000, atk: 135, matk: 202, def: 80, mdef: 80, spd: 90 },
     // Five-move cycle with a telegraph: Crushing Blow, Withering Pulse (weakens DEF/MDEF), Crushing Blow,
     // Gather Void (the Titan is exposed but about to hit hard), Void Nova (the big AoE).
@@ -71,7 +71,7 @@ FG.enemies = {
     ],
   },
   voidSpawn: {
-    name: "Void Spawn", weaknesses: ["Light", "Fire"],
+    name: "Void Spawn", weaknesses: ["Water", "Fire"],
     stats: { hp: 500, atk: 60, matk: 90, def: 40, mdef: 40, spd: 100 },
     moves: [
       { name: "Siphon", damageType: "magic", power: 100, element: "Dark", target: "enemy" },

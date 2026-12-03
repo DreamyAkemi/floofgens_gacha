@@ -64,6 +64,34 @@ FG.TUTORIALS = [
       ${T.fig("allies", "The ring in the corner of each card is the energy gauge. It turns bright when the ultimate is ready.")}
       <p>Each ultimate has its own energy cost: stronger ones need a bigger bar. Using an ultimate empties the gauge and gives no energy.</p>` },
 
+  { id: "stats", title: "Stats", sub: "What stats do, how damage works", icon: "✸",
+    body: () => {
+      const ic = k => `<span class="t-stat"><img src="assets/ui/status-${k}.svg" alt=""></span>`;
+      const gl = c => `<span class="t-stat">${c}</span>`;
+      const dr = def => Math.round(100 * B().defScale / (B().defScale + def));
+      return `
+      <p>Every character and enemy has six stats. You can see them in a character's profile (click or right-click a card).</p>
+      <div class="t-stats">
+        <div>${gl("♥")}<b>HP</b><span>Health. At 0 the unit is defeated. There is no healing in this alpha, so damage you take stays.</span></div>
+        <div>${ic("atk")}<b>ATK</b><span>Attack power of <b>Physical</b> abilities.</span></div>
+        <div>${ic("matk")}<b>MATK</b><span>Attack power of <b>Magic</b> abilities.</span></div>
+        <div>${ic("def")}<b>DEF</b><span>Reduces damage from <b>Physical</b> attacks.</span></div>
+        <div>${ic("mdef")}<b>MDEF</b><span>Reduces damage from <b>Magic</b> attacks.</span></div>
+        <div>${gl("»")}<b>SPD</b><span>Speed. Decides how often a unit acts (see Turn Order).</span></div>
+      </div>
+      <h4>How damage is calculated</h4>
+      <p>Ability text shows damage as a <b>percentage of a stat</b>:</p>
+      ${T.box("Reading ability text", "<i>Deals (50% MATK, Single) Light Magic damage…</i><br>= 50% of the caster's MATK, hitting one target, Light element, Magic type. The bracket also says the shape of the attack (see Targets).")}
+      <p>That amount is then reduced by the target's DEF (Physical) or MDEF (Magic), and multiplied up if you hit a weakness:</p>
+      <div class="t-formula">damage = <b>%</b> × <b>ATK or MATK</b> × <b>${B().defScale} ÷ (${B().defScale} + DEF or MDEF)</b> × <b>weakness</b></div>
+      <div class="t-def"><span>DEF / MDEF</span>${[0, 50, 100, 200].map(d => `<span><b>${d}</b> → takes ${dr(d)}%</span>`).join("")}</div>
+      <ul>
+        <li><b>Basic attacks</b> hit lightly, <b>skills</b> hit moderately, <b>ultimates</b> hit the hardest.</li>
+        <li>Enemies have a lot more health than your characters, so a fight is a marathon of good turns, not one big hit.</li>
+        <li>Buffs and debuffs add up inside their own group (stats, damage dealt, damage taken) and the groups multiply with each other.</li>
+      </ul>`;
+    } },
+
   { id: "elements", title: "Elements & Weakness", sub: "Hit where it hurts", icon: "✦",
     body: () => `
       <p>Attacks have an element, shown by the icon on the ability.</p>
@@ -76,17 +104,6 @@ FG.TUTORIALS = [
         <li>Some abilities can <b>implant</b> a new weakness on an enemy, so the whole team can exploit it.</li>
       </ul>
       ${T.fig("enemies", "The icons under each enemy are its weaknesses. Above each card: its next move and who it will hit.")}` },
-
-  { id: "damage", title: "Damage", sub: "Physical, magic and defense", icon: "✸",
-    body: () => `
-      <p>Every attack is <b>Physical</b> (uses the attacker's ATK, resisted by DEF) or <b>Magic</b> (uses MATK, resisted by MDEF). Ability text always shows the numbers:</p>
-      ${T.box("Reading ability text", "<i>Deals (50% MATK, Single) Light Magic damage…</i><br>= 50% of the caster's MATK, hitting one target, as Light element, Magic type.")}
-      <ul>
-        <li>The more DEF/MDEF a target has, the less damage it takes.</li>
-        <li><b>Basic attacks</b> hit lightly, <b>skills</b> hit moderately, <b>ultimates</b> hit the hardest.</li>
-        <li>Enemies have a lot more health than your characters, so battles are a marathon of good turns, not one big hit.</li>
-        <li>Buffs and debuffs add up inside their own group (stats, damage dealt, damage taken) and the groups multiply with each other.</li>
-      </ul>` },
 
   { id: "targets", title: "Targets & Area Attacks", sub: "Single, Blast, Split, Full", icon: "◎",
     body: () => `

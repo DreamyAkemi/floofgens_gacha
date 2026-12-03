@@ -164,3 +164,13 @@ dialog::backdrop{background:#0b0603cc}
 .t-roles .role-ico{width:34px;height:34px;margin:0}
 .t-roles b{min-width:90px;font:small-caps 800 17px var(--serif)}
 @media(max-width:860px){.tut-grid{grid-template-columns:1fr}.tut-list{position:static;flex-direction:row;flex-wrap:wrap}.t-aoe{grid-template-columns:1fr}}
+.t-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0}
+.t-stats>div{display:flex;align-items:center;gap:8px;padding:8px 12px;border:2px solid #b9935e;border-radius:10px;background:#e4cf9f;font-size:13.5px;line-height:1.3}
+.t-stats b{min-width:48px;font:small-caps 800 17px var(--serif)}
+.t-stat{width:32px;height:32px;flex:none;border-radius:50%;background:#4a2f1a;border:2px solid #b9935e;display:grid;place-items:center;color:#f2c14e;font-size:15px}
+.t-stat img{width:20px;height:20px}
+.t-formula{margin:8px 0;padding:10px 14px;border-radius:10px;background:#4a2f1a;color:#f3e6c4;text-align:center;font-size:15px}
+.t-formula b{color:#f2c14e}
+.t-def{display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0 10px;font-size:13.5px;color:#6b5233}
+.t-def>span:first-child{font-weight:800;color:#8a5b32}
+@media(max-width:700px){.t-stats{grid-template-columns:1fr}}
