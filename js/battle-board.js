@@ -453,12 +453,15 @@
     else if (ev.type === "summon") a.play("summon");
     else if (ev.type === "down") a.play("down");
     else if (ev.type === "wave" && ev.index > 0) a.play("wave");
-    else if (ev.type === "end") { a.music(null); a.play(ev.result === "won" ? "victory" : "defeat"); }
+    else if (ev.type === "end") { a.music(null); a.play(ev.result === "won" ? "victory" : "defeat"); if (ev.result === "won") FG.vfx.confetti(); else FG.vfx.defeat(); }
   };
 
   const replay = async (events, before) => {
     const units = unitsById();
-    for (const ev of events) {
+    let dashed = null;   // the attacker that has stepped forward
+    for (let ix = 0; ix < events.length; ix++) {
+      const ev = events[ix], prev = events[ix - 1];
+      if (dashed && (ev.type === "act" || (prev && prev.type === "damage" && ev.type !== "damage" && ev.type !== "fx"))) { FG.vfx.undash(dashed); dashed = null; }
       const unit = units[ev.targetId], card = cards[ev.targetId], caster = cards[ev.casterId];
       const say = narrate(ev, units);
       if (say) setBanner(say);
@@ -498,8 +501,19 @@
         setRibbonSide(enemyActs);
         const sp = ev.spGain ? ` (+${ev.spGain} SP)` : ev.cost ? ` (−${ev.cost} SP)` : ev.ult ? " (Ultimate)" : "";
         chatSay({ unit: units[ev.casterId], text: `${ev.passive ? "Passive:" : "Uses"} <b>${FG.escapeText(ev.name)}</b>${sp}` });
+        let dashing = false;
+        if (ev.ult && units[ev.casterId]) { FG.vfx.cutIn(units[ev.casterId], ev.name); await sleep(1000); }
+        else if (ev.dtype && !ev.passive && caster) {   // step toward whoever this attack is about to hit
+          const hitIds = [];
+          for (let j = ix + 1; j < events.length && events[j].type !== "act"; j++) {
+            const e = events[j];
+            if (e.type === "damage" && cards[e.targetId] && units[e.targetId].side !== units[ev.casterId].side && !hitIds.includes(e.targetId)) hitIds.push(e.targetId);
+          }
+          dashing = FG.vfx.dash(caster, hitIds.slice(0, 3).map(id => cards[id]));
+          if (dashing) dashed = caster;
+        }
         if (caster) caster.classList.add("acting");
-        await sleep(600);
+        await sleep(dashing ? 320 : ev.ult ? 200 : 600);
         if (caster) caster.classList.remove("acting");
       } else if (ev.type === "damage" && card) {
         view.hp[ev.targetId] = ev.hpAfter;
@@ -509,6 +523,7 @@
         chatSay({ sub: true, cls: ev.weak ? "weak" : "dmg", unit, text: ev.amount
           ? `Loses <b>−${ev.amount}</b> HP${ev.weak ? " (weak!)" : ""}` : "Takes no damage (shield)" });
         card.classList.add("hit"); setTimeout(() => card.classList.remove("hit"), 400);
+        if (ev.amount) FG.vfx.impact(card, { dtype: ev.dtype, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color, weak: ev.weak, amount: ev.amount });
         await sleep(420);
       } else if (ev.type === "heal" && card) {
         view.hp[ev.targetId] = ev.hpAfter;
@@ -540,6 +555,7 @@
       } else if (ev.type === "wave") {
         if (ev.index > 0) {
           setBanner(`Wave ${ev.index + 1}`);
+          FG.vfx.banner(`Wave ${ev.index + 1}`, S.enemies.filter(e => e.stats.hp > 2000).map(e => e.name).join(" · "));
           chatSay({ system: `Wave ${ev.index + 1}: ${S.enemies.map(e => e.name).join(", ")}` });
           await sleep(700);
           shownEnemies = S.enemies;
@@ -551,6 +567,7 @@
         }
       }
     }
+    if (dashed) FG.vfx.undash(dashed);
   };
 
   const showResult = () => {
