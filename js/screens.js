@@ -23,7 +23,7 @@ const renderHome = () => {
     <button class="btn mode" disabled>Recruitment<small>Coming soon</small></button>
     <button class="btn" id="m-chars">Characters</button>
     <button class="btn" id="m-tutorial">Tutorials</button>
-    <div class="alpha-tag">Alpha v0.1: 3 characters and 2 fights to try</div>
+    <div class="alpha-tag">Alpha v${FG.VERSION}: 3 characters and 2 fights to try</div>
     <div class="home-foot">Community fan concept. All characters belong to their respective creators. Fictional gameplay attributes.</div>`;
   FG.$("m-casual").onclick = () => FG.show("stages");
   FG.$("m-chars").onclick = () => FG.show("characters");
