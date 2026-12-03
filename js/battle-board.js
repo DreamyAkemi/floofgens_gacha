@@ -20,7 +20,7 @@
     S = FG.startBattle(team, enc, Math.floor(Math.random() * 1e6));
     shownEnemies = S.enemies;
     pendingKey = null; busy = false;
-    FG.$("battle-setup").hidden = true;
+    FG.hideScreens();
     root().hidden = false;
     buildBoard();
     syncView();

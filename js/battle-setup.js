@@ -1,25 +1,12 @@
-// Party and encounter selection screen.
-FG.setup = { team: [], encounter: Object.keys(FG.encounters)[0] };
-
-FG.showSetup = () => {
-  FG.$("battle-board").hidden = true;
-  FG.$("battle-setup").hidden = false;
-  renderSetup();
-};
-
-const renderSetup = () => {
+// Team select: pick 3 characters (order matters), then start the fight chosen on the stage screen.
+FG.renderTeamSelect = () => {
   const { team, encounter } = FG.setup;
+  const enc = FG.encounters[encounter];
   const root = FG.$("battle-setup");
   root.innerHTML = `
-    <div class="setup-wrap">
-      <h2>Prepare for battle</h2>
-      <p class="muted">Pick 3 characters. They act left to right, so order matters. Click a chosen one to remove it.</p>
-
-      <div class="setup-section">ENCOUNTER</div>
-      <div class="encounters">${Object.entries(FG.encounters).map(([id, enc]) => `
-        <button class="enc ${id === encounter ? "on" : ""}" data-enc="${id}">
-          <strong>${enc.name}</strong><span class="muted">${enc.waves.length} wave${enc.waves.length > 1 ? "s" : ""}</span>
-        </button>`).join("")}</div>
+    <div class="screen-head"><h2>Choose your team</h2><button class="btn" id="back-team">← Back</button></div>
+    <div class="panel setup-wrap">
+      <p class="muted" style="margin:0">Fighting: <strong>${FG.escapeText(enc.name)}</strong>. Pick 3 characters. They act left to right, so order matters. Click a chosen one to remove it.</p>
 
       <div class="setup-section">YOUR PARTY</div>
       <div class="party-slots">${[0, 1, 2].map(i => team[i]
@@ -40,15 +27,15 @@ const renderSetup = () => {
         </button>`).join("")}</div>
     </div>`;
 
-  root.querySelectorAll("[data-enc]").forEach(b => b.onclick = () => { FG.setup.encounter = b.dataset.enc; renderSetup(); });
+  FG.$("back-team").onclick = () => FG.show("stages");
   root.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => {
     if (team.length < 3) team.push(FG.characters[b.dataset.pick]);
-    renderSetup();
+    FG.renderTeamSelect();
   });
-  root.querySelectorAll("[data-remove]").forEach(b => b.onclick = () => { team.splice(Number(b.dataset.remove), 1); renderSetup(); });
+  root.querySelectorAll("[data-remove]").forEach(b => b.onclick = () => { team.splice(Number(b.dataset.remove), 1); FG.renderTeamSelect(); });
   FG.$("random-team").onclick = () => {
     FG.setup.team = FG.characters.slice().sort(() => Math.random() - 0.5).slice(0, 3);
-    renderSetup();
+    FG.renderTeamSelect();
   };
   FG.$("start-battle").onclick = () => FG.startBoard(team.slice(), FG.encounters[FG.setup.encounter]);
 };

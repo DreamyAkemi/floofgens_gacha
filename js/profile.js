@@ -92,9 +92,3 @@ FG.openEnemyInfo = unit => {
     </div>`;
   FG.$("modal").showModal();
 };
-
-FG.openComingSoon = () => {
-  FG.$("detail").innerHTML = `<h2>Coming in a future patch!</h2>
-    <p class="muted">This section is part of the fictional database. The character archive is playable today.</p>`;
-  FG.$("modal").showModal();
-};

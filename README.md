@@ -4,16 +4,16 @@ Open index.html in your browser (no build or server required).
 
 ## Layout
 - index.html: page layout
-- style.css: visual styling
+- style.css: global look (wood table, parchment panels), home / stage select / characters screens
 - data/constants.js: elements (with icons/colours), roles and rarities
 - data/characters.js: the roster. Stats, lore and kits (basic, moves, ultimate, passive); the field guide is at the top of the file
 - js/util.js: helpers and data validation (typos in characters.js show up as console warnings)
-- js/filters.js: search, filter and sort logic
-- js/roster.js: character card grid
+- js/screens.js: screen flow (home -> Casual Battle stage select -> team select -> board) and the home / stage screens
+- js/roster.js: the Characters screen (filters and card grid)
 - js/profile.js: profile dialog
 - js/main.js: wires everything together
 - data/battle-config.js, data/stats.js, data/enemies.js: battle numbers, role stat templates, enemies and encounters
-- battle.css, js/battle-cards.js, js/battle-setup.js, js/battle-board.js: the Battle screen (party select, tabletop board, cards). It replays the engine's structured events step by step
+- battle.css, js/battle-cards.js, js/battle-setup.js (team select), js/battle-board.js: the Battle screen (party select, tabletop board, cards). It replays the engine's structured events step by step
 - js/engine/: the battle engine (rng, damage rules, ability format and placeholder kits, turn flow). No DOM, so it also runs in Node
 - data/ui-assets.js: which painted art the battle screen uses (set an entry to null to fall back to the CSS look)
 - assets-src/ui/: the raw painted art as exported; tools/process-ui-assets.py cleans, crops and shrinks it into assets/ui/ (re-run after replacing any file)
