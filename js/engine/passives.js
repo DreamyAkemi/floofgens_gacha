@@ -64,7 +64,7 @@ FG.PASSIVES.whiteEnergyDrink = {
 };
 
 // Knotanother: counters every attack that hits him (and does not defeat him).
-//   counterPower  % ATK of Earth Physical damage per counter (Counter DMG buffs raise it)
+//   counterPower  % of `scale` (default ATK; Knot: DEF) as Earth Physical damage per counter (Counter DMG buffs raise it)
 //   energy        energy gained per counter, on top of the usual energy for being hit
 FG.PASSIVES.counter = {
   waveStart(state, owner, p) {   // starts every wave braced
@@ -74,9 +74,12 @@ FG.PASSIVES.counter = {
   unitHit(state, owner, target, attacker, amount, p) {
     if (target !== owner || !attacker.alive) return;
     const power = Math.round(p.counterPower * Math.max(0, 1 + FG.effectSum(owner, "counterBoost")));
-    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Counter", cost: 0, spGain: 0, passive: true, counter: true, dtype: "physical", say: `${owner.name} counters!` });
-    FG.engine.log(state, `${owner.name}: Counter`);
-    FG.engine.dealDamage(state, owner, { name: "Counter", damageType: "physical", element: "Earth", power, target: "enemy", vfx: "counter" }, attacker, {});
-    FG.engine.gainEnergy(owner, p.energy);
+    const times = owner.effects.some(e => e.type === "doubleCounter") ? 2 : 1;   // [Unyielding]: twice per hit
+    for (let i = 0; i < times && attacker.alive; i++) {
+      FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Counter", cost: 0, spGain: 0, passive: true, counter: true, dtype: "physical", say: `${owner.name} counters!` });
+      FG.engine.log(state, `${owner.name}: Counter`);
+      FG.engine.dealDamage(state, owner, { name: "Counter", damageType: "physical", element: "Earth", power, scale: p.scale, target: "enemy", vfx: "counter" }, attacker, {});
+      FG.engine.gainEnergy(owner, p.energy);
+    }
   },
 };

@@ -109,6 +109,7 @@ const partText = p => ({
   allyGuard: () => `Ally DMG Taken ${signed(p.value)}`,
   sleep: () => "Skips its next turn",
   counterBoost: () => `Counter DMG ${signed(p.value)}`,
+  doubleCounter: () => "Counters twice per hit",
 }[p.type]());
 
 // The definition line of a unique (named) buff or debuff: "[Overclocked] : SPD +20%, Cosmic DMG +20%, 2T"
@@ -159,7 +160,7 @@ FG.describeAbility = (a, side = "ally", element = null) => {
   if (a.damageType && (a.power || a.perStack)) {
     const shape = a.aoe === "split" ? "Split" : a.aoe === "blast" ? "Blast"
       : a.target === "allEnemies" || a.target === "allAllies" ? "Full" : "Single";
-    const stat = a.damageType === "magic" ? "MATK" : "ATK";
+    const stat = a.scale ? a.scale.toUpperCase() : a.damageType === "magic" ? "MATK" : "ATK";
     const amount = a.perStack ? `${a.perStack.power}% ${stat} per [${FG.STACK_TYPES[a.perStack.id].name}] stack` : `${a.power}% ${stat}`;
     const el = element || a.element;
     const kind = a.damageType === "magic" ? "Magic" : "Physical";

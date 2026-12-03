@@ -324,7 +324,7 @@ test("wording rules: every kit text uses the standard damage format, bracketed u
     for (const a of abilities) {
       const d = a.description || "", where = `${c.name} / ${a.name}`;
       if (a.damageType && (a.power || a.perStack)) {
-        assert.ok(/\(\d+% (ATK|MATK)( per [^,)]+)?, (Single|Split|Blast|Full)\)/.test(d), `${where}: damage must read "(X% STAT, Shape)"`);
+        assert.ok(/\(\d+% (ATK|MATK|DEF)( per [^,)]+)?, (Single|Split|Blast|Full)\)/.test(d), `${where}: damage must read "(X% STAT, Shape)"`);
         assert.ok(/(Neutral|Physical|Magic)/.test(d) && /(Physical|Magic) damage/.test(d), `${where}: needs "<Element> Physical|Magic damage"`);
       }
       if (/per \[Rats\] stack, Blast/.test(d)) assert.ok(d.includes(`(${FG.STACK_TYPES.rats.damagePerStack}% MATK per [Rats] stack, Blast)`), `${where}: rat damage differs from FG.STACK_TYPES.rats.damagePerStack`);
@@ -421,7 +421,7 @@ test("Knot: counter hits Earth Physical, gives extra energy, scales with Brace, 
   assert.strictEqual(foe.hp, foe.maxHp, "no counter from a defeated Knot");
 });
 
-test("Knot's Fortress: a buff on Knot only, every ally takes 50% less damage until Knot's next turn, no damage dealt", () => {
+test("Knot's Unyielding (ult): a buff on Knot only, every ally takes 50% less damage until Knot's next turn, no damage dealt", () => {
   const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
   const knot = s.allies[0], mlem = s.allies[1];
   s.enemies.forEach(e => { e.hp = e.maxHp = 100000; });
@@ -432,9 +432,9 @@ test("Knot's Fortress: a buff on Knot only, every ally takes 50% less damage unt
   FG.act(s, "ultimate");
   assert.deepStrictEqual(s.enemies.map(e => e.hp), foeHp, "no damage");
   assert.strictEqual(s.sp, Math.min(FG.BATTLE.maxSp, spBefore + 1), "regenerates 1 skill point");
-  const f = knot.effects.find(e => e.buffKey === "fortress");
-  assert.ok(f && f.turns === 1, "Fortress is on Knot");
-  assert.ok(!s.allies.slice(1).some(a => a.effects.some(e => e.buffKey === "fortress")), "and on nobody else");
+  const f = knot.effects.find(e => e.buffKey === "unyielding");
+  assert.ok(f && f.turns === 1, "Unyielding is on Knot");
+  assert.ok(!s.allies.slice(1).some(a => a.effects.some(e => e.buffKey === "unyielding")), "and on nobody else");
   for (const a of s.allies) {
     const hit = FG.calcDamage(s.enemies[0], smack, a).amount;
     const plain = FG.calcDamage(s.enemies[0], smack, { ...a, squad: [], effects: a.effects.filter(e => e.type !== "allyGuard") }).amount;
@@ -442,9 +442,29 @@ test("Knot's Fortress: a buff on Knot only, every ally takes 50% less damage unt
   }
   assert.ok(FG.calcDamage(s.enemies[0], smack, mlem).amount < before);
   s.active = 0; s.phase = "player";
-  FG.act(s, "basic", "enemy1");                                  // Knot's next turn ends: Fortress is over
-  assert.ok(!knot.effects.some(e => e.buffKey === "fortress"));
+  FG.act(s, "basic", "enemy1");                                  // Knot's next turn ends: Unyielding is over
+  assert.ok(!knot.effects.some(e => e.buffKey === "unyielding"));
   assert.strictEqual(FG.calcDamage(s.enemies[0], smack, mlem).amount, before, "damage is back to normal");
+});
+
+test("Knot scales off DEF, Brawl & Brace hits for 60% DEF and gives Braced, Unyielding doubles his counters", () => {
+  const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
+  const knot = s.allies[0], foe = s.enemies[0];
+  knot.effects = []; foe.hp = foe.maxHp = 100000; s.sp = 5; s.current = knot;
+  const brawl = knot.kit.moves[1];
+  assert.strictEqual(brawl.name, "Brawl & Brace");
+  assert.ok(brawl.description.includes("(60% DEF, Single) Earth Physical"));
+  const expect = FG.calcDamage(knot, brawl, foe).amount;
+  assert.ok(Math.abs(expect - Math.round(0.6 * knot.stats.def * (FG.BATTLE.defScale / (FG.BATTLE.defScale + foe.stats.def)) * FG.weaknessMultiplier(foe, "Earth"))) <= 1, "uses DEF");
+  FG.act(s, "move1", "enemy0");
+  assert.strictEqual(foe.maxHp - foe.hp, expect);
+  assert.strictEqual(knot.effects.find(e => e.buffKey === "braced").turns, 2);
+  knot.effects = []; s.rng = rng(0.99);
+  const counters = () => { aim(s, smack, "ally0"); s.phase = "enemy"; s.activeEnemy = foe; foe.hp = foe.maxHp; knot.hp = knot.maxHp; const m = s.events.length; FG.stepEnemy(s); return s.events.slice(m).filter(e => e.type === "act" && e.counter).length; };
+  const one = counters();
+  knot.effects.push({ type: "doubleCounter", buffKey: "unyielding", turns: 1 });
+  const two = counters();
+  assert.strictEqual(one, 1); assert.strictEqual(two, 2, "twice per hit");
 });
 
 test("Knot: cover ends when he is defeated", () => {
@@ -462,7 +482,7 @@ test("Knot: cover ends when he is defeated", () => {
 
 test("wording: counter numbers in Knot's text match his data", () => {
   const p = char("Knotanother").passive;
-  assert.ok(p.description.includes(`(${p.counterPower}% ATK, Single)`));
+  assert.ok(p.description.includes(`(${p.counterPower}% DEF, Single)`));
   assert.ok(p.description.includes(`${p.energy} energy`));
 });
 
@@ -659,12 +679,12 @@ test("Mlem: Overclocked gained at wave start survives his first turn", () => {
   assert.strictEqual(mlem.effects.find(e => e.buffKey === "overclocked").turns, 2, "his first turn did not use it up");
 });
 
-test("Self buffs keep their full duration after the action that applied them (Knot's Brace stays 2T)", () => {
+test("Self buffs keep their full duration after the action that applied them (Knot's Brawl & Brace stays 2T)", () => {
   const s = start([char("Knotanother"), char("Mlem"), char("Jello")], FG.encounters.alphaEasy, 3);
   const knot = s.allies[0];
   knot.effects = [];
   s.active = 0; s.phase = "player"; s.current = knot; s.sp = 5;
-  FG.act(s, "move1");
+  FG.act(s, "move1", "enemy0");
   const braced = () => knot.effects.find(e => e.buffKey === "braced");
   assert.strictEqual(braced().turns, 2, "2T right after using it");
 });
