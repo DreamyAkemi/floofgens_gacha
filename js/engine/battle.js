@@ -50,6 +50,7 @@ FG.startBattle = (characters, encounter, seed = 1, opts = {}) => {
     summons: [], summonSeq: 0,   // rats and other summoned helpers (see addSummon)
     events: [],   // structured events (damage, heal, ...) the UI replays; see emit()
   };
+  for (const a of state.allies) a.squad = state.allies;   // so damage rules can see party-wide effects (Fortress)
   spawnWave(state);
   nextTurn(state);
   runAutoEnemies(state);

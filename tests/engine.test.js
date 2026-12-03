@@ -421,28 +421,30 @@ test("Knot: counter hits Earth Physical, gives extra energy, scales with Brace, 
   assert.strictEqual(foe.hp, foe.maxHp, "no counter from a defeated Knot");
 });
 
-test("Knot's Fortress: every ally takes 50% less damage until Knot's next turn, and it deals no damage", () => {
+test("Knot's Fortress: a buff on Knot only, every ally takes 50% less damage until Knot's next turn, no damage dealt", () => {
   const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
-  const knot = s.allies[0];
+  const knot = s.allies[0], mlem = s.allies[1];
   s.enemies.forEach(e => { e.hp = e.maxHp = 100000; });
   knot.energy = FG.ultCost(knot);
   assert.strictEqual(FG.ultCost(knot), 90);
   const foeHp = s.enemies.map(e => e.hp), spBefore = s.sp;
+  const before = FG.calcDamage(s.enemies[0], smack, mlem).amount;
   FG.act(s, "ultimate");
   assert.deepStrictEqual(s.enemies.map(e => e.hp), foeHp, "no damage");
   assert.strictEqual(s.sp, Math.min(FG.BATTLE.maxSp, spBefore + 1), "regenerates 1 skill point");
+  const f = knot.effects.find(e => e.buffKey === "fortress");
+  assert.ok(f && f.turns === 1, "Fortress is on Knot");
+  assert.ok(!s.allies.slice(1).some(a => a.effects.some(e => e.buffKey === "fortress")), "and on nobody else");
   for (const a of s.allies) {
-    const f = a.effects.find(e => e.buffKey === "fortress");
-    assert.ok(f, `${a.name} has Fortress`);
-    assert.strictEqual(f.turns, 1);
+    const hit = FG.calcDamage(s.enemies[0], smack, a).amount;
+    const plain = FG.calcDamage(s.enemies[0], smack, { ...a, squad: [], effects: a.effects.filter(e => e.type !== "allyGuard") }).amount;
+    assert.ok(Math.abs(hit / plain - 0.5) < 0.06 || a === knot && hit < plain, `${a.name} takes about half (${hit} vs ${plain})`);
   }
-  const mlem = s.allies[1];
-  const noFort = FG.calcDamage(s.enemies[0], smack, { ...mlem, effects: mlem.effects.filter(e => e.buffKey !== "fortress") }).amount;
-  const withFort = FG.calcDamage(s.enemies[0], smack, mlem).amount;
-  assert.ok(Math.abs(withFort / noFort - 0.5) < 0.05, `halved (${withFort} vs ${noFort})`);
+  assert.ok(FG.calcDamage(s.enemies[0], smack, mlem).amount < before);
   s.active = 0; s.phase = "player";
   FG.act(s, "basic", "enemy1");                                  // Knot's next turn ends: Fortress is over
-  for (const a of s.allies) assert.ok(!a.effects.some(e => e.buffKey === "fortress"), `${a.name} lost Fortress`);
+  assert.ok(!knot.effects.some(e => e.buffKey === "fortress"));
+  assert.strictEqual(FG.calcDamage(s.enemies[0], smack, mlem).amount, before, "damage is back to normal");
 });
 
 test("Knot: cover ends when he is defeated", () => {

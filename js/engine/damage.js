@@ -40,8 +40,10 @@ FG.calcDamage = (caster, ability, target) => {
   const element = FG.abilityElement(caster, ability);
 
   const dealt = Math.max(FG.BATTLE.dealtFloor, 1 + FG.effectSum(caster, "damageDealt", e => !e.element || e.element === element));
+  // party-wide guards (Knot's Fortress) sit on the protector but help every living ally
+  const squadGuard = (target.squad || []).filter(a => a.alive).reduce((n, a) => n + FG.effectSum(a, "allyGuard"), 0);
   const taken = Math.max(FG.BATTLE.takenFloor,
-    1 + FG.effectSum(target, "damageTaken", e => !e.element || e.element === element));
+    1 + squadGuard + FG.effectSum(target, "damageTaken", e => !e.element || e.element === element));
   const weak = FG.isWeaknessHit(target, element);
 
   const base = (ability.power / 100) * attack * (FG.BATTLE.defScale / (FG.BATTLE.defScale + defence));
