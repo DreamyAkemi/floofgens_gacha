@@ -636,6 +636,18 @@ test("Knot's counter waits until an enemy's whole action has finished", () => {
   assert.ok(counter > lastHit, `counter (${counter}) comes after every hit of the sweep (${lastHit})`);
 });
 
+test("Mlem: Overclocked is gained once per action (not per enemy) and still has its full 2T afterwards", () => {
+  const s = start([char("Mlem"), char("Knotanother"), char("Jello")], FG.encounters.alphaEasy, 3);
+  const mlem = s.allies[0];
+  s.active = 0; s.phase = "player"; s.current = mlem;
+  mlem.energy = FG.ultCost(mlem);
+  const mark = s.events.length;
+  FG.act(s, "ultimate", "enemy1");                               // Matrix Breach corrupts all three
+  const gained = s.events.slice(mark).filter(e => e.type === "effect" && e.name === "Overclocked");
+  assert.strictEqual(gained.length, 1, "one Overclocked event for the whole action");
+  assert.strictEqual(mlem.effects.find(e => e.buffKey === "overclocked").turns, 2, "2T right after gaining it");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }
