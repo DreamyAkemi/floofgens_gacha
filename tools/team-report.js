@@ -10,7 +10,7 @@ if (team.some(c => !c)) throw new Error("Unknown character in " + names);
 for (const [id, enc] of Object.entries(FG.encounters)) {
   if (only && only !== id) continue;
   const per = names.map(() => ({ dmg: 0, taken: 0, turns: 0, ults: 0, firstUlt: [], energy: 0, uses: {}, downs: 0, healthLeft: 0 }));
-  let wins = 0, actions = 0, spSpent = 0, spGained = 0, spCapped = 0, spEmpty = 0, n = 0;
+  let wins = 0, actions = 0, spSpent = 0, spGained = 0, spCapped = 0, spEmpty = 0, spTurnStart = 0, n = 0;
   for (let i = 0; i < fights; i++) {
     const s = FG.startBattle(team, enc, i + 1);
     let guard = 0, seen = 0, turn = 0;
@@ -21,9 +21,10 @@ for (const [id, enc] of Object.entries(FG.encounters)) {
       const ability = FG.abilityList(u).find(x => x.key === a.key).ability;
       const before = s.allies.map(x => x.energy), spBefore = s.sp;
       if ((ability.cost || 0) > s.sp) throw new Error("sp");
-      if (spBefore === 0) spEmpty++;
+      if (spBefore === 0) spEmpty++;   // (SP is shown after the turn-start +1)
       FG.act(s, a.key, a.targetId);
       turn++;
+      spTurnStart += FG.BATTLE.spOnTurnStart;
       per[idx].turns++; per[idx].uses[ability.name] = (per[idx].uses[ability.name] || 0) + 1;
       spSpent += ability.cost || 0; spGained += ability.spGain || 0;
       if (a.key === "ultimate") { per[idx].ults++; if (firstUlt[idx] === null) firstUlt[idx] = turn; }
@@ -47,7 +48,7 @@ for (const [id, enc] of Object.entries(FG.encounters)) {
     s.allies.forEach((x, k) => { if (!x.alive) per[k].downs++; per[k].healthLeft += x.alive ? x.hp / x.maxHp : 0; if (firstUlt[k] !== null) per[k].firstUlt.push(firstUlt[k]); });
   }
   const f = (v, d = 0) => (v / n).toFixed(d);
-  console.log(`\n=== ${enc.name}: win ${(100 * wins / n).toFixed(1)}%, ${f(actions, 1)} team actions per fight, SP spent ${f(spSpent, 1)} / gained ${f(spGained, 1)}, turns starting at 0 SP ${f(spEmpty, 1)} ===`);
+  console.log(`\n=== ${enc.name}: win ${(100 * wins / n).toFixed(1)}%, ${f(actions, 1)} team actions per fight, SP spent ${f(spSpent, 1)} / gained ${f(spGained, 1)} from basics + ${f(spTurnStart, 1)} from turn starts, turns starting at 0 SP ${f(spEmpty, 1)} ===`);
   names.forEach((nm, k) => {
     const p = per[k], total = p.turns || 1;
     const uses = Object.entries(p.uses).map(([a, c]) => `${a} ${(100 * c / total).toFixed(0)}%`).join(", ");

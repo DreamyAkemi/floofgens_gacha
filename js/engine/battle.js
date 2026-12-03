@@ -566,7 +566,11 @@ const nextTurn = state => {
   state.time += best;
   if (!state.started) { state.started = true; state.time = 0; }   // the first turn happens at time 0
   state.current = actor;
-  if (actor.side === "ally") { state.phase = "player"; state.active = state.allies.indexOf(actor); }
+  if (actor.side === "ally") {
+    state.phase = "player"; state.active = state.allies.indexOf(actor);
+    state.sp = cap(state.sp + B().spOnTurnStart, B().maxSp);   // every ally turn begins with +1 SP
+    emit(state, { type: "turnStart", unitId: actor.id, sp: state.sp });
+  }
   else { state.phase = "enemy"; state.activeEnemy = actor; }
 };
 
@@ -575,6 +579,7 @@ FG.resetTimeline = state => {
   for (const u of state.allies.concat(state.enemies)) u.dist = B().turnDistance;
   state.time = 0;
   state.started = false;
+  state.sp = B().startSp;   // a fresh start: the first ally turn then adds its +1 as usual
   nextTurn(state);
 };
 

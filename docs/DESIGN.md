@@ -166,5 +166,6 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 ## Alpha v0.1 balance (Knotanother + Jello + Mlem)
 - Rule: every basic attack gives +1 SP (enforced by a test). Mlem's ultimate costs 60; Jello's rat chance is 75%.
 - Alpha fights (`FG.encounters`): `alphaFight` "Mossy Hollow" (2 waves) and `alphaBoss` "Void Titan" (boss + 2 Void Spawn). Boss pattern: Titan Smash, Gather Void (charge: +60% damage dealt for its next action), Void Nova (AoE), Titan Smash. Cover does not stop Void Nova, so Brace / Fortress timing matters.
-- Regular enemies' ATK/MATK were scaled to 65%. Void Titan 3000 HP, ATK 108 / MATK 162; Void Spawn 500 HP.
-- Measure with `node tools/team-report.js [fights] [Name1,Name2,Name3] [encounterId]` (auto-play bot: ~79% win on Mossy Hollow, ~94% on Void Titan; humans should do at least as well).
+- **Every ally turn start gives +1 SP** (`spOnTurnStart`), on top of basic attack +1; battle starts at 3 SP so the first turn shows 4. 1-SP skills are therefore sustainable every turn; 2-SP skills need a basic attack now and then.
+- Regular enemies' ATK/MATK were scaled to ~72% (re-tuned after the turn-start SP). Void Titan 3000 HP, ATK 135 / MATK 203; Void Spawn 500 HP.
+- Measure with `node tools/team-report.js [fights] [Name1,Name2,Name3] [encounterId]` (auto-play bot: ~87% win on both; humans should do at least as well).
