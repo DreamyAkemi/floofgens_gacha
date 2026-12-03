@@ -17,7 +17,7 @@ FG.showSetup = () => FG.show("team");   // used by the board's "Leave battle" / 
 
 const renderHome = () => {
   FG.$("screen-home").innerHTML = `
-    <img class="logo" src="assets/logo.svg" alt="FloofGens">
+    <h1 class="title">FloofGens</h1>
     <button class="btn primary mode" id="m-casual">Casual Battle<small>Pick a fight, build a team</small></button>
     <button class="btn mode" disabled>Endless Battle<small>Coming soon</small></button>
     <button class="btn mode" disabled>Recruitment<small>Coming soon</small></button>

@@ -21,7 +21,7 @@ Open index.html in your browser (no build or server required).
 - tools/simulate.js: auto-plays thousands of battles to check balance (`node tools/simulate.js`)
 - tests/engine.test.js: rule tests (`node tests/engine.test.js`)
 - docs/DESIGN.md: game design rules
-- assets/: logo, element icons and WebP portraits
+- assets/: element icons and WebP portraits
 
 Scripts are plain `<script>` tags (not ES modules) so the site still works when opened straight from disk. They share one global `FG` object, and the load order in index.html matters.
 
