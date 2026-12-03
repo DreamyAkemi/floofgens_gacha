@@ -113,3 +113,14 @@
 
 /* the always-on frame glow looked boxy next to the irregular card frames: only the active character keeps a highlight */
 .fglow{display:none!important}
+
+/* a soft glow that follows the card frame's real outline (drop-shadow traces the frame image, unlike a box-shadow) */
+.has-cardFrame .fcard:not(.down):not(.active):not(.targetable){--glow:#ffd27a;animation:frameGlow2 3.8s ease-in-out infinite}
+.has-cardFrame .fcard.enemy:not(.down):not(.active):not(.targetable){--glow:#ff8a6a}
+.has-cardFrame .fcard.asleep:not(.down):not(.active):not(.targetable){--glow:#6aa7ff}
+.has-cardFrame .fcard:nth-child(2n):not(.down){animation-delay:-1.3s}
+.has-cardFrame .fcard:nth-child(3n):not(.down){animation-delay:-2.5s}
+@keyframes frameGlow2{
+  0%,100%{filter:drop-shadow(0 0 3px color-mix(in srgb,var(--glow) 30%,transparent))}
+  50%{filter:drop-shadow(0 0 9px color-mix(in srgb,var(--glow) 85%,transparent))}}
+@media(prefers-reduced-motion:reduce){.has-cardFrame .fcard{animation:none!important}}
