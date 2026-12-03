@@ -802,9 +802,9 @@ test("wording: generic buffs read 'STAT +20% for 3T' without parentheses, severa
   assert.strictEqual(FG.describeAbility(foe, "enemy"), "Inflicts DEF -20% for 2T and DMG Taken +10% for 2T on one enemy target.");
   FG.escapeText = FG.escapeText || (x => String(x));   // (util.js is browser-only)
   const html = FG.richParts(FG.describeAbility(ab)).body;
-  assert.ok(html.includes('<span class="bf-good">ATK +20% for 3T</span>') && html.includes('<span class="bf-good">MATK +20% for 3T</span>'));
-  assert.ok(FG.richParts("Inflicts DEF -20% for 2T on x.").body.includes('<span class="bf-bad">DEF -20% for 2T</span>'));
-  assert.ok(FG.richParts("Grants DMG Taken -10% for 2T to x.").body.includes('<span class="bf-good">DMG Taken -10% for 2T</span>'));
+  assert.ok(html.includes('<span class="bf-good">ATK +20%</span> for 3T') && html.includes('<span class="bf-good">MATK +20%</span> for 3T'));
+  assert.ok(FG.richParts("Inflicts DEF -20% for 2T on x.").body.includes('<span class="bf-bad">DEF -20%</span> for 2T'));
+  assert.ok(FG.richParts("Grants DMG Taken -10% for 2T to x.").body.includes('<span class="bf-good">DMG Taken -10%</span> for 2T'));
   assert.ok(!/\(/.test(char("Oarebt").moves[1].description), "no parentheses in Pep Talk");
 });
 

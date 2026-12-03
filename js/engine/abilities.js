@@ -227,10 +227,10 @@ FG.richParts = text => {
   const name = s => s.replace(/\[([^\]]+)\]/g, (m, n) => good[n] === undefined ? m : nameSpan(n));
   // generic buffs read "SPD +20% for 2T": coloured by whether the change helps (damage TAKEN going down helps)
   const els = Object.keys(FG.ELEMENTS).join("|");
-  const genericRe = new RegExp(`((?:(?:${els}) )?(?:ATK|MATK|DEF|MDEF|SPD|DMG Taken|DMG) ([+-])\\d+% for \\d+T)`, "g");
-  const generic = s => s.replace(genericRe, (m, whole, sign) => {
+  const genericRe = new RegExp(`((?:(?:${els}) )?(?:ATK|MATK|DEF|MDEF|SPD|DMG Taken|DMG) ([+-])\\d+%)( for \\d+T)`, "g");
+  const generic = s => s.replace(genericRe, (m, whole, sign, dur) => {   // only the change is coloured, not "for 3T"
     const up = sign === "+";
-    return `<span class="${(whole.includes("DMG Taken") ? !up : up) ? "bf-good" : "bf-bad"}">${whole}</span>`;
+    return `<span class="${(whole.includes("DMG Taken") ? !up : up) ? "bf-good" : "bf-bad"}">${whole}</span>${dur}`;
   });
   const lines = String(text).split("\n");
   const isDef = l => /^\[[^\]]+\] :/.test(l);
