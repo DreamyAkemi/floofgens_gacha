@@ -54,3 +54,17 @@ FG.PASSIVES.whiteEnergyDrink = {
     if (caster === owner) FG.engine.applyEffect(state, owner, owner, { type: "buff", id: "overclocked", duration: p.definitions.find(d => d.buff === "overclocked").duration });
   },
 };
+
+// Knotanother: counters every attack that hits him (and does not defeat him).
+//   counterPower  % ATK of Earth Physical damage per counter (Counter DMG buffs raise it)
+//   energy        energy gained per counter, on top of the usual energy for being hit
+FG.PASSIVES.counter = {
+  unitHit(state, owner, target, attacker, amount, p) {
+    if (target !== owner || !attacker.alive) return;
+    const power = Math.round(p.counterPower * Math.max(0, 1 + FG.effectSum(owner, "counterBoost")));
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Counter", cost: 0, spGain: 0, passive: true });
+    FG.engine.log(state, `${owner.name}: Counter`);
+    FG.engine.dealDamage(state, owner, { name: "Counter", damageType: "physical", element: "Earth", power, target: "enemy" }, attacker, {});
+    FG.engine.gainEnergy(owner, p.energy);
+  },
+};

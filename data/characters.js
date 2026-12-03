@@ -152,10 +152,37 @@ FG.characters = [
     "role": "Tank",
     "weakness": "Wind",
     "lore": "",
-    "basic": null,
-    "moves": [],
-    "ultimate": null,
-    "passive": null
+    "stats": { "hp": 1500, "atk": 100, "matk": 55, "def": 115, "mdef": 95, "spd": 84 },
+    "basic": {
+      "name": "Headbutt",
+      "description": "Headbutts one enemy, dealing (25% ATK, Single) Earth Physical damage.",
+      "damageType": "physical", "power": 25, "target": "enemy", "spGain": 1
+    },
+    "moves": [
+      {
+        "name": "Cover",
+        "description": "Covers one ally, granting [Covered]. Only one ally can be covered at a time: covering another ally replaces the previous one. AoE attacks are not covered.",
+        "target": "ally", "cost": 1,
+        "effects": [{ "type": "cover", "duration": 3 }]
+      },
+      {
+        "name": "Brace",
+        "description": "Knotanother gains [Braced].",
+        "target": "self", "cost": 1,
+        "effects": [{ "type": "buff", "id": "braced", "duration": 2 }]
+      }
+    ],
+    "ultimate": {
+      "name": "Fortress",
+      "description": "Deals (110% ATK, Blast) Earth Physical damage to the target and adjacent targets. Grants [Covered] to all ally targets.",
+      "damageType": "physical", "power": 110, "aoe": "blast", "target": "enemy", "energyCost": 80,
+      "effects": [{ "type": "cover", "duration": 1, "all": true, "to": "allies" }]
+    },
+    "passive": {
+      "name": "Counter",
+      "description": "Whenever Knotanother is hit by an attack and survives, he counters, dealing (40% ATK, Single) Earth Physical damage to the enemy target that hit him. Knotanother gains 5 energy per counter.",
+      "hook": "counter", "counterPower": 40, "energy": 5
+    }
   },
   {
     "name": "Mello",

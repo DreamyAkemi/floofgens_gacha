@@ -22,6 +22,7 @@
 //   perStack    { id, power }  damage = power x the target's stacks of `id`; stacks stay; needs a target with stacks
 //   detonate    stack id: after the ability, set off every enemy's stacks of that type (see FG.STACK_TYPES)
 //   reapplyChance  % per detonated stack to put it back (with `detonate`)
+//   effects.cover   { duration, all? }  the target ally is covered by the caster (see Knot); `to:"allies"` applies an effect to every ally
 //   effects.stacks  { id, count, chance?, adjacent? }  add stacks to the target (chance in %, adjacent = to its neighbours)
 //   energyCost  (ultimates) energy needed; stronger ultimates cost more. Default FG.BATTLE.energyDefaultUlt.
 //   byRats      damage is dealt by each of the caster's summons instead of the caster; needs a summon
@@ -105,6 +106,7 @@ const partText = p => ({
   damageDealt: () => `${p.element ? p.element + " " : ""}DMG ${signed(p.value)}`,
   damageTaken: () => `${p.element ? p.element + " " : ""}DMG Taken ${signed(p.value)}`,
   taunt: () => "Taunt",
+  counterBoost: () => `Counter DMG ${signed(p.value)}`,
 }[p.type]());
 
 // The definition line of a unique (named) buff or debuff: "[Overclocked] : SPD +20%, Cosmic DMG +20%, 2T"
@@ -114,6 +116,7 @@ FG.buffLine = (id, duration) => {
 };
 // The definition line of the implanted weakness (Mlem): one text, used by every ability that names [Weakness]
 FG.implantLine = duration => `[${FG.IMPLANT.name}] : ${FG.IMPLANT.line(duration)}`;
+FG.coverLine = duration => `[${FG.COVER.name}] : ${FG.COVER.line(duration)}`;
 // The definition line of a stack debuff: "[Rats] : Max 5 stacks, ..."
 FG.stackLine = id => `[${FG.STACK_TYPES[id].name}] : ${FG.STACK_TYPES[id].line.replace("{dmg}", FG.STACK_TYPES[id].damagePerStack)}`;
 
@@ -126,6 +129,7 @@ FG.definitionLines = ability => {
     if (e.type === "buff") out.push(FG.buffLine(e.id, e.duration));
     else if (e.type === "stacks") out.push(FG.stackLine(e.id));
     else if (e.type === "implant") out.push(FG.implantLine(e.duration));
+    else if (e.type === "cover") out.push(FG.coverLine(e.duration));
   }
   for (const d of ability.definitions || []) {
     if (d.buff) out.push(FG.buffLine(d.buff, d.duration));
@@ -163,6 +167,7 @@ FG.describeAbility = (a, side = "ally", element = null) => {
   const apply = (e, text, good) => {
     const toSelf = e.to === "self" || a.target === "self";
     if (toSelf) return `Gains ${text}`;
+    if (e.to === "allies") return `Grants ${text} to all ally targets`;
     if (good) return `Grants ${text} to ${who}`;
     return `Inflicts ${text} on ${who}`;
   };
@@ -172,6 +177,7 @@ FG.describeAbility = (a, side = "ally", element = null) => {
     else if (["statMod", "damageDealt", "damageTaken", "taunt"].includes(e.type)) {
       parts.push(apply(e, `(${partText(e)}, ${e.duration}T)`, FG.buffSpec(e).good));
     } else if (e.type === "buff") parts.push(apply(e, `[${FG.NAMED_BUFFS[e.id].name}]`, FG.NAMED_BUFFS[e.id].good !== false));
+    else if (e.type === "cover") parts.push(apply(e, `[${FG.COVER.name}]`, true));
     else if (e.type === "stacks") {
       const n = `${e.count} stack${e.count > 1 ? "s" : ""} of [${FG.STACK_TYPES[e.id].name}]`;
       parts.push(`${e.chance !== undefined ? `${e.chance}% chance to inflict` : "Inflicts"} ${n} on ${who}`
@@ -205,6 +211,7 @@ FG.richParts = text => {
   for (const b of Object.values(FG.NAMED_BUFFS)) good[b.name] = b.good !== false;
   for (const s of Object.values(FG.STACK_TYPES)) good[s.name] = s.good;
   good[FG.IMPLANT.name] = FG.IMPLANT.good;
+  good[FG.COVER.name] = FG.COVER.good;
   const nameSpan = n => `<span class="${good[n] ? "bf-good" : "bf-bad"}">[${n}]</span>`;
   const name = s => s.replace(/\[([^\]]+)\]/g, (m, n) => good[n] === undefined ? m : nameSpan(n));
   // generic buffs read "(SPD +20%, 2T)": coloured by whether the change helps (damage TAKEN going down helps)

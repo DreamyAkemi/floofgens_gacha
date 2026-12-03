@@ -156,3 +156,9 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 7. One short sentence per effect, mechanics first. Passives start with when they trigger.
 8. **Colours:** in every description the names of buffs and debuffs are coloured, buffs green and debuffs red (`FG.richText`); elements, numbers and everything else are not. Definition lines sit under a separator line.
 9. **Who is hit:** say `enemy target(s)` or `ally target(s)` (singular or plural as fits), or just `target`, `adjacent targets`. Never "characters", "neighbours", "team" and the like.
+
+## Knotanother (Earth Tank, counter cover)
+- Stats: HP 1500, ATK 100, MATK 55, DEF 115, MDEF 95, SPD 84. Basic Headbutt 25% ATK; Cover (1 SP); Brace (1 SP); Fortress (80 energy).
+- **Cover** (`effect type "cover"`): one covered ally per caster; single-target enemy attacks aimed at them hit the protector instead (`FG.coverRedirect`). AoE attacks are never redirected. Cannot target self. Lasts N of the *protector's* own turns (`tickOn:"source"`, not ticked in the applying action). Ends when the protector is defeated. Fortress uses `all:true, to:"allies"`, 1T.
+- **Counter** passive (`FG.PASSIVES.counter`, hook `unitHit(target, attacker, amount)`): fires on every hit he survives (each AoE hit too), Earth Physical `counterPower`% ATK, +`energy` energy per counter. **Brace** (`counterBoost` +50%, DMG Taken -30%) scales it.
+- Tests: "Knot: ..." in tests/engine.test.js.

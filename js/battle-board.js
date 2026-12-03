@@ -216,7 +216,7 @@
     if (move.target === "allEnemies") return null;
     const taunter = FG.findTaunter(S);
     if (taunter) return [taunter];
-    return e.intent.targetIds.map(id => S.allies.concat(S.summons).find(a => a.id === id)).filter(t => t && t.alive);
+    return FG.coverRedirect(S, e.intent.targetIds.map(id => S.allies.concat(S.summons).find(a => a.id === id)).filter(t => t && t.alive));
   };
 
   const drawIntents = () => {

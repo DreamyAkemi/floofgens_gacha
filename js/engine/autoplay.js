@@ -11,6 +11,7 @@ FG.autoChoose = function (state) {
 
   for (const { key, ability, usable } of FG.getActions(state)) {
     if (!usable) continue;
+    if (ability.target === "ally" && !FG.validTargets(state, unit, ability).length) continue;   // e.g. Cover with nobody else alive
     let score = 0, targetId;
     const rats = FG.summonsOf(state, unit).length;
     if (ability.byRats) {
@@ -52,6 +53,7 @@ FG.autoChoose = function (state) {
         targetId = t.id;
       } else if (e.type === "shield") score += 90;
       else if (e.type === "taunt") score += 120;
+      else if (e.type === "cover") score += (e.all ? 150 : 110) * (allies.length > 1 ? 1 : 0.2);
       else if (e.type === "statMod") score += e.value > 0 ? 70 : 90;
       else score += 80;
     }
@@ -62,7 +64,7 @@ FG.autoChoose = function (state) {
       if ((ability.effects || []).some(e => e.type === "implant")) pool = pool.filter(e => !e.effects.some(x => x.type === "implant")).concat(pool);
       targetId = (pool.length > 3 ? pool[0] : pool[Math.floor(pool.length / 2)]).id;
     }
-    if (!best || score > best.score) best = { key, targetId: targetId || (ability.target === "ally" ? lowest(allies).id : undefined), score };
+    if (!best || score > best.score) best = { key, targetId: targetId || (ability.target === "ally" ? lowest(FG.validTargets(state, unit, ability).filter(a => !a.effects.some(x => x.type === "cover")).concat(FG.validTargets(state, unit, ability))).id : undefined), score };
   }
   return best;
 };

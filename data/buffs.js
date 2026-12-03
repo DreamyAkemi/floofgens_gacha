@@ -32,7 +32,14 @@ FG.STACK_TYPES = {
 // The implanted weakness (Mlem's Zero-Day / passive): one debuff, text defined once.
 FG.IMPLANT = { name: "Weakness", good: false, line: duration => `Implants an elemental weakness, ${duration}T` };
 
+// Knot's cover: a unique buff on an ally (one Cover at a time), text defined once.
+FG.COVER = { name: "Covered", good: true, line: duration => `Single-target attacks hit the covering ally instead, ${duration}T` };
+
 FG.NAMED_BUFFS = {
+  braced: {
+    name: "Braced", good: true, icon: "guard",
+    effects: [{ type: "damageTaken", value: -0.3 }, { type: "counterBoost", value: 0.5 }],
+  },
   corrupted: {
     name: "Corrupted", good: false, icon: "def",
     effects: [

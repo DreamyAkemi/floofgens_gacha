@@ -107,7 +107,7 @@ FG.act = (state, key, targetId) => {
   else gainEnergy(unit, FG.energyGain(key, entry.ability));
 
   useAbility(state, unit, entry.ability, targets);
-  tickEffects(unit);
+  tickEffects(state, unit);
   unit.dist = B().turnDistance;
   afterAction(state);
   runAutoEnemies(state);
@@ -118,7 +118,8 @@ const opposingSide = (state, unit) => unit.side === "ally" ? state.enemies : sta
 
 // Who can be chosen for this ability (the UI highlights these). Abilities that feed on stacks need a target with some.
 FG.validTargets = (state, caster, ability) => {
-  const pool = ability.target === "enemy" ? living(state.enemies) : ability.target === "ally" ? living(state.allies) : [];
+  let pool = ability.target === "enemy" ? living(state.enemies) : ability.target === "ally" ? living(state.allies) : [];
+  if ((ability.effects || []).some(e => e.type === "cover" && !e.all)) pool = pool.filter(u => u !== caster);   // you cannot cover yourself
   return ability.perStack ? pool.filter(u => FG.stacksOf(u, ability.perStack.id)) : pool;
 };
 
@@ -237,12 +238,38 @@ const neighbours = (state, unit) => {
   return [row[i - 1], row[i + 1]].filter(Boolean);
 };
 
+// ---- cover (Knot): single-target attacks on a covered ally hit its protector instead ----
+
+FG.coverRedirect = (state, targets) => {
+  const out = [];
+  for (const t of targets) {
+    const e = t.effects && t.effects.find(x => x.type === "cover");
+    const guard = e && state.allies.find(a => a.id === e.sourceId && a.alive);
+    const hit = guard && guard !== t ? guard : t;
+    if (!out.includes(hit)) out.push(hit);
+  }
+  return out;
+};
+
+// One cover per protector for the Cover skill (a new one replaces the old); `all` (the ultimate) covers every ally at once.
+const applyCover = (state, caster, target, effect) => {
+  if (!target.alive || target === caster) return;
+  if (!effect.all) for (const a of state.allies) a.effects = a.effects.filter(e => !(e.type === "cover" && e.sourceId === caster.id));
+  target.effects = target.effects.filter(e => !(e.type === "cover" && e.sourceId === caster.id));
+  makeRoom(state, target, true);
+  target.effects.push({ type: "cover", turns: effect.duration, buffKey: `cover:${caster.id}`, name: FG.COVER.name, good: true, icon: "guard",
+    sourceId: caster.id, tickOn: "source", skipTick: true, description: `Single-target attacks hit ${caster.name} instead` });
+  log(state, `  ${target.name}: ${FG.COVER.name} by ${caster.name}`);
+  emit(state, { type: "effect", targetId: target.id, label: FG.COVER.name, kind: "gain", name: FG.COVER.name, good: true });
+};
+
 // ---- passive hooks ----
 // A character's passive can name a handler in FG.PASSIVES (js/engine/passives.js): { id, hookName(state, owner, ...args, passive) }.
 // Hooks run for every living ally whose passive has that hook. Hook points so far:
 //   enemyTurnStart(enemy)  before an enemy acts (it may die here, then it skips its turn)
 //   enemyTurnEnd(enemy)    after an enemy acted and is still alive
 //   unitDown(unit)         a unit just reached 0 HP (its effects are still there)
+//   unitHit(target, attacker, amount)  an ally was hit by an enemy and is still standing
 //   waveStart()            a wave of enemies just appeared (wave 1 included)
 //   debuffApplied(caster, target)  a debuff (or implanted weakness) was just put on `target` by `caster`
 // Add a new hook point here when a kit first needs one.
@@ -310,11 +337,12 @@ const useAbility = (state, caster, ability, targets) => {
   }
   for (const target of effectTargets) {
     for (const effect of fx) {
-      if (effect.type === "summon" || effect.to === "self") continue;
+      if (effect.type === "summon" || effect.to === "self" || effect.to === "allies") continue;
       applyEffect(state, caster, target, effect);
     }
   }
   for (const effect of fx.filter(e => e.to === "self" && e.type !== "summon")) applyEffect(state, caster, caster, effect);
+  for (const effect of fx.filter(e => e.to === "allies")) for (const ally of living(sideOf(state, caster))) applyEffect(state, caster, ally, effect);
   if (ability.detonate) {   // set the stacks off now; reapplyChance (%) gives each consumed stack a chance to come back
     for (const unit of living(opposingSide(state, caster))) {
       if (!FG.stacksOf(unit, ability.detonate)) continue;
@@ -352,7 +380,13 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
     target.effects = [];
     log(state, `  ${target.name} is down`);
     emit(state, { type: "down", targetId: target.id });
-    if (target.side === "ally") for (const s of FG.summonsOf(state, target)) killSummon(state, s, "host");
+    if (target.side === "ally") {
+      for (const s of FG.summonsOf(state, target)) killSummon(state, s, "host");
+      // a defeated protector's covers end
+      for (const a of state.allies) a.effects = a.effects.filter(e => !(e.type === "cover" && e.sourceId === target.id));
+    }
+  } else if (target.side === "ally" && !target.isSummon && caster.side === "enemy") {
+    runHooks(state, "unitHit", target, caster, remaining);
   }
 };
 
@@ -462,7 +496,9 @@ FG.addBuff = (state, target, effect, duration = 3) => applyBuff(state, target, F
 
 const applyEffect = (state, caster, target, effect) => {
   if (!target.alive) return;
-  if (effect.type === "implant") {
+  if (effect.type === "cover") {
+    applyCover(state, caster, target, effect);
+  } else if (effect.type === "implant") {
     implantWeakness(state, caster, target, effect.duration);
   } else if (effect.type === "extendDebuffs") {   // debuffs the caster put on this target last longer
     const mine = target.effects.filter(e => !e.good && e.sourceId === caster.id && e.turns !== Infinity);
@@ -499,9 +535,18 @@ const applyEffect = (state, caster, target, effect) => {
 };
 
 // Effects last for a number of the owner's own turns.
-const tickEffects = unit => {
-  for (const e of unit.effects) e.turns -= 1;
+// Effects a unit put on others with tickOn:"source" (Knot's cover) count the SOURCE's turns instead, and do not
+// lose a turn in the action that applied them (so "1T" lasts until the source's next turn).
+const tickEffects = (state, unit) => {
+  for (const e of unit.effects) if (e.tickOn !== "source") e.turns -= 1;
   unit.effects = unit.effects.filter(e => e.turns > 0);
+  for (const other of state.allies.concat(state.enemies)) {
+    for (const e of other.effects) {
+      if (e.tickOn !== "source" || e.sourceId !== unit.id) continue;
+      if (e.skipTick) e.skipTick = false; else e.turns -= 1;
+    }
+    other.effects = other.effects.filter(e => e.turns > 0);
+  }
 };
 
 // ---- turn flow ----
@@ -577,7 +622,7 @@ FG.stepEnemy = state => {
   const targets = chooseEnemyTargets(state, enemy, move);
   state.actionCount += 1;
   useAbility(state, enemy, move, targets);
-  tickEffects(enemy);
+  tickEffects(state, enemy);
   enemy.dist = B().turnDistance;
   planIntent(state, enemy);
   if (enemy.alive) runHooks(state, "enemyTurnEnd", enemy);
@@ -589,7 +634,7 @@ const chooseEnemyTargets = (state, enemy, move) => {
   if (move.target === "enemy" && !enemyTaunter(state)) {
     const announced = enemy.intent && enemy.intent.targetIds
       .map(id => state.allies.concat(state.summons).find(a => a.id === id)).filter(t => t && t.alive);
-    if (announced && announced.length) return announced;
+    if (announced && announced.length) return FG.coverRedirect(state, announced);
   }
   return pickEnemyTargets(state, enemy, move);
 };
@@ -609,9 +654,9 @@ const pickEnemyTargets = (state, enemy, move) => {
   let roll = state.rng.next() * weights.reduce((s, w) => s + w, 0);
   for (let i = 0; i < pool.length; i++) {
     roll -= weights[i];
-    if (roll <= 0) return [pool[i]];
+    if (roll <= 0) return FG.coverRedirect(state, [pool[i]]);
   }
-  return [pool[pool.length - 1]];
+  return FG.coverRedirect(state, [pool[pool.length - 1]]);
 };
 
 // Decide (and show) what every living enemy will do next.

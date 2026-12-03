@@ -339,6 +339,103 @@ test("wording rules: every kit text uses the standard damage format, bracketed u
   }
 });
 
+const knotTurn = s => { s.active = 0; s.phase = "player"; return s; };
+const knotTeam = () => [char("Knotanother"), char("Mlem"), char("Jello")];
+const smack = { name: "Smack", damageType: "physical", power: 30, target: "enemy" };
+const sweep = { name: "Sweep", damageType: "physical", power: 30, target: "allEnemies" };
+// make every enemy use `move`, aimed at the given ally ids
+const aim = (s, move, ...ids) => s.enemies.forEach((e, i) => { e.moves = [move]; e.intent = { move, targetIds: [ids[i % ids.length]] }; });
+
+test("Knot: Cover is one at a time, never on himself, and single-target attacks hit Knot instead", () => {
+  const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
+  assert.ok(!FG.validTargets(s, s.allies[0], s.allies[0].kit.moves[0]).includes(s.allies[0]));
+  s.sp = 5;
+  FG.act(s, "move0", "ally1");                                   // cover Mlem
+  assert.ok(s.allies[1].effects.some(e => e.type === "cover"));
+  s.active = 0; s.phase = "player"; s.sp = 5;
+  FG.act(s, "move0", "ally2");                                   // now cover Jello: Mlem is released
+  assert.ok(!s.allies[1].effects.some(e => e.type === "cover"));
+  assert.ok(s.allies[2].effects.some(e => e.type === "cover"));
+  assert.strictEqual(FG.coverRedirect(s, [s.allies[2]])[0], s.allies[0]);
+  assert.strictEqual(FG.coverRedirect(s, [s.allies[1]])[0], s.allies[1]);
+});
+
+test("Knot: a covered ally's single-target hit lands on Knot (and is countered); AoE is not covered", () => {
+  const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
+  s.sp = 5;
+  FG.act(s, "move0", "ally2");                                   // cover Jello
+  const knot = s.allies[0], jello = s.allies[2];
+  s.enemies.forEach(e => { e.hp = e.maxHp = 100000; });
+  aim(s, smack, "ally2");
+  s.phase = "enemy"; s.activeEnemy = s.enemies[0]; s.rng = rng(0.99);
+  const jelloHp = jello.hp, knotHp = knot.hp;
+  FG.stepEnemy(s);
+  assert.strictEqual(jello.hp, jelloHp, "Jello was covered");
+  assert.ok(knot.hp < knotHp, "Knot took it");
+  assert.ok(s.enemies[0].maxHp - s.enemies[0].hp > 0, "and countered");
+  aim(s, sweep, "ally2");
+  s.phase = "enemy"; s.activeEnemy = s.enemies[1];
+  FG.stepEnemy(s);
+  assert.ok(jello.hp < jelloHp, "AoE still hits the covered ally");
+});
+
+test("Knot: counter hits Earth Physical, gives extra energy, scales with Brace, and not when he dies", () => {
+  const s = manual(knotTeam(), FG.encounters.cavern, 1);
+  const knot = s.allies[0], foe = s.enemies[0];
+  foe.hp = foe.maxHp = 100000;
+  aim(s, smack, "ally0");
+  s.rng = rng(0.99);
+  const hit = () => { aim(s, smack, "ally0"); s.phase = "enemy"; s.activeEnemy = foe; foe.hp = foe.maxHp; knot.energy = 0; FG.stepEnemy(s); return { dmg: foe.maxHp - foe.hp, energy: knot.energy }; };
+  const base = hit();
+  assert.ok(base.dmg > 0);
+  assert.strictEqual(base.energy, FG.BATTLE.energyOnHit + 5, "10 for being hit + 5 for the counter");
+  FG.engine.applyEffect(s, knot, knot, { type: "buff", id: "braced", duration: 2 });
+  const braced = hit();
+  assert.ok(Math.abs(braced.dmg / base.dmg - 1.5) < 0.06, `Brace raises counters by 50% (${braced.dmg} vs ${base.dmg})`);
+  knot.hp = 1; foe.hp = foe.maxHp; aim(s, smack, "ally0");
+  s.phase = "enemy"; s.activeEnemy = foe; FG.stepEnemy(s);
+  assert.ok(!knot.alive);
+  assert.strictEqual(foe.hp, foe.maxHp, "no counter from a defeated Knot");
+});
+
+test("Knot: one counter per hit of an AoE, and Fortress covers everyone for 1T only", () => {
+  const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
+  const knot = s.allies[0];
+  s.enemies.forEach(e => { e.hp = e.maxHp = 100000; });
+  knot.energy = FG.ultCost(knot);
+  assert.strictEqual(FG.ultCost(knot), 80);
+  FG.act(s, "ultimate", "enemy1");
+  assert.ok(s.allies[1].effects.some(e => e.type === "cover") && s.allies[2].effects.some(e => e.type === "cover"));
+  assert.strictEqual(s.allies[1].effects.find(e => e.type === "cover").turns, 1);
+  s.active = 0; s.phase = "player";
+  FG.act(s, "basic", "enemy1");                                  // Knot's next turn ends: Fortress is over
+  assert.ok(!s.allies[1].effects.some(e => e.type === "cover"));
+  const before = s.enemies.map(e => e.hp);
+  aim(s, sweep, "ally0");
+  s.phase = "enemy"; s.activeEnemy = s.enemies[0]; s.rng = rng(0.99);
+  FG.stepEnemy(s);
+  assert.ok(s.enemies[0].hp < before[0], "Knot countered the AoE hit");
+});
+
+test("Knot: cover ends when he is defeated", () => {
+  const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
+  s.sp = 5;
+  FG.act(s, "move0", "ally1");
+  const knot = s.allies[0];
+  knot.hp = 1;
+  aim(s, smack, "ally1");
+  s.phase = "enemy"; s.activeEnemy = s.enemies[0]; s.rng = rng(0.99);
+  FG.stepEnemy(s);
+  assert.ok(!knot.alive);
+  assert.ok(!s.allies[1].effects.some(e => e.type === "cover"));
+});
+
+test("wording: counter numbers in Knot's text match his data", () => {
+  const p = char("Knotanother").passive;
+  assert.ok(p.description.includes(`(${p.counterPower}% ATK, Single)`));
+  assert.ok(p.description.includes(`${p.energy} energy`));
+});
+
 const rally = (value, extra = {}) => ({ name: "T", target: "ally", effects: [Object.assign({ type: "statMod", stat: "atk", value, duration: 2 }, extra)] });
 const castOn = (s, caster, target, ability) => {
   s.allies[caster].kit.moves[0] = ability; s.sp = 5; s.active = caster; s.phase = "player";
