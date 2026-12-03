@@ -81,8 +81,8 @@
     return `<label class="dv-f"><span>Fights per encounter</span><input id="dv-fights" type="number" value="${r ? r.fights : 300}"></label>
       <button class="dv-btn" id="dv-run">Run simulation</button>
       <div class="dv-note">Random teams of 3, crude auto-player. Jello-style summoners may be under-played by it.</div>
-      ${r ? `<table class="dv-table"><tr><th>Encounter</th><th>Win</th><th>Rounds</th><th>Alive</th></tr>${r.encounters.map(e =>
-        `<tr><td>${esc(e.name)}</td><td>${(100 * e.winRate).toFixed(1)}%</td><td>${e.rounds.toFixed(1)}</td><td>${e.survivors.toFixed(2)}</td></tr>`).join("")}</table>
+      ${r ? `<table class="dv-table"><tr><th>Encounter</th><th>Win</th><th>Actions</th><th>Alive</th></tr>${r.encounters.map(e =>
+        `<tr><td>${esc(e.name)}</td><td>${(100 * e.winRate).toFixed(1)}%</td><td>${e.actions.toFixed(1)}</td><td>${e.survivors.toFixed(2)}</td></tr>`).join("")}</table>
         <table class="dv-table"><tr><th>Character</th><th>Role</th><th>Win with</th></tr>${rows}</table>` : ""}`;
   };
 

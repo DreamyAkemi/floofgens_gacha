@@ -1,7 +1,6 @@
 // Tunable battle numbers. Change them here, then re-run `node tools/simulate.js` to see the effect.
 FG.BATTLE = {
   turnDistance: 10000,   // distance every unit runs before it acts; time to act = distance / SPD
-  roundLength: 100,      // time units per round (a unit with SPD 100 acts once per round)
 
   maxSp: 5,
   startSp: 4,
@@ -28,5 +27,5 @@ FG.BATTLE = {
   takenFloor: 0.1,
 
   defScale: 100,        // damage multiplier = defScale / (defScale + DEF)
-  maxRounds: 40,        // simulator gives up after this many rounds
+  maxActions: 400,      // simulator gives up after this many actions
 };

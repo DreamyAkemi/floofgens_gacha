@@ -58,7 +58,7 @@ Base stats come from the role (data/stats.js); individual characters can overrid
 
 ## Battle rules
 - Team of 3 vs an enemy group, fights of 1-3 waves.
-- Simple rounds: player characters act left to right, then enemies act.
+- Turns follow a speed timeline (see "Speed and turn order" below). There are no rounds.
 - Shared team resource (skill points): max 5, start at 4.
   - Basic attack: free, +1 point.
   - Moves: cost 1+ points (some give or cost more).
@@ -123,14 +123,14 @@ Jello's numbers (rat 90 HP, basic 80% + 40%/rat, Stampede 50/25 per rat, Plague 
 - **Stacking:** same name + same values = never doubled, re-applying only refreshes the duration. Different name or different values stack.
 - **Limit:** 5 buffs and 5 debuffs per unit (`maxBuffs` / `maxDebuffs`). A new one pushes out the oldest of its kind (the bottom badge on the card).
 - **Character stacks:** a unit can carry `unit.stack = { name, count, max }`; its card shows beads in the middle under the portrait (the spot freed by the ultimate gauge, now bottom right). No character uses it yet.
-- **Turn order:** bar along the bottom with the action counter (one unit playing = one action), who is left this round, then next round. Enemies are lettered A, B, C... left to right. `FG.turnOrder(state)` feeds it, so turn manipulation can later just reorder what it returns.
+- **Turn order:** bar along the bottom with the action counter (one unit playing = one action), the next turns projected from current speeds. Enemies are lettered A, B, C... left to right. `FG.turnOrder(state)` feeds it, so turn manipulation can later just reorder what it returns.
 
 ## Speed and turn order (SPD)
 
 - Every unit has an **SPD** stat (role presets in `data/stats.js`, per-character `stats.spd`, enemy `stats.spd`). There is no fixed "allies then enemies" round any more.
 - **Timeline:** every unit runs a distance (`turnDistance`, 10000). The unit with the least time left (distance / SPD) acts next; the clock runs forward and everyone else's distance shrinks by what was covered. Changing SPD mid-fight (buffs, debuffs) takes effect immediately on the remaining distance. Ties: allies left to right, then enemies left to right.
-- **Round** = `roundLength` (100) time units; a unit with SPD 100 acts once per round. A faster unit acts more often.
+- There are **no rounds**: only actions (one unit playing = one action). A faster unit simply acts more often.
 - **Turn manipulation:** `FG.shiftTurn(unit, percent)` moves a unit's next turn closer (+) or further (-) by a % of a full turn (use it for advance / delay effects).
 - **Enemy intents:** every enemy always shows its next move; the next one is announced as soon as it has acted.
-- The turn bar is a projection of the timeline (`FG.turnOrder`), with a divider where a new round starts. A fast enemy can open the fight.
+- The turn bar is a projection of the timeline (`FG.turnOrder`). A fast enemy can open the fight.
 - Balance note: the placeholder speeds are a first guess. Re-tune with the simulator once real kits exist.

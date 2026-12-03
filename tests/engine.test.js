@@ -88,13 +88,13 @@ test("cannot use a move without enough skill points, or an ultimate without ener
   assert.throws(() => FG.act(s, "ultimate", "enemy0"));
 });
 
-test("allies act left to right, then enemies; round counter advances", () => {
+test("with equal speed: allies act left to right, then enemies; the action counter advances", () => {
   const s = start(team(), FG.encounters.meadow, 1);
   assert.strictEqual(s.active, 0);
   FG.act(s, "basic", "enemy0"); assert.strictEqual(s.active, 1);
   FG.act(s, "basic", "enemy0"); assert.strictEqual(s.active, 2);
   FG.act(s, "basic", "enemy0");
-  assert.strictEqual(s.round, 2);
+  assert.strictEqual(s.actionCount, 5);
   assert.strictEqual(s.active, 0);
 });
 

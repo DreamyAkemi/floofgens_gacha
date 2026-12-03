@@ -51,7 +51,7 @@ FG.autoChoose = function (state) {
 FG.autoFight = function (chars, encounter, seed) {
   const state = FG.startBattle(chars, encounter, seed);
   let guard = 0;
-  while (state.phase === "player" && state.round <= FG.BATTLE.maxRounds && guard++ < 5000) {
+  while (state.phase === "player" && state.actionCount <= FG.BATTLE.maxActions && guard++ < 5000) {
     const a = FG.autoChoose(state);
     FG.act(state, a.key, a.targetId);
   }
@@ -64,18 +64,18 @@ FG.simulate = ({ fights = 500, only = null, seed = 12345, filterTeam = null } = 
   const byChar = {}, encounters = [];
   for (const [id, enc] of Object.entries(FG.encounters)) {
     if (only && only !== id) continue;
-    let wins = 0, rounds = 0, survivors = 0;
+    let wins = 0, actions = 0, survivors = 0;
     for (let i = 0; i < fights; i++) {
       const team = rng.shuffle(FG.characters.slice()).slice(0, 3);
       const s = FG.autoFight(team, enc, i + 1);
       const won = s.result === "won";
-      wins += won; rounds += s.round; survivors += s.allies.filter(a => a.alive).length;
+      wins += won; actions += s.actionCount; survivors += s.allies.filter(a => a.alive).length;
       for (const c of team) {
         const r = byChar[c.name] || (byChar[c.name] = { n: 0, w: 0, role: c.role });
         r.n++; r.w += won;
       }
     }
-    encounters.push({ id, name: enc.name, winRate: wins / fights, rounds: rounds / fights, survivors: survivors / fights });
+    encounters.push({ id, name: enc.name, winRate: wins / fights, actions: actions / fights, survivors: survivors / fights });
   }
   return { fights, encounters, byChar };
 };

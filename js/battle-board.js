@@ -178,7 +178,7 @@
     };
     FG.$("turn-order").innerHTML = order.list.length
       ? `<span class="to-action"><small>ACTION</small><b>${order.action}</b></span>` + order.list.map((t, i) =>
-          `${i && t.round !== order.list[i - 1].round ? '<span class="to-sep"></span>' : ""}${icon(t, i === 0)}`).join("")
+          icon(t, i === 0)).join("")
       : "";
   };
 
@@ -187,7 +187,7 @@
   const refreshAll = () => {
     const playing = S.phase === "player";
     FG.$("wave-label").textContent =
-      `Wave ${S.waveIndex + 1} of ${encounter.waves.length}  ·  Round ${S.round}`;
+      `Wave ${S.waveIndex + 1} of ${encounter.waves.length}`;
     for (const u of [...S.allies, ...shownEnemies]) {
       FG.updateCard(cards[u.id], u, view);
       cards[u.id].classList.toggle("active", playing && u === S.allies[S.active]);
@@ -496,7 +496,7 @@
     box.hidden = false;
     box.innerHTML = `<div class="result-card ${won ? "won" : "lost"}">
       <h2>${won ? "Victory!" : "Defeat"}</h2>
-      <p class="muted">${won ? `Cleared in ${S.round} rounds with ${survivors} of 3 standing.` : "Your party fell. Try a different lineup or order."}</p>
+      <p class="muted">${won ? `Cleared in ${S.actionCount} actions with ${survivors} of 3 standing.` : "Your party fell. Try a different lineup or order."}</p>
       <div class="setup-actions">
         <button class="btn primary" id="again">Play again</button>
         <button class="btn" id="change">Change party</button>

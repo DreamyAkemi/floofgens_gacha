@@ -3,8 +3,8 @@
 // Flow: startBattle -> repeat { getActions / act } until state.phase is "won" or "lost".
 // Turn order: a speed timeline. Every unit has a distance to run (FG.BATTLE.turnDistance); each tick the unit
 // with the least time left (distance / SPD) acts next, and everyone else's distance shrinks by the time passed.
-// Ties go to allies left to right, then enemies left to right. A "round" is FG.BATTLE.roundLength time units
-// (a unit with SPD 100 acts once per round). Each enemy always shows its next move ("intent").
+// Ties go to allies left to right, then enemies left to right. There are no rounds, only actions
+// (state.actionCount). Each enemy always shows its next move ("intent").
 
 const B = () => FG.BATTLE;
 const living = list => list.filter(u => u.alive);
@@ -44,7 +44,7 @@ FG.startBattle = (characters, encounter, seed = 1, opts = {}) => {
     rng: FG.makeRng(seed),
     allies: characters.map((c, i) => FG.createAlly(c, i)),
     encounter, waveIndex: 0, enemies: [],
-    sp: B().startSp, round: 1, active: 0, actionCount: 0, autoEnemies: opts.autoEnemies !== false,   // actionCount: how many units have acted so far
+    sp: B().startSp, active: 0, actionCount: 0, autoEnemies: opts.autoEnemies !== false,   // actionCount: how many units have acted so far
     time: 0, current: null, activeEnemy: null,                                   // the speed timeline (see nextTurn)
     phase: "player", result: null, log: [],
     summons: [], summonSeq: 0,   // rats and other summoned helpers (see addSummon)
@@ -377,8 +377,7 @@ const nextTurn = state => {
   for (const u of timeline(state)) if (u !== actor) u.dist = Math.max(0, u.dist - best * SPD(u));
   actor.dist = 0;
   state.time += best;
-  if (!state.started) { state.started = true; state.time = 0; }   // the first turn happens at time 0 (round 1)
-  state.round = Math.floor(state.time / B().roundLength) + 1;
+  if (!state.started) { state.started = true; state.time = 0; }   // the first turn happens at time 0
   state.current = actor;
   if (actor.side === "ally") { state.phase = "player"; state.active = state.allies.indexOf(actor); }
   else { state.phase = "enemy"; state.activeEnemy = actor; }
@@ -470,7 +469,7 @@ const pickEnemyTargets = (state, enemy, move) => {
   return [pool[pool.length - 1]];
 };
 
-// Decide (and show) what every living enemy will do this round.
+// Decide (and show) what every living enemy will do next.
 const planIntent = (state, enemy) => {
   const move = enemy.moves[enemy.moveIndex % enemy.moves.length];
   const targets = pickEnemyTargets(state, enemy, move);
@@ -481,14 +480,13 @@ FG.planIntents = planIntents;
 FG.findTaunter = state => enemyTaunter(state);   // for the UI: who is forcing single-target attacks
 
 // Turn order for display: the unit acting now, then the next turns projected from current speeds
-// (no side effects). `round` lets a UI draw a divider where a new round starts.
+// (no side effects).
 FG.turnOrder = (state, count = 10) => {
   if (state.phase !== "player" && state.phase !== "enemy") return { action: state.actionCount + 1, list: [] };
-  const entry = (u, time) => ({ id: u.id, side: u.side, letter: u.side === "enemy" ? String.fromCharCode(65 + u.slot) : "",
-    round: Math.floor(time / B().roundLength) + 1 });
+  const entry = u => ({ id: u.id, side: u.side, letter: u.side === "enemy" ? String.fromCharCode(65 + u.slot) : "" });
   const sim = new Map(timeline(state).map(u => [u, { dist: u.dist, spd: SPD(u) }]));
   let time = state.time;
-  const list = [entry(state.current, time)];
+  const list = [entry(state.current)];
   sim.get(state.current).dist = B().turnDistance;
   while (list.length < count && sim.size) {
     let actor = null, best = Infinity;
@@ -496,7 +494,7 @@ FG.turnOrder = (state, count = 10) => {
     for (const [u, v] of sim) if (u !== actor) v.dist = Math.max(0, v.dist - best * v.spd);
     time += best;
     sim.get(actor).dist = B().turnDistance;
-    list.push(entry(actor, time));
+    list.push(entry(actor));
   }
   return { action: state.actionCount + 1, list };
 };

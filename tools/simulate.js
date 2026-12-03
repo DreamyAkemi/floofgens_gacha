@@ -7,7 +7,7 @@ const only = process.argv[3];
 console.log(`Simulating ${fights} fights per encounter with random teams of 3\n`);
 const res = FG.simulate({ fights, only });
 for (const e of res.encounters) {
-  console.log(`${e.name.padEnd(18)} win ${(100 * e.winRate).toFixed(1)}%   avg rounds ${e.rounds.toFixed(1)}   avg survivors ${e.survivors.toFixed(2)}/3`);
+  console.log(`${e.name.padEnd(18)} win ${(100 * e.winRate).toFixed(1)}%   avg actions ${e.actions.toFixed(1)}   avg survivors ${e.survivors.toFixed(2)}/3`);
 }
 console.log("\nWin rate when on the team (all encounters combined):");
 for (const [name, r] of Object.entries(res.byChar).sort((a, b) => b[1].w / b[1].n - a[1].w / a[1].n)) {
