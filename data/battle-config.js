@@ -12,7 +12,7 @@ FG.BATTLE = {
 
   summonTargetWeight: 0.6,   // how likely enemies are to pick a summon (a character counts as 1)
   summonAoeTaken: 0.5,       // summons take this share of damage from enemy AoE moves
-  spreadAdjacent: 0.45,      // Spread AoE: adjacent enemies take this share of the main hit (unless the ability says)
+  blastAdjacent: 0.5,        // Blast AoE: adjacent enemies take this share of the main hit (unless the ability says)
 
   maxBuffs: 5,               // a unit can carry this many buffs and this many debuffs at once;
   maxDebuffs: 5,             // a new one pushes out the oldest of its kind (see data/buffs.js)

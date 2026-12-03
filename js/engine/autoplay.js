@@ -17,6 +17,10 @@ FG.autoChoose = function (state) {
       const top = enemies[0];
       score = FG.calcDamage(unit, ability, top).amount * rats * (ability.target === "allEnemies" ? enemies.length : 1.5);
       targetId = top.id;
+    } else if (ability.perStack) {
+      const hits = FG.validTargets(state, unit, ability).map(e => ({ e, d: FG.calcDamage(unit, { ...ability, power: ability.perStack.power * FG.stacksOf(e, ability.perStack.id) }, e).amount }));
+      const top = hits.sort((a, b) => b.d - a.d)[0];
+      score = top.d; targetId = top.e.id;
     } else if (ability.damageType) {
       const hits = ability.target === "allEnemies"
         ? enemies.map(e => ({ e, d: FG.calcDamage(unit, ability, e).amount }))
@@ -28,8 +32,16 @@ FG.autoChoose = function (state) {
       }
     }
     if (ability.ratFollow) score += FG.calcDamage(unit, { damageType: "magic", power: ability.ratFollow }, enemies[0]).amount * rats;
+    if (ability.detonate) {   // worth roughly the blast damage of every rat that will be on the field
+      const per = FG.calcDamage(unit, { damageType: "magic", power: unit.char.passive.perStack }, enemies[0]).amount;
+      const extra = ability.target === "allEnemies" ? (ability.effects || []).reduce((n, e) => n + (e.type === "stacks" ? e.count : 0), 0) : 0;
+      score += enemies.reduce((sum, e) => sum + (FG.stacksOf(e, ability.detonate) + extra) * per * 1.5, 0);
+    }
     for (const e of ability.effects || []) {
-      if (e.type === "summon") score += (e.fill ? 3 - rats : Math.min(e.count, 3 - rats)) * 70 + 20;
+      if (e.type === "stacks") {   // rats are worth the damage they will do later, discounted by the chance
+        const per = FG.calcDamage(unit, { damageType: "magic", power: unit.char.passive.perStack }, enemies[0]).amount;
+        score += (e.count + (e.adjacent || 0) * 2) * (e.chance === undefined ? 1 : e.chance / 100) * per * 0.8;
+      } else if (e.type === "summon") score += (e.fill ? 3 - rats : Math.min(e.count, 3 - rats)) * 70 + 20;
       else if (e.type === "summonBoost") score += 100;
       else if (e.type === "heal") {
         const t = lowest(allies);
@@ -43,6 +55,10 @@ FG.autoChoose = function (state) {
     }
     if (ability.cost && state.sp - ability.cost < 1) score *= 0.7;       // conserve points
     if (key === "ultimate") score *= 1.5;
+    if (!targetId && ability.target === "enemy") {   // no damage to compare: the middle enemy has the most neighbours
+      const pool = FG.validTargets(state, unit, ability);
+      targetId = pool[Math.floor(pool.length / 2)].id;
+    }
     if (!best || score > best.score) best = { key, targetId: targetId || (ability.target === "ally" ? lowest(allies).id : undefined), score };
   }
   return best;

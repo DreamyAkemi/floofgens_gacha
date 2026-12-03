@@ -16,15 +16,20 @@
 //     taunt        { duration }                  single-target enemy attacks must hit this unit
 //     buff         { id, duration }              a NAMED buff from data/buffs.js (can do several things at once)
 //
-//   aoe         "split" (on allEnemies: power is the TOTAL, shared evenly) | "spread" (on enemy: full hit on the
-//               target, adjacentPower — default 45% of power — on the enemies beside it). Omit for a Full AoE.
+//   aoe         "split" (on allEnemies: power is the TOTAL, shared evenly) | "blast" (on enemy: full hit on the
+//               target, adjacentPower — default 50% of power — on the enemies beside it). Omit for a Full AoE.
+//   element     "None" = non-elemental (never hits a weakness)
+//   perStack    { id, power }  damage = power x the target's stacks of `id`; stacks stay; needs a target with stacks
+//   detonate    stack id: after the ability, set off every enemy's stacks of that type (see FG.STACK_TYPES)
+//   reapplyChance  % per detonated stack to put it back (with `detonate`)
+//   effects.stacks  { id, count, chance?, adjacent? }  add stacks to the target (chance in %, adjacent = to its neighbours)
 //   energyCost  (ultimates) energy needed; stronger ultimates cost more. Default FG.BATTLE.energyDefaultUlt.
 //   byRats      damage is dealt by each of the caster's summons instead of the caster; needs a summon
 //   ratFollow   after the hit, every summon also strikes the same target for this power
 //   effects.summon      { name, count | fill, max, hp, def, mdef }  summons helpers on the chosen ally (or caster)
 //   effects.summonBoost { value, duration }  summons deal +value damage
 //
-// Passives: only `ratExplosion` ({ power, energy, hostPower }) is wired so far (see killSummon in battle.js).
+// Passives: `hook` names a handler in FG.PASSIVES (js/engine/passives.js). `ratExplosion` (summons) is also still wired.
 
 // Stand-in kits so the engine can run before real kits are designed.
 // A character only uses these for the parts of its kit that are still null/empty.
@@ -109,6 +114,8 @@ FG.describeAbility = (a, side = "ally") => {
     else if (e.type === "damageDealt") parts.push(`Damage dealt ${pct(e.value)} for ${turns(e)}`);
     else if (e.type === "damageTaken") parts.push(`Damage taken ${pct(e.value)}${e.element ? " from " + e.element : ""} for ${turns(e)}`);
     else if (e.type === "taunt") parts.push(`Taunts for ${turns(e)}`);
+    else if (e.type === "stacks") parts.push(`Adds ${e.count} ${FG.STACK_TYPES[e.id].name.toLowerCase()}${e.chance !== undefined ? ` (${e.chance}% chance)` : ""}`
+      + (e.adjacent ? `, ${e.adjacent} to each neighbour` : ""));
   }
   let text = parts.join(". ");
   if (!a.damageType && who) text += ` (${who})`;
@@ -125,9 +132,10 @@ FG.describeBuff = b => {
     summonBoost: () => `${pct(e.value)} damage from summons`,
     taunt: () => "single-target attacks must hit this unit",
     shield: () => `absorbs ${e.value} more damage`,
+    stacks: () => `${e.count} stack(s)`,
   }[e.type]());
-  const text = b.description || b.parts.map(part).join(", ");
-  return `${text} (${b.turns} turn${b.turns > 1 ? "s" : ""} left)`;
+  const text = (b.description || b.parts.map(part).join(", ")).replace("{n}", b.count);
+  return b.turns === Infinity ? text : `${text} (${b.turns} turn${b.turns > 1 ? "s" : ""} left)`;
 };
 
 // How much a heal/shield effect would give right now, for tooltips.

@@ -111,38 +111,36 @@ FG.characters = [
     "role": "Mage",
     "weakness": "Wind",
     "lore": "",
+    "stats": { "hp": 780, "atk": 55, "matk": 130, "def": 40, "mdef": 65, "spd": 102 },
     "basic": {
       "name": "Cheese Toss",
-      "description": "Hurls cheese for 80% Light magic damage to one enemy, then every rat on the field piles on the same target for 40% each.",
-      "damageType": "magic", "power": 80, "target": "enemy", "spGain": 1, "ratFollow": 40
+      "description": "Hurls cheese for 90% non-elemental magic damage to one enemy. 50% chance to leave a rat on it.",
+      "damageType": "magic", "element": "None", "power": 90, "target": "enemy", "spGain": 1,
+      "effects": [{ "type": "stacks", "id": "rats", "count": 1, "chance": 50 }]
     },
     "moves": [
       {
-        "name": "Call the Pack",
-        "description": "Choose an ally: 2 rats climb onto them (max 3 rats on the field; the oldest is replaced).",
-        "target": "ally", "cost": 1,
-        "effects": [{ "type": "summon", "name": "Rat", "count": 2, "max": 3, "hp": 90, "def": 20, "mdef": 20 }]
+        "name": "Pied Piper",
+        "description": "Calls rats onto one enemy: 2 rats on it and 1 on each enemy beside it.",
+        "target": "enemy", "cost": 1,
+        "effects": [{ "type": "stacks", "id": "rats", "count": 2, "adjacent": 1 }]
       },
       {
-        "name": "Stampede",
-        "description": "Every rat charges the target: 50% Light magic damage each, and 25% to the enemies beside it. Needs a rat.",
-        "damageType": "magic", "power": 50, "adjacentPower": 25, "aoe": "spread", "byRats": true,
-        "target": "enemy", "cost": 2
+        "name": "Gnaw",
+        "description": "The rats on one enemy chew for 55% Light magic damage each. They stay put and keep stacking.",
+        "damageType": "magic", "target": "enemy", "cost": 2, "perStack": { "id": "rats", "power": 55 }
       }
     ],
     "ultimate": {
       "name": "Plague of Rats",
-      "description": "Fills the field with rats (3), then each rat hits EVERY enemy for 60% Light magic damage. Rats deal +50% damage for the next 2 turns.",
-      "damageType": "magic", "power": 60, "byRats": true, "target": "allEnemies", "energyCost": 120,
-      "effects": [
-        { "type": "summon", "name": "Rat", "fill": true, "max": 3, "hp": 90, "def": 20, "mdef": 20 },
-        { "type": "summonBoost", "to": "self", "value": 0.5, "duration": 3 }
-      ]
+      "description": "2 rats land on every enemy, then every rat on the field detonates as a Blast. Each detonated rat has a 20% chance to come back.",
+      "target": "allEnemies", "energyCost": 100, "detonate": "rats", "reapplyChance": 20,
+      "effects": [{ "type": "stacks", "id": "rats", "count": 2 }]
     },
     "passive": {
-      "name": "Expendables",
-      "description": "When a rat dies it explodes: 30% Light magic damage to a random enemy, and Jello gains 12 energy. If an enemy killed it, the blast also hits the ally it was riding for 15% (never lethal).",
-      "ratExplosion": { "power": 30, "energy": 12, "hostPower": 15 }
+      "name": "Infestation",
+      "description": "65% chance after any enemy's turn to leave a rat on it (max 5). When an enemy with rats takes its turn, they detonate first: 40% Light magic damage per rat as a Blast (half to its neighbours). Each detonation gives Jello 8 energy. An enemy that dies with rats passes them to a neighbour.",
+      "hook": "infestation", "chance": 65, "perStack": 40, "energy": 8
     }
   },
   {

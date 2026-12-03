@@ -19,6 +19,14 @@
 //   * the same buff (same name and same values) is never doubled: applying it again only refreshes its duration
 //   * buffs with a different name or different values stack
 //   * a unit carries at most FG.BATTLE.maxBuffs buffs and FG.BATTLE.maxDebuffs debuffs; a new one pushes out the oldest
+// STACK debuffs (e.g. Jello's rats): a counter on a unit, shown as an icon with "x3". They count toward the
+// debuff limit, never expire by time, and are managed by the owner's passive (see js/engine/passives.js).
+//   name, icon, max (highest count), description (shown in tooltips; {n} is the current count)
+FG.STACK_TYPES = {
+  rats: { name: "Rats", icon: "rat", max: 5, good: false,
+    description: "{n} rat(s) gnawing. They all blast when this unit's turn starts, and the blast hits its neighbours too." },
+};
+
 FG.NAMED_BUFFS = {
   heroShield: {
     name: "A Hero's Shield", good: true, icon: "guard",

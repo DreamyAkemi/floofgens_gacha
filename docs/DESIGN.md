@@ -110,12 +110,16 @@ SSR / SR / R means how rare to pull, not how strong.
 
 **AoE types** (engine features any ability can use):
 - **AoE** `aoe:"split"` on `allEnemies`: `power` is the total, shared evenly by living enemies.
-- **Spread AoE** `aoe:"spread"` on `enemy`: full hit on the target, `adjacentPower` (default 45%) on the enemies beside it in the row.
+- **Blast AoE** `aoe:"blast"` on `enemy`: full hit on the target, `adjacentPower` (default 50%) on the enemies beside it in the row.
 - **Full AoE**: plain `allEnemies`, everyone takes the full hit (keep it rare / ultimates).
 
-**Summons** (Jello's rats): fragile units riding on an ally's card. Enemies can target them (weight 0.6 vs 1 for a character; taunts still win) and enemy AoE hits them for half. Max 3 per owner, a new one replaces the oldest. Rats act right after Jello (`ratFollow` on his basic, `byRats` on Stampede/Plague). Passive **Expendables** (`ratExplosion`): any rat that dies blasts a random enemy and gives Jello energy; if an enemy killed it, its host also takes a small blast that never kills (leaves 1 HP). If the host is knocked out its rats vanish (blast enemies only).
+**Summons** (engine support kept for later kits; no current character uses them): fragile units riding on an ally's card, targetable by enemies (weight 0.6), max N per owner, passive `ratExplosion` when one dies.
 
-Jello's numbers (rat 90 HP, basic 80% + 40%/rat, Stampede 50/25 per rat, Plague 60% full AoE per rat, ult cost 120) are a first pass: tune with `node tools/simulate.js`.
+**Stack debuffs** (`FG.STACK_TYPES` in data/buffs.js): a counter on a unit shown as an icon with "x3". They take a debuff slot, never expire by time, and are capped per type (rats: 5). Effect `{type:"stacks", id, count, chance?, adjacent?}` adds them; `perStack:{id,power}` makes an ability scale with them without consuming; `detonate:"rats"` (+ `reapplyChance`) sets them off.
+
+**Passive hooks** (`FG.PASSIVES` in js/engine/passives.js): a passive names a handler with `hook:"id"`. Hook points: `enemyTurnStart`, `enemyTurnEnd`, `unitDown` (add new ones in `runHooks` callers when a kit needs them). Non-elemental damage: `element:"None"`.
+
+**Jello** (Light Mage, rats as enemy debuffs): passive Infestation: 65% chance after any enemy's turn for +1 rat on it; at the start of that enemy's turn its rats detonate as a Blast (40% MATK Light per rat, half on neighbours), Jello gets 8 energy per detonation; an enemy dying with rats passes them to a random neighbour. Basic Cheese Toss (non-elemental, 50% for +1 rat), Pied Piper (1 SP: +2 rats, +1 to each neighbour), Gnaw (2 SP: 55% Light per rat, rats stay), ultimate Plague of Rats (+2 rats to all, detonate everything, 20% per rat to return). Numbers are a first pass: tune with `node tools/simulate.js`.
 
 ## Buffs, debuffs, stacks, turn order
 

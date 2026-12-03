@@ -145,44 +145,109 @@ test("every character weakness is valid (never Cosmic, never own element)", () =
 
 test("energy: basic +10, skills +15/25/35 by SP cost, ultimate cost is per character", () => {
   const jello = FG.createAlly(char("Jello"), 0);
-  assert.strictEqual(FG.ultCost(jello), 120);
+  assert.strictEqual(FG.ultCost(jello), 100);
   assert.strictEqual(FG.energyGain("basic", jello.kit.basic), 10);
   assert.strictEqual(FG.energyGain("move1", { cost: 2 }), 25);
   assert.strictEqual(FG.energyGain("move0", { cost: 3 }), 35);
   assert.strictEqual(FG.energyGain("ultimate", jello.kit.ultimate), 0);
 });
 
-test("Jello: rats ride an ally, are capped at 3 and the oldest is replaced", () => {
-  const s = start([char("Jello"), char("Soloko"), char("DRLa")], FG.encounters.meadow, 1);
-  FG.act(s, "move0", "ally1");
-  assert.strictEqual(FG.summonsOf(s, s.allies[0]).length, 2);
-  s.active = 0; s.phase = "player"; s.sp = 5;
-  FG.act(s, "move0", "ally2");
-  const rats = FG.summonsOf(s, s.allies[0]);
-  assert.strictEqual(rats.length, 3);
-  assert.ok(rats.every(r => r.hostId === "ally2" || r.hostId === "ally1"));
+const manual = (...args) => { const s = start(...args); s.autoEnemies = false; return s; };
+const jelloTeam = () => [char("Jello"), char("Soloko"), char("DRLa")];
+const rng = v => ({ next: () => v });   // fixed dice: 0.01 always succeeds a chance roll, 0.99 always fails
+
+test("Blast AoE: 100% on the target, half on each neighbour", () => {
+  const s = start(jelloTeam(), FG.encounters.cavern, 1);
+  const hit = { name: "T", damageType: "magic", element: "None", power: 100, target: "enemy", aoe: "blast" };
+  const row = FG.engine.expandHits(s, s.allies[0], hit, [s.enemies[1]]);
+  assert.strictEqual(JSON.stringify(row.map(h => [h.unit.slot, h.mult])), "[[1,1],[0,0.5],[2,0.5]]");
 });
 
-test("Stampede needs a rat; split and spread AoE share damage as designed", () => {
-  const s = start([char("Jello"), char("Soloko"), char("DRLa")], FG.encounters.swarm, 1);
-  assert.strictEqual(FG.getActions(s).find(a => a.key === "move1").usable, false);
-  const mage = FG.createAlly(char("Mello"), 0);
-  assert.ok(mage.kit.moves[0].aoe === "split");
+test("None element never hits a weakness", () => {
+  const s = start(jelloTeam(), FG.encounters.cavern, 1);
+  for (const e of s.enemies) assert.ok(!FG.calcDamage(s.allies[0], { damageType: "magic", element: "None", power: 100 }, e).weak);
 });
 
-test("a rat killed by an enemy explodes: non-lethal blast on its host, energy for Jello", () => {
-  const s = start([char("Jello"), char("Soloko"), char("DRLa")], FG.encounters.meadow, 1);
-  FG.act(s, "move0", "ally1");
-  const [rat] = FG.summonsOf(s, s.allies[0]);
-  rat.hp = 1;
-  s.allies[1].hp = 5;
+test("Pied Piper: 2 rats on the target, 1 on each neighbour, capped at 5, and it takes a debuff slot", () => {
+  const s = start(jelloTeam(), FG.encounters.cavern, 1);
+  FG.act(s, "move0", "enemy1");
+  assert.strictEqual(s.enemies.map(e => FG.stacksOf(e, "rats")).join(), "1,2,1");
+  assert.strictEqual(FG.buffList(s.enemies[1])[0].count, 2);
+  for (let i = 0; i < 3; i++) { s.active = 0; s.phase = "player"; s.sp = 5; FG.act(s, "move0", "enemy1"); }
+  assert.strictEqual(FG.stacksOf(s.enemies[1], "rats"), 5);
+  assert.strictEqual(FG.buffList(s.enemies[1]).filter(b => !b.good).length, 1);
+});
+
+test("detonation damage, energy and neighbours", () => {
+  const s = manual(jelloTeam(), FG.encounters.cavern, 1);
+  const [a, b, c] = s.enemies;
+  a.hp = a.maxHp = b.hp = b.maxHp = c.hp = c.maxHp = 100000;
+  FG.engine.addStacks(s, b, "rats", 3, "ally0");
+  const energy = s.allies[0].energy;
+  s.rng = rng(0.99);                                  // no new rats after the enemy turns
   const smack = { name: "Smack", damageType: "physical", power: 1, target: "enemy" };
-  s.enemies.forEach((e, i) => { e.moves = [smack]; e.intent = { move: smack, targetIds: [i === 0 ? rat.id : "ally2"] }; });
+  b.moves = [smack]; b.intent = { move: smack, targetIds: ["ally1"] };
+  s.phase = "enemy"; s.activeEnemy = b;
+  FG.stepEnemy(s);
+  assert.strictEqual(FG.stacksOf(b, "rats"), 0);
+  const dealt = u => u.maxHp - u.hp;
+  assert.ok(dealt(a) > 0 && dealt(c) > 0);
+  assert.ok(dealt(b) > dealt(a) && Math.abs(dealt(a) * 2 - dealt(b)) < dealt(b) * 0.15, "neighbours take about half");
+  assert.strictEqual(s.allies[0].energy - energy, 8, "one energy gain per detonation, not per rat");
+});
+
+test("passive: 65% chance of a rat after an enemy's turn", () => {
+  for (const [roll, expected] of [[0.64, 1], [0.66, 0]]) {
+    const s = manual(jelloTeam(), FG.encounters.cavern, 1);
+    s.phase = "enemy"; s.activeEnemy = s.enemies[0];
+    s.rng = rng(roll);
+    FG.stepEnemy(s);
+    assert.strictEqual(FG.stacksOf(s.enemies[0], "rats"), expected, `roll ${roll}`);
+  }
+});
+
+test("an enemy that dies carrying rats hands them to a neighbour", () => {
+  const s = manual(jelloTeam(), FG.encounters.cavern, 1);
+  const [a, b] = s.enemies;
+  FG.engine.addStacks(s, a, "rats", 4, "ally0");
+  s.rng = rng(0);
+  a.hp = 1;
   FG.act(s, "basic", "enemy0");
-  FG.act(s, "basic", "enemy0");
-  assert.ok(!rat.alive);
-  assert.ok(s.allies[1].alive && s.allies[1].hp >= 1);
-  assert.ok(s.allies[0].energy >= 12);
+  assert.ok(!a.alive);
+  assert.strictEqual(FG.stacksOf(b, "rats"), 4);
+});
+
+test("Gnaw: needs rats, damage scales with them, stacks stay", () => {
+  const s = manual(jelloTeam(), FG.encounters.cavern, 1);
+  assert.strictEqual(FG.getActions(s).find(a => a.key === "move1").usable, false);
+  s.sp = 5;
+  const [a, b] = s.enemies;
+  a.hp = a.maxHp = b.hp = b.maxHp = 100000;
+  FG.engine.addStacks(s, a, "rats", 2, "ally0");
+  FG.engine.addStacks(s, b, "rats", 4, "ally0");
+  assert.throws(() => FG.act(s, "move1", "enemy2"));          // no rats there
+  FG.act(s, "move1", "enemy0");
+  const one = a.maxHp - a.hp;
+  assert.strictEqual(FG.stacksOf(a, "rats"), 2);
+  FG.engine.addStacks(s, a, "rats", 2, "ally0");
+  a.hp = a.maxHp;
+  s.active = 0; s.phase = "player"; s.sp = 5;
+  FG.act(s, "move1", "enemy0");
+  assert.ok(Math.abs((a.maxHp - a.hp) / one - 2) < 0.05, "double the rats, double the damage");
+});
+
+test("Plague of Rats: 2 rats on everyone, everything detonates, 20% per rat comes back", () => {
+  const s = manual(jelloTeam(), FG.encounters.cavern, 1);
+  for (const e of s.enemies) e.hp = e.maxHp = 100000;
+  s.allies[0].energy = 100;
+  s.rng = rng(0.1);                                    // every reapply roll succeeds
+  FG.act(s, "ultimate");
+  assert.ok(s.enemies.every(e => FG.stacksOf(e, "rats") >= 2), "2 rats came back on each");
+  s.active = 0; s.phase = "player"; s.allies[0].energy = 100;
+  s.rng = rng(0.9);                                    // none come back
+  const before = s.enemies.map(e => e.hp);
+  FG.act(s, "ultimate");
+  assert.ok(s.enemies.every((e, i) => e.hp < before[i]));
 });
 
 const rally = (value, extra = {}) => ({ name: "T", target: "ally", effects: [Object.assign({ type: "statMod", stat: "atk", value, duration: 2 }, extra)] });

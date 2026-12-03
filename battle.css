@@ -125,6 +125,7 @@
 .fcard-status .st.bad{border-color:#d86a5a}
 .fcard-status .st img{width:100%;height:100%;display:block;object-fit:contain}
 .fcard-status .ar{position:absolute;right:-5px;bottom:-5px;font-style:normal;font-size:11px;line-height:1;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 1px #000}
+.fcard-status .cnt{position:absolute;right:-6px;bottom:-6px;font-style:normal;font-weight:800;font-size:11px;line-height:1;color:#fff4d6;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 1px #000}
 .fcard-status .ar.up{color:#5ab4ff}
 .fcard-status .ar.down{color:#ff5a48}
 .fcard-bars{position:absolute;z-index:1;left:2%;right:2%;bottom:3.9%}

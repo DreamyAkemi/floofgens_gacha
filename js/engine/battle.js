@@ -83,6 +83,7 @@ FG.getActions = state => {
     if (key === "ultimate" && unit.energy < FG.ultCost(unit)) reason = "Energy not full";
     else if ((ability.cost || 0) > state.sp) reason = "Not enough skill points";
     else if (ability.byRats && !FG.summonsOf(state, unit).length) reason = "Needs a rat on the field";
+    else if (ability.perStack && !FG.validTargets(state, unit, ability).length) reason = "No enemy has any " + FG.STACK_TYPES[ability.perStack.id].name.toLowerCase();
     return { key, ability, usable: !reason, reason };
   });
 };
@@ -114,6 +115,12 @@ FG.act = (state, key, targetId) => {
 const sideOf = (state, unit) => unit.side === "ally" ? state.allies : state.enemies;
 const opposingSide = (state, unit) => unit.side === "ally" ? state.enemies : state.allies;
 
+// Who can be chosen for this ability (the UI highlights these). Abilities that feed on stacks need a target with some.
+FG.validTargets = (state, caster, ability) => {
+  const pool = ability.target === "enemy" ? living(state.enemies) : ability.target === "ally" ? living(state.allies) : [];
+  return ability.perStack ? pool.filter(u => FG.stacksOf(u, ability.perStack.id)) : pool;
+};
+
 // Targets are relative to the caster. Single targets need a valid targetId.
 const resolveTargets = (state, caster, ability, targetId) => {
   switch (ability.target) {
@@ -121,7 +128,7 @@ const resolveTargets = (state, caster, ability, targetId) => {
     case "allEnemies": return living(opposingSide(state, caster));
     case "allAllies": return living(sideOf(state, caster));
     case "ally": return living(sideOf(state, caster)).filter(u => u.id === targetId);
-    case "enemy": return living(opposingSide(state, caster)).filter(u => u.id === targetId);
+    case "enemy": return FG.validTargets(state, caster, ability).filter(u => u.id === targetId);
     default: throw new Error(`Bad target type ${ability.target}`);
   }
 };
@@ -191,18 +198,70 @@ const summonStrikes = (state, owner, strike, primary) => {
   return primary;
 };
 
+// ---- stacks (counters on a unit, see FG.STACK_TYPES) ----
+
+FG.stacksOf = (unit, id) => { const e = unit.effects.find(x => x.type === "stacks" && x.id === id); return e ? e.count : 0; };
+
+// Add stacks (up to the type's max). A new stack debuff takes a debuff slot like any other (oldest pushed out).
+const addStacks = (state, target, id, n, ownerId) => {
+  const def = FG.STACK_TYPES[id];
+  if (!target.alive || n <= 0) return 0;
+  let e = target.effects.find(x => x.type === "stacks" && x.id === id);
+  if (!e) {
+    makeRoom(state, target, def.good);
+    e = { type: "stacks", id, count: 0, max: def.max, ownerId, turns: Infinity, buffKey: `stacks:${id}`,
+      name: def.name, good: def.good, icon: def.icon, description: def.description };
+    target.effects.push(e);
+  }
+  const added = Math.min(def.max, e.count + n) - e.count;
+  e.count += added;
+  e.ownerId = ownerId;
+  log(state, `  ${target.name}: ${def.name} x${e.count}`);
+  emit(state, { type: "effect", targetId: target.id, label: `${def.name} x${e.count}`, kind: added ? "gain" : "refresh",
+    name: `${def.name} x${e.count}`, good: def.good });
+  return added;
+};
+
+// Remove all stacks of a type from a unit and return how many there were.
+const takeStacks = (unit, id) => {
+  const n = FG.stacksOf(unit, id);
+  unit.effects = unit.effects.filter(x => !(x.type === "stacks" && x.id === id));
+  return n;
+};
+
+// Enemies standing next to `unit` in the row (living ones; `unit` itself may still count as standing).
+const neighbours = (state, unit) => {
+  const row = living(state.enemies);
+  const i = row.indexOf(unit);
+  return [row[i - 1], row[i + 1]].filter(Boolean);
+};
+
+// ---- passive hooks ----
+// A character's passive can name a handler in FG.PASSIVES (js/engine/passives.js): { id, hookName(state, owner, ...args, passive) }.
+// Hooks run for every living ally whose passive has that hook. Hook points so far:
+//   enemyTurnStart(enemy)  before an enemy acts (it may die here, then it skips its turn)
+//   enemyTurnEnd(enemy)    after an enemy acted and is still alive
+//   unitDown(unit)         a unit just reached 0 HP (its effects are still there)
+// Add a new hook point here when a kit first needs one.
+const runHooks = (state, name, ...args) => {
+  for (const owner of living(state.allies)) {
+    const p = passiveOf(owner), handler = p && p.hook && FG.PASSIVES[p.hook];
+    if (handler && handler[name]) handler[name](state, owner, ...args, p);
+  }
+};
+
 // ---- using abilities ----
 
 // Turn chosen targets into [{ unit, mult }]: AoE rules decide how much of the damage each one takes.
 //   aoe "split"  (on allEnemies): `power` is the total, shared evenly between living enemies
-//   aoe "spread" (on enemy): full hit on the target, a smaller hit on the enemies next to it in the row
+//   aoe "blast"  (on enemy): full hit on the target, half of it (blastAdjacent) on the enemies next to it in the row
 //   neither: every target takes the full hit
 const expandHits = (state, caster, ability, targets) => {
   if (ability.aoe === "split") return targets.map(unit => ({ unit, mult: 1 / targets.length }));
-  if (ability.aoe === "spread" && targets.length === 1 && ability.power) {
+  if (ability.aoe === "blast" && targets.length === 1 && ability.power) {
     const row = living(opposingSide(state, caster));
     const i = row.indexOf(targets[0]);
-    const share = (ability.adjacentPower ?? ability.power * B().spreadAdjacent) / ability.power;
+    const share = (ability.adjacentPower ?? ability.power * B().blastAdjacent) / ability.power;
     return [{ unit: targets[0], mult: 1 },
       ...[row[i - 1], row[i + 1]].filter(Boolean).map(unit => ({ unit, mult: share }))];
   }
@@ -221,8 +280,15 @@ const useAbility = (state, caster, ability, targets) => {
   if (ability.byRats) {
     last = summonStrikes(state, caster, ability, targets[0]);
   } else {
-    for (const { unit, mult } of expandHits(state, caster, ability, targets)) {
-      if (ability.damageType) dealDamage(state, caster, ability, unit, { mult });
+    if (ability.perStack) {   // damage grows with the target's stacks; the stacks stay
+      for (const unit of targets) {
+        const n = FG.stacksOf(unit, ability.perStack.id);
+        if (n && ability.damageType) dealDamage(state, caster, { ...ability, power: ability.perStack.power * n }, unit, {});
+      }
+    } else {
+      for (const { unit, mult } of expandHits(state, caster, ability, targets)) {
+        if (ability.damageType && ability.power) dealDamage(state, caster, ability, unit, { mult });
+      }
     }
     if (ability.ratFollow && living(state.enemies).length) {
       summonStrikes(state, caster, { power: ability.ratFollow, target: "enemy" }, targets[0]);
@@ -235,6 +301,15 @@ const useAbility = (state, caster, ability, targets) => {
     }
   }
   for (const effect of fx.filter(e => e.to === "self" && e.type !== "summon")) applyEffect(state, caster, caster, effect);
+  if (ability.detonate) {   // set the stacks off now; reapplyChance (%) gives each consumed stack a chance to come back
+    for (const unit of living(opposingSide(state, caster))) {
+      if (!FG.stacksOf(unit, ability.detonate)) continue;
+      const n = FG.STACK_TYPES[ability.detonate].detonate(state, caster, unit, ability.name);
+      let back = 0;
+      for (let i = 0; i < n; i++) if (state.rng.next() * 100 < (ability.reapplyChance || 0)) back += 1;
+      if (back && unit.alive) addStacks(state, unit, ability.detonate, back, caster.id);
+    }
+  }
 };
 
 // opts: mult (share of the damage), nonLethal (leave 1 HP), fromId (the summon that dealt it)
@@ -258,6 +333,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   if (target.side === "ally" && !target.isSummon) gainEnergy(target, B().energyOnHit);
   if (target.hp === 0) {
     if (target.isSummon) { killSummon(state, target, "enemy"); return; }
+    runHooks(state, "unitDown", target);
     target.alive = false;
     target.effects = [];
     log(state, `  ${target.name} is down`);
@@ -297,6 +373,7 @@ FG.buffList = unit => {
   for (const e of unit.effects) {
     if (!out.has(e.buffKey)) out.set(e.buffKey, { key: e.buffKey, name: e.name, good: e.good, icon: e.icon,
       description: e.description, turns: e.turns, parts: [] });
+    if (e.type === "stacks") out.get(e.buffKey).count = e.count;
     out.get(e.buffKey).parts.push(e);
   }
   return [...out.values()];
@@ -334,7 +411,11 @@ FG.addBuff = (state, target, effect, duration = 3) => applyBuff(state, target, F
 
 const applyEffect = (state, caster, target, effect) => {
   if (!target.alive) return;
-  if (effect.type === "heal") {
+  if (effect.type === "stacks") {
+    if (effect.chance !== undefined && state.rng.next() * 100 >= effect.chance) return;
+    addStacks(state, target, effect.id, effect.count, caster.id);
+    for (const next of neighbours(state, target)) addStacks(state, next, effect.id, effect.adjacent || 0, caster.id);
+  } else if (effect.type === "heal") {
     const scale = effect.scale || "matk";
     const amount = Math.round(effect.power / 100 * FG.currentStat(caster, scale));
     const healed = Math.min(amount, target.maxHp - target.hp);
@@ -429,6 +510,8 @@ const runAutoEnemies = state => { while (state.autoEnemies && state.phase === "e
 FG.stepEnemy = state => {
   if (state.phase !== "enemy") throw new Error("Not the enemy phase");
   const enemy = state.activeEnemy;
+  runHooks(state, "enemyTurnStart", enemy);
+  if (!enemy.alive) { afterAction(state); return; }   // knocked out before it could act
   const move = enemy.moves[enemy.moveIndex % enemy.moves.length];
   enemy.moveIndex += 1;
   const targets = chooseEnemyTargets(state, enemy, move);
@@ -437,6 +520,7 @@ FG.stepEnemy = state => {
   tickEffects(enemy);
   enemy.dist = B().turnDistance;
   planIntent(state, enemy);
+  if (enemy.alive) runHooks(state, "enemyTurnEnd", enemy);
   afterAction(state);
 };
 
@@ -499,3 +583,6 @@ FG.turnOrder = (state, count = 10) => {
   }
   return { action: state.actionCount + 1, list };
 };
+
+// Internals for FG.PASSIVES handlers (js/engine/passives.js).
+FG.engine = { dealDamage, expandHits, emit, log, gainEnergy, living, addStacks, takeStacks, neighbours };

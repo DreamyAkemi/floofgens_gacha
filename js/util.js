@@ -22,7 +22,7 @@ FG.fitText = (el, minPx = 10) => {
 };
 
 FG.elementIcon = element =>
-  `<img class="element-icon" src="${FG.ELEMENTS[element].icon}" alt="${element}">`;
+  `<img class="element-icon" src="${(FG.ELEMENTS[element] || FG.ELEMENT_NONE).icon}" alt="${element}">`;
 
 // Catch typos in character data early instead of crashing on a missing icon.
 FG.validateCharacters = () => {

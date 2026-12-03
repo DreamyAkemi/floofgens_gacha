@@ -254,7 +254,7 @@
           : ability.spGain ? `+${ability.spGain} SP` : ability.cost ? `-${ability.cost} SP` : "Free";
         const off = !(usable && !busy);
         const ael = abilityEl(ability);
-        return `<button class="ability ${key} ${ael ? "has-el" : ""} ${key === pendingKey ? "pending" : ""} ${off ? "disabled" : ""}" data-key="${key}" aria-disabled="${off}"${ael ? ` style="--ael:${FG.ELEMENTS[ael].color}"` : ""}>
+        return `<button class="ability ${key} ${ael ? "has-el" : ""} ${key === pendingKey ? "pending" : ""} ${off ? "disabled" : ""}" data-key="${key}" aria-disabled="${off}"${ael ? ` style="--ael:${(FG.ELEMENTS[ael] || FG.ELEMENT_NONE).color}"` : ""}>
           <img class="a-icon" src="${typeIcon(ability)}" alt="">
           <span class="a-text"><span class="a-name">${FG.escapeText(ability.name)}</span><span class="a-cost">${cost}</span></span>
           ${ael ? `<span class="a-el" title="${ael}">${FG.elementIcon(ael)}</span>` : ""}
@@ -280,8 +280,7 @@
     if (!entry || !entry.usable) return;
     const kind = entry.ability.target;
     if (kind === "enemy" || kind === "ally") {
-      const pool = kind === "enemy" ? S.enemies : S.allies;
-      const alive = pool.filter(u => u.alive);
+      const alive = FG.validTargets(S, S.allies[S.active], entry.ability);
       if (alive.length === 1) return perform(key, alive[0].id);      // only one choice
       pendingKey = pendingKey === key ? null : key;
       markTargets(entry);
@@ -291,8 +290,7 @@
   const markTargets = entry => {
     for (const id in cards) cards[id].classList.remove("targetable");
     if (pendingKey) {
-      const pool = entry.ability.target === "enemy" ? S.enemies : S.allies;
-      for (const u of pool.filter(u => u.alive)) cards[u.id].classList.add("targetable");
+      for (const u of FG.validTargets(S, S.allies[S.active], entry.ability)) cards[u.id].classList.add("targetable");
       setBanner(`Choose a target for ${entry.ability.name}`);
     } else setBanner(`${S.allies[S.active].name}'s turn`);
     drawActions();
@@ -450,7 +448,7 @@
       } else if (ev.type === "act") {
         setBanner("");
         const sp = ev.spGain ? ` (+${ev.spGain} SP)` : ev.cost ? ` (−${ev.cost} SP)` : ev.ult ? " (Ultimate)" : "";
-        chatSay({ unit: units[ev.casterId], text: `Uses <b>${FG.escapeText(ev.name)}</b>${sp}` });
+        chatSay({ unit: units[ev.casterId], text: `${ev.passive ? "Passive:" : "Uses"} <b>${FG.escapeText(ev.name)}</b>${sp}` });
         if (caster) caster.classList.add("acting");
         await sleep(600);
         if (caster) caster.classList.remove("acting");

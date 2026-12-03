@@ -1,0 +1,42 @@
+// Passive handlers: the logic behind a character's passive. A passive in data/characters.js names one with
+// `hook: "<id>"` and carries its numbers; the engine calls the handler's functions at hook points
+// (see runHooks in battle.js for the list). Handlers use FG.engine for damage, energy, stacks, events.
+
+// Jello: rats are a stack debuff on enemies (FG.STACK_TYPES.rats).
+//   chance     % that an enemy gets a rat after its turn
+//   perStack   % MATK of Light magic damage per rat when they detonate (Blast AoE)
+//   energy     energy Jello gets per detonation (not per rat)
+FG.PASSIVES = {
+  infestation: {
+    enemyTurnEnd(state, owner, enemy, p) {
+      if (state.rng.next() * 100 < p.chance) FG.engine.addStacks(state, enemy, "rats", 1, owner.id);
+    },
+    enemyTurnStart(state, owner, enemy) {
+      if (FG.stacksOf(enemy, "rats")) FG.STACK_TYPES.rats.detonate(state, owner, enemy, "Rat Swarm");
+    },
+    // an enemy that dies carrying rats hands them to a neighbour
+    unitDown(state, owner, unit) {
+      if (unit.side !== "enemy") return;
+      const n = FG.stacksOf(unit, "rats");
+      if (!n) return;
+      const next = FG.engine.neighbours(state, unit);
+      if (!next.length) return;
+      FG.engine.addStacks(state, next[Math.floor(state.rng.next() * next.length)], "rats", n, owner.id);
+    },
+  },
+};
+
+// Set off all rats on `enemy`: one Blast (100% on it, half on its neighbours) scaled by the count; returns the count.
+FG.STACK_TYPES.rats.detonate = (state, caster, enemy, name = "Rat Swarm") => {
+  const p = caster.char.passive;
+  const n = FG.engine.takeStacks(enemy, "rats");
+  if (!n) return 0;
+  const hit = { name, damageType: "magic", element: "Light", power: p.perStack * n, target: "enemy", aoe: "blast" };
+  FG.engine.emit(state, { type: "act", casterId: caster.id, name: `${name} x${n}`, cost: 0, spGain: 0, passive: true });
+  FG.engine.log(state, `${caster.name}: ${name} x${n}`);
+  for (const { unit, mult } of FG.engine.expandHits(state, caster, hit, [enemy])) {
+    if (unit.alive) FG.engine.dealDamage(state, caster, hit, unit, { mult });
+  }
+  FG.engine.gainEnergy(caster, p.energy);
+  return n;
+};

@@ -84,7 +84,8 @@ FG.updateCard = (card, unit, view) => {
     const stat = b.parts.length === 1 && ["statMod", "damageDealt", "summonBoost"].includes(b.parts[0].type);
     const arrow = stat ? (b.parts[0].value > 0 ? "up" : "down") : "";
     return `<span class="st ${b.good ? "good" : "bad"}" title="${FG.escapeText(b.name)}: ${FG.escapeText(FG.describeBuff(b))}"><img src="${FG.asset(icon)}" alt="">${
-      arrow ? `<i class="ar ${arrow}">${arrow === "up" ? "▲" : "▼"}</i>` : ""}</span>`;
+      arrow ? `<i class="ar ${arrow}">${arrow === "up" ? "▲" : "▼"}</i>` : ""}${
+      b.count ? `<i class="cnt">x${b.count}</i>` : ""}</span>`;
   };
   card.querySelector(".fcard-status").innerHTML = down ? "" : FG.buffList(unit).reverse().map(badge).join("");
 
