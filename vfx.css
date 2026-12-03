@@ -110,3 +110,6 @@
 .fcard.asleep{--glow:#6aa7ff}
 .fcard.asleep::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:6px;background:#3a6bd8;mix-blend-mode:multiply;opacity:.42;z-index:4}
 .fcard.asleep .fcard-art img{filter:saturate(.8)}
+
+/* the always-on frame glow looked boxy next to the irregular card frames: only the active character keeps a highlight */
+.fglow{display:none!important}
