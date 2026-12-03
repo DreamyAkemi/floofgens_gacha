@@ -432,3 +432,9 @@
 .intent .i-el{position:absolute;top:5px;bottom:5px;right:calc(var(--cap,12px)*.55);width:64px;overflow:hidden;opacity:.9;display:grid;place-items:center;pointer-events:none}
 .intent .i-el .element-icon{width:50px;height:50px;margin:0;flex:none;filter:drop-shadow(0 0 1px #3b2614) drop-shadow(0 0 1px #3b2614)}
 .intent .i-txt{position:relative;z-index:1;min-width:0}
+
+/* enemy letter (A, B, C...) in the top-left corner of an enemy card, like the role badge on allies */
+.id-badge{position:absolute;z-index:4;top:-12px;left:-12px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 35% 30%,#a8402f,#6e1f16 70%);border:3px solid #e2c27a;box-shadow:0 0 0 2px #4a2f1a,1px 3px 3px #000b;
+  color:#fff3cf;font:900 22px/1 var(--serif);text-shadow:0 1px 2px #000,0 0 3px #000}
+.to-icon .let.ally{background:#4a2f1a;border-color:#e2c27a}

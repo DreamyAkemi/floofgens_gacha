@@ -37,7 +37,10 @@ FG.cardHtml = unit => {
 // image hides its edges); an enemy's weakness list hangs below the frame.
 FG.cardExtras = unit => {
   const bars = '<div class="fcard-status"></div><div class="fcard-bars"><div class="hp"><i></i><b class="shield-fill"></b><span></span></div></div>';
-  if (unit.side !== "ally") return bars + FG.weakCircle(unit.weaknesses);
+  if (unit.side !== "ally") {
+    return bars + FG.weakCircle(unit.weaknesses) +
+      `<div class="id-badge" title="Enemy ${String.fromCharCode(65 + unit.slot)}">${String.fromCharCode(65 + unit.slot)}</div>`;
+  }
   return `<div class="role-badge" title="${unit.role}"><img src="${FG.asset(FG.UI_ASSETS.roleIcons[unit.role])}" alt="${unit.role}"></div>
     <div class="ult-gauge" title="Ultimate: fills as you act and get hit"><div class="ult-core"><img src="assets/icons/ultimate.svg" alt="Ultimate"></div></div>
     <div class="fcard-stacks"></div>
