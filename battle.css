@@ -467,3 +467,5 @@
 .dv-edit{outline:1px dashed #b9935e;outline-offset:2px;cursor:text;min-height:1em}
 .dv-edit:focus{outline:2px solid #3b82f6;background:#fff8e0}
 .dv-edit.lore:empty::before{content:"(no lore yet - click to write)";opacity:.5}
+
+.kit-ability p,.ability-desc,.pop p{white-space:pre-line}

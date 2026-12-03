@@ -96,54 +96,85 @@ FG.getKit = c => {
   };
 };
 
-// Plain-English summary of an ability, used when it has no hand-written description.
+// ---- standard wording (rules in docs/DESIGN.md "Ability wording") ----
+// A stat change always reads `STAT +20%` / `STAT -20%` (percent after the stat); durations read `2T`.
+const STAT_LABEL = { atk: "ATK", matk: "MATK", def: "DEF", mdef: "MDEF", spd: "SPD" };
+const signed = v => `${v > 0 ? "+" : "-"}${Math.round(Math.abs(v) * 100)}%`;
+const partText = p => ({
+  statMod: () => `${STAT_LABEL[p.stat]} ${signed(p.value)}`,
+  damageDealt: () => `DMG Dealt ${signed(p.value)}`,
+  damageTaken: () => `DMG Taken ${signed(p.value)}${p.element ? ` (${p.element})` : ""}`,
+  taunt: () => "Taunt",
+}[p.type]());
+
+// The definition line of a unique (named) buff or debuff: "[White Energy] : SPD +20%, 2T"
+FG.buffLine = (id, duration) => {
+  const def = FG.NAMED_BUFFS[id];
+  return `[${def.name}] : ${def.effects.map(partText).join(", ")}, ${duration}T`;
+};
+// The definition line of a stack debuff: "[Rats] : Max 5 stacks, ..."
+FG.stackLine = id => `[${FG.STACK_TYPES[id].name}] : ${FG.STACK_TYPES[id].line}`;
+
+// Every unique buff / debuff / stack an ability names, as its definition lines (for descriptions and tests).
+FG.definitionLines = ability => {
+  const out = [];
+  for (const e of ability.effects || []) {
+    if (e.type === "buff") out.push(FG.buffLine(e.id, e.duration));
+    else if (e.type === "stacks") out.push(FG.stackLine(e.id));
+  }
+  if (ability.perStack) out.push(FG.stackLine(ability.perStack.id));
+  if (ability.detonate) out.push(FG.stackLine(ability.detonate));
+  return [...new Set(out)];
+};
+
+// Standard text for an ability, used when it has no hand-written description.
 // side: "enemy" when describing an enemy's move ("enemy" then means one of the player's characters).
 FG.describeAbility = (a, side = "ally", element = null) => {
   const names = side === "enemy"
     ? { enemy: "one of your characters", allEnemies: "your whole team", ally: "one enemy", allAllies: "all enemies", self: "itself" }
     : { enemy: "one enemy", allEnemies: "all enemies", ally: "one ally", allAllies: "all allies", self: "self" };
-  const who = names[a.target];
-  const turns = e => (e.duration === 1 ? "1 turn" : `${e.duration} turns`);
-  const pct = v => `${v > 0 ? "+" : ""}${Math.round(v * 100)}%`;
+  const who = a.aoe === "blast" ? "the target and adjacent targets" : names[a.target];
   const parts = [];
-  if (a.damageType && (a.power || a.perStack)) {   // standard wording, see "Ability wording" in docs/DESIGN.md
+  if (a.damageType && (a.power || a.perStack)) {
     const shape = a.aoe === "split" ? "Split" : a.aoe === "blast" ? "Blast"
       : a.target === "allEnemies" || a.target === "allAllies" ? "Full" : "Single";
     const stat = a.damageType === "magic" ? "MATK" : "ATK";
-    const amount = a.perStack ? `${a.perStack.power}% ${stat} per ${a.perStack.id.replace(/s$/, "")}` : `${a.power}% ${stat}`;
+    const amount = a.perStack ? `${a.perStack.power}% ${stat} per [${FG.STACK_TYPES[a.perStack.id].name}] stack` : `${a.power}% ${stat}`;
     const el = element || a.element;
     const kind = a.damageType === "magic" ? "Magic" : "Physical";
     parts.push(`Deals (${amount}, ${shape}) ${el ? (el === "None" ? "Neutral" : el) + " " : ""}${kind} damage to ${who}`);
   }
+  // buffs on allies / self read "Gains" or "Grants ... to", debuffs read "Inflicts ... on"
+  const apply = (e, text, good) => {
+    const toSelf = e.to === "self" || a.target === "self";
+    if (toSelf) return `Gains ${text}`;
+    if (good) return `Grants ${text} to ${who}`;
+    return `Inflicts ${text} on ${who}`;
+  };
   for (const e of a.effects || []) {
-    if (e.type === "heal") parts.push(`Heals ${e.power}% ${(e.scale || "matk").toUpperCase()}`);
-    else if (e.type === "shield") parts.push(`Shield of ${e.power}% ${(e.scale || "def").toUpperCase()} for ${turns(e)}`);
-    else if (e.type === "statMod") parts.push(`${e.stat.toUpperCase()} ${pct(e.value)} for ${turns(e)}`);
-    else if (e.type === "damageDealt") parts.push(`Damage dealt ${pct(e.value)} for ${turns(e)}`);
-    else if (e.type === "damageTaken") parts.push(`Damage taken ${pct(e.value)}${e.element ? " from " + e.element : ""} for ${turns(e)}`);
-    else if (e.type === "taunt") parts.push(`Taunts for ${turns(e)}`);
-    else if (e.type === "stacks") parts.push(`Adds ${e.count} ${FG.STACK_TYPES[e.id].name.toLowerCase()}${e.chance !== undefined ? ` (${e.chance}% chance)` : ""}`
-      + (e.adjacent ? `, ${e.adjacent} to each neighbour` : ""));
+    if (e.type === "heal") parts.push(`Heals ${who} for (${e.power}% ${(e.scale || "matk").toUpperCase()})`);
+    else if (e.type === "shield") parts.push(apply(e, `(Shield ${e.power}% ${(e.scale || "def").toUpperCase()}, ${e.duration}T)`, true));
+    else if (["statMod", "damageDealt", "damageTaken", "taunt"].includes(e.type)) {
+      parts.push(apply(e, `(${partText(e)}, ${e.duration}T)`, FG.buffSpec(e).good));
+    } else if (e.type === "buff") parts.push(apply(e, `[${FG.NAMED_BUFFS[e.id].name}]`, FG.NAMED_BUFFS[e.id].good !== false));
+    else if (e.type === "stacks") {
+      const n = `${e.count} stack${e.count > 1 ? "s" : ""} of [${FG.STACK_TYPES[e.id].name}]`;
+      parts.push(`${e.chance !== undefined ? `${e.chance}% chance to inflict` : "Inflicts"} ${n} on ${who}`
+        + (e.adjacent ? ` and ${e.adjacent} on each adjacent enemy` : ""));
+    }
   }
   let text = parts.length ? parts.join(". ") + "." : "";
-  if (!a.damageType && who) text += ` (${who})`;
-  return text;
+  if (!a.damageType && who && !parts.length) text += ` (${who})`;
+  const lines = FG.definitionLines(a);
+  return lines.length ? `${text}\n${lines.join("\n")}` : text;
 };
 
 // Describe a buff or debuff that is active on a unit (an entry of FG.buffList), for tooltips and profiles.
 FG.describeBuff = b => {
-  const pct = v => `${v > 0 ? "+" : ""}${Math.round(v * 100)}%`;
-  const part = e => ({
-    statMod: () => `${pct(e.value)} ${e.stat.toUpperCase()}`,
-    damageDealt: () => `${pct(e.value)} damage dealt`,
-    damageTaken: () => `${pct(e.value)} damage taken${e.element ? " from " + e.element : ""}`,
-    summonBoost: () => `${pct(e.value)} damage from summons`,
-    taunt: () => "single-target attacks must hit this unit",
-    shield: () => `absorbs ${e.value} more damage`,
-    stacks: () => `${e.count} stack(s)`,
-  }[e.type]());
+  const part = e => e.type === "stacks" ? `${e.count} stack${e.count > 1 ? "s" : ""}` : e.type === "shield" ? `absorbs ${e.value} more damage`
+    : e.type === "implant" ? `Weak to ${e.element}` : e.type === "summonBoost" ? `DMG from summons ${signed(e.value)}` : partText(e);
   const text = (b.description || b.parts.map(part).join(", ")).replace("{n}", b.count);
-  return b.turns === Infinity ? text : `${text} (${b.turns} turn${b.turns > 1 ? "s" : ""} left)`;
+  return b.turns === Infinity ? text : `${text} (${b.turns}T left)`;
 };
 
 // How much a heal/shield effect would give right now, for tooltips.

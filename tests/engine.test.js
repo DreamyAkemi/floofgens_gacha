@@ -317,6 +317,26 @@ test("Sugar Crash is a Blast: the main target and its neighbours all get the one
   assert.ok(s.enemies.every((e, i) => FG.currentStat(e, "def") < def[i]));
 });
 
+test("wording rules: every kit text uses the standard damage format, bracketed unique buffs and their definition lines", () => {
+  const stats = /\b(ATK|MATK|DEF|MDEF|SPD)\b(?! [+-]\d+%)(?= [+-])/;   // a stat followed by a sign must have the % after it
+  for (const c of FG.characters) {
+    const abilities = [c.basic, ...(c.moves || []), c.ultimate, c.passive].filter(Boolean);
+    for (const a of abilities) {
+      const d = a.description || "", where = `${c.name} / ${a.name}`;
+      if (a.damageType && (a.power || a.perStack)) {
+        assert.ok(/\(\d+% (ATK|MATK)( per [^,)]+)?, (Single|Split|Blast|Full)\)/.test(d), `${where}: damage must read "(X% STAT, Shape)"`);
+        assert.ok(/(Neutral|Physical|Magic)/.test(d) && /(Physical|Magic) damage/.test(d), `${where}: needs "<Element> Physical|Magic damage"`);
+      }
+      assert.ok(!/turns? longer|lasts \d turn/.test(d), `${where}: say "increases the duration ... by 1T"`);
+      assert.ok(!stats.test(d), `${where}: put the % after the stat value (SPD +20%)`);
+      for (const line of FG.definitionLines(a)) {
+        assert.ok(d.includes("\n" + line) || d.endsWith(line), `${where}: missing definition line "${line}"`);
+        assert.ok(d.includes(line.split(" : ")[0]), `${where}: name not bracketed in text`);
+      }
+    }
+  }
+});
+
 const rally = (value, extra = {}) => ({ name: "T", target: "ally", effects: [Object.assign({ type: "statMod", stat: "atk", value, duration: 2 }, extra)] });
 const castOn = (s, caster, target, ability) => {
   s.allies[caster].kit.moves[0] = ability; s.sp = 5; s.active = caster; s.phase = "player";

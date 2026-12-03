@@ -4,7 +4,7 @@
 
 // Jello: rats are a stack debuff on enemies (FG.STACK_TYPES.rats).
 //   chance     % that an enemy gets a rat after its turn
-//   perStack   % MATK of Light magic damage per rat when they detonate (Blast AoE)
+//   damagePerStack   % MATK of Light magic damage per rat when they detonate (Blast AoE)
 //   energy     energy Jello gets per detonation (not per rat)
 FG.PASSIVES = {
   infestation: {
@@ -31,7 +31,7 @@ FG.STACK_TYPES.rats.detonate = (state, caster, enemy, name = "Rat Swarm") => {
   const p = caster.char.passive;
   const n = FG.engine.takeStacks(enemy, "rats");
   if (!n) return 0;
-  const hit = { name, damageType: "magic", element: "Light", power: p.perStack * n, target: "enemy", aoe: "blast" };
+  const hit = { name, damageType: "magic", element: "Light", power: p.damagePerStack * n, target: "enemy", aoe: "blast" };
   FG.engine.emit(state, { type: "act", casterId: caster.id, name: `${name} x${n}`, cost: 0, spGain: 0, passive: true });
   FG.engine.log(state, `${caster.name}: ${name} x${n}`);
   const hits = FG.engine.expandHits(state, caster, hit, [enemy]);

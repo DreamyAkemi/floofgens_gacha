@@ -140,6 +140,7 @@
   };
 
   // Text edits made in the profile dialog (names and descriptions): saved like any other dev edit.
+  const normText = el => el.innerText.split("\n").map(l => l.replace(/[ \t]+/g, " ").trim()).filter(Boolean).join("\n");
   FG.devSetText = (charName, path, text) => {
     const c = FG.characters.find(x => x.name === charName);
     if (!c) return;
@@ -151,10 +152,10 @@
   document.addEventListener("focusout", e => {
     const t = e.target;
     if (!t.classList || !t.classList.contains("dv-edit")) return;
-    const text = t.textContent.replace(/\s+/g, " ").trim();
+    const text = normText(t);
     if (text !== (t.dataset.before ?? text)) FG.devSetText(t.dataset.char, t.dataset.path, text);
   });
-  document.addEventListener("focusin", e => { if (e.target.classList && e.target.classList.contains("dv-edit")) e.target.dataset.before = e.target.textContent.replace(/\s+/g, " ").trim(); });
+  document.addEventListener("focusin", e => { if (e.target.classList && e.target.classList.contains("dv-edit")) e.target.dataset.before = normText(e.target); });
   document.addEventListener("keydown", e => {   // Enter finishes editing instead of adding a line break
     if (e.key === "Enter" && e.target.classList && e.target.classList.contains("dv-edit")) { e.preventDefault(); e.target.blur(); }
   });

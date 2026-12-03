@@ -24,6 +24,7 @@
 //   name, icon, max (highest count), description (shown in tooltips; {n} is the current count)
 FG.STACK_TYPES = {
   rats: { name: "Rats", icon: "rat", max: 5, good: false,
+    line: "Max 5 stacks, detonates at the start of the target's turn",
     description: "{n} rat(s) gnawing. They all blast when this unit's turn starts, and the blast hits its neighbours too." },
 };
 

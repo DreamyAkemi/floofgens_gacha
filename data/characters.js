@@ -114,34 +114,34 @@ FG.characters = [
     "stats": { "hp": 780, "atk": 55, "matk": 130, "def": 40, "mdef": 65, "spd": 102 },
     "basic": {
       "name": "Cheese Toss",
-      "description": "Hurls cheese at one enemy, dealing (30% MATK, Single) Neutral Magic damage. 50% chance to leave 1 rat on the target.",
+      "description": "Hurls cheese at one enemy, dealing (30% MATK, Single) Neutral Magic damage. 50% chance to inflict 1 stack of [Rats] on the target.\n[Rats] : Max 5 stacks, detonates at the start of the target's turn",
       "damageType": "magic", "element": "None", "power": 30, "target": "enemy", "spGain": 1,
       "effects": [{ "type": "stacks", "id": "rats", "count": 1, "chance": 50 }]
     },
     "moves": [
       {
         "name": "Call the Pack",
-        "description": "Calls rats onto one enemy: leaves 2 rats on the target.",
+        "description": "Inflicts 2 stacks of [Rats] on one enemy.\n[Rats] : Max 5 stacks, detonates at the start of the target's turn",
         "target": "enemy", "cost": 1,
         "effects": [{ "type": "stacks", "id": "rats", "count": 2 }]
       },
       {
         "name": "Gnaw",
-        "description": "The rats on one enemy chew, dealing (50% MATK per rat, Single) Neutral Magic damage, then 1 more rat joins them. The rats are not consumed. Can only target an enemy that has rats.",
+        "description": "Deals (50% MATK per [Rats] stack, Single) Neutral Magic damage to one enemy, then inflicts 1 stack of [Rats] on it. The stacks are not consumed. Can only target an enemy with [Rats].\n[Rats] : Max 5 stacks, detonates at the start of the target's turn",
         "damageType": "magic", "element": "None", "target": "enemy", "cost": 2, "perStack": { "id": "rats", "power": 50 },
         "effects": [{ "type": "stacks", "id": "rats", "count": 1 }]
       }
     ],
     "ultimate": {
       "name": "Infestation",
-      "description": "Leaves 2 rats on every enemy, then detonates all rats on the field, dealing (30% MATK per rat, Blast) Light Magic damage for each enemy's rats. Each detonated rat has a 20% chance to come back as 1 rat on its enemy.",
+      "description": "Inflicts 2 stacks of [Rats] on every enemy, then detonates all [Rats] stacks on the field, dealing (30% MATK per [Rats] stack, Blast) Light Magic damage to each affected enemy and adjacent targets. Each detonated stack has a 20% chance to be inflicted again.\n[Rats] : Max 5 stacks, detonates at the start of the target's turn",
       "target": "allEnemies", "energyCost": 100, "detonate": "rats", "reapplyChance": 20,
       "effects": [{ "type": "stacks", "id": "rats", "count": 2 }]
     },
     "passive": {
       "name": "I love rats",
-      "description": "After any enemy's turn, 65% chance to leave 1 rat on it (max 5 rats). At the start of its turn, an enemy with rats detonates them first, taking (30% MATK per rat, Blast) Light Magic damage. Jello gains 8 energy per detonation. If an enemy dies with rats, they pass to an adjacent enemy.",
-      "hook": "infestation", "chance": 65, "perStack": 30, "energy": 8
+      "description": "After any enemy's turn, 65% chance to inflict 1 stack of [Rats] on it. At the start of the turn of an enemy with [Rats], all stacks detonate, dealing (30% MATK per [Rats] stack, Blast) Light Magic damage to it and adjacent targets. Jello gains 8 energy per detonation. If an enemy with [Rats] is defeated, its stacks pass to a random adjacent enemy.\n[Rats] : Max 5 stacks, detonates at the start of the target's turn",
+      "hook": "infestation", "chance": 65, "damagePerStack": 30, "energy": 8
     }
   },
   {
@@ -180,33 +180,33 @@ FG.characters = [
     "lore": "",
     "stats": { "hp": 720, "atk": 80, "matk": 105, "def": 35, "mdef": 45, "spd": 112 },
     "basic": {
-      "name": "Sugar Jab",
-      "description": "A quick jab at one enemy, dealing (30% ATK, Single) Neutral Physical damage.",
-      "damageType": "physical", "element": "None", "power": 30, "target": "enemy", "spGain": 1
+      "name": "Quick Claw",
+      "description": "Claws one enemy, dealing (20% ATK, Single) Cosmic Physical damage.",
+      "damageType": "physical", "power": 20, "target": "enemy", "spGain": 1
     },
     "moves": [
       {
         "name": "Implant",
-        "description": "Implants a random weakness on one enemy for 3 turns, chosen from the elements your party can use (never Cosmic, never one the enemy already has). An enemy can only carry one implant: a new one replaces the old.",
+        "description": "Implants a random [Weakness] on one enemy, chosen from the elements your party can use (never Cosmic, never one the enemy already has). An enemy can only carry one implant: a new one replaces the old.\n[Weakness] : DMG Taken +50% from the chosen element, 3T",
         "target": "enemy", "cost": 2,
         "effects": [{ "type": "implant", "duration": 3 }]
       },
       {
         "name": "Can Throw",
-        "description": "Hurls an empty can at one enemy, dealing (40% MATK, Single) Cosmic Magic damage. Every debuff Mlem has on the target lasts 1 turn longer.",
+        "description": "Hurls an empty can at one enemy, dealing (40% MATK, Single) Cosmic Magic damage. Increases the duration of all debuffs Mlem applied on the target by 1T.",
         "damageType": "magic", "power": 40, "target": "enemy", "cost": 1,
         "effects": [{ "type": "extendDebuffs", "turns": 1 }]
       }
     ],
     "ultimate": {
       "name": "Sugar Crash",
-      "description": "Deals (110% MATK, Blast) Cosmic Magic damage to one enemy and 50% of that to the enemies beside it. Every enemy hit has its DEF and MDEF lowered by 20% for 3 turns.",
+      "description": "Deals (110% MATK, Blast) Cosmic Magic damage to the target and adjacent targets. Inflicts [Cosmic Rend] on every enemy hit.\n[Cosmic Rend] : DEF -20%, MDEF -20%, 3T",
       "damageType": "magic", "power": 110, "aoe": "blast", "target": "enemy", "energyCost": 110,
       "effects": [{ "type": "buff", "id": "cosmicRend", "duration": 3 }]
     },
     "passive": {
       "name": "White Energy Drink",
-      "description": "At the start of each wave, implants a random weakness on a random enemy (same rules as Implant). Whenever Mlem debuffs an enemy, he gains +20% SPD for 2 turns (does not stack, only refreshes).",
+      "description": "At the start of each wave, implants a random [Weakness] on a random enemy (same rules as Implant). Whenever Mlem debuffs an enemy, he gains [White Energy] (refreshes, does not stack).\n[White Energy] : SPD +20%, 2T\n[Weakness] : DMG Taken +50% from the implanted element, 3T",
       "hook": "whiteEnergyDrink", "implantDuration": 3
     }
   },
