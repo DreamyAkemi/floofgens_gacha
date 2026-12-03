@@ -221,7 +221,7 @@
       const who = !targets ? "all" : targets.length ? targets.map(t => t.isSummon ? `${t.name} (${S.allies.find(a => a.id === t.hostId).name})` : t.name).join(", ") : "?";
       const danger = targets && targets.some(t => t.weakness === move.element);
       box.className = `intent ${danger ? "danger" : ""}`;
-      box.innerHTML = `${FG.elementIcon(move.element)}<span><b>${FG.escapeText(move.name)}</b> → ${FG.escapeText(who)}${danger ? " ⚠" : ""}</span>`;
+      box.innerHTML = `<span class="i-el">${FG.elementIcon(move.element)}</span><span class="i-txt"><b>${FG.escapeText(move.name)}</b> → ${FG.escapeText(who)}${danger ? " ⚠" : ""}</span>`;
     }
   };
 

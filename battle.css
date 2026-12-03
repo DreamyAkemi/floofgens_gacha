@@ -427,3 +427,8 @@
 .sp-row #sp-pips{gap:3px}
 .has-skillPoint .sp-row .pip{width:28px;height:28px}
 .row.allies{margin-top:16px}
+
+/* enemy move label: big element icon in the background (masked to the label), text on top */
+.intent .i-el{position:absolute;top:5px;bottom:5px;right:calc(var(--cap,12px)*.55);width:64px;overflow:hidden;opacity:.9;display:grid;place-items:center;pointer-events:none}
+.intent .i-el .element-icon{width:50px;height:50px;margin:0;flex:none;filter:drop-shadow(0 0 1px #3b2614) drop-shadow(0 0 1px #3b2614)}
+.intent .i-txt{position:relative;z-index:1;min-width:0}
