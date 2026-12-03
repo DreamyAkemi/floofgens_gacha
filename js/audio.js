@@ -6,8 +6,8 @@
 // All melodies, chords and sounds here are original, written for this game.
 (() => {
   const KEY = "floofquest-muted";
-  const VOL = { master: 0.9, sfx: 0.6, music: 0.3 };   // the three loudness knobs
-  let ctx = null, master = null, sfxBus = null, musicBus = null, noiseBuf = null;
+  const VOL = { master: 0.8, sfx: 0.9, music: 0.11 };   // the three loudness knobs
+  let ctx = null, master = null, out = null, sfxBus = null, musicBus = null, noiseBuf = null;
   let muted = localStorage.getItem(KEY) === "1";
   const last = {};
   let current = null, wanted = null, timer = null, nextTime = 0, step = 0;
@@ -20,9 +20,13 @@
     if (!AC) return null;
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = muted ? 0 : VOL.master;
-    const comp = ctx.createDynamicsCompressor();   // keeps loud moments from clipping
-    comp.threshold.value = -16; comp.ratio.value = 4;
-    master.connect(comp); comp.connect(ctx.destination);
+    const comp = ctx.createDynamicsCompressor();   // acts as a limiter: loud moments must never clip or crackle
+    comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 14; comp.attack.value = 0.003; comp.release.value = 0.15;
+    const soft = ctx.createWaveShaper();   // a last soft clipper: peaks round off instead of hard-clipping into crackle
+    const curve = new Float32Array(1024);
+    for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh((i / 511.5 - 1) * 1.2) * 0.92;
+    soft.curve = curve; out = soft;
+    master.connect(comp); comp.connect(soft); soft.connect(ctx.destination);
     sfxBus = ctx.createGain(); sfxBus.gain.value = VOL.sfx; sfxBus.connect(master);
     musicBus = ctx.createGain(); musicBus.gain.value = VOL.music; musicBus.connect(master);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
@@ -76,6 +80,10 @@
       filtered(musicBus, [o, osc("triangle", f * 2)], t, len, vol, 5000, null, Math.min(0.07, len * 0.4), 0.85);
       noise(musicBus, t, Math.min(0.2, len), vol * 0.12, f * 2, 1.2);
     },
+    bell(f, t, len, vol) {   // music-box / glockenspiel: soft, ringing
+      tone(musicBus, f, t, Math.max(len, 0.9), vol, "sine", null, 0.004);
+      tone(musicBus, f * 2.005, t, 0.6, vol * 0.3, "sine", null, 0.004);
+    },
     strings(f, t, len, vol) {   // swelling bowed pad
       filtered(musicBus, [osc("sawtooth", f, -7), osc("sawtooth", f, 7)], t, len, vol * 0.55, 1700, null, Math.min(0.14, len * 0.4), 0.9);
     },
@@ -102,25 +110,26 @@
   // stepSec: length of one step; barSteps: steps per bar; chords: [bass root (MIDI), minor?] per bar;
   // melody: [step, MIDI note, length in steps]; play(s, t, bar, k): schedules everything at step s
   const SONGS = {
-    // title screen: a chill tavern jig in D major (6/8), lute, flute and a soft hand drum
+    // title screen: slow, warm and cozy, in F major: a harp arpeggio, a soft pad and a music-box melody
     home: {
-      stepSec: 0.19, barSteps: 12,
-      chords: [[50, 0], [47, 1], [43, 0], [45, 0], [50, 0], [47, 1], [43, 0], [45, 0], [43, 0], [50, 0], [40, 1], [45, 0], [43, 0], [50, 0], [45, 0], [50, 0]],
+      stepSec: 60 / 76 / 4, barSteps: 16,
+      chords: [[41, 0], [38, 1], [46, 0], [48, 0], [41, 0], [45, 1], [46, 0], [48, 0],
+               [38, 1], [46, 0], [41, 0], [48, 0], [38, 1], [46, 0], [48, 0], [41, 0]],
       melody: [
-        [0, 78, 3], [3, 76, 3], [6, 74, 3], [9, 76, 3], [12, 78, 6], [18, 81, 3], [21, 78, 3], [24, 79, 3], [27, 78, 3], [30, 76, 3], [33, 74, 3], [36, 73, 6], [42, 76, 6],
-        [48, 74, 3], [51, 78, 3], [54, 81, 3], [57, 78, 3], [60, 83, 6], [66, 81, 3], [69, 78, 3], [72, 79, 3], [75, 81, 3], [78, 79, 3], [81, 78, 3], [84, 73, 3], [87, 76, 3], [90, 78, 6],
-        [96, 79, 6], [102, 83, 3], [105, 81, 3], [108, 78, 6], [114, 74, 3], [117, 78, 3], [120, 76, 6], [126, 79, 3], [129, 76, 3], [132, 81, 6], [138, 78, 3], [141, 76, 3],
-        [144, 83, 6], [150, 81, 3], [153, 79, 3], [156, 78, 3], [159, 81, 3], [162, 78, 3], [165, 74, 3], [168, 76, 3], [171, 78, 3], [174, 76, 3], [177, 73, 3], [180, 74, 12]],
+        [0, 72, 6], [6, 74, 2], [8, 76, 4], [12, 77, 4], [16, 81, 8], [24, 79, 4], [28, 77, 4], [32, 74, 6], [38, 77, 2], [40, 79, 4], [44, 82, 4], [48, 81, 8], [56, 79, 4], [60, 76, 4],
+        [64, 77, 6], [70, 79, 2], [72, 81, 4], [76, 84, 4], [80, 83, 8], [88, 81, 4], [92, 79, 4], [96, 82, 6], [102, 81, 2], [104, 79, 4], [108, 77, 4], [112, 76, 12], [124, 79, 4],
+        [128, 77, 6], [134, 81, 2], [136, 86, 8], [144, 84, 6], [150, 82, 2], [152, 81, 4], [156, 77, 4], [160, 81, 6], [166, 79, 2], [168, 77, 4], [172, 72, 4], [176, 74, 6], [182, 76, 2], [184, 79, 8],
+        [192, 81, 6], [198, 77, 2], [200, 74, 4], [204, 77, 4], [208, 82, 8], [216, 79, 4], [220, 77, 4], [224, 76, 4], [228, 79, 4], [232, 84, 8], [240, 77, 16]],
       play(s, t, bar, k) {
-        const [root, minor] = this.chords[bar], c = chord(root + 12, minor);
-        if (k === 0) I.pluck(hz(root), t, this.stepSec * 5, 0.5);
-        if (k === 6) I.pluck(hz(root + 7), t, this.stepSec * 5, 0.38);
-        if (k === 3 || k === 9) c.forEach((n, i) => I.pluck(hz(n + 12), t + i * 0.014, this.stepSec * 2.5, 0.16));   // a gentle strum
-        if (bar % 4 === 3 && k === 10) I.pluck(hz(c[2] + 12), t, this.stepSec * 1.5, 0.14);
-        if (k === 0) I.tom(t, 95, 0.45);
-        if (k === 6) I.tom(t, 125, 0.28);
-        I.shaker(t, k % 3 === 0 ? 0.07 : 0.035);
-        playMelody(this, s, t, (f, tt, len) => I.flute(f, tt, len, 0.34));
+        const [root, minor] = this.chords[bar], c = chord(root + 12, minor), sec = this.stepSec;
+        if (k === 0) I.pluck(hz(root), t, sec * 7, 0.45);
+        if (k === 8) I.pluck(hz(root + 7), t, sec * 7, 0.3);
+        if (k % 2 === 0) {   // harp: up and down the chord, eighth notes
+          const seq = [c[0], c[1], c[2], c[0] + 12, c[1] + 12, c[0] + 12, c[2], c[1]][(k / 2) | 0];
+          I.pluck(hz(seq + 12), t, sec * 3, 0.13);
+        }
+        if (k === 0) c.forEach(n => I.strings(hz(n), t, sec * 16, 0.1));
+        playMelody(this, s, t, (f, tt, len) => I.bell(f, tt, len, 0.3));
       },
     },
     // fights: an adventure theme in E minor, strings, brass and a driving beat
@@ -190,8 +199,10 @@
     select:  () => { const t = ctx.currentTime; tone(sfxBus, 520, t, 0.08, 0.25, "triangle"); tone(sfxBus, 780, t + 0.06, 0.1, 0.25, "triangle"); },
     cast:    () => { const t = ctx.currentTime; tone(sfxBus, 350, t, 0.18, 0.18, "triangle", 700); noise(sfxBus, t, 0.14, 0.15, 1500, 0.6); },   // a skill with no damage
     // physical: a whoosh for the swing, then a crisp thud with a metallic edge
-    swingPhys: () => { const t = ctx.currentTime; noise(sfxBus, t, 0.16, 0.4, 700, 0.9, "bandpass", 3500); },
-    hitPhys:   () => { const t = ctx.currentTime; noise(sfxBus, t, 0.08, 0.8, 2800, 0.8); tone(sfxBus, 190, t, 0.14, 0.7, "square", 55); tone(sfxBus, 1500, t, 0.05, 0.18, "square", 900); },
+    swingPhys: () => { const t = ctx.currentTime; noise(sfxBus, t, 0.14, 0.9, 5500, 1.2, "bandpass", 1100); tone(sfxBus, 900, t, 0.12, 0.2, "sawtooth", 250); },   // a blade swish
+    hitPhys:   () => { const t = ctx.currentTime;   // a heavy thwack: low punch, sharp crack, metal ring
+                 tone(sfxBus, 130, t, 0.22, 0.75, "sine", 38); noise(sfxBus, t, 0.09, 0.7, 3200, 0.9, "highpass");
+                 noise(sfxBus, t, 0.12, 0.5, 900, 0.8, "lowpass"); tone(sfxBus, 2100, t, 0.1, 0.2, "square", 1200); },
     // magic: a rising charge, then a zap with sparkles
     chargeMagic: () => { const t = ctx.currentTime; tone(sfxBus, 420, t, 0.22, 0.2, "sine", 1500, 0.04); tone(sfxBus, 630, t, 0.22, 0.12, "triangle", 2200, 0.04); },
     hitMagic:    () => { const t = ctx.currentTime; tone(sfxBus, 1900, t, 0.14, 0.35, "sawtooth", 260); tone(sfxBus, 1905, t, 0.14, 0.2, "square", 270);
@@ -209,10 +220,11 @@
                  o.frequency.setValueAtTime(a, t + at); o.frequency.exponentialRampToValueAtTime(b, t + at + 0.08); o.connect(g); g.connect(sfxBus);
                  o.start(t + at); o.stop(t + at + 0.12); lfo.start(t + at); lfo.stop(t + at + 0.12); };
                chirp(0, 1500, 2500, 0.3); chirp(0.1, 1800, 3000, 0.26); },
-    boom:    () => { const t = ctx.currentTime;
-               noise(sfxBus, t, 0.7, 0.7, 1800, 0.5, "lowpass", 120); tone(sfxBus, 110, t, 0.7, 0.7, "sine", 28);
-               tone(sfxBus, 70, t, 0.5, 0.45, "sawtooth", 30); noise(sfxBus, t + 0.05, 0.25, 0.45, 3500, 0.7, "bandpass", 600);
-               [0.12, 0.2, 0.3].forEach(d => noise(sfxBus, t + d, 0.08, 0.35, 2500, 1)); },   // crackle as it dies away
+    boom:    () => { const t = ctx.currentTime;   // a real explosion: blast crack, deep sub thump, long rumble, falling debris
+               noise(sfxBus, t, 0.12, 0.8, 6000, 0.6, "highpass");
+               tone(sfxBus, 95, t, 1.1, 1, "sine", 22, 0.004); tone(sfxBus, 160, t, 0.5, 0.6, "sawtooth", 40, 0.004);
+               noise(sfxBus, t, 1.3, 0.9, 1400, 0.5, "lowpass", 70); noise(sfxBus, t + 0.04, 0.45, 0.6, 3500, 0.6, "bandpass", 500);
+               [0.18, 0.3, 0.45, 0.62].forEach((d, i) => noise(sfxBus, t + d, 0.12, 0.45 - i * 0.08, 2200 - i * 300, 1)); },
     ult:     () => { const t = ctx.currentTime;
                tone(sfxBus, 220, t, 0.7, 0.35, "sawtooth", 880, 0.05); tone(sfxBus, 330, t, 0.7, 0.25, "square", 1320, 0.05);
                [69, 73, 76, 81].forEach(m => tone(sfxBus, hz(m), t + 0.65, 0.5, 0.28, "triangle")); noise(sfxBus, t + 0.6, 0.35, 0.5, 2500, 0.6); },
@@ -250,7 +262,7 @@
     },
     get muted() { return muted; },
     songs: Object.keys(SONGS), sfx: Object.keys(SFX),
-    _tap: () => { start(); return { ctx, master }; },   // for tests
+    _tap: () => { start(); return { ctx, master: out }; },   // for tests
   };
 
   // first click or key press unlocks the audio and starts whatever music was asked for

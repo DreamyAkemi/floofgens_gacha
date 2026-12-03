@@ -439,7 +439,7 @@
   const sfxFor = ev => {
     const a = FG.audio;
     if (ev.type === "act") {
-      if (ev.passive) { if (/explode/.test(ev.say || "")) { a.play("boom"); shake(); quietUntil = performance.now() + 900; } }
+      if (ev.passive) { if (/explode/.test(ev.say || "")) { a.play("boom"); shake(); quietUntil = performance.now() + 1100; } }
       else if (ev.ult) a.play("ult");
       else a.play(ev.dtype === "physical" ? "swingPhys" : ev.dtype === "magic" ? "chargeMagic" : "cast");
     }
