@@ -168,10 +168,10 @@ test("None element never hits a weakness", () => {
   for (const e of s.enemies) assert.ok(!FG.calcDamage(s.allies[0], { damageType: "magic", element: "None", power: 100 }, e).weak);
 });
 
-test("Pied Piper: 2 rats on the target, 1 on each neighbour, capped at 5, and it takes a debuff slot", () => {
+test("Pied Piper: 2 rats on the target only, capped at 5, and it takes a debuff slot", () => {
   const s = start(jelloTeam(), FG.encounters.cavern, 1);
   FG.act(s, "move0", "enemy1");
-  assert.strictEqual(s.enemies.map(e => FG.stacksOf(e, "rats")).join(), "1,2,1");
+  assert.strictEqual(s.enemies.map(e => FG.stacksOf(e, "rats")).join(), "0,2,0");
   assert.strictEqual(FG.buffList(s.enemies[1])[0].count, 2);
   for (let i = 0; i < 3; i++) { s.active = 0; s.phase = "player"; s.sp = 5; FG.act(s, "move0", "enemy1"); }
   assert.strictEqual(FG.stacksOf(s.enemies[1], "rats"), 5);
@@ -228,12 +228,11 @@ test("Gnaw: needs rats, damage scales with them, stacks stay", () => {
   assert.throws(() => FG.act(s, "move1", "enemy2"));          // no rats there
   FG.act(s, "move1", "enemy0");
   const one = a.maxHp - a.hp;
-  assert.strictEqual(FG.stacksOf(a, "rats"), 2);
-  FG.engine.addStacks(s, a, "rats", 2, "ally0");
+  assert.strictEqual(FG.stacksOf(a, "rats"), 3, "stacks stay, and Gnaw adds one");
   a.hp = a.maxHp;
   s.active = 0; s.phase = "player"; s.sp = 5;
   FG.act(s, "move1", "enemy0");
-  assert.ok(Math.abs((a.maxHp - a.hp) / one - 2) < 0.05, "double the rats, double the damage");
+  assert.ok(Math.abs((a.maxHp - a.hp) / one - 1.5) < 0.05, "3 rats hit 1.5x as hard as 2");
 });
 
 test("Plague of Rats: 2 rats on everyone, everything detonates, 20% per rat comes back", () => {

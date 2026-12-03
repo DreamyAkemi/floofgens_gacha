@@ -121,14 +121,15 @@ FG.characters = [
     "moves": [
       {
         "name": "Pied Piper",
-        "description": "Calls rats onto one enemy: leaves 2 rats on the target and 1 rat on each adjacent enemy.",
+        "description": "Calls rats onto one enemy: leaves 2 rats on the target.",
         "target": "enemy", "cost": 1,
-        "effects": [{ "type": "stacks", "id": "rats", "count": 2, "adjacent": 1 }]
+        "effects": [{ "type": "stacks", "id": "rats", "count": 2 }]
       },
       {
         "name": "Gnaw",
-        "description": "The rats on one enemy chew, dealing (40% MATK per rat, Single) Neutral Magic damage. The rats are not consumed. Can only target an enemy that has rats.",
-        "damageType": "magic", "element": "None", "target": "enemy", "cost": 2, "perStack": { "id": "rats", "power": 40 }
+        "description": "The rats on one enemy chew, dealing (50% MATK per rat, Single) Neutral Magic damage, then 1 more rat joins them. The rats are not consumed. Can only target an enemy that has rats.",
+        "damageType": "magic", "element": "None", "target": "enemy", "cost": 2, "perStack": { "id": "rats", "power": 50 },
+        "effects": [{ "type": "stacks", "id": "rats", "count": 1 }]
       }
     ],
     "ultimate": {
