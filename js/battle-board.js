@@ -113,6 +113,8 @@
   const refit = () => { fitStage(); if (!FG.$("battle-board").hidden) fitNames(); };
   addEventListener("resize", refit);
   addEventListener("orientationchange", refit);
+  // The middle ribbon turns red while enemies act.
+  const setRibbonSide = enemy => document.querySelector("#battle-board .mat").classList.toggle("enemy-turn", enemy);
   const setBanner = text => { FG.$("banner").textContent = text; FG.fitText(FG.$("banner"), 13); };
 
   // ---- inventory bar (items come later; for now it shows the empty slots) ----
@@ -204,6 +206,7 @@
       `<i class="pip ${i < S.sp ? "full" : ""}"></i>`).join("");
     drawActions();
     if (!busy) setBanner(playing ? `${S.allies[S.active].name}'s turn` : "");
+    setRibbonSide(S.phase === "enemy");
     if (S.phase === "won" || S.phase === "lost") showResult();
   };
 
@@ -443,7 +446,9 @@
           delay: ev.kind === "split" ? i * 130 : 0, small: ev.kind === "blast" && id !== ev.primaryId }));
         await sleep(ev.kind === "split" ? 350 + ev.ids.length * 100 : 450);
       } else if (ev.type === "act") {
-        setBanner("");
+        const enemyActs = ev.casterId.startsWith("enemy");
+        setRibbonSide(enemyActs);
+        setBanner(enemyActs && units[ev.casterId] ? `${units[ev.casterId].name} ${String.fromCharCode(65 + units[ev.casterId].slot)}'s turn` : "");
         const sp = ev.spGain ? ` (+${ev.spGain} SP)` : ev.cost ? ` (−${ev.cost} SP)` : ev.ult ? " (Ultimate)" : "";
         chatSay({ unit: units[ev.casterId], text: `${ev.passive ? "Passive:" : "Uses"} <b>${FG.escapeText(ev.name)}</b>${sp}` });
         if (caster) caster.classList.add("acting");

@@ -417,7 +417,7 @@
 .to-next .to-icon{opacity:.6;width:34px;height:34px}
 .to-next .to-icon.enemy img{width:18px;height:18px}
 
-.has-fancyRibbon .mat{margin-top:2px;margin-bottom:0}
+.has-fancyRibbon .mat{margin-top:30px;margin-bottom:0}
 .action-band{margin-top:0}
 
 /* bottom row: chat log on the left, turn order in the middle, skill points to the right of the turn order */
@@ -472,5 +472,9 @@
 .desc .defs{margin-top:6px;padding-top:5px;border-top:1px solid #8a5b3299;font-size:.95em;line-height:1.35}
 .info-pop .desc{margin:6px 0 0}
 /* board spacing: no description bar under the abilities any more */
-.row.allies{margin-top:38px}
+.row.allies{margin-top:30px}
 .action-band{margin-top:0}
+
+/* middle ribbon: red while the enemies act */
+.mat:before{transition:filter .3s}
+.has-fancyRibbon .mat.enemy-turn:before{filter:sepia(1) hue-rotate(-45deg) saturate(5) brightness(1.3)}
