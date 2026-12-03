@@ -20,6 +20,7 @@
     S = FG.startBattle(team, enc, Math.floor(Math.random() * 1e6), { autoEnemies: false });   // enemy turns are played one at a time (runEnemyTurns)
     shownEnemies = S.enemies;
     pendingKey = null; busy = false;
+    FG.vfx.clearTethers(true);
     FG.hideScreens();
     root().hidden = false;
     buildBoard();
@@ -620,6 +621,7 @@
         else FG.updateCard(card, unit, view);
         await sleep(350);
       } else if (ev.type === "end") {
+        FG.vfx.clearTethers(false);
         chatSay({ system: ev.result === "won" ? "Victory!" : "Defeat" });
       } else if (ev.type === "wave") {
         if (ev.index > 0) {

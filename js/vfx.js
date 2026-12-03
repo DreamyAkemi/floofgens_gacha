@@ -271,7 +271,10 @@ FG.vfx = (() => {
 
   // a persistent green tether from the protector's card edge to the covered ally
   const tethers = new Map();   // covered card -> its canvas object
+  let tethersOn = true;   // off once a battle has ended, so no tether is drawn over the results screen
+  const clearTethers = on => { tethersOn = on; for (const o of tethers.values()) o.dead = true; tethers.clear(); };
   const setTether = (card, srcId) => {
+    if (srcId && !tethersOn) return;
     const have = tethers.get(card);
     if (!srcId) { if (have) { have.dead = true; tethers.delete(card); } return; }
     if (have) { have.srcId = srcId; return; }
@@ -347,6 +350,6 @@ FG.vfx = (() => {
 
   // resolves once every canvas effect has played out (or after maxMs), so the next action never starts on top of this one
   const settle = (maxMs = 1400) => new Promise(res => { const t0 = performance.now(); const chk = () => (!objs.some(o => !o.persist) || performance.now() - t0 > maxMs ? res() : setTimeout(chk, 40)); chk(); });
-  return { settle, embers, impact, cast: castFor, effect, heal, explode, setSleeping, vanish, ratsAppear, setCovered, setBubble, dash, undash, cutIn, banner, confetti, defeat };
+  return { settle, embers, impact, cast: castFor, effect, heal, explode, setSleeping, vanish, ratsAppear, setCovered, clearTethers, setBubble, dash, undash, cutIn, banner, confetti, defeat };
 })();
 FG.vfx.embers();
