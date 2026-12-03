@@ -466,4 +466,5 @@
     FG.$("again").onclick = () => FG.startBoard(team, encounter);
     FG.$("change").onclick = () => FG.showSetup();
   };
+  FG.board = { state: () => S, refresh: () => { syncView(); refreshAll(); } };   // used by the dev panel
 })();

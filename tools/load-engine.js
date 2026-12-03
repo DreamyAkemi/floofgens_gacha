@@ -5,7 +5,8 @@ const vm = require("vm");
 
 const FILES = [
   "data/constants.js", "data/characters.js", "data/battle-config.js", "data/stats.js", "data/enemies.js",
-  "js/engine/rng.js", "js/engine/damage.js", "js/engine/abilities.js", "js/engine/battle.js",
+  "js/engine/rng.js", "js/engine/damage.js", "js/engine/abilities.js", "data/dev-overrides.js", "js/engine/overrides.js",
+  "js/engine/battle.js", "js/engine/autoplay.js",
 ];
 
 module.exports = () => {

@@ -30,3 +30,6 @@ To deploy, upload the contents of this folder to your static host. Keep relative
 The other navigation sections remain placeholders. All gameplay attributes are fictional.
 
 To add an element: add an entry in data/constants.js and an SVG in assets/icons/.
+
+## Dev panel
+Open the site with `?dev` (or press F2) to get a side panel: edit battle numbers, role stats, character kits and enemies live, run the balance simulator, and use test cheats during a battle. Edits are remembered in your browser; **Export edits** downloads `dev-overrides.js` — put it in `data/` and commit it to make the changes permanent (`?dev=0` turns the panel off and forgets unsaved edits).
