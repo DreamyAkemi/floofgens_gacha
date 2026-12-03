@@ -1,7 +1,7 @@
 // Screen flow: home -> (casual) stage select -> team select -> board.  Also: characters.
-FG.setup = { team: [], encounter: Object.keys(FG.encounters)[0] };
+FG.setup = { team: [], encounter: Object.keys(FG.encounters).find(id => FG.encounters[id].alpha) || Object.keys(FG.encounters)[0] };
 
-const SCREEN_IDS = { home: "screen-home", stages: "screen-stages", team: "battle-setup", characters: "screen-characters" };
+const SCREEN_IDS = { home: "screen-home", stages: "screen-stages", team: "battle-setup", characters: "screen-characters", tutorial: "screen-tutorial" };
 
 FG.hideScreens = () => { for (const id of Object.values(SCREEN_IDS)) FG.$(id).hidden = true; };
 
@@ -10,7 +10,7 @@ FG.show = name => {
   FG.$("battle-board").hidden = true;
   FG.$(SCREEN_IDS[name]).hidden = false;
   FG.applyUiAssets();
-  ({ home: renderHome, stages: renderStages, team: FG.renderTeamSelect, characters: FG.renderCharacters })[name]();
+  ({ home: renderHome, stages: renderStages, team: FG.renderTeamSelect, characters: FG.renderCharacters, tutorial: FG.renderTutorial })[name]();
   scrollTo(0, 0);
 };
 FG.showSetup = () => FG.show("team");   // used by the board's "Leave battle" / "Change party"
@@ -22,9 +22,12 @@ const renderHome = () => {
     <button class="btn mode" disabled>Endless Battle<small>Coming soon</small></button>
     <button class="btn mode" disabled>Recruitment<small>Coming soon</small></button>
     <button class="btn" id="m-chars">Characters</button>
+    <button class="btn" id="m-tutorial">Tutorials</button>
+    <div class="alpha-tag">Alpha v0.1: 3 characters and 2 fights to try</div>
     <div class="home-foot">Community fan concept. All characters belong to their respective creators. Fictional gameplay attributes.</div>`;
   FG.$("m-casual").onclick = () => FG.show("stages");
   FG.$("m-chars").onclick = () => FG.show("characters");
+  FG.$("m-tutorial").onclick = () => FG.show("tutorial");
 };
 
 // What an enemy group looks like before you fight it: names, weaknesses and moves.
@@ -46,11 +49,11 @@ const renderStages = () => {
     <div class="screen-head"><h2>Casual Battle</h2><button class="btn" id="back-stages">← Back</button></div>
     <div class="stage-grid">
       <div class="stage-list">${Object.entries(FG.encounters).map(([id, e]) => `
-        <button class="enc ${id === sel ? "on" : ""}" data-enc="${id}"><strong>${FG.escapeText(e.name)}</strong>
-          <span class="muted">${e.waves.length} wave${e.waves.length > 1 ? "s" : ""}</span></button>`).join("")}</div>
+        <button class="enc ${id === sel ? "on" : ""} ${FG.isFightOpen(id) ? "" : "locked"}" data-enc="${id}" ${FG.isFightOpen(id) ? "" : "disabled"}><strong>${FG.escapeText(e.name)}</strong>
+          <span class="muted">${FG.isFightOpen(id) ? `${e.waves.length} wave${e.waves.length > 1 ? "s" : ""}` : "Coming soon"}</span></button>`).join("")}</div>
       <div class="panel">
         <h2 style="margin:0 0 2px;font:small-caps 800 26px var(--serif)">${FG.escapeText(enc.name)}</h2>
-        <p class="muted" style="margin:0 0 6px">Know your enemy: hit their weakness icons for x1.5 damage.</p>
+        <p class="muted" style="margin:0 0 6px">${FG.escapeText(enc.blurb || "")} Know your enemy: hit their weakness icons for x${FG.BATTLE.weaknessEnemy} damage.</p>
         ${enc.waves.map((w, i) => `<div class="wave-title">Wave ${i + 1}</div><div class="foes">${w.map(foeCard).join("")}</div>`).join("")}
         <div class="setup-actions"><button class="btn primary" id="to-team">Choose your team →</button></div>
       </div>

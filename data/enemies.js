@@ -7,7 +7,7 @@
 FG.enemies = {
   mossling: {
     name: "Mossling", weaknesses: ["Fire", "Wind"],
-    stats: { hp: 1100, atk: 101, matk: 97, def: 55, mdef: 45, spd: 95 },
+    stats: { hp: 1100, atk: 131, matk: 126, def: 55, mdef: 45, spd: 95 },
     moves: [
       { name: "Vine Lash", damageType: "physical", power: 100, element: "Earth", target: "enemy" },
       { name: "Spore Puff", damageType: "magic", power: 70, element: "Earth", target: "allEnemies" },
@@ -24,7 +24,7 @@ FG.enemies = {
   },
   galeWisp: {
     name: "Gale Wisp", weaknesses: ["Thunder", "Earth"],
-    stats: { hp: 840, atk: 64, matk: 168, def: 35, mdef: 65, spd: 115 },
+    stats: { hp: 840, atk: 83, matk: 218, def: 35, mdef: 65, spd: 115 },
     moves: [
       { name: "Cutting Gust", damageType: "magic", power: 100, element: "Wind", target: "enemy" },
       { name: "Whirlwind", damageType: "magic", power: 65, element: "Wind", target: "allEnemies" },
@@ -50,21 +50,24 @@ FG.enemies = {
   },
   boltBeetle: {
     name: "Bolt Beetle", weaknesses: ["Earth", "Fire"],
-    stats: { hp: 1000, atk: 113, matk: 80, def: 70, mdef: 50, spd: 100 },
+    stats: { hp: 1000, atk: 147, matk: 104, def: 70, mdef: 50, spd: 100 },
     moves: [
       { name: "Shock Ram", damageType: "physical", power: 110, element: "Thunder", target: "enemy" },
       { name: "Static Field", damageType: "magic", power: 65, element: "Thunder", target: "allEnemies" },
     ],
   },
   voidTitan: {
-    name: "Void Titan", weaknesses: ["Light", "Dark", "Thunder"],
+    name: "Void Titan", weaknesses: ["Light", "Earth"],
     stats: { hp: 3000, atk: 135, matk: 202, def: 80, mdef: 80, spd: 90 },
-    // Telegraphed pattern: Titan Smash, Gather Void (charges: +60% damage), Void Nova (AoE), Titan Smash.
+    // Five-move cycle with a telegraph: Crushing Blow, Withering Pulse (weakens DEF/MDEF), Crushing Blow,
+    // Gather Void (the Titan is exposed but about to hit hard), Void Nova (the big AoE).
     moves: [
-      { name: "Titan Smash", damageType: "physical", power: 120, element: "Dark", target: "enemy" },
-      { name: "Gather Void", target: "self", effects: [{ type: "damageDealt", value: 0.6, duration: 2, to: "self" }] },
-      { name: "Void Nova", damageType: "magic", power: 90, element: "Dark", target: "allEnemies" },
-      { name: "Titan Smash", damageType: "physical", power: 120, element: "Dark", target: "enemy" },
+      { name: "Crushing Blow", damageType: "physical", power: 110, element: "Dark", target: "enemy" },
+      { name: "Withering Pulse", damageType: "magic", power: 40, element: "Dark", target: "allEnemies",
+        effects: [{ type: "statMod", stat: "def", value: -0.15, duration: 3 }, { type: "statMod", stat: "mdef", value: -0.15, duration: 3 }] },
+      { name: "Crushing Blow", damageType: "physical", power: 110, element: "Dark", target: "enemy" },
+      { name: "Gather Void", target: "self", effects: [{ type: "damageDealt", value: 0.8, duration: 2, to: "self" }, { type: "damageTaken", value: 0.3, duration: 2, to: "self" }] },
+      { name: "Void Nova", damageType: "magic", power: 100, element: "Dark", target: "allEnemies" },
     ],
   },
   voidSpawn: {
@@ -77,12 +80,13 @@ FG.enemies = {
 };
 
 // waves: a list of waves, each a list of enemy ids
+// `alpha: true` marks the fights playable in the v0.1 alpha (see data/alpha.js).
 FG.encounters = {
+  // Alpha test fights (v0.1)
+  alphaEasy: { name: "Meadow Scuffle", alpha: true, blurb: "Three weak monsters in one wave. A good first fight.", waves: [["mossling", "galeWisp", "boltBeetle"]] },
+  alphaHard: { name: "The Void Titan", alpha: true, blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawn", "voidTitan", "voidSpawn"]] },
   meadow:  { name: "Meadow Skirmish", waves: [["mossling", "galeWisp"]] },
   cavern:  { name: "Crystal Cavern",  waves: [["emberImp", "stoneGolem", "boltBeetle"], ["shadeWraith", "mossling", "galeWisp"]] },
-  titan:   { name: "Void Titan",      waves: [["voidTitan"]] },
-  // Alpha test fights (v0.1): a plain two-wave fight and a boss with a telegraphed big attack.
-  alphaFight: { name: "Mossy Hollow", waves: [["mossling", "galeWisp"], ["boltBeetle", "mossling", "emberImp"]] },
-  alphaBoss:  { name: "Void Titan", waves: [["voidSpawn", "voidTitan", "voidSpawn"]] },
+  titan:   { name: "Void Titan (old)", waves: [["voidTitan"]] },
   swarm:   { name: "Wild Swarm",      waves: [["mossling", "galeWisp", "emberImp", "boltBeetle", "shadeWraith"]] },
 };

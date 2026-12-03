@@ -119,7 +119,7 @@ SSR / SR / R means how rare to pull, not how strong.
 
 **Passive hooks** (`FG.PASSIVES` in js/engine/passives.js): a passive names a handler with `hook:"id"`. Hook points: `enemyTurnStart`, `enemyTurnEnd`, `unitDown` (add new ones in `runHooks` callers when a kit needs them). Non-elemental damage: `element:"None"`.
 
-**Jello** (Light Mage, rats as enemy debuffs): passive I love rats: 65% chance after any enemy's turn for +1 rat on it; at the start of that enemy's turn its rats detonate as a Blast (30% MATK Light per rat, half on neighbours), Jello gets 8 energy per detonation; an enemy dying with rats passes them to a random neighbour. Basic Cheese Toss (non-elemental, 50% for +1 rat), Call the Pack (1 SP: +2 rats, +1 to each neighbour), Gnaw (2 SP: 50% Neutral per rat, rats stay, then +1 rat), ultimate Infestation (+2 rats to all, detonate everything, 20% per rat to return). Numbers are a first pass: tune with `node tools/simulate.js`.
+**Jello** (Light Mage, rats as enemy debuffs): passive I love rats: 75% chance after any enemy's turn for +1 rat on it; at the start of that enemy's turn its rats detonate as a Blast (30% MATK Light per rat, half on neighbours), Jello gets 8 energy per detonation; an enemy dying with rats passes them to a random neighbour. Basic Cheese Toss (non-elemental, 50% for +1 rat), Call the Pack (1 SP: +2 rats, +1 to each neighbour), Gnaw (2 SP: 50% Neutral per rat, rats stay, then +1 rat), ultimate Infestation (+2 rats to all, detonate everything, 20% per rat to return). Numbers are a first pass: tune with `node tools/simulate.js`.
 
 ## Buffs, debuffs, stacks, turn order
 
@@ -165,7 +165,8 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 
 ## Alpha v0.1 balance (Knotanother + Jello + Mlem)
 - Rule: every basic attack gives +1 SP (enforced by a test). Mlem's ultimate costs 60; Jello's rat chance is 75%.
-- Alpha fights (`FG.encounters`): `alphaFight` "Mossy Hollow" (2 waves) and `alphaBoss` "Void Titan" (boss + 2 Void Spawn). Boss pattern: Titan Smash, Gather Void (charge: +60% damage dealt for its next action), Void Nova (AoE), Titan Smash. Cover does not stop Void Nova, so Brace / Fortress timing matters.
-- **Every ally turn start gives +1 SP** (`spOnTurnStart`), on top of basic attack +1; battle starts at 3 SP so the first turn shows 4. 1-SP skills are therefore sustainable every turn; 2-SP skills need a basic attack now and then.
-- Regular enemies' ATK/MATK were scaled to ~72% (re-tuned after the turn-start SP). Void Titan 3000 HP, ATK 135 / MATK 203; Void Spawn 500 HP.
-- Measure with `node tools/team-report.js [fights] [Name1,Name2,Name3] [encounterId]` (auto-play bot: ~87% win on both; humans should do at least as well).
+- **Alpha gating** (`data/alpha.js`): only Knotanother, Jello and Mlem can be picked, and only the two fights marked `alpha: true` can be started; everything else shows greyed out ("Coming soon"). Open the site with `?dev` to unlock everything.
+- **Meadow Scuffle** (`alphaEasy`): one wave, Mossling + Gale Wisp + Bolt Beetle. Bot wins ~100%.
+- **The Void Titan** (`alphaHard`): wave 1 = two Void Spawn (500 HP, fragile); wave 2 = Void Spawn, **Void Titan** (3000 HP, middle), Void Spawn. Titan cycle (5 moves): Crushing Blow (single), Withering Pulse (small Full AoE, DEF and MDEF -15% for 3T), Crushing Blow, **Gather Void** (telegraph: it deals +80% damage but takes +30% for 2T), **Void Nova** (big Full AoE). Cover cannot stop the AoEs, so Brace / Fortress timing and burst during Gather Void matter. Bot wins ~78%; the team has no healing, so chip damage is permanent.
+- **Tutorials** (`js/tutorial.js`): title-screen button; topics are listed in `FG.TUTORIALS`, text pulls numbers from `FG.BATTLE`. Screenshots live in `assets/tutorial/` (crops of the real board).
+- Measure with `node tools/team-report.js [fights] [Name1,Name2,Name3] [encounterId]` (auto-play bot: see each fight above; humans should do at least as well).

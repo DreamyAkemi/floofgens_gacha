@@ -451,6 +451,29 @@ test("every character's basic attack gives +1 SP", () => {
   for (const c of FG.characters) assert.strictEqual(FG.getKit(c).basic.spGain, 1, c.name);
 });
 
+test("alpha: the playable characters and both fights exist and are laid out as designed", () => {
+  for (const n of FG.ALPHA.characters) assert.ok(char(n), n);
+  const alpha = Object.entries(FG.encounters).filter(([, e]) => e.alpha).map(([id]) => id);
+  assert.deepStrictEqual(alpha, ["alphaEasy", "alphaHard"]);
+  const easy = FG.encounters.alphaEasy, hard = FG.encounters.alphaHard;
+  assert.strictEqual(easy.waves.length, 1);
+  assert.strictEqual(easy.waves[0].length, 3);
+  assert.strictEqual(hard.waves.length, 2);
+  assert.strictEqual(hard.waves[0].length, 2);
+  assert.strictEqual(hard.waves[1].indexOf("voidTitan"), 1, "boss in the middle");
+  assert.strictEqual(hard.waves[1].length, 3);
+  for (const e of [easy, hard]) for (const w of e.waves) for (const id of w) assert.ok(FG.enemies[id], id);
+});
+
+test("Void Titan: Gather Void exposes it and boosts its next hit; Void Nova is the big AoE; Pulse weakens", () => {
+  assert.ok(FG.enemies.voidTitan.moves.map(m => m.name).join() === "Crushing Blow,Withering Pulse,Crushing Blow,Gather Void,Void Nova");
+  const gather = FG.enemies.voidTitan.moves[3], nova = FG.enemies.voidTitan.moves[4], pulse = FG.enemies.voidTitan.moves[1];
+  assert.ok(gather.effects.some(e => e.type === "damageDealt" && e.value > 0) && gather.effects.some(e => e.type === "damageTaken" && e.value > 0));
+  assert.strictEqual(nova.target, "allEnemies");
+  assert.ok(nova.power > pulse.power * 2);
+  assert.ok(pulse.effects.some(e => e.stat === "def" && e.value < 0));
+});
+
 const rally = (value, extra = {}) => ({ name: "T", target: "ally", effects: [Object.assign({ type: "statMod", stat: "atk", value, duration: 2 }, extra)] });
 const castOn = (s, caster, target, ability) => {
   s.allies[caster].kit.moves[0] = ability; s.sp = 5; s.active = caster; s.phase = "player";

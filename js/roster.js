@@ -48,7 +48,8 @@ const drawGrid = () => {
   grid.innerHTML = list.length ? "" : '<div class="empty">No characters match.</div>';
   for (const c of list) {
     const card = document.createElement("button");
-    card.className = "ccard";
+    card.className = "ccard" + (FG.isPlayable(c) ? "" : " locked");
+    if (!FG.isPlayable(c)) card.disabled = true;
     card.dataset.rarity = c.rarity;
     card.setAttribute("aria-label", `${c.name}, ${c.rarity}, ${c.element}, ${c.role}`);
     card.innerHTML = `
@@ -56,6 +57,7 @@ const drawGrid = () => {
       <div class="nm">${FG.escapeText(c.name)}</div>
       <span class="role" title="${c.role}"><img src="${FG.asset(FG.UI_ASSETS.roleIcons[c.role])}" alt="${c.role}"></span>
       <span class="el" title="${c.element}">${FG.elementIcon(c.element)}</span>
+      ${FG.isPlayable(c) ? "" : '<span class="soon">COMING SOON</span>'}
       ${c.limited ? '<span class="limited">LIMITED</span>' : ""}
       <div class="foot">${c.rarity} · ${c.role}</div>`;
     card.onclick = () => FG.openProfile(c);

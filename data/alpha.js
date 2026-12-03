@@ -1,0 +1,7 @@
+// v0.1 alpha: only these characters and fights can be played; everything else is shown greyed out.
+// Open the site with ?dev (see js/dev-panel.js) to unlock everything for testing.
+FG.ALPHA = {
+  characters: ["Knotanother", "Jello", "Mlem"],
+};
+FG.isPlayable = c => FG.devOn || FG.ALPHA.characters.includes(c.name);
+FG.isFightOpen = id => FG.devOn || Boolean(FG.encounters[id].alpha);

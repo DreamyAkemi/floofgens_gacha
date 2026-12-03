@@ -18,8 +18,8 @@ FG.renderTeamSelect = () => {
       </div>
 
       <div class="setup-section">ROSTER</div>
-      <div class="roster-mini">${FG.characters.map(c => `
-        <button class="chip ${team.includes(c) ? "picked" : ""}" data-pick="${FG.characters.indexOf(c)}" ${team.includes(c) || team.length >= 3 ? "disabled" : ""}>
+      <div class="roster-mini">${FG.characters.slice().sort((a, b) => FG.isPlayable(b) - FG.isPlayable(a)).map(c => `
+        <button class="chip ${team.includes(c) ? "picked" : ""} ${FG.isPlayable(c) ? "" : "locked"}" data-pick="${FG.characters.indexOf(c)}" ${team.includes(c) || team.length >= 3 || !FG.isPlayable(c) ? "disabled" : ""} ${FG.isPlayable(c) ? "" : 'title="Coming soon"'}>
           <img src="${c.image}" alt="">
           <span class="chip-name">${FG.escapeText(c.name)}</span>
           <span class="chip-meta" style="color:${FG.ELEMENTS[c.element].color}">${FG.elementIcon(c.element)}</span>
@@ -34,7 +34,7 @@ FG.renderTeamSelect = () => {
   });
   root.querySelectorAll("[data-remove]").forEach(b => b.onclick = () => { team.splice(Number(b.dataset.remove), 1); FG.renderTeamSelect(); });
   FG.$("random-team").onclick = () => {
-    FG.setup.team = FG.characters.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+    FG.setup.team = FG.characters.filter(FG.isPlayable).sort(() => Math.random() - 0.5).slice(0, 3);
     FG.renderTeamSelect();
   };
   FG.$("start-battle").onclick = () => FG.startBoard(team.slice(), FG.encounters[FG.setup.encounter]);
