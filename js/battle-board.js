@@ -494,6 +494,11 @@
     else if (ev.type === "end") { a.music(null); a.play(ev.result === "won" ? "victory" : "defeat"); if (ev.result === "won") FG.vfx.confetti(); else FG.vfx.defeat(); }
   };
 
+  // a short shake when a card takes damage (bigger for a weakness hit or a big one)
+  const jolt = (card, big) => {
+    card.classList.remove("jolt", "jolt-big"); void card.offsetWidth; card.classList.add(big ? "jolt-big" : "jolt");
+    setTimeout(() => card.classList.remove("jolt", "jolt-big"), 450);
+  };
   const settle = () => (fast ? Promise.resolve() : FG.vfx.settle(1400));
   const replay = async (events, before) => {
     const units = unitsById();
@@ -578,6 +583,7 @@
         chatSay({ sub: true, cls: ev.weak ? "weak" : "dmg", unit, text: ev.amount
           ? `Loses <b>−${ev.amount}</b> HP${ev.weak ? " (weak!)" : ""}` : "Takes no damage (shield)" });
         card.classList.add("hit"); setTimeout(() => card.classList.remove("hit"), 400);
+        if (ev.amount) jolt(card, ev.weak || ev.amount >= unit.maxHp * 0.15);   // the card shakes a little when it takes damage
         if (ev.amount && ev.vfx !== "ratExplosion") FG.vfx.impact(card, { vfx: ev.vfx, dtype: ev.dtype, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color, weak: ev.weak, amount: ev.amount });
         await sleep(420);
       } else if (ev.type === "heal" && card) {

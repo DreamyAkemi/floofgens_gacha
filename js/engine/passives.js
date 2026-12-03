@@ -59,7 +59,7 @@ FG.PASSIVES.whiteEnergyDrink = {
   debuffApplied(state, owner, caster, target, p) {
     if (caster !== owner || owner._overclockedAt === state.actionCount) return;   // once per action, however many enemies were debuffed
     owner._overclockedAt = state.actionCount;
-    FG.engine.applyEffect(state, owner, owner, { type: "buff", id: "overclocked", duration: p.definitions.find(d => d.buff === "overclocked").duration, skipTick: state.current === owner });   // the turn it is gained on does not count
+    FG.engine.applyEffect(state, owner, owner, { type: "buff", id: "overclocked", duration: p.definitions.find(d => d.buff === "overclocked").duration, skipTick: true });   // the turn it is gained on does not count (at wave start that is his first turn, so it covers his first three)
   },
 };
 

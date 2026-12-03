@@ -124,3 +124,14 @@
   0%,100%{filter:drop-shadow(0 0 3px color-mix(in srgb,var(--glow) 30%,transparent))}
   50%{filter:drop-shadow(0 0 9px color-mix(in srgb,var(--glow) 85%,transparent))}}
 @media(prefers-reduced-motion:reduce){.has-cardFrame .fcard{animation:none!important}}
+
+/* a card shakes when it takes damage */
+.fcard.jolt{animation:hitJolt .36s ease-out}
+.fcard.jolt-big{animation:hitJoltBig .46s ease-out}
+.has-cardFrame .fcard.jolt:not(.down):not(.active):not(.targetable){animation:frameGlow2 3.8s ease-in-out infinite,hitJolt .36s ease-out}
+.has-cardFrame .fcard.jolt.active,.has-cardFrame .fcard.jolt.targetable{animation:hitJolt .36s ease-out}
+.has-cardFrame .fcard.jolt-big:not(.down):not(.active):not(.targetable){animation:frameGlow2 3.8s ease-in-out infinite,hitJoltBig .46s ease-out}
+.has-cardFrame .fcard.jolt-big.active,.has-cardFrame .fcard.jolt-big.targetable{animation:hitJoltBig .46s ease-out}
+@keyframes hitJolt{0%{left:0}15%{left:-5px}30%{left:5px}45%{left:-4px}60%{left:3px}80%{left:-1px}100%{left:0}}
+@keyframes hitJoltBig{0%{left:0;rotate:0deg}12%{left:-10px;rotate:-1.2deg}26%{left:9px;rotate:1deg}40%{left:-7px;rotate:-.7deg}54%{left:5px;rotate:.5deg}72%{left:-2px}100%{left:0;rotate:0deg}}
+@media(prefers-reduced-motion:reduce){.fcard.jolt,.fcard.jolt-big{animation:none!important}}
