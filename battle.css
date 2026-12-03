@@ -362,9 +362,9 @@
 .inv-slot.full:hover{filter:brightness(1.15)}
 .inv-slot img{width:100%;height:100%;object-fit:contain;display:block}
 
-/* Summons (rats) riding on an ally's card */
-.fcard-summons{gap:4px}
-.fcard-summons .rat{position:relative;display:block;width:34px;height:34px;border-radius:50%;background:#f3e6c4;border:2px solid #6b4a2b;box-shadow:0 2px 4px rgba(0,0,0,.45);text-align:center}
-.fcard-summons .rat b{font-size:20px;line-height:30px;font-weight:400}
-.fcard-summons .rat i{position:absolute;left:3px;right:3px;bottom:-6px;height:5px;border-radius:3px;background:#3a2a1c;overflow:hidden}
-.fcard-summons .rat i:after{content:"";position:absolute;inset:0;width:var(--hp);background:#7bd05a}
+/* Summons (rats) riding on an ally's card: left edge, same look as the buff badges */
+.fcard-summons{left:-12px;right:auto;top:16%;gap:4px}
+.fcard-summons .rat{position:relative;display:block;width:30px;height:30px;border-radius:50%;background:#4a2f1a;border:2px solid #d9b97a;box-sizing:border-box;box-shadow:1px 2px 2px #0008;text-align:center}
+.fcard-summons .rat b{font-size:17px;line-height:26px;font-weight:400}
+.fcard-summons .rat i{position:absolute;left:3px;right:3px;bottom:-6px;height:5px;border-radius:3px;background:#2a1a0e;overflow:hidden}
+.fcard-summons .rat i:after{content:"";position:absolute;inset:0;width:var(--hp);background:linear-gradient(#3f8a3a,#2c6a2c)}
