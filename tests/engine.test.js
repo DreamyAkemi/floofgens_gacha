@@ -725,27 +725,28 @@ const oarebtTurn = () => {
   return s;
 };
 
-test("Oarebt: Sparkle Squeak is 25% MATK Light Magic and gives +1 SP; Baton Pass is free, Pep Talk costs 1 SP", () => {
+test("Oarebt: Sparkle Squeak is 25% MATK Light Magic and gives +1 SP; Baton Pass gives +1 SP, Pep Talk costs 1 SP", () => {
   const o = FG.getKit(char("Oarebt"));
   assert.strictEqual(o.basic.spGain, 1);
   assert.ok(o.basic.description.includes("(25% MATK, Single) Light Magic"));
-  assert.ok(!o.moves[0].cost && !o.moves[0].spGain, "Baton Pass is SP neutral");
+  assert.strictEqual(o.moves[0].spGain, 1);
+  assert.ok(!o.moves[0].cost);
   assert.strictEqual(o.moves[1].cost, 1);
   const s = oarebtTurn(), sp = s.sp;
   FG.act(s, "move0", "ally1");
-  assert.strictEqual(s.sp, sp, "Baton Pass did not change SP");
-  assert.ok(s.allies[0].energy >= 15, "free skills still charge the ultimate");
+  assert.strictEqual(s.sp, sp + 1, "Baton Pass gives 1 SP");
+  assert.ok(s.allies[0].energy >= 15, "Baton Pass still charges the ultimate");
   const s2 = oarebtTurn();
   FG.act(s2, "move1", "ally1");
   assert.strictEqual(s2.sp, sp - 1, "Pep Talk costs 1 SP");
 });
 
-test("Oarebt: Pep Talk gives ATK and MATK +20% for 2T on the target ally", () => {
+test("Oarebt: Pep Talk gives ATK and MATK +20% for 3T on the target ally", () => {
   const s = oarebtTurn(), knot = s.allies[1];
   FG.act(s, "move1", "ally1");
   const mods = knot.effects.filter(e => e.type === "statMod");
   assert.deepStrictEqual(mods.map(e => e.stat).sort(), ["atk", "matk"]);
-  assert.ok(mods.every(e => e.value === 0.2 && e.turns === 2));
+  assert.ok(mods.every(e => e.value === 0.2 && e.turns === 3));
 });
 
 test("Oarebt: Baton Pass puts the ally right after him and that turn does not count as an action", () => {
