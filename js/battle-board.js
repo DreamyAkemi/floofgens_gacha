@@ -227,7 +227,7 @@
     if (move.target === "allEnemies") return null;
     const taunter = FG.findTaunter(S);
     if (taunter) return [taunter];
-    return FG.coverRedirect(S, e.intent.targetIds.map(id => S.allies.concat(S.summons).find(a => a.id === id)).filter(t => t && t.alive));
+    return e.intent.targetIds.map(id => S.allies.concat(S.summons).find(a => a.id === id)).filter(t => t && t.alive);   // the original target: a cover is shown on the cards, not by changing the name here
   };
 
   const drawIntents = () => {
@@ -237,7 +237,7 @@
       const { move } = e.intent;
       const targets = intentTargets(e);
       const who = move.target === "self" ? (move.effects || []).some(x => x.to === "allies") ? "allies" : "itself" : !targets ? "all" : targets.length ? targets.map(t => t.isSummon ? `${t.name} (${S.allies.find(a => a.id === t.hostId).name})` : t.name).join(", ") : "?";
-      const danger = move.damageType && targets && targets.some(t => t.weakness === move.element);
+      const danger = move.damageType && targets && FG.coverRedirect(S, targets).some(t => t.weakness === move.element);   // the warning is about whoever really gets hit
       box.className = `intent ${danger ? "danger" : ""}`;
       box.innerHTML = `<span class="i-el">${FG.elementIcon(move.element)}</span><span class="i-txt"><b>${FG.escapeText(move.name)}</b> → ${FG.escapeText(who)}${danger ? " ⚠" : ""}</span>`;
     }
@@ -351,7 +351,10 @@
     const { move } = enemy.intent;
     const targets = intentTargets(enemy);
     const list = targets ? targets : S.allies.filter(a => a.alive);
-    const rows = move.damageType ? list.map(t => dmgLine(t.name, FG.calcDamage(enemy, move, t))).join("") : "";
+    const rows = move.damageType ? list.map(t => {   // damage is worked out on whoever really takes the hit (the protector, for a single target)
+      const real = move.target === "allEnemies" ? t : FG.coverRedirect(S, [t])[0];
+      return dmgLine(real === t ? t.name : `${t.name} (covered: ${real.name} takes it)`, FG.calcDamage(enemy, move, real));
+    }).join("") : "";
     const forced = targets && FG.findTaunter(S) ? '<div class="pop-note">A taunt is forcing this target.</div>' : "";
     return `<div class="pop-title">${FG.escapeText(move.name)}</div>
       <div class="pop-meta">${FG.escapeText(enemy.name)} · ${move.damageType ? `${move.damageType === "magic" ? "Magic" : "Physical"} · ${FG.elementIcon(move.element)} ${move.element}` : "Support"}</div>
