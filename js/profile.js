@@ -20,6 +20,9 @@ FG.kitHtml = (c, kit = c) => {
 };
 
 // Stats grid. With a battle unit it shows current values (buffs/debuffs applied), and the base value when different.
+// An element icon on a small dark round badge, readable on parchment.
+FG.elementBadge = element => `<span class="el-badge" title="${element}">${FG.elementIcon(element)}</span>`;
+
 FG.statsHtml = (base, unit) => {
   const cells = [["HP", "hp"], ["ATK", "atk"], ["MATK", "matk"], ["DEF", "def"], ["MDEF", "mdef"]].map(([label, key]) => {
     if (key === "hp") {
@@ -42,7 +45,7 @@ FG.buffsHtml = unit => {
 
 // c: a character from the roster. unit (optional): that character's live battle unit.
 FG.openProfile = (c, unit) => {
-  const lore = c.lore || "A member of the FloofGens roster. Lore is yet to be revealed.";
+  const roleIcon = `<img class="role-ico" src="${FG.asset(FG.UI_ASSETS.roleIcons[c.role])}" alt="">`;
   FG.$("detail").innerHTML = `
     <div class="detail">
       <img src="${c.image}" alt="${FG.escapeText(c.name)}">
@@ -51,19 +54,19 @@ FG.openProfile = (c, unit) => {
         <h2>${FG.escapeText(c.name)}</h2>
         <div class="rarity-label rarity-${c.rarity}">${c.rarity}</div>
         <p>
-          <span class="pill" style="color:${FG.ELEMENTS[c.element].color}">${FG.elementIcon(c.element)} ${c.element}</span>
-          <span class="pill" title="${FG.ROLES[c.role]}">${c.role}</span>
-          <span class="pill" title="Takes x1.25 damage from this element">Weak to ${FG.elementIcon(c.weakness)} <span style="color:${FG.ELEMENTS[c.weakness].color}">${c.weakness}</span></span>
+          <span class="pill">${FG.elementBadge(c.element)} ${c.element}</span>
+          <span class="pill" title="${FG.ROLES[c.role]}">${roleIcon} ${c.role}</span>
+          <span class="pill" title="Takes x1.25 damage from this element">Weak to ${FG.elementBadge(c.weakness)} ${c.weakness}</span>
         </p>
-        <p class="muted">${FG.escapeText(lore)}</p>
+        ${c.lore ? `<p class="muted">${FG.escapeText(c.lore)}</p>` : ""}
         <h3>${unit ? "Stats right now" : "Stats"}</h3>
         ${FG.statsHtml(FG.getStats(c), unit)}
         ${unit ? `<h3>Buffs &amp; debuffs</h3>${FG.buffsHtml(unit)}` : ""}
-        <h3>Abilities</h3>
-        ${FG.kitHtml(c, unit ? unit.kit : c)}
-        <div class="notice">Fan-made concept • Gameplay attributes are fictional.</div>
       </div>
-    </div>`;
+    </div>
+    <h3 class="wide">Abilities</h3>
+    <div class="kit-grid">${FG.kitHtml(c, unit ? unit.kit : c)}</div>
+    <div class="notice">Fan-made concept • Gameplay attributes are fictional.</div>`;
   FG.$("modal").showModal();
 };
 
@@ -81,7 +84,7 @@ FG.openEnemyInfo = unit => {
         <div class="eyebrow">ENEMY</div>
         <h2>${FG.escapeText(unit.name)}</h2>
         <p><span class="pill" title="Takes x1.5 damage from these elements">Weak to ${unit.weaknesses.map(e =>
-          `${FG.elementIcon(e)} <span style="color:${FG.ELEMENTS[e].color}">${e}</span>`).join(" &nbsp; ")}</span></p>
+          `${FG.elementBadge(e)} ${e}`).join(" &nbsp; ")}</span></p>
         <h3>Stats right now</h3>
         ${FG.statsHtml(unit.stats, unit)}
         <h3>Buffs &amp; debuffs</h3>
