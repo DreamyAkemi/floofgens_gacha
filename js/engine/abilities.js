@@ -109,6 +109,7 @@ const partText = p => ({
   allyGuard: () => `Allies DMG Taken ${signed(p.value)}`,
   sleep: () => "Skips its next turn",
   counterBoost: () => `Counter DMG ${signed(p.value)}`,
+  weaknessMod: () => `Weakness DMG x${p.value}`,
   doubleCounter: () => "Counters twice per hit",
 }[p.type]());
 
@@ -178,11 +179,14 @@ FG.describeAbility = (a, side = "ally", element = null) => {
     if (good) return `Grants ${text} to ${who}`;
     return `Inflicts ${text} on ${who}`;
   };
+  const generic = new Map();   // generic buffs / debuffs given to the same targets read as one sentence: "Grants ATK +20% for 3T and MATK +20% for 3T to ..."
   for (const e of a.effects || []) {
     if (e.type === "heal") parts.push(`Heals ${who} for (${e.power}% ${(e.scale || "matk").toUpperCase()})`);
     else if (e.type === "shield") parts.push(apply(e, `(Shield ${e.power}% ${(e.scale || "def").toUpperCase()}, ${e.duration}T)`, true));
     else if (["statMod", "damageDealt", "damageTaken", "taunt"].includes(e.type)) {
-      parts.push(apply(e, `(${partText(e)}, ${e.duration}T)`, FG.buffSpec(e).good));
+      const good = FG.buffSpec(e).good, key = `${e.to || ""}|${good}|${e.chance}`, one = `${partText(e)} for ${e.duration}T`;
+      if (generic.has(key)) { const g = generic.get(key); g.texts.push(one); parts[g.at] = apply(g.first, g.texts.join(" and "), good); }
+      else { generic.set(key, { first: e, texts: [one], at: parts.length }); parts.push(apply(e, one, good)); }
     } else if (e.type === "buff") parts.push(apply(e, `[${FG.NAMED_BUFFS[e.id].name}]`, FG.NAMED_BUFFS[e.id].good !== false));
     else if (e.type === "cover") parts.push(apply(e, `[${FG.COVER.name}]`, true));
     else if (e.type === "stacks") {
@@ -221,10 +225,12 @@ FG.richParts = text => {
   good[FG.COVER.name] = FG.COVER.good;
   const nameSpan = n => `<span class="${good[n] ? "bf-good" : "bf-bad"}">[${n}]</span>`;
   const name = s => s.replace(/\[([^\]]+)\]/g, (m, n) => good[n] === undefined ? m : nameSpan(n));
-  // generic buffs read "(SPD +20%, 2T)": coloured by whether the change helps (damage TAKEN going down helps)
-  const generic = s => s.replace(/\(([^()]*[+-]\d+%[^()]*)\)/g, (m, inner) => {
-    const up = inner.includes("+");
-    return `<span class="${(inner.includes("DMG Taken") ? !up : up) ? "bf-good" : "bf-bad"}">(${inner})</span>`;
+  // generic buffs read "SPD +20% for 2T": coloured by whether the change helps (damage TAKEN going down helps)
+  const els = Object.keys(FG.ELEMENTS).join("|");
+  const genericRe = new RegExp(`((?:(?:${els}) )?(?:ATK|MATK|DEF|MDEF|SPD|DMG Taken|DMG) ([+-])\\d+%)( for \\d+T)`, "g");
+  const generic = s => s.replace(genericRe, (m, whole, sign, dur) => {   // only the change is coloured, not "for 3T"
+    const up = sign === "+";
+    return `<span class="${(whole.includes("DMG Taken") ? !up : up) ? "bf-good" : "bf-bad"}">${whole}</span>${dur}`;
   });
   const lines = String(text).split("\n");
   const isDef = l => /^\[[^\]]+\] :/.test(l);

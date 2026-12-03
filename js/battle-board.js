@@ -20,6 +20,7 @@
     S = FG.startBattle(team, enc, Math.floor(Math.random() * 1e6), { autoEnemies: false });   // enemy turns are played one at a time (runEnemyTurns)
     shownEnemies = S.enemies;
     pendingKey = null; busy = false;
+    FG.vfx.clearTethers(true);
     FG.hideScreens();
     root().hidden = false;
     buildBoard();
@@ -302,7 +303,7 @@
     drawActions();
   };
 
-  // ---- right-click info ----
+  // ---- popup helpers (hover info) and right-click on a card for its profile ----
 
   let hoverEl = null;
   const pop = document.createElement("div");
@@ -366,16 +367,8 @@
     const board = FG.$("battle-board");
     if (board.hidden || !board.contains(e.target)) return;
     e.preventDefault();
-    const ability = e.target.closest(".ability");
-    const intent = e.target.closest(".intent");
     const card = e.target.closest(".fcard");
-    if (ability) {
-      const entry = FG.getActions(S).find(a => a.key === ability.dataset.key);
-      if (entry) showPop(abilityInfo(S.allies[S.active], entry), e.clientX, e.clientY);
-    } else if (intent) {
-      const enemy = shownEnemies.find(en => cards[en.id].parentElement.contains(intent));
-      if (enemy && enemy.alive && enemy.intent && S.enemies.includes(enemy)) showPop(intentInfo(enemy), e.clientX, e.clientY);
-    } else if (card) {
+    if (card) {
       hidePop();
       const unit = [...S.allies, ...shownEnemies].find(u => cards[u.id] === card);
       if (unit) unit.side === "ally" ? FG.openProfile(unit.char, unit) : FG.openEnemyInfo(unit);
@@ -565,7 +558,10 @@
         if (ev.ult && units[ev.casterId]) { FG.vfx.cutIn(units[ev.casterId], ev.name); await sleep(1150); }
         if ((!ev.passive || ev.counter) && caster) {
           const foes = aheadIds.filter(id => units[id].side !== units[ev.casterId].side);
-          castMs = FG.vfx.cast(ev.vfx, { caster, targets: (ev.vfx === "fortress" ? aheadIds : foes).slice(0, 5).map(id => cards[id]), color: actCtx.color });
+          const onAllies = ["fortress", "batonPass", "pepTalk", "rallyingCheer"].includes(ev.vfx);   // casts aimed at the caster's own side
+          castMs = FG.vfx.cast(ev.vfx, { caster, targets: (onAllies ? aheadIds : foes).slice(0, 5).map(id => cards[id]), color: actCtx.color });
+          if (castMs && ["batonPass", "pepTalk"].includes(ev.vfx)) FG.audio.play("cheer");
+          if (castMs && ev.vfx === "rallyingCheer") FG.audio.play("cheerBig");
           if (castMs && ev.vfx === "swarm") FG.audio.play("squeakSwarm");   // squeaks for as long as the rats run
           if (!castMs && !ev.ult && ev.dtype) {   // step toward whoever this attack is about to hit
             dashing = FG.vfx.dash(caster, foes.slice(0, 3).map(id => cards[id]));
@@ -608,7 +604,7 @@
         if (ev.shieldAfter !== undefined) { view.shield[ev.targetId] = ev.shieldAfter; FG.updateCard(card, unit, view); }
         FG.floatText(card, ev.label, ev.good ? "good" : "bad");
         if (ev.name === "Asleep" && ev.kind === "gain") { card.classList.add("asleep"); FG.vfx.setSleeping(card, true); }
-        if (ev.kind === "gain") FG.vfx.effect(card, ev, actCtx.caster, actCtx.color);
+        if (ev.kind === "gain" || (ev.kind === "extend" && ev.good)) FG.vfx.effect(card, ev, actCtx.caster, actCtx.color);
         const nm = `<b>${FG.escapeText(ev.name || ev.label)}</b>`;
         chatSay({ sub: true, cls: ev.good ? "good" : "bad", unit, text: ev.kind === "refresh" ? `${nm} refreshed` : ev.kind === "extend" ? `${nm}`
           : ev.kind === "dispel" ? `Loses ${nm} (pushed out)` : ev.good ? `Gains ${nm}` : `Suffers ${nm}` });
@@ -620,6 +616,7 @@
         else FG.updateCard(card, unit, view);
         await sleep(350);
       } else if (ev.type === "end") {
+        FG.vfx.clearTethers(false);
         chatSay({ system: ev.result === "won" ? "Victory!" : "Defeat" });
       } else if (ev.type === "wave") {
         if (ev.index > 0) {

@@ -689,6 +689,125 @@ test("Self buffs keep their full duration after the action that applied them (Kn
   assert.strictEqual(braced().turns, 2, "2T right after using it");
 });
 
+test("turn order preview counts buffs down: an expiring SPD buff already shifts later turns", () => {
+  const s = start([char("Mlem"), char("Knotanother"), char("Jello")], FG.encounters.alphaEasy, 3);
+  const mlem = s.allies[0];
+  mlem.effects = [{ type: "statMod", stat: "spd", value: 5, turns: 1, buffKey: "x", name: "x", good: true }];   // huge SPD, expires after his turn
+  FG.resetTimeline(s);
+  assert.strictEqual(s.current, mlem);
+  const real = [];
+  const shown = FG.turnOrder(s, 14).list.filter(t => t.side === "ally").map(t => t.id);
+  // play the real thing: each actor just uses its basic attack; compare the first 8 actors with the preview
+  s.autoEnemies = true;
+  for (let i = 0; i < 6 && s.phase === "player"; i++) {
+    real.push(s.current.id);
+    FG.act(s, "basic", "enemy0");
+  }
+  assert.strictEqual(JSON.stringify(shown.slice(0, real.length)), JSON.stringify(real), "preview matches what actually happened");
+});
+
+test("Knot does not counter while he is asleep", () => {
+  const s = manual(knotTeam(), FG.encounters.cavern, 1);
+  const knot = s.allies[0], foe = s.enemies[0];
+  knot.effects = []; foe.hp = foe.maxHp = 100000; s.rng = rng(0.99);
+  const hit = () => { aim(s, smack, "ally0"); s.phase = "enemy"; s.activeEnemy = foe; foe.hp = foe.maxHp; knot.hp = knot.maxHp; const m = s.events.length; FG.stepEnemy(s); return s.events.slice(m).filter(e => e.type === "act" && e.counter).length; };
+  assert.strictEqual(hit(), 1, "awake: counters");
+  knot.effects.push({ type: "sleep", turns: 1, buffKey: "asleep", name: "Asleep", good: false });
+  assert.strictEqual(hit(), 0, "asleep: no counter");
+});
+
+const oarebtTeam = () => [char("Oarebt"), char("Knotanother"), char("Mlem")];
+const oarebtTurn = () => {
+  const s = start(oarebtTeam(), FG.encounters.alphaEasy, 3);
+  s.enemies.forEach(e => { e.hp = e.maxHp = 100000; });
+  s.allies.forEach(a => { a.effects = []; });
+  s.phase = "player"; s.active = 0; s.current = s.allies[0]; s.sp = 3;
+  return s;
+};
+
+test("Oarebt: Sparkle Squeak is 25% MATK Light Magic and gives +1 SP; Baton Pass gives +1 SP, Pep Talk costs 1 SP", () => {
+  const o = FG.getKit(char("Oarebt"));
+  assert.strictEqual(o.basic.spGain, 1);
+  assert.ok(o.basic.description.includes("(25% MATK, Single) Light Magic"));
+  assert.strictEqual(o.moves[0].spGain, 1);
+  assert.ok(!o.moves[0].cost);
+  assert.strictEqual(o.moves[1].cost, 1);
+  const s = oarebtTurn(), sp = s.sp;
+  FG.act(s, "move0", "ally1");
+  assert.strictEqual(s.sp, sp + 1, "Baton Pass gives 1 SP");
+  assert.ok(s.allies[0].energy >= 15, "Baton Pass still charges the ultimate");
+  const s2 = oarebtTurn();
+  FG.act(s2, "move1", "ally1");
+  assert.strictEqual(s2.sp, sp - 1, "Pep Talk costs 1 SP");
+});
+
+test("Oarebt: Pep Talk gives ATK and MATK +20% for 3T on the target ally", () => {
+  const s = oarebtTurn(), knot = s.allies[1];
+  FG.act(s, "move1", "ally1");
+  const mods = knot.effects.filter(e => e.type === "statMod");
+  assert.deepStrictEqual(mods.map(e => e.stat).sort(), ["atk", "matk"]);
+  assert.ok(mods.every(e => e.value === 0.2 && e.turns === 3));
+});
+
+test("Oarebt: Baton Pass puts the ally right after her and that turn does not count as an action", () => {
+  const s = oarebtTurn(), oarebt = s.allies[0], mlem = s.allies[2];
+  assert.throws(() => FG.act(s, "move0", "ally0"), "cannot target himself");
+  const before = s.actionCount;
+  FG.act(s, "move0", "ally2");
+  assert.strictEqual(s.actionCount, before + 1, "Baton Pass itself is an action");
+  assert.strictEqual(s.current, mlem, "Mlem acts next");
+  FG.act(s, "basic", "enemy0");
+  assert.strictEqual(s.actionCount, before + 1, "Mlem's passed turn is free");
+  assert.ok(!mlem.freeTurn);
+  const mid = s.actionCount;
+  FG.act(s, FG.getActions(s)[0].key, "enemy0");   // whoever is next: a normal turn counts again (enemy turns count too)
+  assert.ok(s.actionCount > mid, "normal turns count again");
+  assert.ok(oarebt.alive);
+});
+
+test("Oarebt: Rallying Cheer gives every ally SPD +10% and Weakness DMG x1.7 for 2T on their own turns", () => {
+  const s = oarebtTurn(), foe = s.enemies[0];
+  s.allies[0].energy = FG.ultCost(s.allies[0]);
+  const hitBefore = FG.calcDamage(s.allies[2], { damageType: "magic", power: 100, element: "Cosmic", target: "enemy" }, foe).amount;
+  foe.weaknesses = ["Cosmic"];
+  const weakBefore = FG.calcDamage(s.allies[2], { damageType: "magic", power: 100, element: "Cosmic", target: "enemy" }, foe).amount;
+  FG.act(s, "ultimate");
+  for (const a of s.allies) {
+    const cheer = a.effects.filter(e => e.buffKey === "rallyingCheer");
+    assert.strictEqual(cheer.length, 2, `${a.name} has both parts`);
+    assert.ok(cheer.every(e => e.turns === 2), `${a.name}: 2T`);
+  }
+  assert.ok(Math.abs(FG.currentStat(s.allies[2], "spd") / s.allies[2].stats.spd - 1.1) < 1e-9);
+  const weakAfter = FG.calcDamage(s.allies[2], { damageType: "magic", power: 100, element: "Cosmic", target: "enemy" }, foe).amount;
+  assert.ok(Math.abs(weakAfter / weakBefore - 1.7 / 1.5) < 0.02, `weakness x1.7 instead of x1.5 (${weakAfter} vs ${weakBefore}, plain ${hitBefore})`);
+});
+
+test("Oarebt: Encore! adds 1T to buffs she gave allies whenever she deals damage, once per action", () => {
+  const s = oarebtTurn(), knot = s.allies[1];
+  FG.act(s, "move1", "ally1");
+  while (s.current !== s.allies[0]) FG.act(s, FG.getActions(s)[0].key, "enemy0");
+  const own = e => e.sourceId === s.allies[0].id;
+  const turns = () => knot.effects.filter(own).map(e => e.turns);
+  const before = turns();
+  assert.ok(before.length === 2, "Knot still carries both Pep Talk buffs");
+  FG.act(s, "basic", "enemy0");
+  const after = turns();
+  assert.deepStrictEqual(after, before.map(t => t + 1), "+1T, once");
+});
+
+test("wording: generic buffs read 'STAT +20% for 3T' without parentheses, several to the same targets in one sentence, and are coloured", () => {
+  const ab = { target: "ally", effects: [{ type: "statMod", stat: "atk", value: 0.2, duration: 3 }, { type: "statMod", stat: "matk", value: 0.2, duration: 3 }] };
+  assert.strictEqual(FG.describeAbility(ab), "Grants ATK +20% for 3T and MATK +20% for 3T to one ally target.");
+  const foe = { target: "ally", effects: [{ type: "statMod", stat: "def", value: -0.2, duration: 2 }, { type: "damageTaken", value: 0.1, duration: 2 }] };
+  assert.strictEqual(FG.describeAbility(foe, "enemy"), "Inflicts DEF -20% for 2T and DMG Taken +10% for 2T on one enemy target.");
+  FG.escapeText = FG.escapeText || (x => String(x));   // (util.js is browser-only)
+  const html = FG.richParts(FG.describeAbility(ab)).body;
+  assert.ok(html.includes('<span class="bf-good">ATK +20%</span> for 3T') && html.includes('<span class="bf-good">MATK +20%</span> for 3T'));
+  assert.ok(FG.richParts("Inflicts DEF -20% for 2T on x.").body.includes('<span class="bf-bad">DEF -20%</span> for 2T'));
+  assert.ok(FG.richParts("Grants DMG Taken -10% for 2T to x.").body.includes('<span class="bf-good">DMG Taken -10%</span> for 2T'));
+  assert.ok(!/\(/.test(char("Oarebt").moves[1].description), "no parentheses in Pep Talk");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

@@ -149,7 +149,7 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 1. **Damage:** `Deals (X% STAT, Shape) Element Type damage to <who>.` STAT is ATK or MATK (`per [Rats] stack` when it scales with stacks). Shape is `Single`, `Split`, `Blast` or `Full`. Element is the damage element (`Neutral` for non-elemental), Type is `Physical` or `Magic`.
    Example: `Hurls cheese at one enemy, dealing (30% MATK, Single) Neutral Magic damage.`
 2. **Blast** already means 100% on the target and 50% on adjacent enemies, so never spell the 50% out: write `to the target and adjacent targets`. A Blast's effects land on every enemy it hits.
-3. **Generic buffs and debuffs:** a stat always reads `STAT +20%` or `STAT -20%` (the % after the stat, always signed), with the duration as `2T`: `Gains (SPD +20%, 2T)`, `Grants (ATK +20%, 2T) to all allies`, `Inflicts (DEF -20%, 2T) on one enemy`.
+3. **Generic buffs and debuffs:** a stat always reads `STAT +20%` or `STAT -20%` (the % after the stat, always signed), with the duration as `for 2T` and no parentheses: `Gains SPD +20% for 2T`, `Grants ATK +20% for 2T and MATK +20% for 2T to all ally targets`, `Inflicts DEF -20% for 2T on one enemy target`.
 4. **Unique (named) buffs, debuffs and stacks:** the text uses the name in brackets, `gains [Overclocked]` / `Inflicts [Corrupted] on ...`, and the description ends with a definition line on its own line: `[Overclocked] : SPD +20%, Cosmic DMG +30%, 2T`. The lines are never written by hand: they are generated from the buff data (`FG.buffLine`, `FG.stackLine`, `FG.implantLine`) and appended by `FG.abilityText`, so a buff reads the same everywhere. Passives that name a buff without applying it through `effects` list it in `definitions`.
 5. **Durations:** say the duration "increases by 1T" or "is extended by 1T". Never "lasts 1 turn longer".
 6. Always give the percentage and the stat it scales from; chances as `N% chance to ...`; stacks as `1 stack of [Rats]`.
@@ -164,6 +164,17 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 - **Counter** passive (`FG.PASSIVES.counter`, hooks `unitHit`, `waveStart`): counters every hit he survives (each AoE hit too), Earth Physical `counterPower`% DEF, +`energy` energy per counter; **Braced** (`counterBoost` +50%, DMG Taken -30%) scales it. He starts every wave with Braced (2T).
 - Enemy AI targeting is uniform random (x1.5 weight for a weak ally); Knot being hit most often is Cover's redirect, not the AI.
 - Tests: "Knot: ..." in tests/engine.test.js.
+
+## Oarebt (Light Support, turn manipulation and damage buffer; reward character)
+
+- Stats: HP 650, ATK 45, MATK 45 (the lowest of the roster), DEF 65, MDEF 65, SPD 101 (just behind Jello at 102 and above the enemies at 100, so she acts after the damage dealers). No sustain: she buffs and moves turns.
+- **Sparkle Squeak** (basic, +1 SP): 25% MATK Light Magic, Single.
+- **Baton Pass** (+1 SP; charges 15 energy): another ally's next turn comes right after hers (effect `batonPass`: that unit's distance is set to 0 and `freeTurn` is set, so `FG.act` does not add that turn to `actionCount`). Cannot target herself.
+- **Pep Talk** (1 SP): one ally gets ATK +20% and MATK +20%, 3T. Two ordinary `statMod` buffs.
+- **Rallying Cheer** (ultimate, 80 energy): named buff `rallyingCheer` on every ally, 2T on their own turns: SPD +10% and Weakness DMG x1.7 (`weaknessMod`: `FG.weaknessMultiplier` takes the larger of the base x1.5 and the caster's `weaknessMod`).
+- **Encore!** (passive, hook `damageDealt`): whenever she deals damage, every buff she gave allies (herself included) lasts 1T longer, once per action. Works through `sourceId` on effects.
+- Visuals: orange / yellow cheer lines, stars and sparkles (`cheerLines`, `stars`, `sparkles` in js/vfx.js); a spinning baton for Baton Pass; squeaks and a happy arpeggio (`cheer`, `cheerBig`).
+- Unlocked in `FG.ALPHA.characters` (data/alpha.js) for testing; remove her from that list to make her a reward again.
 
 ## Alpha v0.1 balance (Knotanother + Jello + Mlem)
 - Rule: every basic attack gives +1 SP (enforced by a test). Mlem's ultimate costs 60; Jello's passive always adds a rat (100%).

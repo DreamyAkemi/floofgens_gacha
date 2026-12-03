@@ -83,7 +83,6 @@ FG.characters = [
     "element": "Dark",
     "role": "Mage",
     "weakness": "Fire",
-    "limited": true,
     "lore": "",
     "basic": null,
     "moves": [],
@@ -272,12 +271,38 @@ FG.characters = [
     "element": "Light",
     "role": "Support",
     "weakness": "Dark",
-    "limited": true,
     "lore": "",
-    "basic": null,
-    "moves": [],
-    "ultimate": null,
-    "passive": null
+    "stats": { "hp": 650, "atk": 45, "matk": 45, "def": 65, "mdef": 65, "spd": 101 },
+    "basic": {
+      "name": "Sparkle Squeak", "vfx": "sparkle",
+      "description": "Squeaks a burst of sparkles at one enemy, dealing (25% MATK, Single) Light Magic damage.",
+      "damageType": "magic", "power": 25, "target": "enemy", "spGain": 1
+    },
+    "moves": [
+      {
+        "name": "Baton Pass", "vfx": "batonPass",
+        "description": "Passes the baton to one other ally: their next turn comes right after Oarebt's, and it does not count as an action.",
+        "target": "ally", "spGain": 1, "energy": 15,
+        "effects": [{ "type": "batonPass" }]
+      },
+      {
+        "name": "Pep Talk", "vfx": "pepTalk",
+        "description": "Grants ATK +20% for 3T and MATK +20% for 3T to one ally target.",
+        "target": "ally", "cost": 1,
+        "effects": [{ "type": "statMod", "stat": "atk", "value": 0.2, "duration": 3 }, { "type": "statMod", "stat": "matk", "value": 0.2, "duration": 3 }]
+      }
+    ],
+    "ultimate": {
+      "name": "Rallying Cheer", "vfx": "rallyingCheer",
+      "description": "Grants [Rallying Cheer] to all ally targets.",
+      "target": "allAllies", "energyCost": 80,
+      "effects": [{ "type": "buff", "id": "rallyingCheer", "duration": 2 }]
+    },
+    "passive": {
+      "name": "Encore!",
+      "description": "Whenever Oarebt deals damage, increases the duration of all buffs currently active on allies that have been applied by Oarebt by 1T.",
+      "hook": "encore", "extend": 1
+    }
   },
   {
     "name": "Polar",

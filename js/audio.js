@@ -229,6 +229,10 @@
                  o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f0 * (1.5 + Math.random() * 0.6), t + at + 0.08);
                  o.connect(g); g.connect(sfxBus); o.start(t + at); o.stop(t + at + 0.12); lfo.start(t + at); lfo.stop(t + at + 0.12);
                } },
+    // Oarebt: a happy little arpeggio with squeaks on top. cheer = small, cheerBig = the ultimate (a tada and a crowd of squeaks)
+    cheer:   () => { run([76, 79, 83, 88], 0.06, 0.24, "triangle", 0.2); SFX.squeak(); },
+    cheerBig: () => { const t = ctx.currentTime; run([72, 76, 79, 84, 88, 91], 0.07, 0.26, "triangle", 0.3);
+               [0, 0.12, 0.3, 0.46, 0.62].forEach(d => setTimeout(() => SFX.squeak(), d * 1000)); tone(sfxBus, hz(96), t + 0.5, 0.5, 0.18, "sine"); noise(sfxBus, t + 0.45, 0.4, 0.12, 6000, 1, "highpass"); },
     boom:    () => { const t = ctx.currentTime;   // a real explosion: blast crack, deep sub thump, long rumble, falling debris
                noise(sfxBus, t, 0.12, 0.8, 6000, 0.6, "highpass");
                tone(sfxBus, 95, t, 1.1, 1, "sine", 22, 0.004); tone(sfxBus, 160, t, 0.5, 0.6, "sawtooth", 40, 0.004);
