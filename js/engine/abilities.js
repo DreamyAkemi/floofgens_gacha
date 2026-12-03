@@ -106,7 +106,7 @@ const partText = p => ({
   damageDealt: () => `${p.element ? p.element + " " : ""}DMG ${signed(p.value)}`,
   damageTaken: () => `${p.element ? p.element + " " : ""}DMG Taken ${signed(p.value)}`,
   taunt: () => "Taunt",
-  allyGuard: () => `Ally DMG Taken ${signed(p.value)}`,
+  allyGuard: () => `Allies DMG Taken ${signed(p.value)}`,
   sleep: () => "Skips its next turn",
   counterBoost: () => `Counter DMG ${signed(p.value)}`,
   doubleCounter: () => "Counters twice per hit",
