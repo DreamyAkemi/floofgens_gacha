@@ -155,3 +155,4 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 6. Always give the percentage and the stat it scales from; chances as `N% chance to ...`; stacks as `1 stack of [Rats]`.
 7. One short sentence per effect, mechanics first. Passives start with when they trigger.
 8. **Colours:** in every description the names of buffs and debuffs are coloured, buffs green and debuffs red (`FG.richText`); elements, numbers and everything else are not. Definition lines sit under a separator line.
+9. **Who is hit:** say `enemy target(s)` or `ally target(s)` (singular or plural as fits), or just `target`, `adjacent targets`. Never "characters", "neighbours", "team" and the like.

@@ -115,7 +115,7 @@ FG.buffLine = (id, duration) => {
 // The definition line of the implanted weakness (Mlem): one text, used by every ability that names [Weakness]
 FG.implantLine = duration => `[${FG.IMPLANT.name}] : ${FG.IMPLANT.line(duration)}`;
 // The definition line of a stack debuff: "[Rats] : Max 5 stacks, ..."
-FG.stackLine = id => `[${FG.STACK_TYPES[id].name}] : ${FG.STACK_TYPES[id].line}`;
+FG.stackLine = id => `[${FG.STACK_TYPES[id].name}] : ${FG.STACK_TYPES[id].line.replace("{dmg}", FG.STACK_TYPES[id].damagePerStack)}`;
 
 // Every unique buff / debuff / stack an ability names, as its definition lines (for descriptions and tests).
 //   `definitions` lists things an ability names without having them in `effects` (passives):
@@ -143,11 +143,11 @@ FG.abilityText = (a, side = "ally", element = null) =>
   a.description ? [a.description, ...FG.definitionLines(a)].join("\n") : FG.describeAbility(a, side, element);
 
 // Standard text for an ability, used when it has no hand-written description.
-// side: "enemy" when describing an enemy's move ("enemy" then means one of the player's characters).
+// side: "enemy" when describing an enemy's move ("enemy" then means the player's side).
 FG.describeAbility = (a, side = "ally", element = null) => {
   const names = side === "enemy"
-    ? { enemy: "one of your characters", allEnemies: "your whole team", ally: "one enemy", allAllies: "all enemies", self: "itself" }
-    : { enemy: "one enemy", allEnemies: "all enemies", ally: "one ally", allAllies: "all allies", self: "self" };
+    ? { enemy: "one ally target", allEnemies: "all ally targets", ally: "one enemy target", allAllies: "all enemy targets", self: "itself" }
+    : { enemy: "one enemy target", allEnemies: "all enemy targets", ally: "one ally target", allAllies: "all ally targets", self: "self" };
   const who = a.aoe === "blast" ? "the target and adjacent targets" : names[a.target];
   const parts = [];
   if (a.damageType && (a.power || a.perStack)) {
@@ -175,7 +175,7 @@ FG.describeAbility = (a, side = "ally", element = null) => {
     else if (e.type === "stacks") {
       const n = `${e.count} stack${e.count > 1 ? "s" : ""} of [${FG.STACK_TYPES[e.id].name}]`;
       parts.push(`${e.chance !== undefined ? `${e.chance}% chance to inflict` : "Inflicts"} ${n} on ${who}`
-        + (e.adjacent ? ` and ${e.adjacent} on each adjacent enemy` : ""));
+        + (e.adjacent ? ` and ${e.adjacent} on each adjacent enemy target` : ""));
     }
   }
   let text = parts.length ? parts.join(". ") + "." : "";
@@ -188,7 +188,7 @@ FG.describeAbility = (a, side = "ally", element = null) => {
 FG.describeBuff = b => {
   const part = e => e.type === "stacks" ? `${e.count} stack${e.count > 1 ? "s" : ""}` : e.type === "shield" ? `absorbs ${e.value} more damage`
     : e.type === "implant" ? `Weak to ${e.element}` : e.type === "summonBoost" ? `DMG from summons ${signed(e.value)}` : partText(e);
-  const text = (b.description || b.parts.map(part).join(", ")).replace("{n}", b.count);
+  const text = (b.description || b.parts.map(part).join(", ")).replace("{n}", b.count).replace("{stacks}", b.count === 1 ? "stack" : "stacks");
   return b.turns === Infinity ? text : `${text} (${b.turns}T left)`;
 };
 

@@ -33,7 +33,7 @@ FG.autoChoose = function (state) {
     }
     if (ability.ratFollow) score += FG.calcDamage(unit, { damageType: "magic", power: ability.ratFollow }, enemies[0]).amount * rats;
     if (ability.detonate) {   // worth roughly the blast damage of every rat that will be on the field
-      const per = FG.calcDamage(unit, { damageType: "magic", power: unit.char.passive.damagePerStack }, enemies[0]).amount;
+      const per = FG.calcDamage(unit, { damageType: "magic", power: FG.STACK_TYPES.rats.damagePerStack }, enemies[0]).amount;
       const extra = ability.target === "allEnemies" ? (ability.effects || []).reduce((n, e) => n + (e.type === "stacks" ? e.count : 0), 0) : 0;
       score += enemies.reduce((sum, e) => sum + (FG.stacksOf(e, ability.detonate) + extra) * per * 1.5, 0);
     }
@@ -41,7 +41,7 @@ FG.autoChoose = function (state) {
       if (e.type === "implant") score += 200 * Math.min(2, enemies.length) / 2 + 60;
       else if (e.type === "extendDebuffs") score += 40;
       else if (e.type === "stacks") {   // rats are worth the damage they will do later, discounted by the chance
-        const per = FG.calcDamage(unit, { damageType: "magic", power: unit.char.passive.damagePerStack }, enemies[0]).amount;
+        const per = FG.calcDamage(unit, { damageType: "magic", power: FG.STACK_TYPES.rats.damagePerStack }, enemies[0]).amount;
         score += (e.count + (e.adjacent || 0) * 2) * (e.chance === undefined ? 1 : e.chance / 100) * per * 0.8;
       } else if (e.type === "summon") score += (e.fill ? 3 - rats : Math.min(e.count, 3 - rats)) * 70 + 20;
       else if (e.type === "summonBoost") score += 100;

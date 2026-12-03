@@ -327,6 +327,7 @@ test("wording rules: every kit text uses the standard damage format, bracketed u
         assert.ok(/\(\d+% (ATK|MATK)( per [^,)]+)?, (Single|Split|Blast|Full)\)/.test(d), `${where}: damage must read "(X% STAT, Shape)"`);
         assert.ok(/(Neutral|Physical|Magic)/.test(d) && /(Physical|Magic) damage/.test(d), `${where}: needs "<Element> Physical|Magic damage"`);
       }
+      if (/per \[Rats\] stack, Blast/.test(d)) assert.ok(d.includes(`(${FG.STACK_TYPES.rats.damagePerStack}% MATK per [Rats] stack, Blast)`), `${where}: rat damage differs from FG.STACK_TYPES.rats.damagePerStack`);
       assert.ok(!/turns? longer|lasts \d turn/.test(d), `${where}: say "increases the duration ... by 1T"`);
       assert.ok(!stats.test(d), `${where}: put the % after the stat value (SPD +20%)`);
       assert.ok(!/\n\[[^\]]+\] :/.test(d), `${where}: do not write definition lines by hand, they are generated from the buff data`);

@@ -23,9 +23,10 @@
 // debuff limit, never expire by time, and are managed by the owner's passive (see js/engine/passives.js).
 //   name, icon, max (highest count), description (shown in tooltips; {n} is the current count)
 FG.STACK_TYPES = {
-  rats: { name: "Rats", icon: "rat", max: 5, good: false,
-    line: "Max 5 stacks, detonates at the start of the target's turn",
-    description: "{n} rat(s) gnawing. They all blast when this unit's turn starts, and the blast hits its neighbours too." },
+  //   damagePerStack  % MATK of Light Magic damage per stack when they detonate (Blast); the one place this number lives
+  rats: { name: "Rats", icon: "rat", max: 5, good: false, damagePerStack: 30,
+    line: "Max 5 stacks, detonates at the start of the target's turn, dealing ({dmg}% MATK per stack, Blast) Light Magic damage to the target and adjacent targets",
+    description: "{n} {stacks}. Detonates at the start of the target's turn, dealing ({dmg}% MATK per stack, Blast) Light Magic damage to the target and adjacent targets." },
 };
 
 // The implanted weakness (Mlem's Zero-Day / passive): one debuff, text defined once.

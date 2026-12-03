@@ -211,7 +211,7 @@ const addStacks = (state, target, id, n, ownerId) => {
   if (!e) {
     makeRoom(state, target, def.good);
     e = { type: "stacks", id, count: 0, max: def.max, ownerId, turns: Infinity, buffKey: `stacks:${id}`,
-      name: def.name, good: def.good, icon: def.icon, description: def.description };
+      name: def.name, good: def.good, icon: def.icon, description: def.description.replace("{dmg}", def.damagePerStack) };
     target.effects.push(e);
   }
   const added = Math.min(def.max, e.count + n) - e.count;
