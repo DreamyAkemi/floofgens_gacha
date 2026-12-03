@@ -303,12 +303,12 @@ const expandHits = (state, caster, ability, targets) => {
 const emitAoeFx = (state, caster, ability, targets, hits) => {
   const kind = ability.aoe === "split" ? "split" : ability.aoe === "blast" ? "blast"
     : (ability.target === "allEnemies" || ability.target === "allAllies") && targets.length > 1 ? "full" : null;
-  if (kind) emit(state, { type: "fx", kind, element: FG.abilityElement(caster, ability), primaryId: targets[0].id, ids: [...new Set(hits.map(h => h.unit.id))] });
+  if (kind) emit(state, { type: "fx", kind, element: FG.abilityElement(caster, ability), primaryId: targets[0].id, style: ability.vfx, ids: [...new Set(hits.map(h => h.unit.id))] });
 };
 
 const useAbility = (state, caster, ability, targets) => {
   log(state, `${caster.name} uses ${ability.name}`);
-  emit(state, { type: "act", casterId: caster.id, name: ability.name, cost: ability.cost || 0, spGain: ability.spGain || 0, dtype: ability.damageType,
+  emit(state, { type: "act", casterId: caster.id, name: ability.name, cost: ability.cost || 0, spGain: ability.spGain || 0, dtype: ability.damageType, vfx: ability.vfx, element: FG.abilityElement(caster, ability),
     ult: Boolean(caster.kit && caster.kit.ultimate === ability) });
   const host = targets[0] || caster;
   const fx = ability.effects || [];
@@ -369,7 +369,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   if (opts.nonLethal) remaining = Math.min(remaining, Math.max(0, target.hp - 1));
   target.hp = Math.max(0, target.hp - remaining);
   log(state, `  ${target.name} takes ${remaining} ${element} damage${weak ? " (weakness!)" : ""}`);
-  emit(state, { type: "damage", targetId: target.id, amount: remaining, weak, element, dtype: ability.damageType, hpAfter: target.hp,
+  emit(state, { type: "damage", targetId: target.id, amount: remaining, weak, element, dtype: ability.damageType, vfx: ability.vfx, hpAfter: target.hp,
     shieldAfter: FG.shieldTotal(target), fromId: opts.fromId });
   if (target.side === "ally" && !target.isSummon) gainEnergy(target, B().energyOnHit);
   if (target.hp === 0) {

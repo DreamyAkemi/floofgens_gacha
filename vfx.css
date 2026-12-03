@@ -24,9 +24,12 @@
 .ccard:not(:disabled):hover{transform:translateY(-6px) rotate(-.6deg) scale(1.03);filter:drop-shadow(0 8px 10px #000a) brightness(1.06)}
 
 /* ---- battle: cards ---- */
-.fcard:not(.down) .fcard-art img{transform-origin:50% 100%;animation:breathe 3.8s ease-in-out infinite}
-.fcard.enemy:nth-child(2n) .fcard-art img{animation-delay:-1.4s}.fcard.ally:nth-child(2n) .fcard-art img{animation-delay:-1.9s}
-@keyframes breathe{50%{transform:scale(1.025) translateY(-1px)}}
+/* the frame glows softly (no moving portraits) */
+.fglow{position:absolute;inset:-3px;border-radius:5px;pointer-events:none;z-index:-1;box-shadow:0 0 12px 3px var(--glow,#ffd27a);opacity:.35;animation:frameGlow 3.6s ease-in-out infinite}
+.fcard.enemy .fglow{--glow:#ff8a6a}
+.fcard:nth-child(2n) .fglow{animation-delay:-1.2s}.fcard:nth-child(3n) .fglow{animation-delay:-2.3s}
+.fcard.down .fglow{display:none}
+@keyframes frameGlow{0%,100%{opacity:.25;box-shadow:0 0 8px 2px var(--glow,#ffd27a)}50%{opacity:.8;box-shadow:0 0 18px 6px var(--glow,#ffd27a)}}
 .fcard{transition:transform .18s,filter .3s,translate .16s ease-out}
 .fcard.dashing{z-index:8;transition:transform .18s,filter .3s,translate .14s ease-out}
 .fcard:not(.dashing){transition:transform .18s,filter .3s,translate .26s ease-in-out}
@@ -79,5 +82,15 @@
 @keyframes defeatIn{from{opacity:0}to{opacity:1}}
 
 @media(prefers-reduced-motion:reduce){
-  .embers,.fcard .fcard-art img,#screen-home .title,.screen:not([hidden]),#screen-home > .btn,#screen-home > .alpha-tag{animation:none!important}
+  .embers,.fglow,#screen-home .title,.screen:not([hidden]),#screen-home > .btn,#screen-home > .alpha-tag{animation:none!important}
 }
+
+/* ---- the particle canvas and the covered bubble ---- */
+#fx-canvas{position:fixed;inset:0;z-index:45;pointer-events:none}
+.cover-bubble{position:absolute;inset:-8px;border-radius:12px;pointer-events:none;z-index:6;border:3px solid #cfeeff;
+  background:radial-gradient(circle at 50% 40%,#bfe8ff00 40%,#7fd0ff55 80%,#7fd0ffaa 100%);box-shadow:0 0 16px 4px #7fd0ff99,inset 0 0 18px #bfe8ff88;
+  animation:coverPulse 2.2s ease-in-out infinite}
+@keyframes coverPulse{50%{box-shadow:0 0 24px 8px #7fd0ffcc,inset 0 0 26px #bfe8ffaa;opacity:.85}}
+/* floating text lingers longer */
+.float{animation-duration:2.2s}
+@keyframes floatPop{0%{transform:translateY(10px) scale(.4);opacity:0}8%{transform:translateY(-4px) scale(1.45);opacity:1}18%{transform:translateY(-6px) scale(1)}70%{opacity:1}100%{transform:translateY(-60px) scale(1);opacity:0}}

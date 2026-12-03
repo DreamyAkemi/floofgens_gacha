@@ -52,7 +52,8 @@ FG.makeCard = unit => {
   card.className = `fcard ${unit.side} rarity-${unit.side === "ally" ? unit.char.rarity : "E"}`;
   card.dataset.id = unit.id;
   if (unit.side === "enemy" && unit.stats.hp > 2000) card.classList.add("boss");
-  card.innerHTML = FG.cardHtml(unit) + FG.cardExtras(unit);
+  card.innerHTML = FG.cardHtml(unit) + FG.cardExtras(unit) + "<i class=\"fglow\"></i>";
+  card.style.setProperty("--glow", unit.side === "ally" ? FG.ELEMENTS[unit.element].color : "#ff8a6a");
   return card;
 };
 
@@ -68,6 +69,7 @@ FG.updateCard = (card, unit, view) => {
   card.querySelector(".hp span").textContent = shield ? `${hp} / ${unit.maxHp}  +${shield}` : `${hp} / ${unit.maxHp}`;
   card.querySelector(".hp").classList.toggle("shielded", shield > 0);
 
+  if (FG.vfx) FG.vfx.setCovered(card, !down && unit.effects.some(e => e.type === "cover"));
   const gauge = card.querySelector(".ult-gauge");
   if (gauge) {
     const pct = Math.round(100 * unit.energy / FG.ultCost(unit));
@@ -123,5 +125,5 @@ FG.floatText = (card, text, kind) => {
   span.className = `float ${kind}`;
   span.textContent = text;
   card.querySelector(".fcard-float").append(span);
-  setTimeout(() => span.remove(), 1400);
+  setTimeout(() => span.remove(), 2300);
 };

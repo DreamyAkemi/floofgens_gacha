@@ -430,7 +430,6 @@
   };
 
   const waveMusic = () => FG.audio.music(S.enemies.some(e => e.stats.hp > 2000) ? "boss" : "battle");   // a big enemy gets the boss music
-  let quietUntil = 0;   // while a rat explosion plays, its own hits stay quiet so the boom is heard
   const shake = () => {   // a very mild screen shake
     const box = FG.$("stage-box");
     if (!box) return;
@@ -439,15 +438,16 @@
   const sfxFor = ev => {
     const a = FG.audio;
     if (ev.type === "act") {
-      if (ev.passive) { if (/explode/.test(ev.say || "")) { a.play("boom"); shake(); quietUntil = performance.now() + 1100; } }
-      else if (ev.ult) a.play("ult");
+      if (ev.passive) return;
+      if (ev.ult) a.play("ult");
       else a.play(ev.dtype === "physical" ? "swingPhys" : ev.dtype === "magic" ? "chargeMagic" : "cast");
     }
     else if (ev.type === "damage") {
-      if (performance.now() < quietUntil) return;
+      if (ev.vfx === "ratExplosion") return;   // the explosion already played its boom when it went off
       if (!ev.amount) a.play("block");
       else { a.play(ev.dtype === "physical" ? "hitPhys" : ev.dtype === "magic" ? "hitMagic" : "hit"); if (ev.weak) a.play("weakPing"); }
     }
+    else if (ev.type === "fx" && ev.style === "ratExplosion") { a.play("boom"); shake(); }
     else if (ev.type === "heal") a.play("heal");
     else if (ev.type === "effect" && ev.kind === "gain") a.play(ev.stackId === "rats" ? "squeak" : ev.stackId ? "stack" : ev.good ? "buff" : "debuff");
     else if (ev.type === "summon") a.play("summon");
@@ -459,6 +459,7 @@
   const replay = async (events, before) => {
     const units = unitsById();
     let dashed = null;   // the attacker that has stepped forward
+    let actCtx = { caster: null, color: "#fff" };   // the action being played, for effects that need the caster
     for (let ix = 0; ix < events.length; ix++) {
       const ev = events[ix], prev = events[ix - 1];
       if (dashed && (ev.type === "act" || (prev && prev.type === "damage" && ev.type !== "damage" && ev.type !== "fx"))) { FG.vfx.undash(dashed); dashed = null; }
@@ -492,28 +493,39 @@
         chatSay({ sub: true, cls: "dmg", unit: { isSummon: true, name: rat.name }, text: `Loses <b>−${ev.amount}</b> HP` });
         await sleep(350);
       } else if (ev.type === "fx") {
-        const color = (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color;
-        ev.ids.forEach((id, i) => cards[id] && FG.playFx(cards[id], ev.kind, color, {
-          delay: ev.kind === "split" ? i * 130 : 0, small: ev.kind === "blast" && id !== ev.primaryId }));
-        await sleep(ev.kind === "split" ? 350 + ev.ids.length * 100 : 450);
+        if (ev.style === "ratExplosion") {   // the explosion goes off right here, and the damage numbers follow at once
+          ev.ids.forEach(id => cards[id] && FG.vfx.explode(cards[id], id === ev.primaryId ? 1 : 0.6));
+        } else {
+          const color = (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color;
+          if (!ev.style) ev.ids.forEach((id, i) => cards[id] && FG.playFx(cards[id], ev.kind, color, {
+            delay: ev.kind === "split" ? i * 130 : 0, small: ev.kind === "blast" && id !== ev.primaryId }));
+          if (ev.kind === "split") await sleep(350 + ev.ids.length * 100);
+          else await sleep(80);
+        }
       } else if (ev.type === "act") {
         const enemyActs = ev.casterId.startsWith("enemy");
         setRibbonSide(enemyActs);
         const sp = ev.spGain ? ` (+${ev.spGain} SP)` : ev.cost ? ` (−${ev.cost} SP)` : ev.ult ? " (Ultimate)" : "";
         chatSay({ unit: units[ev.casterId], text: `${ev.passive ? "Passive:" : "Uses"} <b>${FG.escapeText(ev.name)}</b>${sp}` });
-        let dashing = false;
+        let dashing = false, castMs = 0;
+        // who this action is about to touch (for the dash and the cast effect)
+        const aheadIds = [];
+        for (let j = ix + 1; j < events.length && events[j].type !== "act"; j++) {
+          const e = events[j];
+          if ((e.type === "damage" || (e.type === "effect" && e.kind === "gain")) && cards[e.targetId] && !aheadIds.includes(e.targetId)) aheadIds.push(e.targetId);
+        }
+        actCtx = { caster, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color };
         if (ev.ult && units[ev.casterId]) { FG.vfx.cutIn(units[ev.casterId], ev.name); await sleep(1000); }
-        else if (ev.dtype && !ev.passive && caster) {   // step toward whoever this attack is about to hit
-          const hitIds = [];
-          for (let j = ix + 1; j < events.length && events[j].type !== "act"; j++) {
-            const e = events[j];
-            if (e.type === "damage" && cards[e.targetId] && units[e.targetId].side !== units[ev.casterId].side && !hitIds.includes(e.targetId)) hitIds.push(e.targetId);
+        if (!ev.passive && caster) {
+          const foes = aheadIds.filter(id => units[id].side !== units[ev.casterId].side);
+          castMs = FG.vfx.cast(ev.vfx, { caster, targets: (ev.vfx === "fortress" ? foes : aheadIds.filter(id => ev.vfx !== "swarm" || units[id].side !== units[ev.casterId].side)).slice(0, 5).map(id => cards[id]), color: actCtx.color });
+          if (!castMs && !ev.ult && ev.dtype) {   // step toward whoever this attack is about to hit
+            dashing = FG.vfx.dash(caster, foes.slice(0, 3).map(id => cards[id]));
+            if (dashing) dashed = caster;
           }
-          dashing = FG.vfx.dash(caster, hitIds.slice(0, 3).map(id => cards[id]));
-          if (dashing) dashed = caster;
         }
         if (caster) caster.classList.add("acting");
-        await sleep(dashing ? 320 : ev.ult ? 200 : 600);
+        await sleep(castMs || (dashing ? 320 : ev.ult ? 200 : 600));
         if (caster) caster.classList.remove("acting");
       } else if (ev.type === "damage" && card) {
         view.hp[ev.targetId] = ev.hpAfter;
@@ -523,12 +535,12 @@
         chatSay({ sub: true, cls: ev.weak ? "weak" : "dmg", unit, text: ev.amount
           ? `Loses <b>−${ev.amount}</b> HP${ev.weak ? " (weak!)" : ""}` : "Takes no damage (shield)" });
         card.classList.add("hit"); setTimeout(() => card.classList.remove("hit"), 400);
-        if (ev.amount) FG.vfx.impact(card, { dtype: ev.dtype, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color, weak: ev.weak, amount: ev.amount });
+        if (ev.amount && ev.vfx !== "ratExplosion") FG.vfx.impact(card, { vfx: ev.vfx, dtype: ev.dtype, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color, weak: ev.weak, amount: ev.amount });
         await sleep(420);
       } else if (ev.type === "heal" && card) {
         view.hp[ev.targetId] = ev.hpAfter;
         FG.updateCard(card, unit, view);
-        FG.floatText(card, `+${ev.amount}`, "heal");
+        FG.floatText(card, `+${ev.amount}`, "heal"); FG.vfx.heal(card);
         chatSay({ sub: true, cls: "heal", unit, text: `Recovers <b>+${ev.amount}</b> HP` });
         await sleep(350);
       } else if (ev.type === "pause") {
@@ -541,6 +553,7 @@
         if (ev.stackId) { (view.stacks[ev.targetId] = view.stacks[ev.targetId] || {})[ev.stackId] = ev.stackCount; FG.updateCard(card, unit, view); }
         if (ev.shieldAfter !== undefined) { view.shield[ev.targetId] = ev.shieldAfter; FG.updateCard(card, unit, view); }
         FG.floatText(card, ev.label, ev.good ? "good" : "bad");
+        if (ev.kind === "gain") FG.vfx.effect(card, ev, actCtx.caster, actCtx.color);
         const nm = `<b>${FG.escapeText(ev.name || ev.label)}</b>`;
         chatSay({ sub: true, cls: ev.good ? "good" : "bad", unit, text: ev.kind === "refresh" ? `${nm} refreshed` : ev.kind === "extend" ? `${nm}`
           : ev.kind === "dispel" ? `Loses ${nm} (pushed out)` : ev.good ? `Gains ${nm}` : `Suffers ${nm}` });
