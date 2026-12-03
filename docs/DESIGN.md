@@ -119,7 +119,7 @@ SSR / SR / R means how rare to pull, not how strong.
 
 **Passive hooks** (`FG.PASSIVES` in js/engine/passives.js): a passive names a handler with `hook:"id"`. Hook points: `enemyTurnStart`, `enemyTurnEnd`, `unitDown` (add new ones in `runHooks` callers when a kit needs them). Non-elemental damage: `element:"None"`.
 
-**Jello** (Light Mage, rats as enemy debuffs): passive Infestation: 65% chance after any enemy's turn for +1 rat on it; at the start of that enemy's turn its rats detonate as a Blast (30% MATK Light per rat, half on neighbours), Jello gets 8 energy per detonation; an enemy dying with rats passes them to a random neighbour. Basic Cheese Toss (non-elemental, 50% for +1 rat), Pied Piper (1 SP: +2 rats, +1 to each neighbour), Gnaw (2 SP: 50% Neutral per rat, rats stay, then +1 rat), ultimate Plague of Rats (+2 rats to all, detonate everything, 20% per rat to return). Numbers are a first pass: tune with `node tools/simulate.js`.
+**Jello** (Light Mage, rats as enemy debuffs): passive I love rats: 65% chance after any enemy's turn for +1 rat on it; at the start of that enemy's turn its rats detonate as a Blast (30% MATK Light per rat, half on neighbours), Jello gets 8 energy per detonation; an enemy dying with rats passes them to a random neighbour. Basic Cheese Toss (non-elemental, 50% for +1 rat), Call the Pack (1 SP: +2 rats, +1 to each neighbour), Gnaw (2 SP: 50% Neutral per rat, rats stay, then +1 rat), ultimate Infestation (+2 rats to all, detonate everything, 20% per rat to return). Numbers are a first pass: tune with `node tools/simulate.js`.
 
 ## Buffs, debuffs, stacks, turn order
 

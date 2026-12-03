@@ -120,7 +120,7 @@ FG.characters = [
     },
     "moves": [
       {
-        "name": "Pied Piper",
+        "name": "Call the Pack",
         "description": "Calls rats onto one enemy: leaves 2 rats on the target.",
         "target": "enemy", "cost": 1,
         "effects": [{ "type": "stacks", "id": "rats", "count": 2 }]
@@ -133,13 +133,13 @@ FG.characters = [
       }
     ],
     "ultimate": {
-      "name": "Plague of Rats",
+      "name": "Infestation",
       "description": "Leaves 2 rats on every enemy, then detonates all rats on the field, dealing (30% MATK per rat, Blast) Light Magic damage for each enemy's rats. Each detonated rat has a 20% chance to come back as 1 rat on its enemy.",
       "target": "allEnemies", "energyCost": 100, "detonate": "rats", "reapplyChance": 20,
       "effects": [{ "type": "stacks", "id": "rats", "count": 2 }]
     },
     "passive": {
-      "name": "Infestation",
+      "name": "I love rats",
       "description": "After any enemy's turn, 65% chance to leave 1 rat on it (max 5 rats). At the start of its turn, an enemy with rats detonates them first, taking (30% MATK per rat, Blast) Light Magic damage. Jello gains 8 energy per detonation. If an enemy dies with rats, they pass to an adjacent enemy.",
       "hook": "infestation", "chance": 65, "perStack": 30, "energy": 8
     }
