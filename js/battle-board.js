@@ -430,12 +430,26 @@
   };
 
   const waveMusic = () => FG.audio.music(S.enemies.some(e => e.stats.hp > 2000) ? "boss" : "battle");   // a big enemy gets the boss music
+  let quietUntil = 0;   // while a rat explosion plays, its own hits stay quiet so the boom is heard
+  const shake = () => {   // a very mild screen shake
+    const box = FG.$("stage-box");
+    if (!box) return;
+    box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake");
+  };
   const sfxFor = ev => {
     const a = FG.audio;
-    if (ev.type === "act") a.play(ev.passive ? (/explode/.test(ev.say || "") ? "boom" : null) : ev.ult ? "ult" : "cast");
-    else if (ev.type === "damage") a.play(ev.amount ? (ev.weak ? "weak" : "hit") : "block");
+    if (ev.type === "act") {
+      if (ev.passive) { if (/explode/.test(ev.say || "")) { a.play("boom"); shake(); quietUntil = performance.now() + 900; } }
+      else if (ev.ult) a.play("ult");
+      else a.play(ev.dtype === "physical" ? "swingPhys" : ev.dtype === "magic" ? "chargeMagic" : "cast");
+    }
+    else if (ev.type === "damage") {
+      if (performance.now() < quietUntil) return;
+      if (!ev.amount) a.play("block");
+      else { a.play(ev.dtype === "physical" ? "hitPhys" : ev.dtype === "magic" ? "hitMagic" : "hit"); if (ev.weak) a.play("weakPing"); }
+    }
     else if (ev.type === "heal") a.play("heal");
-    else if (ev.type === "effect" && ev.kind === "gain") a.play(ev.stackId ? "stack" : ev.good ? "buff" : "debuff");
+    else if (ev.type === "effect" && ev.kind === "gain") a.play(ev.stackId === "rats" ? "squeak" : ev.stackId ? "stack" : ev.good ? "buff" : "debuff");
     else if (ev.type === "summon") a.play("summon");
     else if (ev.type === "down") a.play("down");
     else if (ev.type === "wave" && ev.index > 0) a.play("wave");
