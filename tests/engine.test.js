@@ -749,7 +749,7 @@ test("Oarebt: Pep Talk gives ATK and MATK +20% for 3T on the target ally", () =>
   assert.ok(mods.every(e => e.value === 0.2 && e.turns === 3));
 });
 
-test("Oarebt: Baton Pass puts the ally right after him and that turn does not count as an action", () => {
+test("Oarebt: Baton Pass puts the ally right after her and that turn does not count as an action", () => {
   const s = oarebtTurn(), oarebt = s.allies[0], mlem = s.allies[2];
   assert.throws(() => FG.act(s, "move0", "ally0"), "cannot target himself");
   const before = s.actionCount;
@@ -782,7 +782,7 @@ test("Oarebt: Rallying Cheer gives every ally SPD +10% and Weakness DMG x1.7 for
   assert.ok(Math.abs(weakAfter / weakBefore - 1.7 / 1.5) < 0.02, `weakness x1.7 instead of x1.5 (${weakAfter} vs ${weakBefore}, plain ${hitBefore})`);
 });
 
-test("Oarebt: Encore! adds 1T to buffs he gave allies whenever he deals damage, once per action", () => {
+test("Oarebt: Encore! adds 1T to buffs she gave allies whenever she deals damage, once per action", () => {
   const s = oarebtTurn(), knot = s.allies[1];
   FG.act(s, "move1", "ally1");
   while (s.current !== s.allies[0]) FG.act(s, FG.getActions(s)[0].key, "enemy0");

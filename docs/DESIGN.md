@@ -167,14 +167,14 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 
 ## Oarebt (Light Support, turn manipulation and damage buffer; limited reward character)
 
-- Stats: HP 650, ATK 45, MATK 45 (the lowest of the roster), DEF 65, MDEF 65, SPD 101 (just behind Jello at 102 and above the enemies at 100, so she acts after the damage dealers). No sustain: he buffs and moves turns.
+- Stats: HP 650, ATK 45, MATK 45 (the lowest of the roster), DEF 65, MDEF 65, SPD 101 (just behind Jello at 102 and above the enemies at 100, so she acts after the damage dealers). No sustain: she buffs and moves turns.
 - **Sparkle Squeak** (basic, +1 SP): 25% MATK Light Magic, Single.
-- **Baton Pass** (+1 SP; charges 15 energy): another ally's next turn comes right after his (effect `batonPass`: that unit's distance is set to 0 and `freeTurn` is set, so `FG.act` does not add that turn to `actionCount`). Cannot target himself.
+- **Baton Pass** (+1 SP; charges 15 energy): another ally's next turn comes right after hers (effect `batonPass`: that unit's distance is set to 0 and `freeTurn` is set, so `FG.act` does not add that turn to `actionCount`). Cannot target herself.
 - **Pep Talk** (1 SP): one ally gets ATK +20% and MATK +20%, 3T. Two ordinary `statMod` buffs.
 - **Rallying Cheer** (ultimate, 80 energy): named buff `rallyingCheer` on every ally, 2T on their own turns: SPD +10% and Weakness DMG x1.7 (`weaknessMod`: `FG.weaknessMultiplier` takes the larger of the base x1.5 and the caster's `weaknessMod`).
-- **Encore!** (passive, hook `damageDealt`): whenever he deals damage, every buff he gave allies (himself included) lasts 1T longer, once per action. Works through `sourceId` on effects.
+- **Encore!** (passive, hook `damageDealt`): whenever she deals damage, every buff she gave allies (herself included) lasts 1T longer, once per action. Works through `sourceId` on effects.
 - Visuals: orange / yellow cheer lines, stars and sparkles (`cheerLines`, `stars`, `sparkles` in js/vfx.js); a spinning baton for Baton Pass; squeaks and a happy arpeggio (`cheer`, `cheerBig`).
-- Unlocked in `FG.ALPHA.characters` (data/alpha.js) for testing; remove him from that list to make him a reward again.
+- Unlocked in `FG.ALPHA.characters` (data/alpha.js) for testing; remove her from that list to make her a reward again.
 
 ## Alpha v0.1 balance (Knotanother + Jello + Mlem)
 - Rule: every basic attack gives +1 SP (enforced by a test). Mlem's ultimate costs 60; Jello's passive always adds a rat (100%).

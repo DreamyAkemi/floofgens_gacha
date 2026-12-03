@@ -302,7 +302,7 @@ FG.characters = [
     },
     "passive": {
       "name": "Encore!",
-      "description": "Whenever Oarebt deals damage, increases the duration of all buffs he applied to allies by 1T.",
+      "description": "Whenever Oarebt deals damage, increases the duration of all buffs currently active on allies that have been applied by Oarebt by 1T.",
       "hook": "encore", "extend": 1
     }
   },

@@ -63,7 +63,7 @@ FG.PASSIVES.whiteEnergyDrink = {
   },
 };
 
-// Oarebt: whenever he deals damage, every buff he has given allies (himself included) lasts 1T longer.
+// Oarebt: whenever she deals damage, every buff she has given allies (herself included) lasts 1T longer.
 //   extend  turns added (once per action, however many hits it has)
 FG.PASSIVES.encore = {
   damageDealt(state, owner, caster, target, p) {
