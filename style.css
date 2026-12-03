@@ -196,3 +196,8 @@ dialog::backdrop{background:#0b0603cc}
 .char-grid{row-gap:44px}
 .ccard .role img{display:block;transform:scale(1.12)}
 .ccard.locked .soon{top:46%}
+
+.diff{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:9px;font:700 12px var(--sans,sans-serif);letter-spacing:.5px;vertical-align:middle;color:#fff;border:1px solid #0005}
+.diff.easy{background:#3f9a4a}
+.diff.medium{background:#e0882a}
+.enc .diff{margin:3px 0;align-self:flex-start;margin-left:0}

@@ -45,14 +45,15 @@ const foeCard = id => {
 const renderStages = () => {
   const sel = FG.setup.encounter;
   const enc = FG.encounters[sel];
+  const diffTag = e => e.difficulty ? `<span class="diff ${e.difficulty.toLowerCase()}">${e.difficulty}</span>` : "";
   FG.$("screen-stages").innerHTML = `
     <div class="screen-head"><h2>Casual Battle</h2><button class="btn" id="back-stages">← Back</button></div>
     <div class="stage-grid">
       <div class="stage-list">${Object.entries(FG.encounters).map(([id, e]) => `
-        <button class="enc ${id === sel ? "on" : ""} ${FG.isFightOpen(id) ? "" : "locked"}" data-enc="${id}" ${FG.isFightOpen(id) ? "" : "disabled"}><strong>${FG.escapeText(e.name)}</strong>
+        <button class="enc ${id === sel ? "on" : ""} ${FG.isFightOpen(id) ? "" : "locked"}" data-enc="${id}" ${FG.isFightOpen(id) ? "" : "disabled"}><strong>${FG.escapeText(e.name)}</strong>${diffTag(e)}
           <span class="muted">${FG.isFightOpen(id) ? `${e.waves.length} wave${e.waves.length > 1 ? "s" : ""}` : "Coming soon"}</span></button>`).join("")}</div>
       <div class="panel">
-        <h2 style="margin:0 0 2px;font:small-caps 800 26px var(--display)">${FG.escapeText(enc.name)}</h2>
+        <h2 style="margin:0 0 2px;font:small-caps 800 26px var(--display)">${FG.escapeText(enc.name)} ${diffTag(enc)}</h2>
         <p class="muted" style="margin:0 0 6px">${FG.escapeText(enc.blurb || "")} Know your enemy: hit their weakness icons for x${FG.BATTLE.weaknessEnemy} damage.</p>
         ${enc.waves.map((w, i) => `<div class="wave-title">Wave ${i + 1}</div><div class="foes">${w.map(foeCard).join("")}</div>`).join("")}
         <div class="setup-actions"><button class="btn primary" id="to-team">Choose your team →</button></div>
