@@ -251,6 +251,7 @@ FG.coverRedirect = (state, targets) => {
   return out;
 };
 
+// Cover redirects single-target hits and the covered ally's share of area hits (the protector takes a hit per covered ally).
 // One cover per protector for the Cover skill (a new one replaces the old); `all` (the ultimate) covers every ally at once.
 const applyCover = (state, caster, target, effect) => {
   if (!target.alive || target === caster) return;
@@ -302,7 +303,7 @@ const expandHits = (state, caster, ability, targets) => {
 const emitAoeFx = (state, caster, ability, targets, hits) => {
   const kind = ability.aoe === "split" ? "split" : ability.aoe === "blast" ? "blast"
     : (ability.target === "allEnemies" || ability.target === "allAllies") && targets.length > 1 ? "full" : null;
-  if (kind) emit(state, { type: "fx", kind, element: FG.abilityElement(caster, ability), primaryId: targets[0].id, ids: hits.map(h => h.unit.id) });
+  if (kind) emit(state, { type: "fx", kind, element: FG.abilityElement(caster, ability), primaryId: targets[0].id, ids: [...new Set(hits.map(h => h.unit.id))] });
 };
 
 const useAbility = (state, caster, ability, targets) => {
@@ -327,14 +328,15 @@ const useAbility = (state, caster, ability, targets) => {
       const hits = expandHits(state, caster, ability, targets);
       if (ability.aoe === "blast") effectTargets = hits.map(h => h.unit);
       if (ability.damageType && ability.power) emitAoeFx(state, caster, ability, targets, hits);
-      for (const { unit, mult } of hits) {
-        if (ability.damageType && ability.power) dealDamage(state, caster, ability, unit, { mult });
+      for (const { unit, mult } of hits) {   // an enemy's hit on a covered ally lands on the protector instead (AoE included)
+        if (ability.damageType && ability.power) dealDamage(state, caster, ability, caster.side === "enemy" ? FG.coverRedirect(state, [unit])[0] : unit, { mult });
       }
     }
     if (ability.ratFollow && living(state.enemies).length) {
       summonStrikes(state, caster, { power: ability.ratFollow, target: "enemy" }, targets[0]);
     }
   }
+  if (caster.side === "enemy") effectTargets = [...new Set(effectTargets.map(u => FG.coverRedirect(state, [u])[0]))];   // debuffs go to the protector too
   for (const target of effectTargets) {
     for (const effect of fx) {
       if (effect.type === "summon" || effect.to === "self" || effect.to === "allies") continue;
@@ -343,13 +345,9 @@ const useAbility = (state, caster, ability, targets) => {
   }
   for (const effect of fx.filter(e => e.to === "self" && e.type !== "summon")) applyEffect(state, caster, caster, effect);
   for (const effect of fx.filter(e => e.to === "allies")) for (const ally of living(sideOf(state, caster))) applyEffect(state, caster, ally, effect);
-  if (ability.detonate) {   // set the stacks off now; reapplyChance (%) gives each consumed stack a chance to come back
+  if (ability.detonate) {   // set the stacks off now (the stack type's detonate decides whether some come back)
     for (const unit of living(opposingSide(state, caster))) {
-      if (!FG.stacksOf(unit, ability.detonate)) continue;
-      const n = FG.STACK_TYPES[ability.detonate].detonate(state, caster, unit, ability.name);
-      let back = 0;
-      for (let i = 0; i < n; i++) if (state.rng.next() * 100 < (ability.reapplyChance || 0)) back += 1;
-      if (back && unit.alive) addStacks(state, unit, ability.detonate, back, caster.id);
+      if (FG.stacksOf(unit, ability.detonate)) FG.STACK_TYPES[ability.detonate].detonate(state, caster, unit, ability.name);
     }
   }
 };
@@ -566,11 +564,7 @@ const nextTurn = state => {
   state.time += best;
   if (!state.started) { state.started = true; state.time = 0; }   // the first turn happens at time 0
   state.current = actor;
-  if (actor.side === "ally") {
-    state.phase = "player"; state.active = state.allies.indexOf(actor);
-    state.sp = cap(state.sp + B().spOnTurnStart, B().maxSp);   // every ally turn begins with +1 SP
-    emit(state, { type: "turnStart", unitId: actor.id, sp: state.sp });
-  }
+  if (actor.side === "ally") { state.phase = "player"; state.active = state.allies.indexOf(actor); }
   else { state.phase = "enemy"; state.activeEnemy = actor; }
 };
 
@@ -579,7 +573,6 @@ FG.resetTimeline = state => {
   for (const u of state.allies.concat(state.enemies)) u.dist = B().turnDistance;
   state.time = 0;
   state.started = false;
-  state.sp = B().startSp;   // a fresh start: the first ally turn then adds its +1 as usual
   nextTurn(state);
 };
 

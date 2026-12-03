@@ -114,8 +114,8 @@ FG.characters = [
     "stats": { "hp": 780, "atk": 55, "matk": 130, "def": 40, "mdef": 65, "spd": 102 },
     "basic": {
       "name": "Cheese Toss",
-      "description": "Hurls cheese at one enemy, dealing (30% MATK, Single) Neutral Magic damage. 50% chance to inflict 1 stack of [Rats] on the target.",
-      "damageType": "magic", "element": "None", "power": 30, "target": "enemy", "spGain": 1,
+      "description": "Hurls cheese at one enemy, dealing (33% MATK, Single) Neutral Magic damage. 50% chance to inflict 1 stack of [Rats] on the target.",
+      "damageType": "magic", "element": "None", "power": 33, "target": "enemy", "spGain": 1,
       "effects": [{ "type": "stacks", "id": "rats", "count": 1, "chance": 50 }]
     },
     "moves": [
@@ -127,21 +127,21 @@ FG.characters = [
       },
       {
         "name": "Gnaw",
-        "description": "Deals (50% MATK per [Rats] stack, Single) Neutral Magic damage to one enemy, then inflicts 1 stack of [Rats] on it. The stacks are not consumed. Can only target an enemy with [Rats].",
-        "damageType": "magic", "element": "None", "target": "enemy", "cost": 2, "perStack": { "id": "rats", "power": 50 },
+        "description": "Deals (55% MATK per [Rats] stack, Single) Neutral Magic damage to one enemy, then inflicts 1 stack of [Rats] on it. The stacks are not consumed. Can only target an enemy with [Rats].",
+        "damageType": "magic", "element": "None", "target": "enemy", "cost": 2, "perStack": { "id": "rats", "power": 55 },
         "effects": [{ "type": "stacks", "id": "rats", "count": 1 }]
       }
     ],
     "ultimate": {
       "name": "Infestation",
-      "description": "Inflicts 2 stacks of [Rats] on every enemy, then detonates all [Rats] stacks on the field, dealing (30% MATK per [Rats] stack, Blast) Light Magic damage to each affected enemy and adjacent targets. Each detonated stack has a 20% chance to be inflicted again.",
-      "target": "allEnemies", "energyCost": 100, "detonate": "rats", "reapplyChance": 20,
+      "description": "Inflicts 2 stacks of [Rats] on every enemy, then detonates all [Rats] stacks on the field, dealing (33% MATK per [Rats] stack, Blast) Light Magic damage to each affected enemy and adjacent targets.",
+      "target": "allEnemies", "energyCost": 100, "detonate": "rats",
       "effects": [{ "type": "stacks", "id": "rats", "count": 2 }]
     },
     "passive": {
       "name": "I love rats",
-      "description": "After an enemy's turn, there is a 75% chance to inflict 1 stack of [Rats] on the enemy. At the start of an enemy's turn with [Rats], all stacks detonate, dealing (30% MATK per [Rats] stack, Blast) Light Magic damage to it and adjacent targets. Jello gains 8 energy per detonation. If an enemy with [Rats] is defeated, its stacks pass to a random adjacent enemy target.",
-      "hook": "infestation", "definitions": [{ "stack": "rats" }], "chance": 75, "energy": 8
+      "description": "After an enemy's turn, inflicts 1 stack of [Rats] on the enemy. At the start of an enemy's turn with [Rats], all stacks detonate, dealing (33% MATK per [Rats] stack, Blast) Light Magic damage to it and adjacent targets. Each detonated stack has a 30% chance to be inflicted again. Jello gains 8 energy per detonation. If an enemy with [Rats] is defeated, its stacks pass to a random adjacent enemy target.",
+      "hook": "infestation", "definitions": [{ "stack": "rats" }], "chance": 100, "reapplyChance": 30, "energy": 8
     }
   },
   {
@@ -161,7 +161,7 @@ FG.characters = [
     "moves": [
       {
         "name": "Cover",
-        "description": "Covers one ally, granting [Covered]. Only one ally can be covered at a time: covering another ally replaces the previous one. AoE attacks are not covered.",
+        "description": "Covers one ally, granting [Covered]. Only one ally can be covered at a time: covering another ally replaces the previous one.",
         "target": "ally", "cost": 1,
         "effects": [{ "type": "cover", "duration": 3 }]
       },
@@ -180,8 +180,8 @@ FG.characters = [
     },
     "passive": {
       "name": "Counter",
-      "description": "Whenever Knotanother is hit by an attack and survives, he counters, dealing (40% ATK, Single) Earth Physical damage to the enemy target that hit him. Knotanother gains 5 energy per counter.",
-      "hook": "counter", "counterPower": 40, "energy": 5
+      "description": "Whenever Knotanother is hit by an attack and survives, he counters, dealing (40% ATK, Single) Earth Physical damage to the enemy target that hit him. Knotanother gains 5 energy per counter. At the start of each wave, Knotanother gains [Braced].",
+      "hook": "counter", "counterPower": 40, "energy": 5, "definitions": [{ "buff": "braced", "duration": 2 }]
     }
   },
   {

@@ -72,24 +72,13 @@ test("elemental damage-taken reduction only applies to that element", () => {
 
 const team = () => ["DRLa", "Soloko", "Jello"].map(char);
 
-test("first turn shows 4/5 skill points (3 + 1 for the turn start); basic gives +1, moves cost", () => {
+test("battle starts with 4/5 skill points; basic gives +1, moves cost", () => {
   const s = start(team(), FG.encounters.meadow, 1);
   assert.strictEqual(s.sp, 4);
   FG.act(s, "basic", "enemy0");
   assert.strictEqual(s.sp, 5);                                   // capped at max
-  FG.act(s, "move0");                                            // Soloko's Provoke: self, cost 1: 5 - 1, then +1 for the next turn start
-  assert.strictEqual(s.sp, 5);
-});
-
-test("every ally turn starts with +1 SP, capped at 5", () => {
-  const s = manual(team(), FG.encounters.meadow, 1);
-  s.sp = 1;
-  FG.act(s, "basic", "enemy0");                                  // +1 basic, then the next ally's turn begins: +1
-  assert.strictEqual(s.sp, 3);
-  assert.strictEqual(s.phase, "player");
-  s.sp = 5;
-  FG.act(s, "basic", "enemy0");
-  assert.strictEqual(s.sp, 5);
+  FG.act(s, "move0");                                            // Soloko's Provoke: self, cost 1
+  assert.strictEqual(s.sp, 4);
 });
 
 test("cannot use a move without enough skill points, or an ultimate without energy", () => {
@@ -195,20 +184,20 @@ test("detonation damage, energy and neighbours", () => {
   a.hp = a.maxHp = b.hp = b.maxHp = c.hp = c.maxHp = 100000;
   FG.engine.addStacks(s, b, "rats", 3, "ally0");
   const energy = s.allies[0].energy;
-  s.rng = rng(0.99);                                  // no new rats after the enemy turns
+  s.rng = rng(0.99);                                  // no rats come back from the detonation
   const smack = { name: "Smack", damageType: "physical", power: 1, target: "enemy" };
   b.moves = [smack]; b.intent = { move: smack, targetIds: ["ally1"] };
   s.phase = "enemy"; s.activeEnemy = b;
   FG.stepEnemy(s);
-  assert.strictEqual(FG.stacksOf(b, "rats"), 0);
+  assert.strictEqual(FG.stacksOf(b, "rats"), 1, "all 3 detonated; the passive then adds 1 after its turn");
   const dealt = u => u.maxHp - u.hp;
   assert.ok(dealt(a) > 0 && dealt(c) > 0);
   assert.ok(dealt(b) > dealt(a) && Math.abs(dealt(a) * 2 - dealt(b)) < dealt(b) * 0.15, "neighbours take about half");
   assert.strictEqual(s.allies[0].energy - energy, 8, "one energy gain per detonation, not per rat");
 });
 
-test("passive: 75% chance of a rat after an enemy's turn", () => {
-  for (const [roll, expected] of [[0.74, 1], [0.76, 0]]) {
+test("passive: every enemy gets a rat after its turn", () => {
+  for (const [roll, expected] of [[0.01, 1], [0.99, 1]]) {
     const s = manual(jelloTeam(), FG.encounters.cavern, 1);
     s.phase = "enemy"; s.activeEnemy = s.enemies[0];
     s.rng = rng(roll);
@@ -246,7 +235,7 @@ test("Gnaw: needs rats, damage scales with them, stacks stay", () => {
   assert.ok(Math.abs((a.maxHp - a.hp) / one - 1.5) < 0.05, "3 rats hit 1.5x as hard as 2");
 });
 
-test("Infestation (ultimate): 2 rats on everyone, everything detonates, 20% per rat comes back", () => {
+test("Infestation (ultimate): 2 rats on everyone, everything detonates, 30% per rat comes back (passive)", () => {
   const s = manual(jelloTeam(), FG.encounters.cavern, 1);
   for (const e of s.enemies) e.hp = e.maxHp = 100000;
   s.allies[0].energy = 100;
@@ -351,7 +340,7 @@ test("wording rules: every kit text uses the standard damage format, bracketed u
 });
 
 const knotTurn = s => { s.active = 0; s.phase = "player"; return s; };
-const knotTeam = () => [char("Knotanother"), char("Mlem"), char("Jello")];
+const knotTeam = () => [char("Knotanother"), char("Mlem"), char("DRLa")];
 const smack = { name: "Smack", damageType: "physical", power: 30, target: "enemy" };
 const sweep = { name: "Sweep", damageType: "physical", power: 30, target: "allEnemies" };
 // make every enemy use `move`, aimed at the given ally ids
@@ -371,7 +360,7 @@ test("Knot: Cover is one at a time, never on himself, and single-target attacks 
   assert.strictEqual(FG.coverRedirect(s, [s.allies[1]])[0], s.allies[1]);
 });
 
-test("Knot: a covered ally's single-target hit lands on Knot (and is countered); AoE is not covered", () => {
+test("Knot: a covered ally's hits (single-target and AoE) land on Knot and are countered", () => {
   const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
   s.sp = 5;
   FG.act(s, "move0", "ally2");                                   // cover Jello
@@ -384,15 +373,40 @@ test("Knot: a covered ally's single-target hit lands on Knot (and is countered);
   assert.strictEqual(jello.hp, jelloHp, "Jello was covered");
   assert.ok(knot.hp < knotHp, "Knot took it");
   assert.ok(s.enemies[0].maxHp - s.enemies[0].hp > 0, "and countered");
-  aim(s, sweep, "ally2");
+  // an AoE: the covered ally takes nothing, Knot takes his own hit plus the covered ally's, and counters each
+  const weaken = { name: "Sweep", damageType: "physical", power: 30, target: "allEnemies", effects: [{ type: "statMod", stat: "def", value: -0.15, duration: 2 }] };
+  aim(s, weaken, "ally2");
   s.phase = "enemy"; s.activeEnemy = s.enemies[1];
+  const mark = s.events.length, ally1 = s.allies[1], ally1Hp = ally1.hp;
   FG.stepEnemy(s);
-  assert.ok(jello.hp < jelloHp, "AoE still hits the covered ally");
+  assert.strictEqual(jello.hp, jelloHp, "the covered ally takes no AoE damage");
+  assert.ok(ally1.hp < ally1Hp, "uncovered allies still do");
+  assert.strictEqual(s.events.slice(mark).filter(e => e.type === "damage" && e.targetId === knot.id).length, 2, "Knot took two hits");
+  assert.strictEqual(s.events.slice(mark).filter(e => e.type === "act" && e.name === "Counter").length, 2, "and countered twice");
+  assert.ok(!jello.effects.some(e => e.stat === "def"), "debuffs of the AoE go to Knot too");
+  assert.ok(knot.effects.some(e => e.stat === "def"));
+});
+
+test("Knot passive: starts every wave with Braced (2T)", () => {
+  const s = manual(knotTeam(), FG.encounters.alphaHard, 1);
+  const braced = s.allies[0].effects.find(e => e.buffKey === "braced");
+  assert.ok(braced, "braced at battle start");
+  assert.strictEqual(braced.turns, 2);
+  s.allies[0].effects = [];
+  s.enemies.forEach(e => { e.hp = 1; });
+  for (let i = 0; i < 6 && s.waveIndex === 0; i++) {
+    s.phase = "player"; s.active = 0; s.sp = 5;
+    const foe = s.enemies.find(e => e.alive);
+    if (foe) FG.act(s, "basic", foe.id);
+  }
+  assert.strictEqual(s.waveIndex, 1);
+  assert.ok(s.allies[0].effects.some(e => e.buffKey === "braced"), "braced again at wave 2");
 });
 
 test("Knot: counter hits Earth Physical, gives extra energy, scales with Brace, and not when he dies", () => {
   const s = manual(knotTeam(), FG.encounters.cavern, 1);
   const knot = s.allies[0], foe = s.enemies[0];
+  knot.effects = [];                                             // ignore the Braced he starts the wave with
   foe.hp = foe.maxHp = 100000;
   aim(s, smack, "ally0");
   s.rng = rng(0.99);

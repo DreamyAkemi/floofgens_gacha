@@ -4,6 +4,7 @@
 
 // Jello: rats are a stack debuff on enemies (FG.STACK_TYPES.rats).
 //   chance     % that an enemy gets a rat after its turn
+//   reapplyChance  % per detonated stack to be inflicted again (every detonation, ultimate included)
 //   (damage per rat lives in FG.STACK_TYPES.rats.damagePerStack)
 //   energy     energy Jello gets per detonation (not per rat)
 FG.PASSIVES = {
@@ -40,6 +41,10 @@ FG.STACK_TYPES.rats.detonate = (state, caster, enemy, name = "Rat Swarm") => {
     if (unit.alive) FG.engine.dealDamage(state, caster, hit, unit, { mult });
   }
   FG.engine.gainEnergy(caster, p.energy);
+  // each detonated stack has a chance to be inflicted again (Jello's passive, so every detonation gets it)
+  let back = 0;
+  for (let i = 0; i < n; i++) if (state.rng.next() * 100 < (p.reapplyChance || 0)) back += 1;
+  if (back && enemy.alive) FG.engine.addStacks(state, enemy, "rats", back, caster.id);
   return n;
 };
 
@@ -59,6 +64,10 @@ FG.PASSIVES.whiteEnergyDrink = {
 //   counterPower  % ATK of Earth Physical damage per counter (Counter DMG buffs raise it)
 //   energy        energy gained per counter, on top of the usual energy for being hit
 FG.PASSIVES.counter = {
+  waveStart(state, owner, p) {   // starts every wave braced
+    const d = (p.definitions || []).find(x => x.buff === "braced");
+    if (d) FG.engine.applyEffect(state, owner, owner, { type: "buff", id: "braced", duration: d.duration });
+  },
   unitHit(state, owner, target, attacker, amount, p) {
     if (target !== owner || !attacker.alive) return;
     const power = Math.round(p.counterPower * Math.max(0, 1 + FG.effectSum(owner, "counterBoost")));

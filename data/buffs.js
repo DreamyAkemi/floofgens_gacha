@@ -24,7 +24,7 @@
 //   name, icon, max (highest count), description (shown in tooltips; {n} is the current count)
 FG.STACK_TYPES = {
   //   damagePerStack  % MATK of Light Magic damage per stack when they detonate (Blast); the one place this number lives
-  rats: { name: "Rats", icon: "rat", max: 5, good: false, damagePerStack: 30,
+  rats: { name: "Rats", icon: "rat", max: 5, good: false, damagePerStack: 33,
     line: "Max 5 stacks, detonates at the start of the target's turn, dealing ({dmg}% MATK per stack, Blast) Light Magic damage to the target and adjacent targets",
     description: "{n} {stacks}. Detonates at the start of the target's turn, dealing ({dmg}% MATK per stack, Blast) Light Magic damage to the target and adjacent targets." },
 };
@@ -33,7 +33,7 @@ FG.STACK_TYPES = {
 FG.IMPLANT = { name: "Weakness", good: false, line: duration => `Implants an elemental weakness, ${duration}T` };
 
 // Knot's cover: a unique buff on an ally (one Cover at a time), text defined once.
-FG.COVER = { name: "Covered", good: true, line: duration => `Single-target attacks hit the covering ally instead, ${duration}T` };
+FG.COVER = { name: "Covered", good: true, line: duration => `Attacks aimed at this ally hit the covering ally instead, ${duration}T` };
 
 FG.NAMED_BUFFS = {
   braced: {

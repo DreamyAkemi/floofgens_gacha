@@ -43,13 +43,12 @@ FG.TUTORIALS = [
       <p>Skills cost <b>Skill Points (SP)</b>. Your whole party shares one pool of up to <b>${B().maxSp}</b>.</p>
       <div class="t-row">${T.pips(B().startSp)} <span>You start a battle with ${B().startSp}.</span></div>
       <ul>
-        <li><b>+${B().spOnTurnStart} SP</b> at the start of every one of your characters' turns.</li>
         <li><b>+1 SP</b> when a character uses their <b>Basic</b> attack.</li>
         <li>Skills <b>spend</b> SP: it is shown on the ability (for example <b>-1 SP</b> or <b>-2 SP</b>).</li>
         <li>Enemy turns give no SP, and the pool never goes above ${B().maxSp}.</li>
       </ul>
       ${T.fig("abilities", "Basic attacks show <b>+1 SP</b>, skills show their cost, the ultimate shows its energy.")}
-      ${T.box("Tip", "A 1 SP skill pays for itself each turn, but 2 SP skills need a Basic attack now and then. Do not let SP sit at the cap: any SP you would gain while full is wasted.")}` },
+      ${T.box("Tip", "Basic attacks are how you earn SP, and skills are how you spend it. Plan ahead: use a Basic when you are low, and do not let SP sit at the cap, because any SP you would gain while full is wasted.")}` },
 
   { id: "energy", title: "Energy & Ultimates", sub: "Your strongest move", icon: "★",
     body: () => `
@@ -136,9 +135,9 @@ FG.TUTORIALS = [
       <p>Enemies show their next move and its target <b>before</b> they act. Use that information.</p>
       <ul>
         <li><b>Single-target</b> moves hit one of your characters: someone weak to that element is more likely to be picked.</li>
-        <li><b>Area</b> moves hit several or all of you. Nothing redirects them.</li>
+        <li><b>Area</b> moves hit several or all of you.</li>
         <li><b>Taunt</b> forces single-target attacks onto the taunting character.</li>
-        <li><b>Cover</b> sends single-target attacks aimed at a covered ally to the one covering them. Only single-target attacks are redirected.</li>
+        <li><b>Cover</b> sends every attack that would hit a covered ally, single-target or area, to the one covering them instead. If the protector covers several allies, they take a hit for each.</li>
         <li>Bosses have patterns. Some moves are warnings (a charging boss usually hits hard next). Right-click the boss's moves to read them.</li>
       </ul>
       ${T.box("Tip", "The intent line above an enemy updates if you cover someone or an enemy dies. Check it again before you commit.")}` },

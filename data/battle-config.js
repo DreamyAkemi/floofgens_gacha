@@ -3,8 +3,7 @@ FG.BATTLE = {
   turnDistance: 10000,   // distance every unit runs before it acts; time to act = distance / SPD
 
   maxSp: 5,
-  startSp: 3,
-  spOnTurnStart: 1,             // every ally turn begins with this many skill points (on top of basic attack +1)
+  startSp: 4,
 
   energyDefaultUlt: 100,        // ultimate cost when an ultimate has no energyCost of its own
   energyBasic: 10,              // gained by using a basic attack
