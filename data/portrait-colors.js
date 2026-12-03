@@ -1,5 +1,9 @@
 // Two dominant colours per portrait, made by tools/extract-portrait-colors.py. Edit by hand to override.
 FG.PORTRAIT_COLORS = {
+  "assets/portraits/astronomix.webp": [
+    "#8c3c6d",
+    "#c08677"
+  ],
   "assets/portraits/bob.webp": [
     "#b7736b",
     "#6e5845"
@@ -32,9 +36,21 @@ FG.PORTRAIT_COLORS = {
     "#bd6031",
     "#715b26"
   ],
+  "assets/portraits/kaleth.webp": [
+    "#4a87ab",
+    "#c29182"
+  ],
+  "assets/portraits/kasakir.webp": [
+    "#c2617c",
+    "#744440"
+  ],
   "assets/portraits/knotanother.webp": [
     "#87543f",
     "#51432a"
+  ],
+  "assets/portraits/loco.webp": [
+    "#88bfe4",
+    "#a36958"
   ],
   "assets/portraits/mello.webp": [
     "#61366b",
@@ -72,6 +88,10 @@ FG.PORTRAIT_COLORS = {
     "#ae6b47",
     "#685831"
   ],
+  "assets/portraits/snowiecat.webp": [
+    "#2f5fc1",
+    "#282574"
+  ],
   "assets/portraits/soloko.webp": [
     "#7b4472",
     "#ab7c67"
@@ -79,6 +99,10 @@ FG.PORTRAIT_COLORS = {
   "assets/portraits/sparkz.webp": [
     "#e2a03c",
     "#205257"
+  ],
+  "assets/portraits/tastywyrm.webp": [
+    "#7a456e",
+    "#af755f"
   ],
   "assets/portraits/xeph.webp": [
     "#647c3a",
