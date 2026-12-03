@@ -411,10 +411,29 @@
     refreshAll();
   };
 
+  // One short line for the middle ribbon: what is happening right now (null = leave the ribbon alone).
+  const narrate = (ev, units) => {
+    const who = id => { const u = units[id]; return u ? (u.side === "enemy" ? `${u.name} ${String.fromCharCode(65 + u.slot)}` : u.name) : "Someone"; };
+    if (ev.type === "act") {
+      if (ev.say) return ev.say;
+      return ev.ult ? `${who(ev.casterId)} unleashes ${ev.name}!` : `${who(ev.casterId)} uses ${ev.name}`;
+    }
+    if (ev.type === "damage") return ev.weak && ev.amount && units[ev.targetId] ? `Weakness! ${who(ev.targetId)} takes ${ev.amount}` : null;
+    if (ev.type === "down") return `${who(ev.targetId)} is defeated!`;
+    if (ev.type === "effect" && ev.kind === "gain") {
+      if (/ Weakness$/.test(ev.name || "")) return `${who(ev.targetId)} gains ${/^[AEIOU]/.test(ev.name) ? "an" : "a"} ${ev.name.replace(" Weakness", "")} weakness!`;
+      if (ev.name === "Covered") return `${who(ev.targetId)} is covered`;
+      if (/ x\d+$/.test(ev.label || "")) return `${ev.label} on ${who(ev.targetId)}`;
+    }
+    return null;
+  };
+
   const replay = async (events, before) => {
     const units = unitsById();
     for (const ev of events) {
       const unit = units[ev.targetId], card = cards[ev.targetId], caster = cards[ev.casterId];
+      const say = narrate(ev, units);
+      if (say) setBanner(say);
       const rat = ev.targetId && view.rats[ev.targetId];
       if (ev.type === "summon") {
         view.rats[ev.id] = { hostId: ev.hostId, name: ev.name, hp: ev.hp, maxHp: ev.maxHp };
@@ -448,7 +467,6 @@
       } else if (ev.type === "act") {
         const enemyActs = ev.casterId.startsWith("enemy");
         setRibbonSide(enemyActs);
-        setBanner(enemyActs && units[ev.casterId] ? `${units[ev.casterId].name} ${String.fromCharCode(65 + units[ev.casterId].slot)}'s turn` : "");
         const sp = ev.spGain ? ` (+${ev.spGain} SP)` : ev.cost ? ` (−${ev.cost} SP)` : ev.ult ? " (Ultimate)" : "";
         chatSay({ unit: units[ev.casterId], text: `${ev.passive ? "Passive:" : "Uses"} <b>${FG.escapeText(ev.name)}</b>${sp}` });
         if (caster) caster.classList.add("acting");
