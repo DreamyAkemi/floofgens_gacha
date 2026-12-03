@@ -28,9 +28,11 @@ FG.isWeaknessHit = (target, element) => {
   return list.includes(element) || (element === "Cosmic" && (list.includes("Light") || list.includes("Dark")));
 };
 
-FG.weaknessMultiplier = (target, element) =>
+// `caster` is optional: a "weaknessMod" effect on it (Rallying Cheer) raises what its hits do to an enemy's weakness.
+FG.weaknessMultiplier = (target, element, caster) =>
   !FG.isWeaknessHit(target, element) ? 1
-    : target.side === "enemy" ? FG.BATTLE.weaknessEnemy : FG.BATTLE.weaknessAlly;
+    : target.side === "enemy" ? Math.max(FG.BATTLE.weaknessEnemy, ...(caster ? caster.effects : []).filter(e => e.type === "weaknessMod").map(e => e.value))
+    : FG.BATTLE.weaknessAlly;
 
 // Expected damage of an attack ability, before shields.
 FG.calcDamage = (caster, ability, target) => {
@@ -47,6 +49,6 @@ FG.calcDamage = (caster, ability, target) => {
   const weak = FG.isWeaknessHit(target, element);
 
   const base = (ability.power / 100) * attack * (FG.BATTLE.defScale / (FG.BATTLE.defScale + defence));
-  const amount = Math.max(1, Math.round(base * dealt * taken * FG.weaknessMultiplier(target, element)));
+  const amount = Math.max(1, Math.round(base * dealt * taken * FG.weaknessMultiplier(target, element, caster)));
   return { amount, weak, element };
 };

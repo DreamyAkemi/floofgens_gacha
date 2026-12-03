@@ -131,6 +131,10 @@ FG.vfx = (() => {
       else if (shape === "can") {   // an empty can
         c.fillStyle = "#b8bec6"; c.strokeStyle = "#5b6470"; c.lineWidth = 2.5; c.fillRect(-9, -14, 18, 28); c.strokeRect(-9, -14, 18, 28);
         c.fillStyle = "#e84b4b"; c.fillRect(-9, -4, 18, 8); c.fillStyle = "#ffffff99"; c.fillRect(-6, -12, 3, 24); }
+      else if (shape === "baton") {   // a little striped baton with star-tipped ends
+        c.shadowColor = "#ffb22e"; c.shadowBlur = 14; c.fillStyle = "#ff8a3a"; c.strokeStyle = "#7a3a0a"; c.lineWidth = 2.5; c.beginPath(); c.roundRect ? c.roundRect(-22, -4.5, 44, 9, 4.5) : c.rect(-22, -4.5, 44, 9); c.fill(); c.stroke();
+        c.shadowBlur = 0; c.fillStyle = "#fff2a8"; c.fillRect(-8, -4, 5, 8); c.fillRect(4, -4, 5, 8);
+        c.fillStyle = "#ffd96a"; for (const x of [-24, 24]) { c.beginPath(); c.arc(x, 0, 6.5, 0, 6.283); c.fill(); c.stroke(); } }
       else { c.shadowColor = color; c.shadowBlur = 20; c.fillStyle = color; c.beginPath(); c.arc(0, 0, 11, 0, 6.283); c.fill(); c.fillStyle = "#fff"; c.beginPath(); c.arc(0, 0, 5, 0, 6.283); c.fill(); }
     } });
   const ratDot = (from, to, { life = 0.6, delay = 0, wob = 40 } = {}) => add({ life, delay, ph: rand(0, 6.28), off: rand(-wob, wob),
@@ -158,6 +162,19 @@ FG.vfx = (() => {
   };
   const sparksAt = (x, y, color, n = 10, spd = [80, 240]) => burst(x, y, n, { speed: spd, life: [0.25, 0.55], size: [3, 6], shape: "streak", color, g: 300, drag: 0.93 });
 
+  // ---- Oarebt's cheering: manga-style radiating lines, stars and sparkles in orange and yellow ----
+  const CHEER = ["#ffb22e", "#ffd96a", "#ff8a3a", "#fff2a8"];
+  const cheerLines = (x, y, { n = 14, r0 = 28, r1 = 120, life = 0.5, w = 5, delay = 0, color = "#ffc83a" } = {}) => add({ life, delay,
+    draw(c, o, t) {
+      const k = ease(Math.min(1, t * 1.6)), d0 = r0 + (r1 - r0) * k * 0.5, d1 = r0 + (r1 - r0) * k;
+      c.globalAlpha = 1 - t; c.lineCap = "round"; c.lineWidth = Math.max(1, w * (1 - t * 0.6)); c.strokeStyle = color; c.shadowColor = "#ff9a1a"; c.shadowBlur = 8;
+      for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + 0.2; c.beginPath(); c.moveTo(x + Math.cos(a) * d0, y + Math.sin(a) * d0); c.lineTo(x + Math.cos(a) * d1, y + Math.sin(a) * d1); c.stroke(); } } });
+  const stars = (x, y, n, { speed = [60, 200], life = [0.6, 1.1], size = [14, 24], g = 90, delay = 0, stagger = 0.1, angle, spread } = {}) => {
+    for (let i = 0; i < n; i++) burst(x, y, 1, { speed, life, size, g, drag: 0.94, shape: "text", text: i % 3 ? "★" : "✦", color: pick(CHEER), delay, stagger, spin: rand(-3, 3), angle, spread }); };
+  const sparkles = (x, y, n, { speed = [40, 150], delay = 0 } = {}) => burst(x, y, n, { speed, life: [0.4, 0.8], size: [6, 11], shape: "plus", color: "#fff6c0", g: 40, drag: 0.93, delay, stagger: 0.12 });
+  const cheerAt = (r, big = 1, delay = 0) => { cheerLines(r.cx, r.cy, { r0: 36 * big, r1: 135 * big, delay }); stars(r.cx, r.cy - r.h * 0.15, Math.round(8 * big), { delay }); sparkles(r.cx, r.cy, Math.round(8 * big), { delay });
+    ring(r.cx, r.cy, { r0: 12, r1: 110 * big, life: 0.5, w0: 9, color: "#ffc83a", delay }); flash(r.cx, r.cy, 110 * big, 0.3, "#ffb22e", delay); };
+
   // ---- impact presets: what a hit looks like on the target ----
   const IMPACT = {
     slash:   (r, col) => { slash(r.cx, r.cy, { angle: rand(-0.9, -0.4), len: 170, w: 10, color: col }); sparksAt(r.cx, r.cy, col, 8); },
@@ -178,6 +195,8 @@ FG.vfx = (() => {
     fortress:(r, col) => { flash(r.cx, r.cy, 150, 0.32, "#ffb22e"); ring(r.cx, r.cy, { r0: 10, r1: 180, life: 0.5, w0: 15, color: "#d6892a" });
                            burst(r.cx, r.cy, 12, { speed: [90, 300], life: [0.6, 1], size: [7, 13], shape: "square", color: "#b88a52", g: 560, add: false, drag: 0.95 });
                            burst(r.cx, r.cy, 6, { speed: [20, 90], life: [0.7, 1.1], size: [24, 40], shape: "soft", color: "#7a5a3a", add: false, alpha: 0.5, g: -30 }); },
+    sparkle: (r, col) => { flash(r.cx, r.cy, 100, 0.25, "#ffb22e"); cheerLines(r.cx, r.cy, { n: 10, r0: 20, r1: 90, life: 0.4, w: 4 }); stars(r.cx, r.cy, 6, { speed: [60, 190], size: [12, 20] }); sparkles(r.cx, r.cy, 8, { speed: [60, 200] });
+                           ring(r.cx, r.cy, { r0: 8, r1: 90, life: 0.4, w0: 7, color: "#ffd96a" }); },
     counter: (r, col) => { slash(r.cx, r.cy, { angle: -2.4, len: 140, w: 8, color: "#ffd9a0" }); sparksAt(r.cx, r.cy, "#ffd9a0", 6); },
     zap:     (r, col) => { flash(r.cx, r.cy, 100, 0.22, col); ring(r.cx, r.cy, { r0: 8, r1: 110, life: 0.4, w0: 8, color: col }); sparksAt(r.cx, r.cy, col, 12, [80, 260]); burst(r.cx, r.cy, 5, { speed: [30, 110], life: [0.4, 0.8], size: [8, 12], shape: "plus", color: "#fff" }); },
   };
@@ -193,6 +212,21 @@ FG.vfx = (() => {
         add({ life: 0.7, draw(c, o, p) { c.globalAlpha = (p < 0.15 ? p / 0.15 : p > 0.7 ? (1 - p) / 0.3 : 1) * 0.72; c.fillStyle = "#031a0e"; c.fillRect(r.x, r.y, r.w, r.h);
           c.globalAlpha = 0.25 * (1 - p); c.fillStyle = "#12c26a"; for (let y = r.y; y < r.y + r.h; y += 4) c.fillRect(r.x, y, r.w, 1); } });
         for (let i = 0; i < 46; i++) { const x = r.x + rand(0, r.w), d = rand(0, 0.45); particle(x, r.y - 20, { vy: rand(300, 480), drag: 1, life: 0.55, s0: rand(12, 18), s1: 10, shape: "text", text: cols[Math.floor(Math.random() * cols.length)], color: i % 6 ? "#38ff8e" : "#e8fff2", delay: d, spin: 0 }); } }); return 640; },
+    // Oarebt: the baton spins over to the ally with a trail of stars, then a little cheer goes off on them
+    batonPass: ({ caster, targets }) => { const a = R(caster), b = R(targets[0]);
+      stars(a.cx, a.cy, 4, { speed: [40, 120], size: [12, 18] });
+      projectile({ x: a.cx, y: a.cy }, { x: b.cx, y: b.cy }, { shape: "baton", color: "#ffc83a", life: 0.5, arc: 110 });
+      cheerAt(b, 0.9, 0.5); return 700; },
+    pepTalk: ({ caster, targets }) => { const a = R(caster), b = R(targets[0]);   // pom-pom cheer: lines and stars around the ally, a little hop of sparkles from Oarebt
+      sparkles(a.cx, a.cy - a.h * 0.2, 7); stars(a.cx, a.cy - a.h * 0.2, 4, { speed: [40, 130], size: [11, 16] });
+      cheerAt(b, 1, 0.12); cheerLines(b.cx, b.cy, { n: 18, r0: 60, r1: 150, life: 0.55, delay: 0.3, color: "#fff2a8", w: 3 }); return 650; },
+    rallyingCheer: ({ caster, targets }) => {   // a big cheer over the whole team: lines and stars from every ally, stars raining down
+      const a = R(caster), cards = (targets.length ? targets : [caster]).map(R);
+      stars(a.cx, a.y, 8, { speed: [80, 220], size: [18, 28], angle: -1.57, spread: 2.2 });
+      cards.forEach((r, i) => cheerAt(r, 1.15, 0.15 + i * 0.12));
+      const x0 = Math.min(...cards.map(r => r.x)), x1 = Math.max(...cards.map(r => r.x + r.w)), y0 = Math.min(...cards.map(r => r.y));
+      for (let i = 0; i < 26; i++) particle(rand(x0 - 30, x1 + 30), y0 - 50, { vy: rand(120, 260), vx: rand(-20, 20), drag: 0.99, g: 40, life: rand(0.8, 1.3), s0: rand(14, 24), s1: 8, shape: "text", text: i % 3 ? "★" : "✦", color: pick(CHEER), delay: rand(0, 0.5), spin: rand(-3, 3) });
+      ring((x0 + x1) / 2, a.cy, { r0: 20, r1: Math.max(260, (x1 - x0) * 0.7), life: 0.7, w0: 14, color: "#ffc83a", delay: 0.1 }); return 1000; },
     fortress: ({ caster }) => {   // a shield dome over the whole ally row, a ground shockwave from Knotanother
       const a = R(caster), cards = [...document.querySelectorAll(".fcard.ally")].map(R);
       const x0 = Math.min(...cards.map(r => r.x)), x1 = Math.max(...cards.map(r => r.x + r.w)), y0 = Math.min(...cards.map(r => r.y)), y1 = Math.max(...cards.map(r => r.y + r.h));
@@ -214,6 +248,8 @@ FG.vfx = (() => {
       burst(c0.x, c0.y, 8, { speed: [20, 90], life: [0.35, 0.6], size: [10, 16], shape: "soft", color: "#4a3a30", add: false, alpha: 0.5, delay: 0.3 }); },
     brace:  card => { const r = R(card); ring(r.cx, r.cy, { r0: 20, r1: 120, life: 0.6, w0: 10, color: "#ffd96a" }); rise(r, "#ffd96a", "chev", 8); flash(r.cx, r.cy, 120, 0.35, "#ffd07a"); },
     glitch: (card, color) => { IMPACT.glitch(R(card), color || "#ff4de0"); },
+    cheer:  card => cheerAt(R(card), 0.8),
+    encore: card => { const r = R(card); stars(r.cx, r.cy, 4, { speed: [30, 100], size: [10, 15] }); sparkles(r.cx, r.cy, 5); },
     cover:  (card, color, caster) => {   // the tether itself is persistent (setTether); this is the snap when it forms
       const t = R(card); ring(t.cx, t.cy, { r0: 10, r1: 90, life: 0.5, w0: 6, color: "#3fd66a" }); sparksAt(t.cx, t.cy, "#9dffb4", 10, [60, 200]);
       if (caster && caster !== card) { const a = R(caster); sparksAt(a.cx, a.cy, "#9dffb4", 8, [60, 160]); } },
@@ -239,6 +275,8 @@ FG.vfx = (() => {
     if (ev.stackId === "rats") EFFECT.rat(card);
     else if (n === "Covered") { EFFECT.cover(card, color, casterCard); setCovered(card, true, casterCard && casterCard.dataset.uid); }
     else if (n === "Braced" || n === "Unyielding") EFFECT.brace(card);
+    else if (n === "Rallying Cheer" || n === "Baton Pass") EFFECT.cheer(card);
+    else if (/^Buffs \+/.test(n)) EFFECT.encore(card);
     else if (/ Weakness$/.test(n)) EFFECT.glitch(card, color);
     else if (ev.good) EFFECT.buff(card);
     else EFFECT.debuff(card);

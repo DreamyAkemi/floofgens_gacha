@@ -23,8 +23,9 @@ FG.createAlly = (c, slot) => {
 // Energy needed for this unit's ultimate (set `energyCost` on the ultimate; stronger ults cost more).
 FG.ultCost = unit => unit.kit.ultimate.energyCost || B().energyDefaultUlt;
 // Energy gained by using an ability: basics give a little, skills scale with their SP cost.
+//   `energy` on an ability overrides that (used by free skills, which have no SP cost to scale from).
 FG.energyGain = (key, ability) =>
-  key === "ultimate" ? 0 : key === "basic" ? B().energyBasic : (B().energySkill[ability.cost] || 0);
+  key === "ultimate" ? 0 : ability.energy !== undefined ? ability.energy : key === "basic" ? B().energyBasic : (B().energySkill[ability.cost] || 0);
 const gainEnergy = (unit, n) => { unit.energy = cap(unit.energy + n, FG.ultCost(unit)); };
 
 // Ids are `enemy<slot>` in wave 1 and `enemy<slot>w<wave>` after, so a new wave never reuses an id.
@@ -102,7 +103,8 @@ FG.act = (state, key, targetId) => {
   const targets = resolveTargets(state, unit, entry.ability, targetId);
   if (!targets.length) throw new Error("No valid target");
 
-  state.actionCount += 1;
+  if (unit.freeTurn) unit.freeTurn = false;   // a turn given by Baton Pass does not count as an action
+  else state.actionCount += 1;
   state.sp = cap(state.sp - (entry.ability.cost || 0) + (entry.ability.spGain || 0), B().maxSp);
   if (key === "ultimate") unit.energy = 0;
   else gainEnergy(unit, FG.energyGain(key, entry.ability));
@@ -120,7 +122,7 @@ const opposingSide = (state, unit) => unit.side === "ally" ? state.enemies : sta
 // Who can be chosen for this ability (the UI highlights these). Abilities that feed on stacks need a target with some.
 FG.validTargets = (state, caster, ability) => {
   let pool = ability.target === "enemy" ? living(state.enemies) : ability.target === "ally" ? living(state.allies) : [];
-  if ((ability.effects || []).some(e => e.type === "cover" && !e.all)) pool = pool.filter(u => u !== caster);   // you cannot cover yourself
+  if ((ability.effects || []).some(e => (e.type === "cover" && !e.all) || e.type === "batonPass")) pool = pool.filter(u => u !== caster);   // you cannot cover or pass the baton to yourself
   return ability.perStack ? pool.filter(u => FG.stacksOf(u, ability.perStack.id)) : pool;
 };
 
@@ -130,7 +132,7 @@ const resolveTargets = (state, caster, ability, targetId) => {
     case "self": return [caster];
     case "allEnemies": return living(opposingSide(state, caster));
     case "allAllies": return living(sideOf(state, caster));
-    case "ally": return living(sideOf(state, caster)).filter(u => u.id === targetId);
+    case "ally": return FG.validTargets(state, caster, ability).filter(u => u.id === targetId);
     case "enemy": return FG.validTargets(state, caster, ability).filter(u => u.id === targetId);
     default: throw new Error(`Bad target type ${ability.target}`);
   }
@@ -271,6 +273,7 @@ const applyCover = (state, caster, target, effect) => {
 //   enemyTurnEnd(enemy)    after an enemy acted and is still alive
 //   unitDown(unit)         a unit just reached 0 HP (its effects are still there)
 //   unitHit(target, attacker, amount)  an ally was hit by an enemy and is still standing
+//   damageDealt(caster, target)  an ally just dealt damage to `target` (before it is removed if that was lethal)
 //   waveStart()            a wave of enemies just appeared (wave 1 included)
 //   debuffApplied(caster, target)  a debuff (or implanted weakness) was just put on `target` by `caster`
 // Add a new hook point here when a kit first needs one.
@@ -380,6 +383,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   emit(state, { type: "damage", targetId: target.id, amount: remaining, weak, element, dtype: ability.damageType, vfx: ability.vfx, hpAfter: target.hp,
     shieldAfter: FG.shieldTotal(target), fromId: opts.fromId });
   if (target.side === "ally" && !target.isSummon) gainEnergy(target, B().energyOnHit);
+  if (caster.side === "ally") runHooks(state, "damageDealt", caster, target);
   if (target.hp === 0) {
     if (target.isSummon) { killSummon(state, target, "enemy"); return; }
     runHooks(state, "unitDown", target);
@@ -452,7 +456,7 @@ const applyBuff = (state, target, spec, duration, caster) => {
   const existing = target.effects.filter(e => e.buffKey === spec.key);
   const skip = spec.skipTick || ownAction(state, caster, target);
   if (existing.length) {
-    for (const e of existing) { e.turns = Math.max(e.turns, duration); if (skip) e.skipTick = true; }
+    for (const e of existing) { e.turns = Math.max(e.turns, duration); if (skip) e.skipTick = true; if (caster) e.sourceId = caster.id; }
     log(state, `  ${target.name}: ${spec.name} refreshed`);
     emit(state, { type: "effect", targetId: target.id, label: `${spec.name} refreshed`, kind: "refresh", name: spec.name, good: spec.good });
     if (!spec.good && caster) runHooks(state, "debuffApplied", caster, target);
@@ -512,6 +516,12 @@ const applyEffect = (state, caster, target, effect) => {
   if (effect.chance !== undefined && effect.type !== "stacks" && state.rng.next() * 100 >= effect.chance) return;   // (stacks roll their own chance)
   if (effect.type === "cover") {
     applyCover(state, caster, target, effect);
+  } else if (effect.type === "batonPass") {   // the target's next turn comes right after the caster's, and does not count as an action
+    if (target === caster) return;
+    target.dist = 0;
+    target.freeTurn = true;
+    log(state, `  ${target.name} will act next`);
+    emit(state, { type: "effect", targetId: target.id, label: "Acts next!", kind: "gain", name: "Baton Pass", good: true });
   } else if (effect.type === "implant") {
     implantWeakness(state, caster, target, effect.duration);
   } else if (effect.type === "extendDebuffs") {   // every debuff on this target lasts longer
@@ -584,6 +594,7 @@ const nextTurn = state => {
     if (isAsleep(actor)) {   // a sleeping unit loses its turn
       log(state, `${actor.name} is asleep`);
       emit(state, { type: "skip", targetId: actor.id, reason: "sleep" });
+      actor.freeTurn = false;
       tickEffects(state, actor);
       actor.dist = B().turnDistance;
       continue;

@@ -716,6 +716,80 @@ test("Knot does not counter while he is asleep", () => {
   assert.strictEqual(hit(), 0, "asleep: no counter");
 });
 
+const oarebtTeam = () => [char("Oarebt"), char("Knotanother"), char("Mlem")];
+const oarebtTurn = () => {
+  const s = start(oarebtTeam(), FG.encounters.alphaEasy, 3);
+  s.enemies.forEach(e => { e.hp = e.maxHp = 100000; });
+  s.allies.forEach(a => { a.effects = []; });
+  s.phase = "player"; s.active = 0; s.current = s.allies[0]; s.sp = 3;
+  return s;
+};
+
+test("Oarebt: Sparkle Squeak is 25% MATK Light Magic and gives +1 SP; his two skills cost no SP", () => {
+  const o = FG.getKit(char("Oarebt"));
+  assert.strictEqual(o.basic.spGain, 1);
+  assert.ok(o.basic.description.includes("(25% MATK, Single) Light Magic"));
+  for (const m of o.moves) assert.ok(!m.cost && !m.spGain, `${m.name} is SP neutral`);
+  const s = oarebtTurn(), sp = s.sp;
+  FG.act(s, "move1", "ally1");
+  assert.strictEqual(s.sp, sp, "Pep Talk did not change SP");
+  assert.ok(s.allies[0].energy >= 15, "skills still charge the ultimate");
+});
+
+test("Oarebt: Pep Talk gives ATK and MATK +20% for 2T on the target ally", () => {
+  const s = oarebtTurn(), knot = s.allies[1];
+  FG.act(s, "move1", "ally1");
+  const mods = knot.effects.filter(e => e.type === "statMod");
+  assert.deepStrictEqual(mods.map(e => e.stat).sort(), ["atk", "matk"]);
+  assert.ok(mods.every(e => e.value === 0.2 && e.turns === 2));
+});
+
+test("Oarebt: Baton Pass puts the ally right after him and that turn does not count as an action", () => {
+  const s = oarebtTurn(), oarebt = s.allies[0], mlem = s.allies[2];
+  assert.throws(() => FG.act(s, "move0", "ally0"), "cannot target himself");
+  const before = s.actionCount;
+  FG.act(s, "move0", "ally2");
+  assert.strictEqual(s.actionCount, before + 1, "Baton Pass itself is an action");
+  assert.strictEqual(s.current, mlem, "Mlem acts next");
+  FG.act(s, "basic", "enemy0");
+  assert.strictEqual(s.actionCount, before + 1, "Mlem's passed turn is free");
+  assert.ok(!mlem.freeTurn);
+  const mid = s.actionCount;
+  FG.act(s, FG.getActions(s)[0].key, "enemy0");   // whoever is next: a normal turn counts again (enemy turns count too)
+  assert.ok(s.actionCount > mid, "normal turns count again");
+  assert.ok(oarebt.alive);
+});
+
+test("Oarebt: Rallying Cheer gives every ally SPD +10% and Weakness DMG x1.7 for 2T on their own turns", () => {
+  const s = oarebtTurn(), foe = s.enemies[0];
+  s.allies[0].energy = FG.ultCost(s.allies[0]);
+  const hitBefore = FG.calcDamage(s.allies[2], { damageType: "magic", power: 100, element: "Cosmic", target: "enemy" }, foe).amount;
+  foe.weaknesses = ["Cosmic"];
+  const weakBefore = FG.calcDamage(s.allies[2], { damageType: "magic", power: 100, element: "Cosmic", target: "enemy" }, foe).amount;
+  FG.act(s, "ultimate");
+  for (const a of s.allies) {
+    const cheer = a.effects.filter(e => e.buffKey === "rallyingCheer");
+    assert.strictEqual(cheer.length, 2, `${a.name} has both parts`);
+    assert.ok(cheer.every(e => e.turns === 2), `${a.name}: 2T`);
+  }
+  assert.ok(Math.abs(FG.currentStat(s.allies[2], "spd") / s.allies[2].stats.spd - 1.1) < 1e-9);
+  const weakAfter = FG.calcDamage(s.allies[2], { damageType: "magic", power: 100, element: "Cosmic", target: "enemy" }, foe).amount;
+  assert.ok(Math.abs(weakAfter / weakBefore - 1.7 / 1.5) < 0.02, `weakness x1.7 instead of x1.5 (${weakAfter} vs ${weakBefore}, plain ${hitBefore})`);
+});
+
+test("Oarebt: Encore! adds 1T to buffs he gave allies whenever he deals damage, once per action", () => {
+  const s = oarebtTurn(), knot = s.allies[1];
+  FG.act(s, "move1", "ally1");
+  while (s.current !== s.allies[0]) FG.act(s, FG.getActions(s)[0].key, "enemy0");
+  const own = e => e.sourceId === s.allies[0].id;
+  const turns = () => knot.effects.filter(own).map(e => e.turns);
+  const before = turns();
+  assert.ok(before.length === 2, "Knot still carries both Pep Talk buffs");
+  FG.act(s, "basic", "enemy0");
+  const after = turns();
+  assert.deepStrictEqual(after, before.map(t => t + 1), "+1T, once");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

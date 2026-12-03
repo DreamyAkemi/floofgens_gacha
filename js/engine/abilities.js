@@ -109,6 +109,7 @@ const partText = p => ({
   allyGuard: () => `Allies DMG Taken ${signed(p.value)}`,
   sleep: () => "Skips its next turn",
   counterBoost: () => `Counter DMG ${signed(p.value)}`,
+  weaknessMod: () => `Weakness DMG x${p.value}`,
   doubleCounter: () => "Counters twice per hit",
 }[p.type]());
 

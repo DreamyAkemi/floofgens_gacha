@@ -63,6 +63,23 @@ FG.PASSIVES.whiteEnergyDrink = {
   },
 };
 
+// Oarebt: whenever he deals damage, every buff he has given allies (himself included) lasts 1T longer.
+//   extend  turns added (once per action, however many hits it has)
+FG.PASSIVES.encore = {
+  damageDealt(state, owner, caster, target, p) {
+    if (caster !== owner || owner._encoreAt === state.actionCount) return;
+    const mine = FG.engine.living(state.allies).filter(a => a.effects.some(e => e.good && e.sourceId === owner.id && e.turns !== Infinity));
+    if (!mine.length) return;
+    owner._encoreAt = state.actionCount;
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: p.name, cost: 0, spGain: 0, passive: true, vfx: "encore", say: `${owner.name}: Encore!` });
+    FG.engine.log(state, `${owner.name}: ${p.name}`);
+    for (const ally of mine) {
+      for (const e of ally.effects) if (e.good && e.sourceId === owner.id && e.turns !== Infinity) e.turns += p.extend;
+      FG.engine.emit(state, { type: "effect", targetId: ally.id, label: `Buffs +${p.extend}T`, kind: "extend", name: `Buffs +${p.extend}T`, good: true });
+    }
+  },
+};
+
 // Knotanother: counters every attack that hits him (and does not defeat him).
 //   counterPower  % of `scale` (default ATK; Knot: DEF) as Earth Physical damage per counter (Counter DMG buffs raise it)
 //   energy        energy gained per counter, on top of the usual energy for being hit

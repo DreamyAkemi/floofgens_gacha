@@ -63,6 +63,11 @@ FG.NAMED_BUFFS = {
     description: "All allies take 50% less damage and Knotanother counters twice per hit, until Knotanother's next turn",
     effects: [{ type: "allyGuard", value: -0.5 }, { type: "doubleCounter" }],
   },
+  // Oarebt's ultimate: on every ally; counts the holder's own turns. Weakness hits on enemies do x1.7 instead of x1.5.
+  rallyingCheer: {
+    name: "Rallying Cheer", good: true, icon: "spd",
+    effects: [{ type: "statMod", stat: "spd", value: 0.1 }, { type: "weaknessMod", value: 1.7 }],
+  },
   heroShield: {
     name: "A Hero's Shield", good: true, icon: "guard",
     effects: [
