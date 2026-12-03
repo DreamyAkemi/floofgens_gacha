@@ -10,6 +10,7 @@ FG.show = name => {
   FG.$("battle-board").hidden = true;
   FG.$(SCREEN_IDS[name]).hidden = false;
   FG.applyUiAssets();
+  FG.audio.music("home");
   ({ home: renderHome, stages: renderStages, team: FG.renderTeamSelect, characters: FG.renderCharacters, tutorial: FG.renderTutorial })[name]();
   scrollTo(0, 0);
 };

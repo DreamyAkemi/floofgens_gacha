@@ -25,6 +25,7 @@
     buildBoard();
     syncView();
     refreshAll();
+    waveMusic();
     if (S.phase === "enemy") {                 // a fast enemy can open the fight
       busy = true;
       runEnemyTurns(S.events.length, shownEnemies).then(() => { busy = false; syncView(); refreshAll(); });
@@ -428,12 +429,26 @@
     return null;
   };
 
+  const waveMusic = () => FG.audio.music(S.enemies.some(e => e.stats.hp > 2000) ? "boss" : "battle");   // a big enemy gets the boss music
+  const sfxFor = ev => {
+    const a = FG.audio;
+    if (ev.type === "act") a.play(ev.passive ? (/explode/.test(ev.say || "") ? "boom" : null) : ev.ult ? "ult" : "cast");
+    else if (ev.type === "damage") a.play(ev.amount ? (ev.weak ? "weak" : "hit") : "block");
+    else if (ev.type === "heal") a.play("heal");
+    else if (ev.type === "effect" && ev.kind === "gain") a.play(ev.stackId ? "stack" : ev.good ? "buff" : "debuff");
+    else if (ev.type === "summon") a.play("summon");
+    else if (ev.type === "down") a.play("down");
+    else if (ev.type === "wave" && ev.index > 0) a.play("wave");
+    else if (ev.type === "end") { a.music(null); a.play(ev.result === "won" ? "victory" : "defeat"); }
+  };
+
   const replay = async (events, before) => {
     const units = unitsById();
     for (const ev of events) {
       const unit = units[ev.targetId], card = cards[ev.targetId], caster = cards[ev.casterId];
       const say = narrate(ev, units);
       if (say) setBanner(say);
+      sfxFor(ev);
       const rat = ev.targetId && view.rats[ev.targetId];
       if (ev.type === "summon") {
         view.rats[ev.id] = { hostId: ev.hostId, name: ev.name, hp: ev.hp, maxHp: ev.maxHp };
@@ -514,6 +529,7 @@
           chatSay({ system: `Wave ${ev.index + 1}: ${S.enemies.map(e => e.name).join(", ")}` });
           await sleep(700);
           shownEnemies = S.enemies;
+          waveMusic();
           buildEnemyRow();
           for (const u of S.enemies) { view.hp[u.id] = u.hp; view.shield[u.id] = 0; view.down[u.id] = false; FG.updateCard(cards[u.id], u, view); }
           Object.assign(units, unitsById());
