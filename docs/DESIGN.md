@@ -167,7 +167,7 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 
 ## Oarebt (Light Support, turn manipulation and damage buffer; limited reward character)
 
-- Stats: HP 650, ATK 45, MATK 45 (the lowest of the roster), DEF 65, MDEF 65, SPD 99 (just behind Jello, so she acts after the damage dealers). No sustain: he buffs and moves turns.
+- Stats: HP 650, ATK 45, MATK 45 (the lowest of the roster), DEF 65, MDEF 65, SPD 101 (just behind Jello at 102 and above the enemies at 100, so she acts after the damage dealers). No sustain: he buffs and moves turns.
 - **Sparkle Squeak** (basic, +1 SP): 25% MATK Light Magic, Single.
 - **Baton Pass** (free: no SP cost, no SP gain; charges 15 energy): another ally's next turn comes right after his (effect `batonPass`: that unit's distance is set to 0 and `freeTurn` is set, so `FG.act` does not add that turn to `actionCount`). Cannot target himself.
 - **Pep Talk** (1 SP): one ally gets ATK +20% and MATK +20%, 2T. Two ordinary `statMod` buffs.

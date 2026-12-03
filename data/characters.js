@@ -274,7 +274,7 @@ FG.characters = [
     "weakness": "Dark",
     "limited": true,
     "lore": "",
-    "stats": { "hp": 650, "atk": 45, "matk": 45, "def": 65, "mdef": 65, "spd": 99 },
+    "stats": { "hp": 650, "atk": 45, "matk": 45, "def": 65, "mdef": 65, "spd": 101 },
     "basic": {
       "name": "Sparkle Squeak", "vfx": "sparkle",
       "description": "Squeaks a burst of sparkles at one enemy, dealing (25% MATK, Single) Light Magic damage.",
