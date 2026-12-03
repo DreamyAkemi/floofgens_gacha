@@ -322,6 +322,9 @@ const applyBuff = (state, target, spec, duration) => {
   emit(state, { type: "effect", targetId: target.id, label: spec.name, good: spec.good });
 };
 
+// For tools (the dev panel): put one buff / debuff effect on a unit, with the normal stacking rules.
+FG.addBuff = (state, target, effect, duration = 3) => applyBuff(state, target, FG.buffSpec(effect), duration);
+
 const applyEffect = (state, caster, target, effect) => {
   if (!target.alive) return;
   if (effect.type === "heal") {

@@ -92,7 +92,11 @@
       <button class="dv-btn" data-cheat="energy">Fill all ultimates</button>
       <button class="dv-btn" data-cheat="sp">SP to max</button>
       <button class="dv-btn" data-cheat="heal">Heal the party</button>
-      <button class="dv-btn" data-cheat="killEnemy">Weaken enemies to 1 HP</button>`;
+      <button class="dv-btn" data-cheat="killEnemy">Weaken enemies to 1 HP</button>
+      <div class="dv-sub">Buffs &amp; debuffs</div>
+      <button class="dv-btn" data-cheat="randAllies">Random 5 + 5 on allies</button>
+      <button class="dv-btn" data-cheat="randEnemies">Random 5 + 5 on enemies</button>
+      <button class="dv-btn" data-cheat="clearFx">Clear all</button>`;
   };
 
   const cheat = kind => {
@@ -102,7 +106,33 @@
     if (kind === "sp") S.sp = FG.BATTLE.maxSp;
     if (kind === "heal") S.allies.forEach(a => { if (a.alive) a.hp = a.maxHp; });
     if (kind === "killEnemy") S.enemies.forEach(e => { if (e.alive) e.hp = 1; });
+    if (kind === "randAllies" || kind === "randEnemies") {
+      for (const u of kind === "randAllies" ? S.allies : S.enemies) if (u.alive) randomBuffs(S, u);
+    }
+    if (kind === "clearFx") [...S.allies, ...S.enemies].forEach(u => { u.effects = []; });
     FG.board.refresh();
+  };
+
+  // Five different buffs and five different debuffs (generic ones with random values, plus the named ones).
+  const randomBuffs = (S, unit) => {
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    const val = () => Math.round((0.1 + Math.random() * 0.4) * 20) / 20;
+    for (const good of [true, false]) {
+      const sign = good ? 1 : -1;
+      const pool = () => [
+        { type: "statMod", stat: pick(["atk", "matk", "def", "mdef"]), value: sign * val() },
+        { type: "damageDealt", value: sign * val() },
+        { type: "damageTaken", value: -sign * val() },
+        ...Object.keys(FG.NAMED_BUFFS).filter(id => (FG.NAMED_BUFFS[id].good !== false) === good).map(id => ({ type: "buff", id })),
+      ];
+      const seen = new Set();
+      for (let tries = 0; seen.size < FG.BATTLE[good ? "maxBuffs" : "maxDebuffs"] && tries < 200; tries++) {
+        const e = pick(pool()), spec = FG.buffSpec(e);
+        if (seen.has(spec.key)) continue;
+        seen.add(spec.key);
+        FG.addBuff(S, unit, e, 3);
+      }
+    }
   };
 
   const exportFile = () => {

@@ -44,15 +44,17 @@
           <div class="mat-spacer"></div>
         </div>
         <div class="row allies" id="ally-row"></div>
-        <div class="sp-row"><span class="mat-label">SP</span><span id="sp-pips"></span></div>
         <div class="action-band">
-          <div class="chat" id="chat" title="Battle log"></div>
           <div class="action-panel">
             <div class="actions" id="actions"></div>
             <div class="ability-desc" id="ability-desc"></div>
           </div>
         </div>
-        <div class="turn-order" id="turn-order" title="Turn order"></div>
+        <div class="chat" id="chat" title="Battle log"></div>
+        <div class="bottom-bar">
+          <div class="turn-order" id="turn-order" title="Turn order"></div>
+          <div class="sp-row"><span class="mat-label">SP</span><span id="sp-pips"></span></div>
+        </div>
         <div class="inventory" id="inventory" title="Inventory"></div>
         <div class="result" id="result" hidden></div>
       </div></div>`;
