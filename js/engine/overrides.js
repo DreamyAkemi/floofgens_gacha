@@ -2,7 +2,7 @@
 FG.setPath = (obj, path, value) => {
   const keys = path.split(".");
   const last = keys.pop();
-  for (const k of keys) obj = obj[k];
+  for (const k of keys) obj = obj[k] = obj[k] || {};   // create missing levels (e.g. a character's first "stats")
   obj[last] = value;
 };
 FG.overrideTargets = () => ({

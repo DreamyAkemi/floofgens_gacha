@@ -55,6 +55,8 @@
       ${real ? `<div class="dv-grid">${abilityFields(c, path, ability)}</div>` : '<div class="dv-note">placeholder kit</div>'}`;
     return `<select id="dv-char">${FG.characters.map(x => `<option ${x.name === c.name ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
       <span class="dv-note">${c.role}</span>
+      <div class="dv-sub">Stats <span class="dv-note">(blank in the file = role preset; editing saves this character's own value)</span></div>
+      <div class="dv-grid">${Object.entries(FG.getStats(c)).map(([k, v]) => field("characters", c.name, `stats.${k}`, v, k.toUpperCase())).join("")}</div>
       ${part("Basic", "basic", !!c.basic, kit.basic)}
       ${kit.moves.map((m, i) => part(`Move ${i + 1}`, `moves.${i}`, !!(c.moves && c.moves.length), m)).join("")}
       ${part("Ultimate", "ultimate", !!c.ultimate, kit.ultimate)}
@@ -195,10 +197,25 @@
         const target = FG.overrideTargets()[s];
         FG.setPath(s === "battle" || s === "roleStats" ? target : target[k], p, value);
         record(s, k, p, value);
+        syncLive(s, k, p, value);
         panel.querySelector(".dv-head .dv-note").textContent = `${countEdits()} edits`;
         if (FG.board && FG.board.state()) FG.board.refresh();
       }
     });
+  };
+
+  // Stat edits also apply to units already in the running battle, so speed changes show up in the turn bar at once.
+  const syncLive = (section, key, path, value) => {
+    const S = FG.board && FG.board.state();
+    if (!S || !path.includes("stats.") && section !== "roleStats") return;
+    const stat = path.split(".").pop();
+    const units = section === "characters" ? S.allies.filter(a => a.name === key)
+      : section === "enemies" ? S.enemies.filter(e => e.defId === key)
+      : S.allies.filter(a => a.role === path.split(".")[0] && !(a.char.stats && stat in a.char.stats));
+    for (const u of units) {
+      u.stats[stat] = value;
+      if (stat === "hp") { u.maxHp = value; u.hp = Math.min(u.hp, value); }
+    }
   };
 
   const toggle = () => { if (!panel) build(); panel.hidden = !panel.hidden; if (!panel.hidden) draw(); };
