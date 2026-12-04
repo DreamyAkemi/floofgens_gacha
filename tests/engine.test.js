@@ -73,13 +73,13 @@ test("elemental damage-taken reduction only applies to that element", () => {
 
 const team = () => ["DRLa", "Soloko", "Jello"].map(char);
 
-test("battle starts with 4/5 skill points; basic gives +1, moves cost", () => {
+test("battle starts with 5 skill points; basic gives +1, moves cost", () => {
   const s = start(team(), FG.encounters.meadow, 1);
-  assert.strictEqual(s.sp, 4);
+  assert.strictEqual(s.sp, 5);
   FG.act(s, "basic", "enemy0");
-  assert.strictEqual(s.sp, 5);                                   // capped at max
+  assert.strictEqual(s.sp, 6);                                   // capped at max
   FG.act(s, "move0");                                            // Soloko's Provoke: self, cost 1
-  assert.strictEqual(s.sp, 4);
+  assert.strictEqual(s.sp, 5);
 });
 
 test("cannot use a move without enough skill points, or an ultimate without energy", () => {

@@ -183,9 +183,8 @@ FG.characters = [
       {
         "name": "Gnaw",
         "vfx": "bite",
-        "description": "Deals (55% MATK per [Rats] stack, Single) Neutral Magic damage to one enemy, then inflicts 1 stack of [Rats] on it. The stacks are not consumed. Can only target an enemy with [Rats].",
+        "description": "Deals (55% MATK per [Rats] stack, Single) Light Magic damage to one enemy, then inflicts 1 stack of [Rats] on it. The stacks are not consumed. Can only target an enemy with [Rats].",
         "damageType": "magic",
-        "element": "None",
         "target": "enemy",
         "cost": 2,
         "perStack": { "id": "rats", "power": 55 },

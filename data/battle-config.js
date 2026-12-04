@@ -3,7 +3,7 @@ FG.BATTLE = {
   turnDistance: 10000,   // distance every unit runs before it acts; time to act = distance / SPD
 
   maxSp: 6,   // Oarebt's passive raises it by 1 while she is alive (FG.maxSp)
-  startSp: 4,
+  startSp: 5,
 
   energyDefaultUlt: 100,        // ultimate cost when an ultimate has no energyCost of its own
   energyBasic: 10,              // gained by using a basic attack
