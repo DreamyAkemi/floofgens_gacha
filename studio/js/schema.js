@@ -75,7 +75,7 @@ FG.Studio = FG.Studio || {};
     { key: "role", label: "Role", type: "select", options: Object.keys(FG.ROLES) },
     { key: "weakness", label: "Weakness", type: "select", options: () => FG.WEAKNESS_ELEMENTS, help: "Takes x1.25 damage from this element" },
     { key: "limited", label: "Limited tag", type: "bool", optional: true },
-    { key: "image", label: "Portrait file", type: "text", width: "grow" },
+    { key: "image", label: "Portrait", type: "asset", folder: "portraits", width: "grow" },
     { key: "lore", label: "Lore", type: "long", rows: 3, optional: true },
   ];
   S.STAT_KEYS = [["hp", "HP"], ["atk", "ATK"], ["matk", "MATK"], ["def", "DEF"], ["mdef", "MDEF"], ["spd", "SPD"]];

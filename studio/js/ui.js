@@ -92,6 +92,14 @@ FG.Studio = FG.Studio || {};
         spec.optional ? h("option", { value: "" }, spec.blank ?? "(default)") : null,
         opts.map(o => h("option", { value: o.value, selected: String(cur ?? "") === String(o.value) }, o.label)));
       if (cur !== undefined && !opts.some(o => String(o.value) === String(cur))) input.append(h("option", { value: cur, selected: true }, `${cur} (unknown)`));
+    } else if (spec.type === "asset") {   // a path to an image: text box + thumbnail + "Choose…" (the picker of the Assets module)
+      const text = h("input", { type: "text", class: "text", value: cur ?? "", oninput: e => { set(e.target.value === "" && spec.optional ? undefined : e.target.value); thumb.src = S.assets.url(e.target.value); } });
+      const thumb = h("img", { class: "asset-thumb", src: S.assets.url(cur), alt: "", onerror: e => { e.target.style.visibility = "hidden"; }, onload: e => { e.target.style.visibility = "visible"; } });
+      input = h("div", { class: "asset-field" }, thumb, text, h("button", { class: "btn small", onclick: async e => {
+        e.preventDefault();
+        const p = await S.pickAsset({ folder: spec.folder, current: text.value });
+        if (p) { text.value = p; thumb.src = S.assets.url(p); set(p); ctx.rerender(); }
+      } }, "Choose…"));
     } else if (spec.type === "bool") {
       input = h("input", { type: "checkbox", class: "chk", checked: !!cur, onchange: e => set(e.target.checked ? true : (spec.optional ? undefined : false)) });
     } else if (spec.type === "long") {

@@ -24,12 +24,18 @@ FG.Studio = FG.Studio || {};
     app.restoredWork = !!work && !S.deepEqual(normalise(work), app.savedOverrides);
     app.history = new S.History(S.snapshot());
     app.overrides = S.diff(app.pristine, S.snapshot());
+    // images staged in an earlier visit come back a moment later (IndexedDB is asynchronous)
+    S.assets.load().then(n => { if (n) { app.syncUi(); app.emit("assets"); app.emit("change"); S.toast(`Restored ${n} unsaved image${n === 1 ? "" : "s"} from this browser.`, "info", 5000); } });
   };
 
-  app.unsaved = () => !S.deepEqual(app.overrides, app.savedOverrides);
+  // assets/ui files are cached by a version number; it goes up by one while an unsaved change in that folder is waiting
+  app.syncUi = () => S.assets.syncVersion(app.savedOverrides.ui && app.savedOverrides.ui.version !== undefined ? app.savedOverrides.ui.version : app.pristine.ui.version);
+
+  app.unsaved = () => !S.deepEqual(app.overrides, app.savedOverrides) || S.assets.pendingCount() > 0;
 
   // After any edit (called by the editors): record it for undo, recompute what would be saved, autosave in this browser.
   app.commit = (label, merge = false) => {
+    app.syncUi();
     const snap = S.snapshot();
     try { app.overrides = S.diff(app.pristine, snap); } catch (e) { S.toast(e.message, "error"); return; }
     app.history.push(snap, label, merge);
@@ -76,11 +82,12 @@ FG.Studio = FG.Studio || {};
         "Character edits": Object.values(o.characters).reduce((a, v) => a + Object.keys(v).length, 0),
         "Enemy edits": Object.values(o.enemies).reduce((a, v) => a + Object.keys(v).length, 0),
         "New characters / enemies": ((o.added || {}).characters || []).length + Object.keys((o.added || {}).enemies || {}).length,
-        "Removed": ((o.removed || {}).characters || []).length + ((o.removed || {}).enemies || []).length })
+        "Removed": ((o.removed || {}).characters || []).length + ((o.removed || {}).enemies || []).length,
+        "Images (new, replaced, deleted)": S.assets.pendingCount() })
         .filter(([, v]) => v).map(([k, v]) => h("li", null, `${k}: ${v}`)));
     const file = "data/dev-overrides.js";
     const body = h("div", { class: "save" },
-      n ? summary : h("p", null, "Nothing has changed since the last save."),
+      n || S.assets.pendingCount() ? summary : h("p", null, "Nothing has changed since the last save."),
       h("label", { class: "stack" }, h("span", null, "Commit message"), message),
       h("details", { class: "gh", open: !gh.token },
         h("summary", null, "GitHub connection"),
@@ -90,15 +97,22 @@ FG.Studio = FG.Studio || {};
       status);
     const say = (text, kind = "") => { status.className = `save-status ${kind}`; S.clear(status); status.append(...(Array.isArray(text) ? text : [text])); };
     S.modal("Save", body, [
-      { label: "Download file", onclick: () => download("dev-overrides.js", S.overridesFile(o)) },
+      { label: "Download file", onclick: () => { download("dev-overrides.js", S.overridesFile(o)); if (S.assets.pendingCount()) S.toast("Images are not in that file: they need Save to GitHub (or download them one by one from the Assets tab).", "info", 7000); } },
       { label: "Save to GitHub", primary: true, onclick: async () => {
         saveGhSettings(gh);
         if (!gh.token) return say("Paste a token first (GitHub connection).", "error");
         say("Saving…");
         try {
           const api = S.github(gh);
-          const res = await api.commit([{ path: file, text: S.overridesFile(o) }], message.value || "Studio edits");
+          const files = [{ path: file, text: S.overridesFile(o) }];
+          const pending = S.assets.pending();
+          if (pending.length) {
+            files.push(...await S.stagedCommitFiles(new Map(pending), S.assets.encodeBase64));
+            files.push({ path: "studio/asset-manifest.js", text: S.manifestFile(S.updateManifest(S.assets.manifest, new Map(pending))) });
+          }
+          const res = await api.commit(files, message.value || "Studio edits");
           app.savedOverrides = normalise(o);
+          S.assets.markSaved();
           app.emit("change");
           say([h("b", null, "Saved. "), h("a", { href: res.commitUrl, target: "_blank", rel: "noopener" }, "View the commit"), " · ",
             h("a", { href: api.pullRequestUrl(), target: "_blank", rel: "noopener" }, "Open a pull request to publish it")], "ok");
@@ -140,9 +154,10 @@ FG.Studio = FG.Studio || {};
     const saveBtn = h("button", { class: "btn primary", onclick: app.openSave, title: "Save (Ctrl+S)" }, "Save…");
     status.append(undoBtn, redoBtn, state, last, h("span", { class: "grow" }), saveBtn);
     const drawStatus = () => {
-      const n = S.countEdits(app.overrides);
+      const n = S.countEdits(app.overrides), imgs = S.assets.pendingCount();
+      const words = `${n} change${n === 1 ? "" : "s"}${imgs ? ` + ${imgs} image${imgs === 1 ? "" : "s"}` : ""}`;
       state.className = `state ${app.unsaved() ? "dirty" : "clean"}`;
-      state.textContent = app.unsaved() ? `● ${n} change${n === 1 ? "" : "s"} not saved` : n ? `✓ ${n} change${n === 1 ? "" : "s"} saved` : "No changes";
+      state.textContent = app.unsaved() ? `● ${words} not saved` : n ? `✓ ${n} change${n === 1 ? "" : "s"} saved` : "No changes";
       last.textContent = app.history.canUndo ? `Last: ${app.history.label}` : "";
       undoBtn.disabled = !app.history.canUndo; redoBtn.disabled = !app.history.canRedo;
     };

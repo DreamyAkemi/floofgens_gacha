@@ -5,7 +5,7 @@ FG.Studio.modules = FG.Studio.modules || {};
   const S = FG.Studio, { h } = S;
   const sel = { kind: "character", id: null, filter: "" };   // survives switching modules
 
-  const img = src => (src ? `../${src}` : "");
+  const img = src => S.assets.url(src);
   const edited = (app, kind, id) => {
     const o = app.overrides, a = o.added || {};
     if (kind === "character") return !!(o.characters[id] || (a.characters || []).some(c => c.name === id));
