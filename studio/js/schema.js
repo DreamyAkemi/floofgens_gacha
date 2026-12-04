@@ -217,10 +217,17 @@ FG.Studio = FG.Studio || {};
     squeakSwarm: { label: "Rat swarm (code)", make: () => ({ type: "squeakSwarm" }), fields: [], span: () => [0, 2] },
   };
   S.INSTRUMENTS = [
-    { id: "piano", label: "Piano", pitched: true }, { id: "softpiano", label: "Soft piano (gentle, with echo)", pitched: true },
+    { id: "piano", label: "Piano", pitched: true },
+    { id: "banjo", label: "Banjo", pitched: true }, { id: "guitar", label: "Acoustic guitar", pitched: true }, { id: "mandolin", label: "Mandolin", pitched: true }, { id: "harp", label: "Harp", pitched: true },
+    { id: "harpsichord", label: "Harpsichord", pitched: true }, { id: "kalimba", label: "Kalimba (thumb piano)", pitched: true }, { id: "organ", label: "Organ (church, tavern)", pitched: true },
+    { id: "fiddle", label: "Fiddle (violin)", pitched: true }, { id: "accordion", label: "Accordion", pitched: true }, { id: "harmonica", label: "Harmonica", pitched: true },
+    { id: "whistle", label: "Tin whistle", pitched: true }, { id: "recorder", label: "Recorder", pitched: true }, { id: "ocarina", label: "Ocarina", pitched: true }, { id: "panflute", label: "Pan flute", pitched: true },
+    { id: "clarinet", label: "Clarinet", pitched: true }, { id: "oboe", label: "Oboe (shawm)", pitched: true }, { id: "bagpipes", label: "Bagpipes", pitched: true },
+    { id: "horn", label: "French horn", pitched: true }, { id: "trumpet", label: "Trumpet", pitched: true }, { id: "tuba", label: "Tuba", pitched: true },
+     { id: "softpiano", label: "Soft piano (gentle, with echo)", pitched: true },
     { id: "pluck", label: "Pluck (harp, lute)", pitched: true }, { id: "flute", label: "Flute", pitched: true }, { id: "bell", label: "Bell (music box)", pitched: true }, { id: "strings", label: "Strings (pad)", pitched: true },
     { id: "brass", label: "Brass (lead)", pitched: true }, { id: "bass", label: "Bass", pitched: true },
-    { id: "kick", label: "Kick drum" }, { id: "snare", label: "Snare" }, { id: "hat", label: "Hi-hat" }, { id: "crash", label: "Crash cymbal" }, { id: "shaker", label: "Shaker" },
+    { id: "kick", label: "Kick drum" }, { id: "snare", label: "Snare" }, { id: "hat", label: "Hi-hat" }, { id: "crash", label: "Crash cymbal" }, { id: "shaker", label: "Shaker" }, { id: "tambourine", label: "Tambourine" }, { id: "clap", label: "Hand clap" }, { id: "cowbell", label: "Cowbell" },
     { id: "timpani", label: "Timpani", tuned: true }, { id: "tom", label: "Tom", tuned: true }];
   // every instrument a track can use: the built-in ones, the drum kit (note per drum), and the ones made in the Audio tab
   S.instruments = () => [...S.INSTRUMENTS, { id: "drums", label: "Drum kit (a drum per row)", drums: true },

@@ -84,7 +84,7 @@ FG.Studio = FG.Studio || {};
   };
 
   // ---- drums: a drum track's notes pick the piece by pitch (General MIDI numbers) ----
-  S.DRUM_ROWS = [[49, "Crash"], [46, "Open hat"], [42, "Hi-hat"], [70, "Shaker"], [50, "High tom"], [47, "Mid tom"], [45, "Low tom"], [38, "Snare"], [36, "Kick"]];
+  S.DRUM_ROWS = [[49, "Crash"], [46, "Open hat"], [42, "Hi-hat"], [70, "Shaker"], [56, "Cowbell"], [54, "Tambourine"], [39, "Clap"], [50, "High tom"], [47, "Mid tom"], [45, "Low tom"], [38, "Snare"], [36, "Kick"]];
   const DRUM_OF_INST = { kick: 36, snare: 38, crash: 49, shaker: 70 };
 
   // Turns the repeating pattern hits of a track into piano-roll notes over the whole song (the sound stays the same).
@@ -197,7 +197,7 @@ FG.Studio = FG.Studio || {};
         ev.push([Math.round(st * T), 1, m, v], [Math.round((st + Math.max(0.25, len)) * T), 0, m, 0]);
       }
       ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-      const GM = { piano: 0, softpiano: 4, bell: 10, pluck: 46, flute: 73, strings: 48, brass: 56, bass: 33 }, bytes = [0, ...text(3, lane.name)]; let last = 0;
+      const GM = { piano: 0, softpiano: 4, bell: 10, pluck: 45, flute: 73, strings: 48, brass: 56, bass: 33, harpsichord: 6, organ: 19, accordion: 21, harmonica: 22, fiddle: 40, harp: 46, trumpet: 56, horn: 60, tuba: 58, oboe: 68, clarinet: 71, whistle: 78, recorder: 74, panflute: 75, ocarina: 79, banjo: 105, guitar: 25, mandolin: 25, kalimba: 108, bagpipes: 109 }, bytes = [0, ...text(3, lane.name)]; let last = 0;
       if (!lane.drums) bytes.push(0, 0xc0 | c, GM[lane.inst] ?? 80);
       for (const [tick, on, m, v] of ev) { bytes.push(...vlq(tick - last), (on ? 0x90 : 0x80) | c, m, v); last = tick; }
       bytes.push(0, 0xff, 0x2f, 0); chunks.push(chunk("MTrk", bytes));
@@ -205,7 +205,14 @@ FG.Studio = FG.Studio || {};
     return Uint8Array.from(chunks.flat());
   };
   // General MIDI program number (0-127) -> the closest instrument we have
-  S.gmInstrument = p => p === undefined ? null : p <= 3 ? "piano" : p <= 7 ? "softpiano" : p <= 15 ? "bell" : p <= 23 ? "strings" : p <= 31 ? "pluck" : p <= 39 ? "bass" : p <= 54 ? "strings" : p === 55 ? "brass" : p <= 63 ? "brass" : p <= 79 ? "flute" : p <= 87 ? "brass" : p <= 95 ? "strings" : p <= 103 ? "bell" : p <= 111 ? "pluck" : p <= 119 ? "bell" : "pluck";
+  S.gmInstrument = p => {
+    if (p === undefined) return null;
+    const exact = { 6: "harpsichord", 8: "bell", 9: "bell", 10: "bell", 11: "bell", 13: "bell", 19: "organ", 16: "organ", 17: "organ", 18: "organ", 20: "organ", 21: "accordion", 22: "harmonica", 23: "accordion", 40: "fiddle", 41: "fiddle", 45: "pluck",
+      46: "harp", 56: "trumpet", 57: "horn", 58: "tuba", 59: "trumpet", 60: "horn", 61: "horn", 62: "horn", 63: "horn", 68: "oboe", 69: "oboe", 70: "clarinet", 71: "clarinet", 72: "whistle", 73: "flute", 74: "recorder", 75: "panflute", 76: "panflute",
+      77: "flute", 78: "whistle", 79: "ocarina", 105: "banjo", 106: "banjo", 107: "pluck", 108: "kalimba", 109: "bagpipes", 110: "fiddle", 111: "oboe", 14: "bell", 12: "bell", 15: "bell" };
+    if (exact[p]) return exact[p];
+    return p <= 3 ? "piano" : p <= 7 ? "softpiano" : p <= 15 ? "bell" : p <= 23 ? "organ" : p <= 25 ? "guitar" : p <= 31 ? "guitar" : p <= 39 ? "bass" : p <= 54 ? "strings" : p === 55 ? "brass" : p <= 63 ? "brass" : p <= 79 ? "flute" : p <= 87 ? "brass" : p <= 95 ? "strings" : p <= 103 ? "bell" : p <= 111 ? "pluck" : p <= 119 ? "bell" : "pluck";
+  };
   // bytes of a .mid file -> { bpm, tracks: [{ name, drums, program, notes: [[step, midi, length, velocity]] }], steps }
   S.midiImport = data => {
     const b = data instanceof Uint8Array ? data : new Uint8Array(data), str = (i, n) => String.fromCharCode(...b.slice(i, i + n));

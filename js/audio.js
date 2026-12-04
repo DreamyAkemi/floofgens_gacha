@@ -29,15 +29,20 @@
     master.connect(comp); comp.connect(soft); soft.connect(ctx.destination);
     sfxBus = ctx.createGain(); sfxBus.gain.value = VOL.sfx; sfxBus.connect(master);
     musicBus = ctx.createGain(); musicBus.gain.value = VOL.music; musicBus.connect(master);
-    // a soft echo that instruments can send to (piano, your own instruments): delay -> dark feedback loop -> back into the music
-    echoIn = ctx.createGain(); echoDelay = ctx.createDelay(1.5); echoDelay.delayTime.value = 0.32;
-    const fb = ctx.createGain(), lp = ctx.createBiquadFilter(), back = ctx.createGain(); fb.gain.value = 0.42; lp.type = "lowpass"; lp.frequency.value = 2400; back.gain.value = 0.55;
-    echoIn.connect(echoDelay); echoDelay.connect(lp); lp.connect(fb); fb.connect(echoDelay); lp.connect(back); back.connect(musicBus);
+    ({ echoIn, echoDelay } = buildEcho(ctx, musicBus));
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     if (wanted) A.music(wanted);
     return ctx;
+  };
+
+  // a soft echo that instruments can send to: delay -> dark feedback loop -> back into the music bus
+  const buildEcho = (c, bus) => {
+    const input = c.createGain(), delay = c.createDelay(1.5), fb = c.createGain(), lp = c.createBiquadFilter(), back = c.createGain();
+    delay.delayTime.value = 0.32; fb.gain.value = 0.42; lp.type = "lowpass"; lp.frequency.value = 2400; back.gain.value = 0.55;
+    input.connect(delay); delay.connect(lp); lp.connect(fb); fb.connect(delay); lp.connect(back); back.connect(bus);
+    return { echoIn: input, echoDelay: delay };
   };
 
   // ---- building blocks ----
@@ -91,8 +96,8 @@
   };
   // ---- instruments (music) ----
   const I = {
-    piano(f, t, len, vol) { pianoNote(f, t, len, vol, 0, false); },
-    softpiano(f, t, len, vol) { pianoNote(f, t, len, vol, 0.45, true); },   // gentle, rounder, with a soft echo
+    piano(f, t, len, vol) { pianoNote(f, t, len, vol * LV.piano, 0, false); },
+    softpiano(f, t, len, vol) { pianoNote(f, t, len, vol * LV.softpiano, 0.45, true); },   // gentle, rounder, with a soft echo
     pluck(f, t, len, vol) {   // lute / harp: bright, dies away fast
       filtered(musicBus, [osc("triangle", f), osc("sine", f * 2)], t, len, vol, f * 7, f * 1.4, 0.003, 0.0001);
     },
@@ -127,6 +132,50 @@
   // A song is chords (one per bar), a melody (steps, MIDI notes, lengths) and tracks of hits that repeat every bar.
   const songs = () => (FG.AUDIO && FG.AUDIO.songs) || {};
   const stepSecOf = song => 60 / song.bpm / 4;
+  // ---- folk, tavern and fantasy instruments ----
+  const vibrato = (o, f, t, len, rate = 5.5, depth = 0.008, delay = 0.25) => {   // pitch wobble that fades in
+    const l = osc("sine", rate), d = ctx.createGain(); d.gain.setValueAtTime(0, t); d.gain.linearRampToValueAtTime(f * depth, t + Math.min(len * 0.6, delay + 0.2));
+    l.connect(d); d.connect(o.frequency); l.start(t); l.stop(t + len + 0.1);
+  };
+  const dur = (len, min, max, k = 1.2) => Math.max(min, Math.min(len * k, max));
+  // per-instrument loudness trims (measured with renderNote), so a banjo, a harp and a tuba are equally loud at the same volume
+  const LV = { piano: 2.3, softpiano: 2.6, harp: 3.1, harpsichord: 1.75, kalimba: 2.5, organ: 1.05, fiddle: 1.8, accordion: 1.4, harmonica: 1.7, whistle: 1.3, recorder: 1.3, ocarina: 1.15, panflute: 1.25, clarinet: 1.13, oboe: 1.6, bagpipes: 1.55, horn: 1.4, trumpet: 1.18, tuba: 0.74, mandolin: 0.92 };
+  const folk = {
+    banjo(f, t, len, v) { const d = dur(len, 0.4, 1.1); filtered(musicBus, [osc("sawtooth", f), osc("square", f * 2, 4)], t, d, v * 0.55, f * 16, f * 2.5, 0.002, 0.0001); noise(musicBus, t, 0.03, v * 0.22, 3500, 1.2); },
+    guitar(f, t, len, v) { const d = dur(len, 0.7, 2.2, 1.6); filtered(musicBus, [osc("sawtooth", f), osc("triangle", f * 2, 3)], t, d, v * 0.6, f * 7, f * 1.8, 0.004, 0.0001); noise(musicBus, t, 0.025, v * 0.12, 2200, 0.8); },
+    mandolin(f, t, len, v) { const d = dur(len, 0.35, 0.7); filtered(musicBus, [osc("triangle", f), osc("square", f, 9), osc("sine", f * 2)], t, d, v * 0.5, f * 12, f * 3, 0.002, 0.0001); noise(musicBus, t, 0.02, v * 0.15, 4000, 1); },
+    harp(f, t, len, v) { stack(f, t, dur(len, 1, 2.8, 1.2) + 0.5, v * 0.9, [[1, 1, 1], [2, 0.35, 0.6], [3, 0.12, 0.4]], 0.15, f * 6); },
+    harpsichord(f, t, len, v) { const d = dur(len, 0.4, 0.9); filtered(musicBus, [osc("sawtooth", f), osc("sawtooth", f * 2, 5)], t, d, v * 0.45, f * 14, f * 4, 0.002, 0.0001); noise(musicBus, t, 0.02, v * 0.2, 5000, 1.2); },
+    kalimba(f, t, len, v) { tone(musicBus, f, t, dur(len, 0.8, 1.6), v * 0.9, "sine", null, 0.002); tone(musicBus, f * 5.4, t, 0.1, v * 0.18, "sine", null, 0.001); },
+    fiddle(f, t, len, v) { const a = osc("sawtooth", f), b = osc("sawtooth", f, 6); vibrato(a, f, t, len, 5.8, 0.009); vibrato(b, f, t, len, 5.8, 0.009); filtered(musicBus, [a, b], t, len, v * 0.5, f * 5, null, Math.min(0.08, len * 0.4), 0.95); noise(musicBus, t, Math.min(len, 0.3), v * 0.05, f * 3, 1.5); },
+    accordion(f, t, len, v) { filtered(musicBus, [osc("sawtooth", f, -9), osc("sawtooth", f, 9), osc("square", f * 2, 0)], t, len, v * 0.4, f * 5, null, Math.min(0.04, len * 0.3), 1); },
+    harmonica(f, t, len, v) { const a = osc("sawtooth", f, -12), b = osc("sawtooth", f, 12); vibrato(a, f, t, len, 6.2, 0.006, 0.3); vibrato(b, f, t, len, 6.2, 0.006, 0.3); filtered(musicBus, [a, b, osc("square", f)], t, len, v * 0.4, f * 5, null, Math.min(0.035, len * 0.3), 0.95); },
+    organ(f, t, len, v) { filtered(musicBus, [osc("sine", f), osc("sine", f * 2), osc("sine", f * 3, 2), osc("sine", f / 2)], t, len, v * 0.4, f * 6, null, 0.02, 1); },
+    whistle(f, t, len, v) { const o = osc("sine", f); vibrato(o, f, t, len, 5.4, 0.006, 0.3); filtered(musicBus, [o, osc("sine", f * 2)], t, len, v * 0.45, f * 4, null, Math.min(0.06, len * 0.4), 0.9); noise(musicBus, t, Math.min(len, 0.4), v * 0.1, f * 2, 2); },
+    recorder(f, t, len, v) { filtered(musicBus, [osc("triangle", f), osc("sine", f * 2)], t, len, v * 0.5, f * 5, null, Math.min(0.045, len * 0.4), 0.9); noise(musicBus, t, Math.min(len, 0.3), v * 0.08, f * 2, 1.5); },
+    ocarina(f, t, len, v) { const o = osc("sine", f); vibrato(o, f, t, len, 5, 0.005, 0.4); filtered(musicBus, [o, osc("sine", f * 2)], t, len, v * 0.5, f * 3, null, Math.min(0.06, len * 0.4), 0.92); },
+    panflute(f, t, len, v) { filtered(musicBus, [osc("sine", f), osc("triangle", f)], t, len, v * 0.4, f * 4, null, Math.min(0.08, len * 0.4), 0.9); noise(musicBus, t, Math.min(len, 0.5), v * 0.22, f, 8); },
+    clarinet(f, t, len, v) { filtered(musicBus, [osc("square", f), osc("sine", f * 3)], t, len, v * 0.4, f * 4.5, null, Math.min(0.045, len * 0.4), 1); },
+    oboe(f, t, len, v) { const o = osc("sawtooth", f); vibrato(o, f, t, len, 5.6, 0.005); filtered(musicBus, [o, osc("square", f, 5)], t, len, v * 0.35, f * 8, null, Math.min(0.04, len * 0.4), 0.95); },
+    bagpipes(f, t, len, v) { filtered(musicBus, [osc("sawtooth", f), osc("sawtooth", f * 1.003), osc("square", f / 2)], t, len, v * 0.35, f * 9, null, Math.min(0.03, len * 0.3), 1); },
+    horn(f, t, len, v) { filtered(musicBus, [osc("sawtooth", f), osc("sawtooth", f, 3)], t, len, v * 0.55, f * 2.6, f * 4.5, Math.min(0.09, len * 0.4), 0.95); },
+    trumpet(f, t, len, v) { filtered(musicBus, [osc("sawtooth", f), osc("square", f, 4)], t, len, v * 0.45, f * 3, f * 9, Math.min(0.03, len * 0.3), 0.95); },
+    tuba(f, t, len, v) { filtered(musicBus, [osc("sawtooth", f), osc("sine", f)], t, len, v * 0.7, f * 2.2, null, Math.min(0.05, len * 0.3), 0.95); },
+    // extra percussion for drum tracks
+    tambourine(t, v = 0.2) { noise(musicBus, t, 0.14, v, 7500, 1, "highpass"); noise(musicBus, t + 0.02, 0.1, v * 0.6, 9000, 2, "bandpass"); },
+    clap(t, v = 0.3) { for (const d of [0, 0.012, 0.026]) noise(musicBus, t + d, 0.09, v, 1500, 1.2); },
+    cowbell(t, v = 0.25) { tone(musicBus, 540, t, 0.22, v * 0.5, "square", null, 0.002); tone(musicBus, 810, t, 0.2, v * 0.4, "square", null, 0.002); },
+  };
+  // a few harmonics that die away at different speeds (the high ones first) through a low-pass that closes: harps, bells, pianos
+  function stack(f, t, ring, vol, parts, echo, cutoff) {
+    const master = ctx.createGain(), lp = ctx.createBiquadFilter();
+    lp.type = "lowpass"; lp.frequency.setValueAtTime(cutoff, t); lp.frequency.exponentialRampToValueAtTime(Math.max(300, f * 1.6), t + ring); lp.Q.value = 0.5;
+    master.gain.setValueAtTime(0.0001, t); master.gain.linearRampToValueAtTime(vol * 0.8, t + 0.004); master.gain.exponentialRampToValueAtTime(0.0001, t + ring);
+    lp.connect(master); master.connect(musicBus); toEcho(master, echo);
+    parts.forEach(([k, a, d]) => { const o = osc("sine", f * k), g = ctx.createGain(), life = ring * d + 0.08; g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(0.0001, t + life); o.connect(g); g.connect(lp); o.start(t); o.stop(t + life + 0.05); });
+  }
+  for (const [id, fn] of Object.entries(folk)) I[id] = (...a) => { if (["tambourine", "clap", "cowbell"].includes(id)) return fn(...a); const [f, t, len, v] = a; return fn(f, t, len, v * (LV[id] ?? 1)); };
+
   // instruments you make in FloofStudio (FG.AUDIO.instruments): oscillators -> low-pass filter -> envelope, like the built-in ones
   const custom = id => {
     const d = FG.AUDIO && FG.AUDIO.instruments && FG.AUDIO.instruments[id];
@@ -141,7 +190,7 @@
   const instOf = id => I[id] || custom(id);
   const DRUMS = { kick: (t, v) => I.kick(t, v), snare: (t, v) => I.snare(t, v), crash: (t, v) => I.crash(t, v), shaker: (t, v) => I.shaker(t, v) };
   // a drum track's notes pick the piece by pitch (General MIDI numbers): 36 kick, 38 snare, 42 hat, 46 open hat, 49 crash, 70 shaker, toms 41-50
-  const playDrum = (m, t, v) => { if (m === 36) I.kick(t, v); else if (m === 38 || m === 40) I.snare(t, v); else if (m === 42 || m === 44) I.hat(t, v, false); else if (m === 46) I.hat(t, v, true); else if (m === 49 || m === 57) I.crash(t, v); else if (m === 70 || m === 54 || m === 69) I.shaker(t, v); else if (m >= 41 && m <= 50) I.tom(t, hz(m), v); };
+  const playDrum = (m, t, v) => { if (m === 36) I.kick(t, v); else if (m === 38 || m === 40) I.snare(t, v); else if (m === 42 || m === 44) I.hat(t, v, false); else if (m === 46) I.hat(t, v, true); else if (m === 49 || m === 57) I.crash(t, v); else if (m === 54) I.tambourine(t, v); else if (m === 39) I.clap(t, v); else if (m === 56) I.cowbell(t, v); else if (m === 70 || m === 69) I.shaker(t, v); else if (m >= 41 && m <= 50) I.tom(t, hz(m), v); };
   const playStep = (song, s, t, bar, k) => {
     const [root, minor] = song.chords[bar], sec = stepSecOf(song);
     if (echoDelay && s === 0) echoDelay.delayTime.setTargetAtTime(Math.max(0.15, Math.min(0.7, sec * 3)), ctx.currentTime, 0.05);   // the echo repeats on a dotted eighth: in time with the song
@@ -244,6 +293,16 @@
     solo: null,   // FloofStudio: a track index (or "melody") to hear alone
     note(inst, midi, seconds = 0.5, vol = 0.3) { if (!start()) return; const t = ctx.currentTime + 0.02; if (inst === "drums") playDrum(midi, t, vol); else if (inst === "timpani" || inst === "tom") I[inst](t, hz(midi), vol); else if (["kick", "snare", "crash", "shaker", "hat"].includes(inst)) I[inst](t, vol); else { const f = instOf(inst); if (f) f(hz(midi), t, seconds, vol); } },
     position() { const song = songs()[current]; return song ? { song: current, step, total: song.chords.length * song.barSteps, nextTime, now: ctx ? ctx.currentTime : 0, stepSec: stepSecOf(song) } : null; },
+    // renders one note into an array of samples (FloofStudio's loudness check); never touches the live sound
+    async renderNote(id, midi, len = 0.5, vol = 0.3, secs = 2.5) {
+      const saved = [ctx, musicBus, echoIn, echoDelay, noiseBuf], rate = 22050, oc = new OfflineAudioContext(1, Math.floor(rate * secs), rate);
+      try {
+        ctx = oc; musicBus = oc.createGain(); musicBus.connect(oc.destination); ({ echoIn, echoDelay } = buildEcho(oc, musicBus));
+        noiseBuf = oc.createBuffer(1, rate, rate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        if (id === "drums") playDrum(midi, 0.02, vol); else { const f = instOf(id); if (f) f(hz(midi), 0.02, len, vol); }
+        const buf = await oc.startRendering(); return buf.getChannelData(0);
+      } finally { [ctx, musicBus, echoIn, echoDelay, noiseBuf] = saved; }
+    },
     studioOn() { muted = false; start(); if (master) master.gain.value = VOL.master; },   // FloofStudio: previews are always audible (not saved as a setting)
     stopMusic() { A.music(null); wanted = null; },
     _tap: () => { start(); return { ctx, master: out }; },   // for tests

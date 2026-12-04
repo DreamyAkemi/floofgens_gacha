@@ -320,6 +320,8 @@ test("music tools: pattern tracks convert to notes, MIDI round trips, composeSon
   assert.strictEqual(JSON.stringify(pm.tracks[0].notes.map(n => [n[0], n[1], n[2]])), "[[0,60,6]]");
   const withPiano = S.composeSong({ style: "cozy", bars: 4, seed: 3 }); withPiano.melodyVoices[0].inst = "softpiano";
   assert.strictEqual(S.gmInstrument(S.midiImport(S.midiExport(withPiano)).tracks[0].program), "softpiano");
+  const known = new Set(S.instruments().map(i => i.id));   // every instrument a MIDI file can map to exists in the menus
+  for (let prog = 0; prog < 128; prog++) assert.ok(known.has(S.gmInstrument(prog)), `program ${prog} -> ${S.gmInstrument(prog)}`);
   // the same style with other seeds must not be the same arrangement
   const arr = new Set(), tempos = new Set();
   for (let seed = 1; seed <= 12; seed++) { const g = S.composeSong({ style: "battle", bars: 8, tonic: 4, seed }); arr.add(g.tracks.map(t => t.name + t.notes.length).join() + g.chords.map(S.chordLabel).join()); tempos.add(g.bpm); }
