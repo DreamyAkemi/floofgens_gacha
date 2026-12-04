@@ -225,3 +225,37 @@ ul.plain{margin:0;padding-left:18px}
 .step.beat{border-color:#6b5a45}.step.on{background:#d9a441;color:#2a1a05;border-color:#ffe08a;font-weight:700}
 .hit-row{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #2a2119}
 #fx-canvas{position:fixed;inset:0;z-index:45;pointer-events:none}   /* the preview effects (from vfx.css, which Studio does not load) */
+
+/* ---- audio: piano roll, lanes, instruments ---- */
+.song-main{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:12px;align-items:start;margin-bottom:12px}
+.main.focus .song-main{grid-template-columns:minmax(0,1fr)}.main.focus .song-main .lane-panel{display:none}
+.main.focus>.list,.main.focus>.inspector{display:none}.main.focus.three{grid-template-columns:minmax(0,1fr)}
+.roll-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:6px}
+.roll-bar .seg-row{display:flex;align-items:center;gap:6px}.seg.small button{padding:3px 8px;font-size:12px}
+.roll-hint{font-size:11.5px}
+.pianoroll{border:1px solid #4a3827;border-radius:var(--r);background:#120d0a}
+.pr-scroll{overflow:auto;max-height:68vh;outline:0;position:relative}
+.pr-inner{position:relative;width:max-content;min-width:100%}
+.pr-top{position:sticky;top:0;z-index:4;display:flex;background:#1b1410}
+.pr-corner{position:sticky;left:0;z-index:5;width:64px;flex:none;background:#1b1410}
+.pr-mid{display:flex}
+.pr-keycol{position:sticky;left:0;z-index:3;flex:none;width:64px;background:#120d0a}
+.pr-notewrap{position:relative;flex:none}
+.pr-notes{display:block;cursor:crosshair}.pr-ruler,.pr-vel,.pr-keys{display:block}
+.roll-head{position:absolute;top:0;width:2px;background:#7dd3ff;pointer-events:none;display:none;z-index:2}
+.pr-bot{position:sticky;bottom:0;z-index:4;display:flex;background:#120d0a;border-top:1px solid #4a3827}
+.vel-label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;justify-content:center;padding:0 6px;box-sizing:border-box;background:#1b1410}
+.roll-sel{padding:4px 8px;font-size:12px;color:var(--muted);border-top:1px solid #2a2119}
+.lane-panel{display:flex;flex-direction:column;gap:8px}
+.slider-row{display:flex;align-items:center;gap:8px}.slider-row input[type=range]{flex:1}.num.vol{width:62px}
+.lanes{display:flex;flex-direction:column;gap:6px}
+.lane{border:1px solid #3a2c1f;border-left:4px solid var(--lane,#d9a441);border-radius:var(--r);padding:6px 8px;background:#1b1410}
+.lane.on{background:#2c2015;border-color:var(--lane,#d9a441)}
+.lane-top{display:flex;align-items:center;gap:4px}.lane-ctl{display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap}
+.lane-name{flex:1;text-align:left;background:none;border:0;color:var(--ink);cursor:pointer;font-weight:600;display:flex;align-items:center;gap:6px;padding:2px}
+.lane-name small{color:var(--muted);font-weight:400}.lane .chip{width:10px;height:10px;border-radius:2px;display:inline-block}
+.ms{width:24px;height:22px;border:1px solid #4a3827;border-radius:4px;background:none;color:var(--muted);cursor:pointer;font-size:11px;font-weight:700}
+.ms.on{background:var(--gold);color:#2a1a05;border-color:var(--gold)}
+.lane-add{display:flex;gap:6px;flex-wrap:wrap}
+.keys-row{display:flex;gap:4px;margin:8px 0;flex-wrap:wrap}.keys-row .key{padding:14px 12px;background:#e8d9b8;color:#2a1a05;border:0;border-radius:0 0 6px 6px;cursor:pointer;font-weight:600}
+.keys-row .key:active{background:#d9a441}

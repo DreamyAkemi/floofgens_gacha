@@ -105,11 +105,32 @@
   // A song is chords (one per bar), a melody (steps, MIDI notes, lengths) and tracks of hits that repeat every bar.
   const songs = () => (FG.AUDIO && FG.AUDIO.songs) || {};
   const stepSecOf = song => 60 / song.bpm / 4;
+  // instruments you make in FloofStudio (FG.AUDIO.instruments): oscillators -> low-pass filter -> envelope, like the built-in ones
+  const custom = id => {
+    const d = FG.AUDIO && FG.AUDIO.instruments && FG.AUDIO.instruments[id];
+    if (!d) return null;
+    return (f, t, len, vol) => {
+      const o = (d.osc && d.osc.length ? d.osc : [{ wave: "sawtooth" }]).map(x => osc(x.wave || "sawtooth", f * (x.mult || 1), x.detune || 0));
+      filtered(musicBus, o, t, len, vol * (d.vol ?? 1), Math.max(120, f * (d.cutoffMul ?? 8)), d.toMul ? Math.max(120, f * d.toMul) : null, d.attack ?? 0.01, d.hold ?? 0.8);
+      if (d.noise) noise(musicBus, t, Math.min(0.2, len), vol * d.noise, f * 2, 1.2);
+    };
+  };
+  const instOf = id => I[id] || custom(id);
   const DRUMS = { kick: (t, v) => I.kick(t, v), snare: (t, v) => I.snare(t, v), crash: (t, v) => I.crash(t, v), shaker: (t, v) => I.shaker(t, v) };
+  // a drum track's notes pick the piece by pitch (General MIDI numbers): 36 kick, 38 snare, 42 hat, 46 open hat, 49 crash, 70 shaker, toms 41-50
+  const playDrum = (m, t, v) => { if (m === 36) I.kick(t, v); else if (m === 38 || m === 40) I.snare(t, v); else if (m === 42 || m === 44) I.hat(t, v, false); else if (m === 46) I.hat(t, v, true); else if (m === 49 || m === 57) I.crash(t, v); else if (m === 70 || m === 54 || m === 69) I.shaker(t, v); else if (m >= 41 && m <= 50) I.tom(t, hz(m), v); };
   const playStep = (song, s, t, bar, k) => {
     const [root, minor] = song.chords[bar], sec = stepSecOf(song);
     const third = root + (minor ? 3 : 4), fifth = root + 7;
-    for (const track of song.tracks || []) {
+    (song.tracks || []).forEach((track, ti) => {
+      if (track.mute || (A.solo !== null && A.solo !== undefined && A.solo !== ti)) return;
+      for (const n of track.notes || []) {   // piano-roll notes: [step, MIDI note, length in steps, velocity (default 1)]
+        if (n[0] !== s) continue;
+        const v = track.vol * (n[3] ?? 1);
+        if (track.inst === "drums") playDrum(n[1], t, v);
+        else if (track.inst === "timpani" || track.inst === "tom") I[track.inst](t, hz(n[1]), v);
+        else { const f = instOf(track.inst); if (f) f(hz(n[1]), t, sec * n[2], v); }
+      }
       for (const hit of track.hits || []) {
         if (hit.k !== k) continue;
         if (hit.bars && !(hit.bars.at || []).includes(bar % hit.bars.every)) continue;
@@ -118,10 +139,10 @@
         if (DRUMS[track.inst]) DRUMS[track.inst](t, vol);
         else if (track.inst === "hat") I.hat(t, vol, !!hit.open);
         else if (track.inst === "timpani" || track.inst === "tom") I[track.inst](t, hz(notes[0]), vol);
-        else if (I[track.inst]) for (const n of notes) I[track.inst](hz(n), t, sec * (hit.len ?? track.len ?? 1), vol);
+        else { const f = instOf(track.inst); if (f) for (const n of notes) f(hz(n), t, sec * (hit.len ?? track.len ?? 1), vol); }
       }
-    }
-    for (const [at, m, len] of song.melody || []) if (at === s) for (const v of song.melodyVoices || []) if (I[v.inst]) I[v.inst](hz(m + (v.off || 0)), t, sec * len * 0.97, v.vol);
+    });
+    if (!song.melodyMute && (A.solo === null || A.solo === undefined || A.solo === "melody")) for (const [at, m, len, vel] of song.melody || []) if (at === s) for (const v of song.melodyVoices || []) { const f = instOf(v.inst); if (f) f(hz(m + (v.off || 0)), t, sec * len * 0.97, v.vol * (vel ?? 1)); }
   };
 
   const schedule = () => {
@@ -196,7 +217,8 @@
     get muted() { return muted; },
     get songs() { return Object.keys(songs()); }, get sfx() { return Object.keys(sfxList()); },
     // for FloofStudio: hear one note of an instrument, and ask where the music is
-    note(inst, midi, seconds = 0.5, vol = 0.3) { if (!start() || !I[inst]) return; const t = ctx.currentTime + 0.02; if (["kick", "snare", "crash", "shaker", "hat"].includes(inst)) I[inst](t, vol); else if (inst === "timpani" || inst === "tom") I[inst](t, hz(midi), vol); else I[inst](hz(midi), t, seconds, vol); },
+    solo: null,   // FloofStudio: a track index (or "melody") to hear alone
+    note(inst, midi, seconds = 0.5, vol = 0.3) { if (!start()) return; const t = ctx.currentTime + 0.02; if (inst === "drums") playDrum(midi, t, vol); else if (inst === "timpani" || inst === "tom") I[inst](t, hz(midi), vol); else if (["kick", "snare", "crash", "shaker", "hat"].includes(inst)) I[inst](t, vol); else { const f = instOf(inst); if (f) f(hz(midi), t, seconds, vol); } },
     position() { const song = songs()[current]; return song ? { song: current, step, total: song.chords.length * song.barSteps, nextTime, now: ctx ? ctx.currentTime : 0, stepSec: stepSecOf(song) } : null; },
     studioOn() { muted = false; start(); if (master) master.gain.value = VOL.master; },   // FloofStudio: previews are always audible (not saved as a setting)
     stopMusic() { A.music(null); wanted = null; },

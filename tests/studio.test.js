@@ -300,6 +300,18 @@ test("audio is editable data and the melody writer is deterministic, in range an
   assert.strictEqual(S.noteName(60), "C4"); assert.strictEqual(S.chordLabel([40, 1]), "Em");
 });
 
+test("music tools: pattern tracks convert to notes, MIDI round trips, composeSong is deterministic and fills the length", () => {
+  const FG = fresh(), S = FG.Studio;
+  const song = FG.AUDIO.songs.battle, total = song.chords.length * song.barSteps;
+  for (const t of song.tracks.filter(x => (x.hits || []).length)) { const r = S.patternToNotes(song, t); assert.ok(r.notes.length > 0); assert.ok(r.notes.every(n => n[0] >= 0 && n[0] < total && n[2] > 0)); }
+  const a = S.composeSong({ style: "boss", bars: 8, tonic: 2, seed: 5 }), b = S.composeSong({ style: "boss", bars: 8, tonic: 2, seed: 5 }), c = S.composeSong({ style: "boss", bars: 8, tonic: 2, seed: 6 });
+  assert.deepStrictEqual(a, b); assert.notDeepStrictEqual(a, c); assert.strictEqual(a.chords.length, 8);
+  for (const t of a.tracks) assert.ok(t.notes.every(n => n[0] >= 0 && n[0] + n[2] <= 8 * 16 + 1e-6), t.name);
+  const m = S.midiImport(S.midiExport(a));
+  assert.strictEqual(m.bpm, a.bpm); assert.ok(m.tracks.length >= a.tracks.length);
+  assert.strictEqual(m.tracks.reduce((n, t) => n + t.notes.length, 0) > 0, true);
+});
+
 let failed = 0;
 (async () => {
 for (const [name, fn] of tests) {

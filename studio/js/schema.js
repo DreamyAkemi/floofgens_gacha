@@ -181,5 +181,8 @@ FG.Studio = FG.Studio || {};
     { id: "brass", label: "Brass (lead)", pitched: true }, { id: "bass", label: "Bass", pitched: true },
     { id: "kick", label: "Kick drum" }, { id: "snare", label: "Snare" }, { id: "hat", label: "Hi-hat" }, { id: "crash", label: "Crash cymbal" }, { id: "shaker", label: "Shaker" },
     { id: "timpani", label: "Timpani", tuned: true }, { id: "tom", label: "Tom", tuned: true }];
-  S.instrumentDef = id => S.INSTRUMENTS.find(i => i.id === id) || { id, label: id };
+  // every instrument a track can use: the built-in ones, the drum kit (note per drum), and the ones made in the Audio tab
+  S.instruments = () => [...S.INSTRUMENTS, { id: "drums", label: "Drum kit (a drum per row)", drums: true },
+    ...Object.entries((FG.AUDIO && FG.AUDIO.instruments) || {}).map(([id, d]) => ({ id, label: `${d.name || id} (yours)`, pitched: true, custom: true }))];
+  S.instrumentDef = id => S.instruments().find(i => i.id === id) || { id, label: id };
 })();

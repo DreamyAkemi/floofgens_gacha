@@ -18,8 +18,11 @@
 //               tone   root | third | fifth | chord  (which chord note; chord = all three together; ignored by drums)
 //               off    semitones added;   len  length in steps;   vol  overrides the track's;   open  open hi-hat
 //               bars   { every: n, at: [..] } only in bars where (bar number mod n) is in the list (bar 0 is the first)
-//   inst: pluck flute bell strings brass bass | kick snare hat crash shaker | timpani tom
+//   inst: pluck flute bell strings brass bass | kick snare hat crash shaker | timpani tom | drums (a note per drum, GM numbers) | the id of one of your own instruments (see `instruments`)
+//   notes: [[step, midi, length, velocity?]] on a track = free piano-roll notes (alongside or instead of hits)
 FG.AUDIO = {
+  // your own synth instruments, made in FloofStudio: { id: { name, osc:[{wave,detune,mult}], cutoffMul, toMul, attack, hold, vol, noise } }
+  instruments: {},
   sfx: {
     click: { name: "Click", layers: [
       { "type": "tone", "f": 660, "len": 0.06, "vol": 0.25, "wave": "triangle", "to": 880 } ] },
