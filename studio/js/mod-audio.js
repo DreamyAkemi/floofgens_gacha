@@ -228,7 +228,7 @@ FG.Studio.modules = FG.Studio.modules || {};
       };
       const applyGenerated = (p, g, c, label) => { p.bpm = g.bpm; p.barSteps = g.barSteps; p.chords = g.chords; p.melody = g.melody; p.melodyVoices = g.melodyVoices; p.tracks = g.tracks; delete p.melodyMute; ui.lane = "melody"; A().solo = null; c.changed(`${p.name}: ${label}`); drawCenter(true); };
       const generateSong = async (p, c) => {
-        const o = { style: "battle", bars: 8, tonic: 4, seed: Math.floor(Math.random() * 9999) + 1 };
+        const o = { style: "surprise", bars: 12, tonic: 4, seed: Math.floor(Math.random() * 9999) + 1 };
         const body = h("div", null, h("p", { class: "muted" }, "Writes a whole new song: chords, melody, bass, pads, arpeggios and drums. It replaces everything in this song (Undo brings it back). Same settings, same song; change the seed for another one."),
           S.fields([{ key: "style", label: "Style", type: "select", options: Object.entries(S.STYLES).map(([k, v]) => ({ value: k, label: v.label })) }, { key: "bars", label: "Bars", type: "int", min: 2, max: 64 },
             { key: "tonic", label: "Key", type: "select", options: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(i => ({ value: i, label: S.noteName(60 + i).replace(/\d/, "") })) }, { key: "seed", label: "Seed", type: "int", min: 1 }], o, { changed: () => {}, rerender: () => {} }));

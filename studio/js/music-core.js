@@ -7,13 +7,16 @@ FG.Studio = FG.Studio || {};
   S.chordLabel = ([root, minor]) => `${NAMES[((root % 12) + 12) % 12]}${minor ? "m" : ""}`;
   S.SCALES = {
     major: { label: "Major (happy)", steps: [0, 2, 4, 5, 7, 9, 11] }, minor: { label: "Minor (serious)", steps: [0, 2, 3, 5, 7, 8, 10] },
+    dorian: { label: "Dorian (minor but hopeful, folk)", steps: [0, 2, 3, 5, 7, 9, 10] }, mixolydian: { label: "Mixolydian (major with a swagger, tavern)", steps: [0, 2, 4, 5, 7, 9, 10] },
     majorPent: { label: "Major pentatonic (simple, bright)", steps: [0, 2, 4, 7, 9] }, minorPent: { label: "Minor pentatonic (simple, moody)", steps: [0, 3, 5, 7, 10] },
   };
   // small seeded random generator: the same seed always gives the same melody
   S.rng = seed => { let a = (seed >>> 0) || 1; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
   // note lengths that fill one bar of 16 steps, from calm to busy
-  const RHYTHMS = [[16], [8, 8], [8, 4, 4], [4, 4, 8], [6, 2, 8], [4, 4, 4, 4], [6, 2, 4, 4], [6, 2, 6, 2], [4, 2, 2, 4, 4], [2, 2, 4, 4, 4], [4, 4, 2, 2, 2, 2], [2, 2, 2, 2, 4, 4], [2, 2, 2, 2, 2, 2, 2, 2]];
+  const RHYTHMS12 = [[12], [6, 6], [6, 3, 3], [3, 3, 6], [4, 4, 4], [3, 3, 3, 3], [6, 2, 2, 2], [4, 2, 2, 4], [2, 2, 2, 2, 2, 2], [3, 3, 2, 2, 2], [6, 3, 2, 1], [4, 4, 2, 2], [3, 1, 2, 3, 3], [2, 2, 2, 3, 3]];
+  const RHYTHMS16 = [[16], [8, 8], [8, 4, 4], [4, 4, 8], [6, 2, 8], [4, 4, 4, 4], [6, 2, 4, 4], [6, 2, 6, 2], [4, 2, 2, 4, 4], [2, 2, 4, 4, 4], [4, 4, 2, 2, 2, 2], [2, 2, 2, 2, 4, 4], [2, 2, 2, 2, 2, 2, 2, 2]];
+  const RHYTHMS = RHYTHMS16.concat(RHYTHMS12);
 
   // Writes a melody over the chords like a tune, not a random walk: it invents a short motif (a rhythm and a contour), repeats it
   // with variations, answers it with a contrasting phrase, leaves rests, and ends on the home note. Strong beats land on chord notes.
@@ -26,7 +29,7 @@ FG.Studio = FG.Studio || {};
     const pc = m => ((m % 12) + 12) % 12;
     const cands = []; for (let m = lo; m <= hi; m++) if (scale.includes(pc(m - tonic))) cands.push(m);
     const nearest = (m) => { let bi = 0; cands.forEach((c, i) => { if (Math.abs(c - m) < Math.abs(cands[bi] - m)) bi = i; }); return bi; };
-    const rhythms = RHYTHMS.filter(r => barSteps === 16 || r.reduce((a, b) => a + b, 0) === barSteps);
+    const rhythms = RHYTHMS.filter(r => r.reduce((a, b) => a + b, 0) === barSteps);
     const dens = Math.max(0, Math.min(1, density + (rnd() - 0.5) * 0.5));   // every tune is a bit busier or calmer than the setting
     const bars = chords.length, half = Math.round(barSteps / 2);
     const rhythmFor = () => { const i = Math.min(rhythms.length - 1, Math.floor(Math.max(0, Math.min(0.999, rnd() * 0.5 + dens * 0.6)) * rhythms.length)); return rhythms[i]; };
@@ -108,71 +111,137 @@ FG.Studio = FG.Studio || {};
   };
 
   // ---- writing a whole song ----
-  const QUALITY = { major: [0, 1, 1, 0, 0, 1, 1], minor: [1, 1, 0, 1, 1, 0, 0] };   // 1 = minor chord, per scale degree
-  const PROGRESSIONS = { major: [[0, 4, 5, 3], [5, 3, 0, 4], [0, 5, 3, 4], [0, 3, 4, 3]], minor: [[0, 5, 2, 6], [0, 3, 6, 5], [0, 6, 5, 4], [0, 2, 6, 3]] };
-  S.STYLES = {
-    cozy: { label: "Cozy (title screen)", mode: "major", bpm: 78, density: 0.3, lo: 67, hi: 88, voices: [{ inst: "bell", vol: 0.3 }], bass: ["pluck", 0.4, "halves"], arp: ["pluck", 0.12], pad: ["strings", 0.1], drums: "none" },
-    adventure: { label: "Adventure (travelling)", mode: "major", bpm: 124, density: 0.55, lo: 64, hi: 88, voices: [{ inst: "flute", vol: 0.3 }], bass: ["bass", 0.4, "eighths"], arp: ["pluck", 0.1], pad: ["strings", 0.12], drums: "light" },
-    battle: { label: "Battle (fighting)", mode: "minor", bpm: 156, density: 0.6, lo: 64, hi: 90, voices: [{ inst: "brass", vol: 0.32 }], bass: ["bass", 0.42, "eighths"], arp: ["pluck", 0.11], pad: ["strings", 0.15], drums: "rock" },
-    boss: { label: "Boss (heavy)", mode: "minor", bpm: 168, density: 0.7, lo: 62, hi: 90, voices: [{ inst: "brass", vol: 0.34 }, { inst: "strings", vol: 0.16, off: -12 }], bass: ["bass", 0.45, "gallop"], arp: null, pad: ["strings", 0.17], drums: "heavy" },
-    spooky: { label: "Spooky (mystery)", mode: "minorPent", bpm: 92, density: 0.25, lo: 62, hi: 86, voices: [{ inst: "flute", vol: 0.3 }], bass: ["bass", 0.35, "halves"], arp: ["bell", 0.1], pad: ["strings", 0.12], drums: "sparse" },
+  // Every style is a bundle of pools (meter, scales, tempo range, instruments, bass / rhythm-guitar / drum feels); the seed picks from them,
+  // and also decides the arrangement over time (who plays in the intro, who drops out for a break, when the counter-melody joins).
+  const MODES = {
+    major: { scale: "major", q: [0, 1, 1, 0, 0, 1, 1], next: { 0: [3, 4, 5, 1, 2], 1: [4, 5], 2: [5, 3], 3: [0, 4, 1, 4], 4: [0, 5, 0], 5: [3, 1, 4, 0], 6: [0, 2] } },
+    minor: { scale: "minor", q: [1, 1, 0, 1, 1, 0, 0], next: { 0: [5, 6, 3, 2, 4], 2: [5, 6, 3, 0], 3: [4, 0, 6], 4: [0, 5, 0], 5: [2, 3, 6, 4], 6: [0, 2, 5, 3], 1: [4, 0] } },
+    dorian: { scale: "dorian", q: [1, 1, 0, 0, 1, 1, 0], next: { 0: [3, 6, 2, 4], 1: [4, 6, 0], 2: [3, 6, 0], 3: [0, 6, 4], 4: [0, 3, 6], 5: [0, 4], 6: [0, 3, 2] } },
+    mixolydian: { scale: "mixolydian", q: [0, 1, 1, 0, 1, 1, 0], next: { 0: [6, 3, 4, 5], 1: [4, 6], 2: [3, 5], 3: [0, 6, 4], 4: [0, 3, 6], 5: [3, 6, 0], 6: [0, 3, 4] } },
   };
-  // chord moves that sound natural (scale degree -> likely next degrees); the progression is walked through this, not picked from four fixed ones
-  const NEXT = { major: { 0: [3, 4, 5, 1, 2], 1: [4, 5], 2: [5, 3], 3: [0, 4, 1, 4], 4: [0, 5, 0], 5: [3, 1, 4, 0], 6: [0, 2] },
-    minor: { 0: [5, 6, 3, 2, 4], 2: [5, 6, 3, 0], 3: [4, 0, 6], 4: [0, 5, 0], 5: [2, 3, 6, 4], 6: [0, 2, 5, 3], 1: [4, 0] } };
-  // alternatives per style: the seed picks one of each, so two songs of the same style are not the same arrangement
-  const ALT = {
-    voices: { cozy: ["softpiano", "bell", "piano", "flute", "pluck"], adventure: ["flute", "brass", "pluck", "bell"], battle: ["brass", "flute", "pluck"], boss: ["brass", "strings"], spooky: ["flute", "bell", "softpiano", "strings"] },
-    bass: { cozy: ["halves", "walk", "offbeat"], adventure: ["eighths", "walk", "sync", "offbeat"], battle: ["eighths", "sync", "gallop", "walk"], boss: ["gallop", "sync", "eighths"], spooky: ["halves", "walk"] },
-    arp: [[0, 1, 2, 1], [0, 2, 1, 2], [0, 1, 2, 3], [2, 1, 0, 1], [0, 0, 1, 2]],
-    kick: [[0, 8], [0, 6, 8, 14], [0, 10], [0, 3, 8, 11], [0, 8, 10]], snare: [[4, 12], [4, 12], [12], [4, 12, 15], [4, 10, 12]],
+  const RANGE = { whistle: [72, 94], recorder: [69, 92], ocarina: [67, 90], panflute: [67, 90], bell: [69, 93], kalimba: [65, 89], flute: [64, 90], strings: [57, 81], organ: [57, 81], accordion: [58, 82], harmonica: [62, 86], fiddle: [62, 90], tuba: [40, 60],
+    softpiano: [60, 84], piano: [60, 86], harp: [60, 88], guitar: [58, 82], mandolin: [64, 88], banjo: [60, 84], clarinet: [60, 86], oboe: [62, 86], bagpipes: [62, 84], horn: [55, 79], trumpet: [64, 88], brass: [62, 88], pluck: [62, 86], harpsichord: [60, 86] };
+  const STYLES = {
+    cozy: { label: "Cozy (title screen)", meters: [16, 16, 12], modes: ["major", "major", "mixolydian", "majorPent"], bpm: [64, 92], density: 0.3, lead: ["softpiano", "bell", "harp", "kalimba", "whistle", "guitar", "ocarina"], second: ["flute", "strings", "harp"],
+      bass: [["pluck", "bass", "harp", "guitar"], ["halves", "walk"]], comp: [["strings", "harp", "guitar", "softpiano"], ["pad", "arp8", "strum"]], drums: ["none", "none", "sparse"] },
+    adventure: { label: "Adventure (travelling)", meters: [16], modes: ["major", "mixolydian", "dorian", "majorPent"], bpm: [108, 140], density: 0.55, lead: ["flute", "whistle", "fiddle", "trumpet", "horn", "recorder", "banjo"], second: ["strings", "horn", "accordion"],
+      bass: [["bass", "guitar", "tuba"], ["eighths", "walk", "sync", "offbeat"]], comp: [["guitar", "mandolin", "banjo", "strings", "accordion"], ["strum", "arp", "stabs", "pad"]], drums: ["light", "rock", "march", "tavern"] },
+    battle: { label: "Battle (fighting)", meters: [16], modes: ["minor", "minor", "dorian", "minorPent"], bpm: [140, 176], density: 0.6, lead: ["brass", "trumpet", "fiddle", "horn", "organ", "flute"], second: ["strings", "horn", "organ"],
+      bass: [["bass", "tuba", "guitar"], ["eighths", "sync", "gallop", "walk"]], comp: [["pluck", "strings", "organ", "harpsichord", "mandolin"], ["arp", "stabs", "pad", "strum"]], drums: ["rock", "heavy", "four", "half"] },
+    boss: { label: "Boss (heavy)", meters: [16], modes: ["minor", "dorian", "minor"], bpm: [150, 180], density: 0.7, lead: ["brass", "horn", "organ", "trumpet", "bagpipes"], second: ["strings", "horn", "brass"],
+      bass: [["bass", "tuba"], ["gallop", "sync", "eighths"]], comp: [["strings", "organ", "harpsichord", "pluck"], ["pad", "stabs", "arp"]], drums: ["heavy", "taiko", "rock"] },
+    spooky: { label: "Spooky (mystery)", meters: [16, 12], modes: ["minorPent", "minor", "dorian"], bpm: [66, 100], density: 0.25, lead: ["flute", "ocarina", "bell", "harpsichord", "panflute", "organ", "oboe", "kalimba"], second: ["strings", "organ", "clarinet"],
+      bass: [["bass", "tuba", "harp"], ["halves", "walk"]], comp: [["strings", "harp", "organ", "harpsichord"], ["pad", "arp8", "waltz"]], drums: ["none", "sparse", "none"] },
+    tavern: { label: "Tavern jig (folk dance)", meters: [12], modes: ["major", "mixolydian", "dorian"], bpm: [128, 172], density: 0.7, lead: ["fiddle", "whistle", "accordion", "banjo", "recorder", "mandolin", "clarinet"], second: ["accordion", "fiddle", "whistle"],
+      bass: [["tuba", "bass", "guitar"], ["oompah"]], comp: [["banjo", "guitar", "mandolin", "accordion", "harmonica"], ["stabs", "strum", "arp8"]], drums: ["jig", "jig", "none"] },
+    waltz: { label: "Waltz (3 beats, elegant)", meters: [12], modes: ["major", "minor", "dorian"], bpm: [84, 128], density: 0.4, lead: ["accordion", "fiddle", "clarinet", "softpiano", "harp", "oboe", "flute", "harmonica"], second: ["strings", "horn", "flute"],
+      bass: [["bass", "tuba", "harp", "guitar"], ["waltz", "oompah"]], comp: [["guitar", "harp", "mandolin", "softpiano", "strings"], ["waltz", "arp8", "pad"]], drums: ["none", "waltz", "none"] },
+    ballad: { label: "Folk ballad (gentle story)", meters: [16, 12], modes: ["major", "minor", "dorian", "mixolydian"], bpm: [66, 100], density: 0.35, lead: ["whistle", "flute", "fiddle", "ocarina", "recorder", "harmonica", "guitar", "oboe"], second: ["strings", "accordion", "harp"],
+      bass: [["bass", "guitar", "harp", "tuba"], ["walk", "halves"]], comp: [["guitar", "harp", "mandolin", "softpiano"], ["arp8", "strum", "pad"]], drums: ["none", "none", "sparse"] },
+    march: { label: "March (proud, brass band)", meters: [16], modes: ["major", "minor", "mixolydian"], bpm: [100, 132], density: 0.5, lead: ["trumpet", "horn", "bagpipes", "whistle", "brass", "clarinet"], second: ["horn", "trumpet", "accordion"],
+      bass: [["tuba", "bass"], ["march"]], comp: [["horn", "accordion", "organ", "brass"], ["stabs", "pad"]], drums: ["march", "march", "half"] },
+    epic: { label: "Epic (big, cinematic)", meters: [16, 12], modes: ["minor", "major", "dorian"], bpm: [84, 128], density: 0.45, lead: ["horn", "trumpet", "oboe", "strings", "clarinet", "brass"], second: ["strings", "horn", "organ"],
+      bass: [["tuba", "bass"], ["halves", "walk", "eighths"]], comp: [["strings", "harp", "organ"], ["pad", "arp8", "arp"]], drums: ["taiko", "sparse", "heavy"] },
   };
+  STYLES.surprise = { label: "Surprise me (random style)" };
+  S.STYLES = STYLES;
+  const TRIAD = (root, minor) => [0, minor ? 3 : 4, 7].map(i => root + i);
   // opts: { style, bars, tonic (0-11), seed, bpm?, mode? } -> a complete song: { bpm, barSteps, chords, melody, melodyVoices, tracks }
   S.composeSong = ({ style = "battle", bars = 8, tonic = 4, seed = 1, bpm, mode }) => {
-    const st = S.STYLES[style] || S.STYLES.battle, rnd = S.rng(seed * 7919 + 13), ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), chance = p => rnd() < p, pickOf = arr => arr[Math.floor(rnd() * arr.length)];
-    const key = (mode || st.mode).startsWith("minor") ? "minor" : "major", scale = S.SCALES[key].steps;
-    // melody scale: the style's own, or its pentatonic cousin now and then
-    const m = mode || (chance(0.3) ? (key === "minor" ? "minorPent" : "majorPent") : key);
-    // chords: walk the chord moves; a 2- or 4-bar loop that comes back to the home chord at the end
-    const loopLen = bars >= 4 && chance(0.7) ? 4 : 2, prog = [0]; while (prog.length < loopLen) { const prev = prog[prog.length - 1]; prog.push(pickOf(NEXT[key][prev])); }
-    const chords = Array.from({ length: bars }, (_, b) => { const d = b === bars - 1 ? 0 : prog[b % prog.length]; return [36 + (((tonic + scale[d]) % 12) + 12) % 12, QUALITY[key][d]]; });
-    const tracks = [], bar = b => b * 16;
-    const track = (name, inst, vol, notes) => tracks.push({ name, inst, vol, hits: [], notes });
-    const bassPat = pickOf(ALT.bass[style] || ALT.bass.battle), arpPat = pickOf(ALT.arp), kickPat = pickOf(ALT.kick), snarePat = pickOf(ALT.snare), hatStep = pickOf([2, 2, 1, 4]);
-    if (st.bass) {
-      const [inst, vol] = st.bass;
-      const notes = chords.flatMap(([root], b) => {
-        const o = bar(b);
-        if (bassPat === "halves") return [[o, root, 7, 1], [o + 8, root + 7, 7, 0.75]];
-        if (bassPat === "gallop") return Array.from({ length: 16 }, (_, k) => [o + k, root + (k % 4 === 2 ? 12 : 0), 0.95, k % 4 === 0 ? 1.8 : 1]);
-        if (bassPat === "walk") return [[o, root, 3.5, 1], [o + 4, root + 7, 3.5, 0.8], [o + 8, root + 12, 3.5, 0.9], [o + 12, root + 7, 3.5, 0.8]];
-        if (bassPat === "offbeat") return [2, 6, 10, 14].map(k => [o + k, root + (k === 14 ? 7 : 0), 1.8, 1]);
-        if (bassPat === "sync") return [0, 3, 6, 8, 11, 14].map((k, i) => [o + k, root + (i % 3 === 2 ? 7 : 0), 2.2, k === 0 ? 1.4 : 1]);
-        return [0, 2, 4, 6, 8, 10, 12, 14].map(k => [o + k, root + (k % 8 === 6 ? 12 : 0), 1.7, 1]);
-      });
-      track("Bass", inst, vol, notes);
+    const rnd = S.rng(seed * 7919 + 13), ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), chance = p => rnd() < p, pickOf = arr => arr[Math.floor(rnd() * arr.length)];
+    if (style === "surprise" || !STYLES[style]) style = pickOf(["cozy", "adventure", "battle", "boss", "spooky", "tavern", "waltz", "ballad", "march", "epic"]);
+    const st = STYLES[style], bs = pickOf(st.meters), M = MODES[mode && MODES[mode] ? mode : (() => { const m0 = pickOf(st.modes); return m0 === "majorPent" ? "major" : m0 === "minorPent" ? "minor" : m0; })()];
+    const melMode = mode || (pickOf(st.modes) && (chance(0.25) ? (M.scale === "minor" ? "minorPent" : M.scale === "major" ? "majorPent" : M.scale) : M.scale));
+    const scale = S.SCALES[M.scale].steps;
+    const loopLen = bars >= 4 && chance(0.65) ? 4 : 2, prog = [0]; while (prog.length < loopLen) prog.push(pickOf(M.next[prog[prog.length - 1]]));
+    const chords = Array.from({ length: bars }, (_, b) => { const d = b === bars - 1 ? 0 : prog[b % prog.length]; return [36 + (((tonic + scale[d]) % 12) + 12) % 12, M.q[d]]; });
+    const total = bars * bs, tracks = [], at = b => b * bs;
+    // ---- who plays when ----
+    const long = bars >= 8, intro = long ? pickOf([0, 2, 4]) : 0;
+    const enter = { bass: long && chance(0.3) ? 2 : 0, comp: long ? pickOf([0, 0, 2]) : 0, drums: long ? pickOf([0, intro, intro, 4].filter(x => x < bars - 2)) : 0, melody: intro, counter: long ? Math.min(bars - 3, Math.max(intro, Math.floor(bars / 2))) : bars };
+    const brk = long && bars >= 12 && chance(0.6) ? Math.floor(bars * 0.5) - 1 : -1;   // one bar where the groove drops out
+    const last = bars - 1, on = (who, b) => b >= enter[who] && !(b === brk && who !== "melody" && who !== "comp") ;
+    const clip = notes => notes.filter(n => n[0] < total).map(n => [n[0], n[1], Math.min(n[2], total - n[0]), n[3]]);
+    // ---- the lead ----
+    const lead = pickOf(st.lead), rng0 = RANGE[lead] || [62, 86], shift = ri(-2, 2), dens = Math.max(0.1, Math.min(0.95, st.density + (rnd() - 0.5) * 0.3));
+    const melodyAll = S.composeMelody({ chords, barSteps: bs, mode: melMode, seed, density: dens, lo: rng0[0] + shift, hi: rng0[1] + shift, tonic });
+    const melody = melodyAll.filter(n => Math.floor(n[0] / bs) >= enter.melody || Math.floor(n[0] / bs) === last).map(n => [...n, 1]);
+    const voices = [{ inst: lead, vol: 0.3 }];
+    const second = pickOf(st.second.filter(x => x !== lead).length ? st.second.filter(x => x !== lead) : st.second);
+    if (chance(0.3)) voices.push({ inst: second, vol: 0.13, off: pickOf([-12, -12, 12]) });   // doubled an octave away
+    // ---- bass ----
+    const bassInst = pickOf(st.bass[0]), bassPat = pickOf(st.bass[1].filter(p => (bs === 12) === ["oompah", "waltz"].includes(p) || (bs === 16 && !["oompah", "waltz"].includes(p) && true)));
+    const bassVol = bassInst === "bass" ? 0.36 : bassInst === "tuba" ? 0.4 : 0.45, bpat = bassPat || (bs === 12 ? "waltz" : "halves");
+    const bassNotes = chords.flatMap(([root], b) => {
+      if (!on("bass", b)) return []; const o = at(b), r = root;
+      if (b === last) return [[o, r, bs, 1.1]];
+      switch (bpat) {
+        case "halves": return [[o, r, 7, 1], [o + 8, r + 7, 7, 0.75]];
+        case "gallop": return Array.from({ length: 16 }, (_, k) => [o + k, r + (k % 4 === 2 ? 12 : 0), 0.95, k % 4 === 0 ? 1.8 : 1]);
+        case "walk": return [[o, r, 3.5, 1], [o + 4, r + 7, 3.5, 0.8], [o + 8, r + 12, 3.5, 0.9], [o + 12, r + 7, 3.5, 0.8]];
+        case "offbeat": return [2, 6, 10, 14].map(k => [o + k, r + (k === 14 ? 7 : 0), 1.8, 1]);
+        case "sync": return [0, 3, 6, 8, 11, 14].map((k, i) => [o + k, r + (i % 3 === 2 ? 7 : 0), 2.2, k === 0 ? 1.4 : 1]);
+        case "march": return [[o, r, 3, 1.2], [o + 4, r + 7, 3, 0.8], [o + 8, r, 3, 1.1], [o + 12, r + 7, 3, 0.8]];
+        case "oompah": return [[o, r, 3, 1.2], [o + 6, r + 7, 3, 1]];
+        case "waltz": return [[o, r, 3.5, 1.2], [o + 4, r + 7, 3, 0.7], [o + 8, r + 7, 3, 0.7]];
+        default: return [0, 2, 4, 6, 8, 10, 12, 14].map(k => [o + k, r + (k % 8 === 6 ? 12 : 0), 1.7, 1]);
+      }
+    });
+    if (bassNotes.length) tracks.push({ name: "Bass", inst: bassInst, vol: bassVol, hits: [], notes: clip(bassNotes) });
+    // ---- the rhythm / chord instrument ----
+    const compInst = pickOf(st.comp[0]), compPat0 = pickOf(st.comp[1]), compPat = bs === 12 && ["arp", "strum", "stabs"].includes(compPat0) ? pickOf(["waltz", "arp8", "stabs12"]) : bs === 16 && compPat0 === "waltz" ? "strum" : compPat0;
+    const arpShape = pickOf([[0, 1, 2, 1], [0, 2, 1, 2], [0, 1, 2, 3], [2, 1, 0, 1], [0, 0, 1, 2]]), strumSteps = pickOf(bs === 16 ? [[0, 3, 6, 10, 12], [0, 4, 8, 12], [0, 2, 4, 6, 8, 10, 12, 14], [0, 6, 8, 14], [0, 4, 6, 8, 12]] : [[0, 4, 8], [0, 3, 6, 9], [0, 6], [0, 2, 4, 6, 8, 10]]);
+    const compVol = compInst === "strings" || compInst === "organ" ? 0.13 : compInst === "harp" || compInst === "softpiano" ? 0.2 : 0.2;
+    const compNotes = chords.flatMap(([root, minor], b) => {
+      if (!on("comp", b)) return []; const o = at(b), tr = TRIAD(root + 12, minor), chordAt = (k, len, vel = 1) => tr.map(n => [o + k, n, len, vel]);
+      if (b === last) return tr.map(n => [o, n, bs, 1]);
+      switch (compPat) {
+        case "pad": return tr.map(n => [o, n + 12, bs, 1]);
+        case "arp8": return Array.from({ length: bs / 2 }, (_, k) => [o + k * 2, tr[arpShape[k % 4] % 3] + (k % 4 === 3 ? 12 : 12), 3.2, 1]);
+        case "arp": return Array.from({ length: bs }, (_, k) => [o + k, tr[arpShape[k % 4] % 3] + 12 + (arpShape[k % 4] === 3 ? 12 : 0), 1.6, 1]);
+        case "stabs": return (bs === 16 ? [4, 12] : [4, 8]).flatMap(k => chordAt(k, 2, 1));
+        case "stabs12": return [3, 9].flatMap(k => chordAt(k, 2, 1));
+        case "waltz": return [4, 8].flatMap(k => chordAt(k, 3, 0.9));
+        default: return strumSteps.flatMap((k, i) => chordAt(k, Math.max(1.5, (strumSteps[i + 1] ?? bs) - k - 0.5), k === 0 ? 1.15 : 0.9));
+      }
+    });
+    if (compNotes.length) tracks.push({ name: compPat === "pad" ? "Pad" : compPat.startsWith("arp") ? "Arpeggio" : "Rhythm", inst: compInst, vol: compVol, hits: [], notes: clip(compNotes) });
+    // ---- a counter-melody that joins later ----
+    if (long && chance(0.55)) {
+      const r2 = RANGE[second] || [57, 81], cm = S.composeMelody({ chords, barSteps: bs, mode: melMode, seed: seed + 101, density: 0.2, lo: r2[0], hi: r2[1], tonic }).filter(n => Math.floor(n[0] / bs) >= enter.counter && Math.floor(n[0] / bs) !== last).map(n => [...n, 0.9]);
+      if (cm.length) tracks.push({ name: "Counter melody", inst: second, vol: 0.2, hits: [], notes: clip(cm) });
     }
-    if (st.pad && chance(0.85)) track("Pad", pickOf([st.pad[0], st.pad[0], "flute"]), st.pad[1], chords.flatMap(([root, minor], b) => [0, minor ? 3 : 4, 7].map(i => [bar(b), root + 24 + i, 16, 1])));
-    if (st.arp && chance(0.9) || (!st.arp && style === "boss" && chance(0.4))) {
-      const [inst, vol] = st.arp || ["pluck", 0.1], dbl = chance(0.3);   // dbl: every other note an octave up
-      track("Arpeggio", inst, vol, chords.flatMap(([root, minor], b) => Array.from({ length: 16 }, (_, k) => { const t = [0, minor ? 3 : 4, 7, 12][arpPat[k % 4]]; return [bar(b) + k, root + 24 + t + (dbl && k % 2 ? 12 : 0), 1.6, 1]; })));
-    }
-    const D = { kick: 36, snare: 38, hat: 42, open: 46, crash: 49 };
-    const drumNotes = [], put = (b, k, piece, vel = 1) => drumNotes.push([bar(b) + k, D[piece], 1, vel]);
-    if (st.drums !== "none") for (let b = 0; b < bars; b++) {
-      if (st.drums === "sparse") { put(b, 0, "kick", 0.8); if (b % 2) put(b, 8, "kick", 0.6); put(b, 12, "hat", 0.5); if (chance(0.3)) put(b, 6, "hat", 0.4); continue; }
-      if (st.drums === "light") { kickPat.slice(0, 2).forEach(k => put(b, k, "kick", 0.7)); put(b, 4, "hat", 0.8); put(b, 12, "hat", 0.8); put(b, 12, "snare", 0.5); continue; }
-      kickPat.forEach(k => put(b, k, "kick", st.drums === "heavy" ? 1 : 0.95)); if (st.drums === "heavy") [4, 12].forEach(k => put(b, k, "kick", 0.9));
-      snarePat.forEach(k => put(b, k, "snare", (st.drums === "heavy" ? 1.2 : 1) * (k === 15 ? 0.4 : 1)));
+    // ---- drums ----
+    const groove = pickOf(st.drums), D = { kick: 36, snare: 38, hat: 42, open: 46, crash: 49, tamb: 54, clap: 39, cow: 56, tomH: 47, tomL: 41 };
+    const kickPat = pickOf([[0, 8], [0, 6, 8, 14], [0, 10], [0, 3, 8, 11], [0, 8, 10]]), snarePat = pickOf([[4, 12], [4, 12], [12], [4, 12, 15], [4, 10, 12]]), hatStep = pickOf([2, 2, 1, 4]);
+    const dn = [], put = (b, k, piece, vel = 1) => dn.push([at(b) + k, D[piece], 1, vel]);
+    for (let b = 0; b < bars; b++) {
+      if (groove === "none" || !on("drums", b)) continue;
+      if (b === last) { put(b, 0, "kick", 1); put(b, 0, "crash", 0.9); continue; }
+      const fill = b % 8 === 7 && b !== last;
+      if (bs === 12) {
+        if (groove === "waltz") { put(b, 0, "kick", 0.9); put(b, 4, "tamb", 0.6); put(b, 8, "tamb", 0.6); }
+        else if (groove === "jig") { put(b, 0, "kick", 1); put(b, 6, "kick", 0.8); [3, 9].forEach(k => put(b, k, "clap", 0.9)); for (let k = 0; k < 12; k += 2) put(b, k, "tamb", k % 6 === 0 ? 0.7 : 0.4); }
+        else { put(b, 0, "kick", 0.9); put(b, 6, "hat", 0.5); }
+        if (fill) [9, 10, 11].forEach((k, i) => put(b, k, "snare", 0.5 + i * 0.25));
+        continue;
+      }
+      if (groove === "sparse") { put(b, 0, "kick", 0.8); if (b % 2) put(b, 8, "kick", 0.6); put(b, 12, "hat", 0.5); if (chance(0.3)) put(b, 6, "hat", 0.4); continue; }
+      if (groove === "light") { kickPat.slice(0, 2).forEach(k => put(b, k, "kick", 0.7)); put(b, 4, "hat", 0.8); put(b, 12, "hat", 0.8); put(b, 12, "snare", 0.5); continue; }
+      if (groove === "tavern") { [0, 8].forEach(k => put(b, k, "kick", 1)); [4, 12].forEach(k => put(b, k, "clap", 1)); [2, 6, 10, 14].forEach(k => put(b, k, "tamb", 0.5)); if (b % 2) put(b, 14, "cow", 0.4); continue; }
+      if (groove === "march") { [0, 8].forEach(k => put(b, k, "kick", 1)); [4, 12].forEach(k => put(b, k, "snare", 1)); [6, 7, 10, 14, 15].forEach((k, i) => put(b, k, "snare", 0.5 + (i % 2) * 0.15)); continue; }
+      if (groove === "taiko") { put(b, 0, "tomL", 1.1); put(b, 0, "kick", 1); if (b % 2) put(b, 8, "tomL", 0.9); put(b, 12, "tomH", 0.7); if (b % 4 === 0) put(b, 0, "crash", 1); continue; }
+      if (groove === "half") { put(b, 0, "kick", 1); put(b, 8, "snare", 1.1); for (let k = 0; k < 16; k += 4) put(b, k, "hat", 0.6); if (b % 4 === 0) put(b, 0, "crash", 1); continue; }
+      if (groove === "four") { [0, 4, 8, 12].forEach(k => put(b, k, "kick", 0.95)); [4, 12].forEach(k => put(b, k, "clap", 0.9)); [2, 6, 10, 14].forEach(k => put(b, k, k === 14 ? "open" : "hat", 0.6)); if (b % 4 === 0) put(b, 0, "crash", 1); continue; }
+      kickPat.forEach(k => put(b, k, "kick", groove === "heavy" ? 1 : 0.95)); if (groove === "heavy") [4, 12].forEach(k => put(b, k, "kick", 0.9));
+      snarePat.forEach(k => put(b, k, "snare", (groove === "heavy" ? 1.2 : 1) * (k === 15 ? 0.4 : 1)));
       for (let k = 0; k < 16; k += hatStep) put(b, k, k === 14 ? "open" : "hat", k % 4 === 0 ? 0.8 : 0.6);
       if (b % 4 === 0) put(b, 0, "crash", 1);
-      if (b % 8 === 7) [12, 13, 14, 15].forEach((k, i) => put(b, k, "snare", 0.5 + i * 0.2));
+      if (fill) [12, 13, 14, 15].forEach((k, i) => put(b, k, "snare", 0.5 + i * 0.2));
     }
-    if (drumNotes.length) track("Drums", "drums", 0.45, drumNotes);
-    const voice = pickOf(ALT.voices[style] || [st.voices[0].inst]), voices = S.copy ? S.copy(st.voices) : JSON.parse(JSON.stringify(st.voices)); voices[0].inst = voice;
-    const shift = ri(-3, 3), outBpm = bpm || Math.round(st.bpm * (0.88 + rnd() * 0.24));
-    const melody = S.composeMelody({ chords, barSteps: 16, mode: m, seed, density: st.density, lo: st.lo + shift, hi: st.hi + shift, tonic }).map(n => [...n, 1]);
-    return { bpm: outBpm, barSteps: 16, chords, melody, melodyVoices: voices, tracks };
+    if (dn.length) tracks.push({ name: "Drums", inst: "drums", vol: 0.45, hits: [], notes: clip(dn) });
+    const outBpm = bpm || ri(st.bpm[0], st.bpm[1]);
+    return { bpm: outBpm, barSteps: bs, chords, melody, melodyVoices: voices, tracks };
   };
 
   // ---- MIDI files (format 0 / 1) ----
@@ -188,7 +257,7 @@ FG.Studio = FG.Studio || {};
     if ((song.melody || []).length) lanes.push({ name: "Melody", notes: song.melody, vol: 1, drums: false, inst: (song.melodyVoices && song.melodyVoices[0] || {}).inst });
     for (const t of song.tracks || []) if ((t.notes || []).length) lanes.push({ name: t.name || t.inst, notes: t.notes, vol: 1, drums: t.inst === "drums", inst: t.inst });
     chunks.push(chunk("MThd", [...u16(1), ...u16(lanes.length + 1), ...u16(PPQ)]));
-    chunks.push(chunk("MTrk", [0, 0xff, 0x51, 3, (mpqn >> 16) & 255, (mpqn >> 8) & 255, mpqn & 255, 0, 0xff, 0x58, 4, 4, 2, 24, 8, ...text(3, song.name || "Song").slice(0), 0, 0xff, 0x2f, 0]));
+    chunks.push(chunk("MTrk", [0, 0xff, 0x51, 3, (mpqn >> 16) & 255, (mpqn >> 8) & 255, mpqn & 255, 0, 0xff, 0x58, 4, Math.max(1, Math.round((song.barSteps || 16) / 4)), 2, 24, 8, ...text(3, song.name || "Song").slice(0), 0, 0xff, 0x2f, 0]));
     let ch = 0;
     for (const lane of lanes) {
       const c = lane.drums ? 9 : (ch === 9 ? ++ch : ch++) & 15, ev = [];

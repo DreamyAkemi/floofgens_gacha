@@ -311,7 +311,7 @@ test("music tools: pattern tracks convert to notes, MIDI round trips, composeSon
   for (const t of song.tracks.filter(x => (x.hits || []).length)) { const r = S.patternToNotes(song, t); assert.ok(r.notes.length > 0); assert.ok(r.notes.every(n => n[0] >= 0 && n[0] < total && n[2] > 0)); }
   const a = S.composeSong({ style: "boss", bars: 8, tonic: 2, seed: 5 }), b = S.composeSong({ style: "boss", bars: 8, tonic: 2, seed: 5 }), c = S.composeSong({ style: "boss", bars: 8, tonic: 2, seed: 6 });
   assert.deepStrictEqual(a, b); assert.notDeepStrictEqual(a, c); assert.strictEqual(a.chords.length, 8);
-  for (const t of a.tracks) assert.ok(t.notes.every(n => n[0] >= 0 && n[0] + n[2] <= 8 * 16 + 1e-6), t.name);
+  for (const t of a.tracks) assert.ok(t.notes.every(n => n[0] >= 0 && n[0] + n[2] <= 8 * a.barSteps + 1e-6), t.name);
   // a piano file: program 0 + sustain pedal. The note is let go at 2 steps but the pedal holds it until 6.
   const midi = Uint8Array.from([0x4d,0x54,0x68,0x64,0,0,0,6,0,0,0,1,0,120, 0x4d,0x54,0x72,0x6b,0,0,0,26,
     0,0xc0,0, 0,0xb0,0x40,0x7f, 0,0x90,0x3c,0x64, 60,0x80,0x3c,0, 120,0xb0,0x40,0, 0,0xff,0x2f,0]);
@@ -320,6 +320,16 @@ test("music tools: pattern tracks convert to notes, MIDI round trips, composeSon
   assert.strictEqual(JSON.stringify(pm.tracks[0].notes.map(n => [n[0], n[1], n[2]])), "[[0,60,6]]");
   const withPiano = S.composeSong({ style: "cozy", bars: 4, seed: 3 }); withPiano.melodyVoices[0].inst = "softpiano";
   assert.strictEqual(S.gmInstrument(S.midiImport(S.midiExport(withPiano)).tracks[0].program), "softpiano");
+  // every style, many seeds: valid songs that really differ (meter, instruments, texture), notes inside the song, instruments that exist
+  const ids = new Set(S.instruments().map(i => i.id)), looks = new Set(), meters = new Set();
+  for (const style of Object.keys(S.STYLES)) for (let seed = 1; seed <= 8; seed++) {
+    const g = S.composeSong({ style, bars: 8 + (seed % 3) * 4, tonic: seed % 12, seed }), tot = g.chords.length * g.barSteps;
+    assert.ok([12, 16].includes(g.barSteps)); meters.add(g.barSteps);
+    for (const t of g.tracks) { assert.ok(ids.has(t.inst), `${style}: unknown instrument ${t.inst}`); assert.ok(t.notes.length > 0 && t.notes.every(n => n[0] >= 0 && n[0] + n[2] <= tot + 1e-6), `${style}/${t.name} notes out of range`); }
+    assert.ok(g.melody.length > 0 && g.melody.every(n => n[0] + n[2] <= tot + 1e-6)); assert.ok(ids.has(g.melodyVoices[0].inst));
+    looks.add(g.melodyVoices[0].inst + "|" + g.tracks.map(t => t.name + ":" + t.inst).join());
+  }
+  assert.strictEqual(meters.size, 2); assert.ok(looks.size >= 40, `only ${looks.size} different sounding arrangements in 80 songs`);
   const known = new Set(S.instruments().map(i => i.id));   // every instrument a MIDI file can map to exists in the menus
   for (let prog = 0; prog < 128; prog++) assert.ok(known.has(S.gmInstrument(prog)), `program ${prog} -> ${S.gmInstrument(prog)}`);
   // the same style with other seeds must not be the same arrangement
