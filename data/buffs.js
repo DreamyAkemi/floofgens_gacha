@@ -30,7 +30,8 @@ FG.STACK_TYPES = {
 };
 
 // The implanted weakness (Mlem's Zero-Day / passive): one debuff, text defined once.
-FG.IMPLANT = { name: "Weakness", good: false, line: duration => `Implants an elemental weakness, ${duration}T` };
+FG.IMPLANT = { name: "Weakness", good: false, takenBonus: 0.15,   // extra damage taken from the implanted element, on top of the usual weakness multiplier
+  line: duration => `Implants an elemental weakness and increases DMG taken from that element by ${Math.round(FG.IMPLANT.takenBonus * 100)}%, ${duration}T` };
 
 // Knot's cover: a unique buff on an ally (one Cover at a time), text defined once.
 FG.COVER = { name: "Covered", good: true, line: duration => `Single-target attacks aimed at this ally hit the covering ally instead (area attacks are not stopped), ${duration}T` };

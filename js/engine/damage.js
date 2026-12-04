@@ -46,7 +46,8 @@ FG.calcDamage = (caster, ability, target) => {
   // party-wide guards (Knot's Unyielding) sit on the protector but help every living ally
   const squadGuard = (target.squad || []).filter(a => a.alive).reduce((n, a) => n + FG.effectSum(a, "allyGuard"), 0);
   const taken = Math.max(FG.BATTLE.takenFloor,
-    1 + squadGuard + FG.effectSum(target, "damageTaken", e => !e.element || e.element === element));
+    1 + squadGuard + FG.effectSum(target, "damageTaken", e => !e.element || e.element === element)
+      + (target.effects.some(e => e.type === "implant" && e.element === element) ? FG.IMPLANT.takenBonus : 0));   // Mlem's implant: the element also hurts more
   const weak = FG.isWeaknessHit(target, element);
 
   const base = (ability.power / 100) * attack * (FG.BATTLE.defScale / (FG.BATTLE.defScale + defence));

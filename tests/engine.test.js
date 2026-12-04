@@ -267,14 +267,14 @@ test("Mlem: Implant picks a party element the enemy is not weak to; one implant 
   assert.ok(!FG.partyElements(s).includes("Cosmic"));
 });
 
-test("Mlem: implanted weakness gives x1.5 and Cosmic counts an implanted Light", () => {
+test("Mlem: implanted weakness gives x1.5 and +15% damage taken from that element, and Cosmic counts an implanted Light", () => {
   const s = manual(mlemTeam(), FG.encounters.cavern, 1);
   const e = s.enemies[2];                             // Bolt Beetle: weak to Earth and Fire
   e.effects = [];
   const hit = { damageType: "magic", power: 100, element: "Water", target: "enemy" };
   const before = FG.calcDamage(s.allies[2], hit, e).amount;
   e.effects.push({ type: "implant", element: "Water", turns: 3, buffKey: "implant", name: "Water Weakness", good: false });
-  assert.ok(Math.abs(FG.calcDamage(s.allies[2], hit, e).amount / before - 1.5) < 0.02);
+  assert.ok(Math.abs(FG.calcDamage(s.allies[2], hit, e).amount / before - 1.5 * 1.15) < 0.02);
   e.effects = [{ type: "implant", element: "Light", turns: 3, buffKey: "implant", name: "Light Weakness", good: false }];
   assert.ok(FG.calcDamage(s.allies[0], { damageType: "magic", power: 100, target: "enemy" }, e).weak);
 });

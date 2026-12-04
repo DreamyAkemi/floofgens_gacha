@@ -513,7 +513,7 @@ const implantWeakness = (state, caster, target, duration) => {
   if (cur) target.effects = target.effects.filter(e => e !== cur); else makeRoom(state, target, false);
   const name = `${element} Weakness`;
   target.effects.push({ type: "implant", element, turns: duration, buffKey: "implant", name, good: false, icon: `el:${element}`,
-    description: `Weak to ${element}: takes x${B().weaknessEnemy} damage from it`, sourceId: caster.id });
+    description: `Weak to ${element}: takes x${B().weaknessEnemy} damage from it and ${Math.round(FG.IMPLANT.takenBonus * 100)}% more`, sourceId: caster.id });
   log(state, `  ${target.name}: ${name}`);
   emit(state, { type: "effect", targetId: target.id, label: name, kind: "gain", name, good: false });
   runHooks(state, "debuffApplied", caster, target);
