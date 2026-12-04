@@ -20,10 +20,10 @@ FG.Studio = FG.Studio || {};
   };
 
   // ---- snapshots of the game data ----
-  S.SECTIONS = ["characters", "enemies", "encounters", "relics", "battle", "roleStats", "uiAssets", "ui"];
+  S.SECTIONS = ["characters", "enemies", "encounters", "relics", "battle", "roleStats", "uiAssets", "ui", "vfx"];
   S.MAPS = ["enemies", "encounters", "relics"];   // { id: entry } sections
-  S.FLAT = ["battle", "roleStats", "uiAssets", "ui"];
-  S.snapshot = () => copy({ characters: FG.characters, enemies: FG.enemies, encounters: FG.encounters, relics: FG.relics, battle: FG.BATTLE, roleStats: FG.ROLE_STATS, uiAssets: FG.UI_ASSETS, ui: FG.UI_META });
+  S.FLAT = ["battle", "roleStats", "uiAssets", "ui", "vfx"];
+  S.snapshot = () => copy({ characters: FG.characters, enemies: FG.enemies, encounters: FG.encounters, relics: FG.relics, battle: FG.BATTLE, roleStats: FG.ROLE_STATS, uiAssets: FG.UI_ASSETS, ui: FG.UI_META, vfx: FG.VFX });
 
   const replaceObject = (target, source) => {   // keep the same object (other scripts hold it), swap its contents
     for (const k of Object.keys(target)) delete target[k];
@@ -38,6 +38,7 @@ FG.Studio = FG.Studio || {};
     replaceObject(FG.ROLE_STATS, snap.roleStats);
     replaceObject(FG.UI_ASSETS, snap.uiAssets);
     replaceObject(FG.UI_META, snap.ui);
+    replaceObject(FG.VFX, snap.vfx);
   };
 
   // ---- diff: pristine data -> overrides ----

@@ -45,7 +45,7 @@ test("diff: no edits gives an empty overrides object", () => {
   const FG = fresh();
   const snap = FG.Studio.snapshot();
   const d = FG.Studio.diff(snap, copy(snap));
-  assert.strictEqual(JSON.stringify(d), JSON.stringify({ characters: {}, enemies: {}, encounters: {}, relics: {}, battle: {}, roleStats: {}, uiAssets: {}, ui: {} }));
+  assert.strictEqual(JSON.stringify(d), JSON.stringify({ characters: {}, enemies: {}, encounters: {}, relics: {}, battle: {}, roleStats: {}, uiAssets: {}, ui: {}, vfx: {} }));
   assert.strictEqual(FG.Studio.countEdits(d), 0);
 });
 
