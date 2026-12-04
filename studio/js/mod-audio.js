@@ -245,7 +245,7 @@ FG.Studio.modules = FG.Studio.modules || {};
             if (!await S.confirm("Import MIDI", `Replace this song with “${file.name}” (${m.tracks.length} track${m.tracks.length === 1 ? "" : "s"}, ${bars} bars, ${m.bpm} bpm)? Undo brings the old one back.`, "Import")) return;
             const med = ns => ns.map(n => n[1]).sort((a, b) => a - b)[Math.floor(ns.length / 2)] || 60;
             p.bpm = m.bpm; p.barSteps = 16; p.chords = Array.from({ length: bars }, () => [48, 0]); p.melody = []; p.melodyVoices = [{ inst: "bell", vol: 0.3 }];
-            p.tracks = m.tracks.map(t => ({ name: t.name, inst: t.drums ? "drums" : med(t.notes) < 52 ? "bass" : "pluck", vol: t.drums ? 0.45 : 0.3, hits: [], notes: t.notes }));
+            p.tracks = m.tracks.map(t => ({ name: t.name, inst: t.drums ? "drums" : S.gmInstrument(t.program) || (med(t.notes) < 52 ? "bass" : "pluck"), vol: t.drums ? 0.45 : 0.3, hits: [], notes: t.notes }));
             ui.lane = p.tracks.length ? 0 : "melody"; A().solo = null; c.changed(`${p.name}: import MIDI`); drawCenter(true);
           } catch (err) { S.toast(err.message, "error"); }
         } });
@@ -291,7 +291,8 @@ FG.Studio.modules = FG.Studio.modules || {};
           S.section("Sound", S.fields([{ key: "name", label: "Name", type: "text" }, { key: "vol", label: "Loudness", type: "number", min: 0, max: 2, step: 0.05, optional: true, help: "Default 1" },
             { key: "cutoffMul", label: "Brightness", type: "number", min: 1, max: 30, step: 0.5, optional: true, help: "Filter cut-off as a multiple of the note's pitch (default 8): higher = brighter" }, { key: "toMul", label: "Filter closes to", type: "number", min: 1, max: 30, step: 0.5, optional: true, help: "Empty: stays the same. Lower than Brightness = a plucky fade" },
             { key: "attack", label: "Fade-in", type: "number", unit: "s", min: 0, max: 1, step: 0.005, optional: true }, { key: "hold", label: "Sustain", type: "number", min: 0, max: 1, step: 0.05, optional: true, help: "How strongly it holds before fading (0 = pluck, 1 = organ)" },
-            { key: "noise", label: "Breath (noise)", type: "number", min: 0, max: 1, step: 0.02, optional: true }], d, c), { id: "ins|sound" }),
+            { key: "noise", label: "Breath (noise)", type: "number", min: 0, max: 1, step: 0.02, optional: true },
+            { key: "echo", label: "Echo", type: "number", min: 0, max: 1, step: 0.05, optional: true, help: "How much of each note is sent to a soft echo that repeats in time with the song" }], d, c), { id: "ins|sound" }),
           S.section("Oscillators", [...oscs.map((o, i) => h("div", { class: "hit-row" }, S.fields([{ key: "wave", label: "Wave", type: "select", options: WAVES }, { key: "detune", label: "Detune", type: "int", unit: "cents", optional: true }, { key: "mult", label: "Pitch multiple", type: "number", step: 0.5, optional: true, help: "2 = an octave higher, 0.5 = lower" }], o, c), iconBtn("✕", "Remove", () => { oscs.splice(i, 1); c.changed(`${d.name}: oscillators`); drawCenter(true); }, "danger"))),
             h("button", { class: "btn small", onclick: () => { oscs.push({ wave: "sawtooth" }); c.changed(`${d.name}: oscillators`); drawCenter(true); } }, "+ Add oscillator")], { id: "ins|osc" }));
         return wrap;

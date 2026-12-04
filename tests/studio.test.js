@@ -312,6 +312,14 @@ test("music tools: pattern tracks convert to notes, MIDI round trips, composeSon
   const a = S.composeSong({ style: "boss", bars: 8, tonic: 2, seed: 5 }), b = S.composeSong({ style: "boss", bars: 8, tonic: 2, seed: 5 }), c = S.composeSong({ style: "boss", bars: 8, tonic: 2, seed: 6 });
   assert.deepStrictEqual(a, b); assert.notDeepStrictEqual(a, c); assert.strictEqual(a.chords.length, 8);
   for (const t of a.tracks) assert.ok(t.notes.every(n => n[0] >= 0 && n[0] + n[2] <= 8 * 16 + 1e-6), t.name);
+  // a piano file: program 0 + sustain pedal. The note is let go at 2 steps but the pedal holds it until 6.
+  const midi = Uint8Array.from([0x4d,0x54,0x68,0x64,0,0,0,6,0,0,0,1,0,120, 0x4d,0x54,0x72,0x6b,0,0,0,26,
+    0,0xc0,0, 0,0xb0,0x40,0x7f, 0,0x90,0x3c,0x64, 60,0x80,0x3c,0, 120,0xb0,0x40,0, 0,0xff,0x2f,0]);
+  const pm = S.midiImport(midi);
+  assert.strictEqual(pm.tracks.length, 1); assert.strictEqual(S.gmInstrument(pm.tracks[0].program), "piano");
+  assert.strictEqual(JSON.stringify(pm.tracks[0].notes.map(n => [n[0], n[1], n[2]])), "[[0,60,6]]");
+  const withPiano = S.composeSong({ style: "cozy", bars: 4, seed: 3 }); withPiano.melodyVoices[0].inst = "softpiano";
+  assert.strictEqual(S.gmInstrument(S.midiImport(S.midiExport(withPiano)).tracks[0].program), "softpiano");
   // the same style with other seeds must not be the same arrangement
   const arr = new Set(), tempos = new Set();
   for (let seed = 1; seed <= 12; seed++) { const g = S.composeSong({ style: "battle", bars: 8, tonic: 4, seed }); arr.add(g.tracks.map(t => t.name + t.notes.length).join() + g.chords.map(S.chordLabel).join()); tempos.add(g.bpm); }

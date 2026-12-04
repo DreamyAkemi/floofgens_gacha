@@ -122,7 +122,7 @@ FG.Studio = FG.Studio || {};
     minor: { 0: [5, 6, 3, 2, 4], 2: [5, 6, 3, 0], 3: [4, 0, 6], 4: [0, 5, 0], 5: [2, 3, 6, 4], 6: [0, 2, 5, 3], 1: [4, 0] } };
   // alternatives per style: the seed picks one of each, so two songs of the same style are not the same arrangement
   const ALT = {
-    voices: { cozy: ["bell", "flute", "pluck"], adventure: ["flute", "brass", "pluck", "bell"], battle: ["brass", "flute", "pluck"], boss: ["brass", "strings"], spooky: ["flute", "bell", "strings"] },
+    voices: { cozy: ["softpiano", "bell", "piano", "flute", "pluck"], adventure: ["flute", "brass", "pluck", "bell"], battle: ["brass", "flute", "pluck"], boss: ["brass", "strings"], spooky: ["flute", "bell", "softpiano", "strings"] },
     bass: { cozy: ["halves", "walk", "offbeat"], adventure: ["eighths", "walk", "sync", "offbeat"], battle: ["eighths", "sync", "gallop", "walk"], boss: ["gallop", "sync", "eighths"], spooky: ["halves", "walk"] },
     arp: [[0, 1, 2, 1], [0, 2, 1, 2], [0, 1, 2, 3], [2, 1, 0, 1], [0, 0, 1, 2]],
     kick: [[0, 8], [0, 6, 8, 14], [0, 10], [0, 3, 8, 11], [0, 8, 10]], snare: [[4, 12], [4, 12], [12], [4, 12, 15], [4, 10, 12]],
@@ -185,8 +185,8 @@ FG.Studio = FG.Studio || {};
     const text = (type, str) => [0xff, type, ...vlq(str.length), ...str.split("").map(c => c.charCodeAt(0) & 127)];
     const mpqn = Math.round(60000000 / (song.bpm || 120));
     const lanes = [];
-    if ((song.melody || []).length) lanes.push({ name: "Melody", notes: song.melody, vol: 1, drums: false });
-    for (const t of song.tracks || []) if ((t.notes || []).length) lanes.push({ name: t.name || t.inst, notes: t.notes, vol: 1, drums: t.inst === "drums" });
+    if ((song.melody || []).length) lanes.push({ name: "Melody", notes: song.melody, vol: 1, drums: false, inst: (song.melodyVoices && song.melodyVoices[0] || {}).inst });
+    for (const t of song.tracks || []) if ((t.notes || []).length) lanes.push({ name: t.name || t.inst, notes: t.notes, vol: 1, drums: t.inst === "drums", inst: t.inst });
     chunks.push(chunk("MThd", [...u16(1), ...u16(lanes.length + 1), ...u16(PPQ)]));
     chunks.push(chunk("MTrk", [0, 0xff, 0x51, 3, (mpqn >> 16) & 255, (mpqn >> 8) & 255, mpqn & 255, 0, 0xff, 0x58, 4, 4, 2, 24, 8, ...text(3, song.name || "Song").slice(0), 0, 0xff, 0x2f, 0]));
     let ch = 0;
@@ -197,13 +197,16 @@ FG.Studio = FG.Studio || {};
         ev.push([Math.round(st * T), 1, m, v], [Math.round((st + Math.max(0.25, len)) * T), 0, m, 0]);
       }
       ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-      const bytes = [0, ...text(3, lane.name)]; let last = 0;
+      const GM = { piano: 0, softpiano: 4, bell: 10, pluck: 46, flute: 73, strings: 48, brass: 56, bass: 33 }, bytes = [0, ...text(3, lane.name)]; let last = 0;
+      if (!lane.drums) bytes.push(0, 0xc0 | c, GM[lane.inst] ?? 80);
       for (const [tick, on, m, v] of ev) { bytes.push(...vlq(tick - last), (on ? 0x90 : 0x80) | c, m, v); last = tick; }
       bytes.push(0, 0xff, 0x2f, 0); chunks.push(chunk("MTrk", bytes));
     }
     return Uint8Array.from(chunks.flat());
   };
-  // bytes of a .mid file -> { bpm, tracks: [{ name, drums, notes: [[step, midi, length, velocity]] }], steps }
+  // General MIDI program number (0-127) -> the closest instrument we have
+  S.gmInstrument = p => p === undefined ? null : p <= 3 ? "piano" : p <= 7 ? "softpiano" : p <= 15 ? "bell" : p <= 23 ? "strings" : p <= 31 ? "pluck" : p <= 39 ? "bass" : p <= 54 ? "strings" : p === 55 ? "brass" : p <= 63 ? "brass" : p <= 79 ? "flute" : p <= 87 ? "brass" : p <= 95 ? "strings" : p <= 103 ? "bell" : p <= 111 ? "pluck" : p <= 119 ? "bell" : "pluck";
+  // bytes of a .mid file -> { bpm, tracks: [{ name, drums, program, notes: [[step, midi, length, velocity]] }], steps }
   S.midiImport = data => {
     const b = data instanceof Uint8Array ? data : new Uint8Array(data), str = (i, n) => String.fromCharCode(...b.slice(i, i + n));
     if (str(0, 4) !== "MThd") throw new Error("This is not a MIDI file.");
@@ -214,7 +217,8 @@ FG.Studio = FG.Studio || {};
     for (let t = 0; t < ntrks && pos + 8 <= b.length; t++) {
       if (str(pos, 4) !== "MTrk") break;
       const end = pos + 8 + n32(pos + 4); let i = pos + 8, tick = 0, status = 0, name = "";
-      const open = new Map(), byChan = new Map();
+      const open = new Map(), byChan = new Map(), prog = new Map(), pedal = new Map(), held = new Map();
+      const finish = (c, t0, tickEnd, m, v0) => (byChan.get(c) || byChan.set(c, []).get(c)).push([t0, Math.min(tickEnd - t0, stepTicks * 32), m, v0]);
       const rv = () => { let v = 0, c; do { c = b[i++]; v = (v << 7) | (c & 127); } while (c & 128 && i < end); return v; };
       while (i < end) {
         tick += rv(); let s = b[i];
@@ -225,10 +229,15 @@ FG.Studio = FG.Studio || {};
         if (kind === 0x90 || kind === 0x80) {
           const m = b[i++], v = b[i++], key = `${c}:${m}`;
           if (kind === 0x90 && v > 0) open.set(key, [tick, v]);
-          else if (open.has(key)) { const [t0, v0] = open.get(key); open.delete(key); (byChan.get(c) || byChan.set(c, []).get(c)).push([t0, tick - t0, m, v0]); }
-        } else if (kind === 0xc0 || kind === 0xd0) i++; else i += 2;
+          else if (open.has(key)) { const [t0, v0] = open.get(key); open.delete(key); if (pedal.get(c) && c !== 9) (held.get(c) || held.set(c, []).get(c)).push([t0, m, v0]); else finish(c, t0, tick, m, v0); }
+        } else if (kind === 0xc0) { prog.set(c, b[i++]); }
+        else if (kind === 0xb0) {   // the sustain pedal (controller 64) keeps notes ringing after the key is let go: that is what makes piano pieces flow
+          const cc = b[i++], val = b[i++];
+          if (cc === 64) { const down = val >= 64; if (!down && pedal.get(c)) { for (const [t0, m, v0] of held.get(c) || []) finish(c, t0, tick, m, v0); held.set(c, []); } pedal.set(c, down); }
+        } else if (kind === 0xd0) i++; else i += 2;
       }
-      for (const [c, list] of byChan) out.push({ name: name || `Track ${t + 1}`, drums: c === 9, notes: list.map(([t0, d, m, v]) => [Math.round(t0 / stepTicks), Math.max(1, Math.round(d / stepTicks)), m, v]).map(([st, len, m, v]) => [st, m, len, Math.round(v / 100 * 100) / 100]).sort((a, b) => a[0] - b[0]) });
+      for (const [c, list] of held) for (const [t0, m, v0] of list) finish(c, t0, tick, m, v0);
+      for (const [c, list] of byChan) out.push({ name: name || `Track ${t + 1}`, drums: c === 9, program: prog.get(c), notes: list.map(([t0, d, m, v]) => [Math.round(t0 / stepTicks), Math.max(1, Math.round(d / stepTicks)), m, v]).map(([st, len, m, v]) => [st, m, len, Math.round(v / 100 * 100) / 100]).sort((a, b) => a[0] - b[0]) });
       pos = end;
     }
     const steps = Math.max(0, ...out.flatMap(t => t.notes.map(n => n[0] + n[2])));

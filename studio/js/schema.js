@@ -217,6 +217,7 @@ FG.Studio = FG.Studio || {};
     squeakSwarm: { label: "Rat swarm (code)", make: () => ({ type: "squeakSwarm" }), fields: [], span: () => [0, 2] },
   };
   S.INSTRUMENTS = [
+    { id: "piano", label: "Piano", pitched: true }, { id: "softpiano", label: "Soft piano (gentle, with echo)", pitched: true },
     { id: "pluck", label: "Pluck (harp, lute)", pitched: true }, { id: "flute", label: "Flute", pitched: true }, { id: "bell", label: "Bell (music box)", pitched: true }, { id: "strings", label: "Strings (pad)", pitched: true },
     { id: "brass", label: "Brass (lead)", pitched: true }, { id: "bass", label: "Bass", pitched: true },
     { id: "kick", label: "Kick drum" }, { id: "snare", label: "Snare" }, { id: "hat", label: "Hi-hat" }, { id: "crash", label: "Crash cymbal" }, { id: "shaker", label: "Shaker" },

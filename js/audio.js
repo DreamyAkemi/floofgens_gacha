@@ -7,7 +7,7 @@
 (() => {
   const KEY = "floofquest-muted";
   const VOL = { master: 0.8, sfx: 0.9, music: 0.11 };   // the three loudness knobs
-  let ctx = null, master = null, out = null, sfxBus = null, musicBus = null, noiseBuf = null;
+  let ctx = null, master = null, out = null, sfxBus = null, musicBus = null, noiseBuf = null, echoIn = null, echoDelay = null;
   let muted = localStorage.getItem(KEY) === "1";
   const last = {};
   let current = null, wanted = null, timer = null, nextTime = 0, step = 0;
@@ -29,6 +29,10 @@
     master.connect(comp); comp.connect(soft); soft.connect(ctx.destination);
     sfxBus = ctx.createGain(); sfxBus.gain.value = VOL.sfx; sfxBus.connect(master);
     musicBus = ctx.createGain(); musicBus.gain.value = VOL.music; musicBus.connect(master);
+    // a soft echo that instruments can send to (piano, your own instruments): delay -> dark feedback loop -> back into the music
+    echoIn = ctx.createGain(); echoDelay = ctx.createDelay(1.5); echoDelay.delayTime.value = 0.32;
+    const fb = ctx.createGain(), lp = ctx.createBiquadFilter(), back = ctx.createGain(); fb.gain.value = 0.42; lp.type = "lowpass"; lp.frequency.value = 2400; back.gain.value = 0.55;
+    echoIn.connect(echoDelay); echoDelay.connect(lp); lp.connect(fb); fb.connect(echoDelay); lp.connect(back); back.connect(musicBus);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -66,11 +70,29 @@
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
     f.connect(g); g.connect(bus);
     for (const x of o) { x.connect(f); x.start(t); x.stop(t + len + 0.05); }
+    return g;
   };
   const osc = (type, f, detune = 0) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = detune; return o; };
 
+  // sends a copy of a note to the echo: amount 0..1 of its loudness, for as long as it rings
+  const toEcho = (g, amount) => { if (!amount || !echoIn) return; const s = ctx.createGain(); s.gain.value = amount; g.connect(s); s.connect(echoIn); };
+  // piano: a few harmonics that die away at different speeds (the high ones first), a soft hammer thump, and the note keeps ringing after its length
+  const pianoNote = (f, t, len, vol, echo, soft) => {
+    const ring = Math.min(3.4, Math.max(len * 1.1, 0.35) + 700 / Math.max(80, f) * 0.6), master = ctx.createGain(), lp = ctx.createBiquadFilter();
+    lp.type = "lowpass"; lp.frequency.setValueAtTime(Math.min(9000, f * (soft ? 5 : 9)), t); lp.frequency.exponentialRampToValueAtTime(Math.max(300, f * 1.6), t + ring); lp.Q.value = 0.5;
+    master.gain.setValueAtTime(0.0001, t); master.gain.linearRampToValueAtTime(vol * 0.8, t + (soft ? 0.012 : 0.004)); master.gain.exponentialRampToValueAtTime(0.0001, t + ring);
+    lp.connect(master); master.connect(musicBus); toEcho(master, echo);
+    [[1, 1, 1], [2, 0.42, 0.6], [3, 0.2, 0.4], [4, 0.1, 0.3], [5, 0.05, 0.22]].forEach(([k, a, d], n) => {
+      if (soft && k > 3) return;
+      const o = osc(n === 0 && soft ? "triangle" : "sine", f * k * (n ? 1.0008 : 1)), g = ctx.createGain(), life = ring * d + 0.08;
+      g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(0.0001, t + life); o.connect(g); g.connect(lp); o.start(t); o.stop(t + life + 0.05);
+    });
+    if (!soft) noise(musicBus, t, 0.03, vol * 0.1, f * 3, 0.9);   // the hammer
+  };
   // ---- instruments (music) ----
   const I = {
+    piano(f, t, len, vol) { pianoNote(f, t, len, vol, 0, false); },
+    softpiano(f, t, len, vol) { pianoNote(f, t, len, vol, 0.45, true); },   // gentle, rounder, with a soft echo
     pluck(f, t, len, vol) {   // lute / harp: bright, dies away fast
       filtered(musicBus, [osc("triangle", f), osc("sine", f * 2)], t, len, vol, f * 7, f * 1.4, 0.003, 0.0001);
     },
@@ -111,7 +133,8 @@
     if (!d) return null;
     return (f, t, len, vol) => {
       const o = (d.osc && d.osc.length ? d.osc : [{ wave: "sawtooth" }]).map(x => osc(x.wave || "sawtooth", f * (x.mult || 1), x.detune || 0));
-      filtered(musicBus, o, t, len, vol * (d.vol ?? 1), Math.max(120, f * (d.cutoffMul ?? 8)), d.toMul ? Math.max(120, f * d.toMul) : null, d.attack ?? 0.01, d.hold ?? 0.8);
+      const g = filtered(musicBus, o, t, len, vol * (d.vol ?? 1), Math.max(120, f * (d.cutoffMul ?? 8)), d.toMul ? Math.max(120, f * d.toMul) : null, d.attack ?? 0.01, d.hold ?? 0.8);
+      toEcho(g, d.echo);
       if (d.noise) noise(musicBus, t, Math.min(0.2, len), vol * d.noise, f * 2, 1.2);
     };
   };
@@ -121,6 +144,7 @@
   const playDrum = (m, t, v) => { if (m === 36) I.kick(t, v); else if (m === 38 || m === 40) I.snare(t, v); else if (m === 42 || m === 44) I.hat(t, v, false); else if (m === 46) I.hat(t, v, true); else if (m === 49 || m === 57) I.crash(t, v); else if (m === 70 || m === 54 || m === 69) I.shaker(t, v); else if (m >= 41 && m <= 50) I.tom(t, hz(m), v); };
   const playStep = (song, s, t, bar, k) => {
     const [root, minor] = song.chords[bar], sec = stepSecOf(song);
+    if (echoDelay && s === 0) echoDelay.delayTime.setTargetAtTime(Math.max(0.15, Math.min(0.7, sec * 3)), ctx.currentTime, 0.05);   // the echo repeats on a dotted eighth: in time with the song
     const third = root + (minor ? 3 : 4), fifth = root + 7;
     (song.tracks || []).forEach((track, ti) => {
       if (track.mute || (A.solo !== null && A.solo !== undefined && A.solo !== ti)) return;
