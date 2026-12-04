@@ -1,0 +1,113 @@
+// FloofStudio core: the document model behind the editor. No DOM, so it also runs in Node (tests).
+//
+// The Studio edits the live game data (FG.characters, FG.enemies, FG.BATTLE, FG.ROLE_STATS) in place, so every preview and the
+// real engine see edits at once. Around that it keeps:
+//   - a pristine copy of the data files (before any overrides), taken at start-up
+//   - a history of snapshots (undo / redo)
+//   - a diff of "now" against the pristine copy, written as an overrides object (see js/engine/overrides.js), which is what gets saved
+FG.Studio = FG.Studio || {};
+(() => {
+  const S = FG.Studio;
+  const copy = o => JSON.parse(JSON.stringify(o));
+  const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+
+  S.deepEqual = (a, b) => {
+    if (a === b) return true;
+    if (typeof a !== typeof b || a === null || b === null || typeof a !== "object") return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    const ka = Object.keys(a), kb = Object.keys(b);
+    return ka.length === kb.length && ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && S.deepEqual(a[k], b[k]));
+  };
+
+  // ---- snapshots of the game data ----
+  S.SECTIONS = ["characters", "enemies", "battle", "roleStats"];
+  S.snapshot = () => copy({ characters: FG.characters, enemies: FG.enemies, battle: FG.BATTLE, roleStats: FG.ROLE_STATS });
+
+  const replaceObject = (target, source) => {   // keep the same object (other scripts hold it), swap its contents
+    for (const k of Object.keys(target)) delete target[k];
+    Object.assign(target, copy(source));
+  };
+  S.restore = snap => {
+    FG.characters.splice(0, FG.characters.length, ...copy(snap.characters));
+    replaceObject(FG.enemies, snap.enemies);
+    replaceObject(FG.BATTLE, snap.battle);
+    replaceObject(FG.ROLE_STATS, snap.roleStats);
+  };
+
+  // ---- diff: pristine data -> overrides ----
+  const UNSET = () => ({ $unset: true });
+  // Objects and same-length arrays are compared key by key / index by index (small, merge-friendly diffs: "moves.1.power");
+  // an array whose length changed is replaced whole.
+  const container = v => v !== null && typeof v === "object";
+  const diffObject = (base, now, prefix, out) => {
+    for (const k of Object.keys(now)) {
+      const path = prefix ? `${prefix}.${k}` : k;
+      if (k.includes(".")) throw new Error(`Studio cannot save the key "${path}": keys cannot contain a dot`);
+      if (!(k in base)) out[path] = copy(now[k]);
+      else if (container(base[k]) && container(now[k]) && Array.isArray(base[k]) === Array.isArray(now[k])
+        && (!Array.isArray(base[k]) || base[k].length === now[k].length)) diffObject(base[k], now[k], path, out);
+      else if (!S.deepEqual(base[k], now[k])) out[path] = copy(now[k]);
+    }
+    for (const k of Object.keys(base)) if (!(k in now)) out[prefix ? `${prefix}.${k}` : k] = UNSET();
+    return out;
+  };
+
+  // pristine / now: snapshots (see S.snapshot). Returns the overrides that turn pristine into now.
+  S.diff = (pristine, now) => {
+    const out = { battle: diffObject(pristine.battle, now.battle, "", {}), roleStats: diffObject(pristine.roleStats, now.roleStats, "", {}), characters: {}, enemies: {} };
+    const added = {}, removed = {};
+    const pc = new Map(pristine.characters.map(c => [c.name, c])), nc = new Map(now.characters.map(c => [c.name, c]));
+    for (const [name, c] of nc) {
+      if (!pc.has(name)) (added.characters = added.characters || []).push(copy(c));
+      else { const d = diffObject(pc.get(name), c, "", {}); if (Object.keys(d).length) out.characters[name] = d; }
+    }
+    for (const name of pc.keys()) if (!nc.has(name)) (removed.characters = removed.characters || []).push(name);
+    for (const [id, e] of Object.entries(now.enemies)) {
+      if (!(id in pristine.enemies)) (added.enemies = added.enemies || {})[id] = copy(e);
+      else { const d = diffObject(pristine.enemies[id], e, "", {}); if (Object.keys(d).length) out.enemies[id] = d; }
+    }
+    for (const id of Object.keys(pristine.enemies)) if (!(id in now.enemies)) (removed.enemies = removed.enemies || []).push(id);
+    if (Object.keys(added).length) out.added = added;
+    if (Object.keys(removed).length) out.removed = removed;
+    return out;
+  };
+
+  // Number of changed values, for the status bar.
+  S.countEdits = overrides => {
+    let n = 0;
+    for (const sec of ["battle", "roleStats"]) n += Object.keys(overrides[sec] || {}).length;
+    for (const sec of ["characters", "enemies"]) for (const v of Object.values(overrides[sec] || {})) n += Object.keys(v).length;
+    const a = overrides.added || {}, r = overrides.removed || {};
+    n += (a.characters || []).length + Object.keys(a.enemies || {}).length + (r.characters || []).length + (r.enemies || []).length;
+    return n;
+  };
+
+  // ---- history ----
+  S.History = class {
+    constructor(initial, limit = 300) { this.limit = limit; this.items = [{ label: "Start", snap: initial }]; this.at = 0; }
+    get canUndo() { return this.at > 0; }
+    get canRedo() { return this.at < this.items.length - 1; }
+    get label() { return this.items[this.at].label; }
+    // Record the state after an edit. Same label twice in a row (typing in one field) replaces the last entry instead of adding one.
+    push(snap, label, merge = false) {
+      if (S.deepEqual(this.items[this.at].snap, snap)) return false;
+      this.items.length = this.at + 1;
+      if (merge && this.at > 0 && this.items[this.at].label === label) this.items[this.at] = { label, snap };
+      else { this.items.push({ label, snap }); this.at++; }
+      if (this.items.length > this.limit) { this.items.shift(); this.at--; }
+      return true;
+    }
+    undo() { if (!this.canUndo) return null; return this.items[--this.at].snap; }
+    redo() { if (!this.canRedo) return null; return this.items[++this.at].snap; }
+  };
+
+  // The text written to data/dev-overrides.js.
+  S.OVERRIDES_HEADER = `// Edits made in FloofStudio (/studio/) or the in-game dev panel (?dev). Do not hand-edit: save from Studio instead.
+// tools/fold-overrides.js merges these edits into the data files and resets this file.
+//   battle / roleStats / enemies : { "dotted.path": value }        e.g. "energySkill.2": 25
+//   characters                   : { "Jello": { "basic.power": 90 } }
+//   added / removed              : whole characters or enemies added to / taken out of the game
+//   { "$unset": true }           : deletes that key
+`;
+  S.overridesFile = overrides => `${S.OVERRIDES_HEADER}FG.OVERRIDES = ${JSON.stringify(overrides, null, 1)};\n`;
+})();

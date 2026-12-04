@@ -1,33 +1,80 @@
-// Applies FG.OVERRIDES (data/dev-overrides.js, plus this browser's unsaved dev edits) on top of the data files.
+// Applies FG.OVERRIDES (data/dev-overrides.js, plus this browser's unsaved dev/Studio edits) on top of the data files.
+//
+// Format (all parts optional):
+//   battle / roleStats      { "dotted.path": value }
+//   characters / enemies    { "<name or id>": { "dotted.path": value } }
+//   added                   { characters: [ fullCharacter ], enemies: { id: fullEnemy } }   whole entries that do not exist in the data files
+//   removed                 { characters: [ name ], enemies: [ id ] }                        entries taken out of the game
+// A path value of { "$unset": true } deletes that key. Arrays are always replaced whole.
 FG.setPath = (obj, path, value) => {
   const keys = path.split(".");
   const last = keys.pop();
   for (const k of keys) obj = obj[k] = obj[k] || {};   // create missing levels (e.g. a character's first "stats")
   obj[last] = value;
 };
+FG.unsetPath = (obj, path) => {
+  const keys = path.split(".");
+  const last = keys.pop();
+  for (const k of keys) { obj = obj && obj[k]; if (obj === undefined || obj === null) return; }
+  if (Array.isArray(obj)) obj.splice(Number(last), 1); else delete obj[last];
+};
+FG.getPath = (obj, path) => path.split(".").reduce((o, k) => (o === undefined || o === null ? undefined : o[k]), obj);
+
 FG.overrideTargets = () => ({
   battle: FG.BATTLE,
   roleStats: FG.ROLE_STATS,
   enemies: FG.enemies,
   characters: Object.fromEntries(FG.characters.map(c => [c.name, c])),
 });
+
+const copy = o => JSON.parse(JSON.stringify(o));
+const isUnset = v => v && typeof v === "object" && !Array.isArray(v) && v.$unset === true;
+
 FG.applyOverrides = overrides => {
+  // whole entries first, so path edits can also reach an added character
+  const add = overrides.added || {}, rem = overrides.removed || {};
+  for (const c of add.characters || []) if (!FG.characters.some(x => x.name === c.name)) FG.characters.push(copy(c));
+  for (const [id, e] of Object.entries(add.enemies || {})) if (!FG.enemies[id]) FG.enemies[id] = copy(e);
+  for (const name of rem.characters || []) { const i = FG.characters.findIndex(c => c.name === name); if (i >= 0) FG.characters.splice(i, 1); }
+  for (const id of rem.enemies || []) delete FG.enemies[id];
+
   const targets = FG.overrideTargets();
   for (const [section, entries] of Object.entries(overrides)) {
+    if (section === "added" || section === "removed" || !targets[section]) continue;
     for (const [key, val] of Object.entries(entries)) {
       if (section === "battle" || section === "roleStats") {
         // flat: key is a path inside the section object
-        try { FG.setPath(targets[section], key, val); } catch (e) { console.warn("override skipped", section, key); }
-      } else {
+        try { isUnset(val) ? FG.unsetPath(targets[section], key) : FG.setPath(targets[section], key, val); } catch (e) { console.warn("override skipped", section, key); }
+      } else if (targets[section][key]) {
         for (const [path, v] of Object.entries(val)) {
-          try { FG.setPath(targets[section][key], path, v); } catch (e) { console.warn("override skipped", key, path); }
+          try { isUnset(v) ? FG.unsetPath(targets[section][key], path) : FG.setPath(targets[section][key], path, v); } catch (e) { console.warn("override skipped", key, path); }
         }
       }
     }
   }
 };
 
+// Merge `extra` into `base` (both in the format above); `extra` wins. Used to stack browser-local edits on the committed file.
+FG.mergeOverrides = (base, extra) => {
+  for (const [section, entries] of Object.entries(extra || {})) {
+    if (section === "battle" || section === "roleStats") base[section] = Object.assign(base[section] || {}, entries);
+    else if (section === "added") {
+      const a = base.added = base.added || {};
+      if (entries.characters) a.characters = [...(a.characters || []).filter(c => !entries.characters.some(x => x.name === c.name)), ...entries.characters];
+      if (entries.enemies) a.enemies = Object.assign(a.enemies || {}, entries.enemies);
+    } else if (section === "removed") {
+      const r = base.removed = base.removed || {};
+      for (const k of ["characters", "enemies"]) if (entries[k]) r[k] = [...new Set([...(r[k] || []), ...entries[k]])];
+    } else {
+      base[section] = base[section] || {};
+      for (const [key, val] of Object.entries(entries)) base[section][key] = Object.assign(base[section][key] || {}, val);
+    }
+  }
+  return base;
+};
+
 (() => {
+  if (FG.NO_OVERRIDES) return;   // the Studio loads the plain data files and applies the overrides itself
   // Unsaved dev edits live in localStorage and only apply when dev mode is on.
   let local = null;
   try {
@@ -42,12 +89,6 @@ FG.applyOverrides = overrides => {
   FG.applyOverrides(FG.OVERRIDES);
   if (local) {
     FG.applyOverrides(local);
-    // merge so the panel exports committed + unsaved edits together
-    for (const [section, entries] of Object.entries(local)) {
-      for (const [key, val] of Object.entries(entries)) {
-        if (section === "battle" || section === "roleStats") FG.OVERRIDES[section][key] = val;
-        else FG.OVERRIDES[section][key] = Object.assign(FG.OVERRIDES[section][key] || {}, val);
-      }
-    }
+    FG.mergeOverrides(FG.OVERRIDES, local);   // so the panel exports committed + unsaved edits together
   }
 })();

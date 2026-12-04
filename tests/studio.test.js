@@ -1,0 +1,127 @@
+// FloofStudio tests: the document model (diff / history) and the overrides format it writes. Run: node tests/studio.test.js
+const assert = require("assert");
+const load = require("../tools/load-engine");
+
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+const fresh = () => load({ overrides: false });   // plain data files, nothing applied
+const copy = o => JSON.parse(JSON.stringify(o));
+
+test("overrides: path edits, $unset, added and removed entries all apply", () => {
+  const FG = fresh();
+  const jello = FG.characters.find(c => c.name === "Jello");
+  const power = jello.basic.power;
+  FG.applyOverrides({
+    battle: { "maxSp": 9 }, characters: { Jello: { "basic.power": power + 5, "lore": { $unset: true } } },
+    added: { characters: [{ name: "Newbie", element: "Fire", role: "Fighter", rarity: "R", image: "x.webp", weakness: "Water", moves: [] }], enemies: { blob: { name: "Blob", weaknesses: ["Fire"], stats: { hp: 1 }, moves: [] } } },
+    removed: { characters: ["Bob"], enemies: ["mossling"] },
+  });
+  assert.strictEqual(FG.BATTLE.maxSp, 9);
+  assert.strictEqual(jello.basic.power, power + 5);
+  assert.ok(!("lore" in jello));
+  assert.ok(FG.characters.some(c => c.name === "Newbie"));
+  assert.ok(!FG.characters.some(c => c.name === "Bob"));
+  assert.ok(FG.enemies.blob && !FG.enemies.mossling);
+});
+
+test("overrides: an edit can reach a character that was added in the same file", () => {
+  const FG = fresh();
+  FG.applyOverrides({ added: { characters: [{ name: "Newbie", stats: { hp: 10 } }] }, characters: { Newbie: { "stats.hp": 99 } } });
+  assert.strictEqual(FG.characters.find(c => c.name === "Newbie").stats.hp, 99);
+});
+
+test("overrides: mergeOverrides stacks local edits on the committed ones", () => {
+  const FG = fresh();
+  const base = { battle: { a: 1 }, characters: { Jello: { x: 1 } }, added: { characters: [{ name: "A" }] }, removed: { characters: ["Bob"] } };
+  FG.mergeOverrides(base, { battle: { b: 2 }, characters: { Jello: { y: 2 }, Mlem: { z: 3 } }, added: { characters: [{ name: "A", v: 2 }, { name: "B" }] }, removed: { characters: ["Bob", "Xeph"] } });
+  assert.strictEqual(JSON.stringify(base.battle), JSON.stringify({ a: 1, b: 2 }));
+  assert.strictEqual(JSON.stringify(base.characters.Jello), JSON.stringify({ x: 1, y: 2 }));
+  assert.strictEqual(base.added.characters.length, 2);
+  assert.strictEqual(base.added.characters.find(c => c.name === "A").v, 2);
+  assert.strictEqual(JSON.stringify(base.removed.characters.sort()), JSON.stringify(["Bob", "Xeph"]));
+});
+
+test("diff: no edits gives an empty overrides object", () => {
+  const FG = fresh();
+  const snap = FG.Studio.snapshot();
+  const d = FG.Studio.diff(snap, copy(snap));
+  assert.strictEqual(JSON.stringify(d), JSON.stringify({ battle: {}, roleStats: {}, characters: {}, enemies: {} }));
+  assert.strictEqual(FG.Studio.countEdits(d), 0);
+});
+
+test("diff: changed numbers, new keys, whole arrays, additions and removals, then applying the diff gives the same data back", () => {
+  const FG = fresh();
+  const pristine = FG.Studio.snapshot();
+  const jello = FG.characters.find(c => c.name === "Jello");
+  jello.basic.power += 7;
+  jello.stats = Object.assign({}, jello.stats || {}, { hp: 1234 });
+  jello.moves[0].effects = [{ type: "statMod", stat: "atk", value: 0.1, duration: 2 }];
+  delete jello.lore;
+  FG.BATTLE.maxSp = 8;
+  FG.characters.push({ name: "Newbie", element: "Fire", role: "Fighter", rarity: "R", image: "x.webp", weakness: "Water", moves: [] });
+  FG.characters.splice(FG.characters.findIndex(c => c.name === "Bob"), 1);
+  FG.enemies.blob = { name: "Blob", weaknesses: ["Fire"], stats: { hp: 1 }, moves: [] };
+  delete FG.enemies.mossling;
+  const now = FG.Studio.snapshot();
+  const d = FG.Studio.diff(pristine, now);
+  assert.strictEqual(d.battle.maxSp, 8);
+  assert.strictEqual(d.characters.Jello["basic.power"], jello.basic.power);
+  assert.strictEqual(d.characters.Jello["stats.hp"], 1234);
+  assert.ok("moves.0.effects" in d.characters.Jello || Object.keys(d.characters.Jello).some(k => k.startsWith("moves.0.effects")));
+  assert.strictEqual(JSON.stringify(d.characters.Jello.lore), JSON.stringify({ $unset: true }));
+  assert.strictEqual(JSON.stringify(d.removed.characters), JSON.stringify(["Bob"]));
+  assert.strictEqual(JSON.stringify(d.removed.enemies), JSON.stringify(["mossling"]));
+  assert.ok(d.added.characters[0].name === "Newbie" && d.added.enemies.blob);
+  // the diff only holds what changed (no untouched characters)
+  assert.strictEqual(JSON.stringify(Object.keys(d.characters)), JSON.stringify(["Jello"]));
+  // round trip: a fresh copy of the data plus the diff equals the edited data
+  const FG2 = fresh();
+  FG2.applyOverrides(JSON.parse(JSON.stringify(d)));
+  assert.ok(FG2.Studio.deepEqual(FG2.Studio.snapshot(), now));
+});
+
+test("diff: keys with a dot are refused (they cannot be saved as paths)", () => {
+  const FG = fresh();
+  const p = FG.Studio.snapshot(), n = copy(p);
+  n.characters[0]["bad.key"] = 1;
+  assert.throws(() => FG.Studio.diff(p, n), /dot/);
+});
+
+test("history: undo and redo walk through snapshots; typing in one field merges into one step", () => {
+  const FG = fresh();
+  const S = FG.Studio;
+  const h = new S.History(S.snapshot());
+  const jello = FG.characters.find(c => c.name === "Jello");
+  jello.basic.power = 41; assert.ok(h.push(S.snapshot(), "Jello power", true));
+  jello.basic.power = 42; h.push(S.snapshot(), "Jello power", true);   // merged with the one above
+  jello.basic.power = 43; assert.strictEqual(h.push(S.snapshot(), "Jello name"), true);
+  assert.strictEqual(h.items.length, 3);
+  assert.strictEqual(h.push(S.snapshot(), "nothing changed"), false);
+  S.restore(h.undo());
+  assert.strictEqual(jello === FG.characters.find(c => c.name === "Jello"), false, "restore swaps the contents of the array");
+  assert.strictEqual(FG.characters.find(c => c.name === "Jello").basic.power, 42);
+  S.restore(h.undo());
+  S.restore(h.undo() || S.snapshot());
+  assert.ok(!h.canUndo && h.canRedo);
+  S.restore(h.redo());
+  assert.strictEqual(FG.characters.find(c => c.name === "Jello").basic.power, 42);
+  // a new edit after an undo drops the redo branch
+  FG.characters.find(c => c.name === "Jello").basic.power = 50; h.push(S.snapshot(), "again");
+  assert.ok(!h.canRedo);
+});
+
+test("overridesFile: the saved file loads back as FG.OVERRIDES", () => {
+  const FG = fresh();
+  const o = { battle: { maxSp: 8 }, roleStats: {}, characters: { Jello: { "basic.power": 99 } }, enemies: {} };
+  const vm = require("vm"), ctx = { FG: {} };
+  vm.runInNewContext(FG.Studio.overridesFile(o), ctx);
+  assert.strictEqual(JSON.stringify(ctx.FG.OVERRIDES), JSON.stringify(o));
+});
+
+let failed = 0;
+for (const [name, fn] of tests) {
+  try { fn(); console.log("  ok  ", name); }
+  catch (e) { failed++; console.log("  FAIL", name, "\n      ", e.message); }
+}
+console.log(failed ? `\n${failed} failed` : `\nall ${tests.length} passed`);
+process.exit(failed ? 1 : 0);

@@ -6,11 +6,12 @@ const vm = require("vm");
 const FILES = [
   "data/constants.js", "data/characters.js", "data/battle-config.js", "data/buffs.js", "data/stats.js", "data/enemies.js", "data/alpha.js",
   "js/engine/rng.js", "js/engine/damage.js", "js/engine/abilities.js", "data/dev-overrides.js", "js/engine/overrides.js",
-  "js/engine/battle.js", "js/engine/passives.js", "js/engine/autoplay.js", "js/engine/stats.js",
+  "js/engine/battle.js", "js/engine/passives.js", "js/engine/autoplay.js", "js/engine/stats.js", "studio/js/core.js",
 ];
 
-module.exports = () => {
+module.exports = ({ overrides = true } = {}) => {
   const ctx = { console };
+  if (!overrides) ctx.FG = { NO_OVERRIDES: true };   // plain data files: the Studio / its tests apply overrides themselves
   ctx.window = ctx;
   vm.createContext(ctx);
   for (const f of FILES) {
