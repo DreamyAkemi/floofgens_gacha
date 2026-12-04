@@ -1,0 +1,266 @@
+// Sound as data, so FloofStudio's Audio editor can change it. js/audio.js plays it.
+//
+// sfx: one-shot sound effects. A sound is a list of layers that start together (each shifted by `at` seconds):
+//   tone     { f | note, to?, len, vol, wave?, attack?, at? }    one oscillator. f = Hz, or note = MIDI number; to = slide to this Hz;
+//                                                                 wave = sine | triangle | square | sawtooth (default square)
+//   noise    { len, vol, freq?, q?, filter?, sweep?, at? }       filtered noise (hits, hats, blasts). filter = bandpass | highpass | lowpass;
+//                                                                 sweep = slide the filter to this Hz
+//   run      { notes:[MIDI...], gap, len?, vol, wave?, at? }     a quick run of notes, `gap` seconds apart
+//   play     { name, at? }                                       starts another sound (with `at`: after that many seconds)
+//   squeak / squeakSwarm  { }                                    Jello's rats (made by code, not editable yet)
+//
+// songs: looping music. The song is built from steps (a step = a sixteenth note; barSteps steps per bar, bpm = quarter notes per minute):
+//   chords    [[root MIDI note, 1 if minor]] per bar: the harmony; the song's length is the number of bars
+//   melody    [[start step, MIDI note, length in steps]] over the whole song (the piano roll)
+//   melodyVoices  [{ inst, vol, off? }]: who plays the melody (off = semitones shifted)
+//   tracks    [{ name, inst, vol, len?, hits:[...] }]: patterns repeated every bar. A hit:
+//               k      step in the bar (0 to barSteps - 1)
+//               tone   root | third | fifth | chord  (which chord note; chord = all three together; ignored by drums)
+//               off    semitones added;   len  length in steps;   vol  overrides the track's;   open  open hi-hat
+//               bars   { every: n, at: [..] } only in bars where (bar number mod n) is in the list (bar 0 is the first)
+//   inst: pluck flute bell strings brass bass | kick snare hat crash shaker | timpani tom
+FG.AUDIO = {
+  sfx: {
+    click: { name: "Click", layers: [
+      { "type": "tone", "f": 660, "len": 0.06, "vol": 0.25, "wave": "triangle", "to": 880 } ] },
+    select: { name: "Select", layers: [
+      { "type": "tone", "f": 520, "len": 0.08, "vol": 0.25, "wave": "triangle" },
+      { "type": "tone", "f": 780, "len": 0.1, "vol": 0.25, "wave": "triangle", "at": 0.06 } ] },
+    cast: { name: "Cast (no damage)", layers: [
+      { "type": "tone", "f": 350, "len": 0.18, "vol": 0.18, "wave": "triangle", "to": 700 },
+      { "type": "noise", "len": 0.14, "vol": 0.15, "freq": 1500, "q": 0.6, "filter": "bandpass" } ] },
+    swingPhys: { name: "Physical swing", layers: [
+      { "type": "noise", "len": 0.14, "vol": 0.9, "freq": 5500, "q": 1.2, "filter": "bandpass", "sweep": 1100 },
+      { "type": "tone", "f": 900, "len": 0.12, "vol": 0.2, "wave": "sawtooth", "to": 250 } ] },
+    hitPhys: { name: "Physical hit", layers: [
+      { "type": "tone", "f": 130, "len": 0.22, "vol": 0.75, "wave": "sine", "to": 38 },
+      { "type": "noise", "len": 0.09, "vol": 0.7, "freq": 3200, "q": 0.9, "filter": "highpass" },
+      { "type": "noise", "len": 0.12, "vol": 0.5, "freq": 900, "q": 0.8, "filter": "lowpass" },
+      { "type": "tone", "f": 2100, "len": 0.1, "vol": 0.2, "wave": "square", "to": 1200 } ] },
+    chargeMagic: { name: "Magic charge", layers: [
+      { "type": "tone", "f": 420, "len": 0.22, "vol": 0.2, "wave": "sine", "to": 1500, "attack": 0.04 },
+      { "type": "tone", "f": 630, "len": 0.22, "vol": 0.12, "wave": "triangle", "to": 2200, "attack": 0.04 } ] },
+    hitMagic: { name: "Magic hit", layers: [
+      { "type": "tone", "f": 1900, "len": 0.14, "vol": 0.35, "wave": "sawtooth", "to": 260 },
+      { "type": "tone", "f": 1905, "len": 0.14, "vol": 0.2, "wave": "square", "to": 270 },
+      { "type": "tone", "f": 2093, "len": 0.16, "vol": 0.16, "wave": "sine", "at": 0.02 },
+      { "type": "tone", "f": 2637, "len": 0.16, "vol": 0.16, "wave": "sine", "at": 0.065 },
+      { "type": "tone", "f": 3136, "len": 0.16, "vol": 0.16, "wave": "sine", "at": 0.11 },
+      { "type": "noise", "len": 0.1, "vol": 0.3, "freq": 4500, "q": 1, "filter": "highpass" } ] },
+    hit: { name: "Plain hit", layers: [
+      { "type": "noise", "len": 0.1, "vol": 0.7, "freq": 1500, "q": 0.7, "filter": "bandpass" },
+      { "type": "tone", "f": 170, "len": 0.15, "vol": 0.6, "wave": "square", "to": 60 } ] },
+    weakPing: { name: "Weakness ping", layers: [
+      { "type": "tone", "f": 1320, "len": 0.22, "vol": 0.28, "wave": "triangle", "at": 0.03 },
+      { "type": "tone", "f": 1760, "len": 0.3, "vol": 0.26, "wave": "triangle", "at": 0.1 } ] },
+    block: { name: "Block", layers: [
+      { "type": "tone", "f": 900, "len": 0.1, "vol": 0.3, "wave": "square", "to": 500 },
+      { "type": "noise", "len": 0.05, "vol": 0.3, "freq": 4000, "q": 1, "filter": "highpass" } ] },
+    heal: { name: "Heal", layers: [
+      { "type": "run", "notes": [72,76,79,84], "gap": 0.07, "len": 0.3, "vol": 0.3, "wave": "triangle" } ] },
+    buff: { name: "Buff", layers: [
+      { "type": "run", "notes": [67,72,76], "gap": 0.06, "len": 0.22, "vol": 0.26, "wave": "triangle" } ] },
+    debuff: { name: "Debuff", layers: [
+      { "type": "run", "notes": [72,67,62], "gap": 0.07, "len": 0.2, "vol": 0.28, "wave": "sawtooth" } ] },
+    squeak: { name: "Rat squeak", layers: [
+      { "type": "squeak" } ] },
+    squeakSwarm: { name: "Rat swarm", layers: [
+      { "type": "squeakSwarm" } ] },
+    cheer: { name: "Cheer", layers: [
+      { "type": "run", "notes": [76,79,83,88], "gap": 0.06, "len": 0.2, "vol": 0.24, "wave": "triangle" },
+      { "type": "play", "name": "squeak" } ] },
+    cheerBig: { name: "Big cheer (ultimate)", layers: [
+      { "type": "run", "notes": [72,76,79,84,88,91], "gap": 0.07, "len": 0.3, "vol": 0.26, "wave": "triangle" },
+      { "type": "play", "name": "squeak", "at": 0 },
+      { "type": "play", "name": "squeak", "at": 0.12 },
+      { "type": "play", "name": "squeak", "at": 0.3 },
+      { "type": "play", "name": "squeak", "at": 0.46 },
+      { "type": "play", "name": "squeak", "at": 0.62 },
+      { "type": "tone", "len": 0.5, "vol": 0.18, "wave": "sine", "note": 96, "at": 0.5 },
+      { "type": "noise", "len": 0.4, "vol": 0.12, "freq": 6000, "q": 1, "filter": "highpass", "at": 0.45 } ] },
+    boom: { name: "Explosion", layers: [
+      { "type": "noise", "len": 0.12, "vol": 0.8, "freq": 6000, "q": 0.6, "filter": "highpass" },
+      { "type": "tone", "f": 95, "len": 1.1, "vol": 1, "wave": "sine", "to": 22, "attack": 0.004 },
+      { "type": "tone", "f": 160, "len": 0.5, "vol": 0.6, "wave": "sawtooth", "to": 40, "attack": 0.004 },
+      { "type": "noise", "len": 1.3, "vol": 0.9, "freq": 1400, "q": 0.5, "filter": "lowpass", "sweep": 70 },
+      { "type": "noise", "len": 0.45, "vol": 0.6, "freq": 3500, "q": 0.6, "filter": "bandpass", "sweep": 500, "at": 0.04 },
+      { "type": "noise", "len": 0.12, "vol": 0.45, "freq": 2200, "q": 1, "filter": "bandpass", "at": 0.18 },
+      { "type": "noise", "len": 0.12, "vol": 0.37, "freq": 1900, "q": 1, "filter": "bandpass", "at": 0.3 },
+      { "type": "noise", "len": 0.12, "vol": 0.29, "freq": 1600, "q": 1, "filter": "bandpass", "at": 0.45 },
+      { "type": "noise", "len": 0.12, "vol": 0.21, "freq": 1300, "q": 1, "filter": "bandpass", "at": 0.62 } ] },
+    ult: { name: "Ultimate", layers: [
+      { "type": "tone", "f": 220, "len": 0.7, "vol": 0.35, "wave": "sawtooth", "to": 880, "attack": 0.05 },
+      { "type": "tone", "f": 330, "len": 0.7, "vol": 0.25, "wave": "square", "to": 1320, "attack": 0.05 },
+      { "type": "tone", "len": 0.5, "vol": 0.28, "wave": "triangle", "note": 69, "at": 0.65 },
+      { "type": "tone", "len": 0.5, "vol": 0.28, "wave": "triangle", "note": 73, "at": 0.65 },
+      { "type": "tone", "len": 0.5, "vol": 0.28, "wave": "triangle", "note": 76, "at": 0.65 },
+      { "type": "tone", "len": 0.5, "vol": 0.28, "wave": "triangle", "note": 81, "at": 0.65 },
+      { "type": "noise", "len": 0.35, "vol": 0.5, "freq": 2500, "q": 0.6, "filter": "bandpass", "at": 0.6 } ] },
+    down: { name: "Knocked out", layers: [
+      { "type": "tone", "f": 330, "len": 0.5, "vol": 0.4, "wave": "sawtooth", "to": 70 },
+      { "type": "noise", "len": 0.3, "vol": 0.4, "freq": 600, "q": 0.6, "filter": "lowpass" } ] },
+    summon: { name: "Summon", layers: [
+      { "type": "run", "notes": [60,64,67,72], "gap": 0.05, "len": 0.14, "vol": 0.3, "wave": "square" } ] },
+    wave: { name: "New wave", layers: [
+      { "type": "run", "notes": [57,64,69,76], "gap": 0.1, "len": 0.3, "vol": 0.32, "wave": "square" } ] },
+    victory: { name: "Victory", layers: [
+      { "type": "run", "notes": [67,72,76,79,84], "gap": 0.13, "len": 0.32, "vol": 0.35, "wave": "square" },
+      { "type": "run", "notes": [60,64,67,72,76], "gap": 0.13, "len": 0.5, "vol": 0.25, "wave": "triangle" } ] },
+    defeat: { name: "Defeat", layers: [
+      { "type": "run", "notes": [69,65,62,57,50], "gap": 0.22, "len": 0.5, "vol": 0.35, "wave": "sawtooth" } ] }
+  },
+  songs: {
+    home: { name: "Home (title screen)", bpm: 76, barSteps: 16,
+      chords: [
+      [41, 0], [38, 1], [46, 0], [48, 0], [41, 0], [45, 1], [46, 0], [48, 0],
+      [38, 1], [46, 0], [41, 0], [48, 0], [38, 1], [46, 0], [48, 0], [41, 0] ],
+      melody: [
+        [0, 72, 6], [6, 74, 2], [8, 76, 4], [12, 77, 4], [16, 81, 8], [24, 79, 4], [28, 77, 4], [32, 74, 6], [38, 77, 2], [40, 79, 4],
+        [44, 82, 4], [48, 81, 8], [56, 79, 4], [60, 76, 4], [64, 77, 6], [70, 79, 2], [72, 81, 4], [76, 84, 4], [80, 83, 8], [88, 81, 4],
+        [92, 79, 4], [96, 82, 6], [102, 81, 2], [104, 79, 4], [108, 77, 4], [112, 76, 12], [124, 79, 4], [128, 77, 6], [134, 81, 2], [136, 86, 8],
+        [144, 84, 6], [150, 82, 2], [152, 81, 4], [156, 77, 4], [160, 81, 6], [166, 79, 2], [168, 77, 4], [172, 72, 4], [176, 74, 6], [182, 76, 2],
+        [184, 79, 8], [192, 81, 6], [198, 77, 2], [200, 74, 4], [204, 77, 4], [208, 82, 8], [216, 79, 4], [220, 77, 4], [224, 76, 4], [228, 79, 4],
+        [232, 84, 8], [240, 77, 16] ],
+      melodyVoices: [{ "inst": "bell", "vol": 0.3 }],
+      tracks: [
+        { name: "Bass pluck", inst: "pluck", vol: 0.45, len: 7, hits: [
+          { "k": 0, "tone": "root" },
+          { "k": 8, "tone": "fifth", "vol": 0.3 } ] },
+        { name: "Harp", inst: "pluck", vol: 0.13, len: 3, hits: [
+          { "k": 0, "tone": "root", "off": 24 },
+          { "k": 2, "tone": "third", "off": 24 },
+          { "k": 4, "tone": "fifth", "off": 24 },
+          { "k": 6, "tone": "root", "off": 36 },
+          { "k": 8, "tone": "third", "off": 36 },
+          { "k": 10, "tone": "root", "off": 36 },
+          { "k": 12, "tone": "fifth", "off": 24 },
+          { "k": 14, "tone": "third", "off": 24 } ] },
+        { name: "Pad", inst: "strings", vol: 0.1, len: 16, hits: [
+          { "k": 0, "tone": "chord", "off": 12 } ] } ] },
+    battle: { name: "Battle", bpm: 156, barSteps: 16,
+      chords: [
+      [40, 1], [36, 0], [38, 0], [35, 1], [40, 1], [36, 0], [38, 0], [35, 0],
+      [36, 0], [38, 0], [40, 1], [35, 1], [36, 0], [38, 0], [35, 0], [40, 1] ],
+      melody: [
+        [0, 76, 4], [4, 79, 4], [8, 83, 6], [14, 81, 2], [16, 79, 4], [20, 76, 4], [24, 72, 6], [30, 76, 2], [32, 78, 4], [36, 81, 4],
+        [40, 86, 6], [46, 83, 2], [48, 83, 8], [56, 81, 4], [60, 78, 4], [64, 79, 4], [68, 83, 4], [72, 88, 6], [78, 86, 2], [80, 84, 4],
+        [84, 79, 4], [88, 76, 6], [94, 79, 2], [96, 81, 4], [100, 78, 4], [104, 74, 4], [108, 78, 4], [112, 75, 4], [116, 78, 4], [120, 83, 8],
+        [128, 84, 6], [134, 83, 2], [136, 79, 4], [140, 84, 4], [144, 86, 6], [150, 84, 2], [152, 81, 4], [156, 86, 4], [160, 83, 6], [166, 79, 2],
+        [168, 76, 4], [172, 79, 4], [176, 78, 4], [180, 83, 4], [184, 86, 8], [192, 84, 4], [196, 79, 4], [200, 84, 4], [204, 88, 4], [208, 86, 4],
+        [212, 81, 4], [216, 86, 4], [220, 90, 4], [224, 87, 6], [230, 83, 2], [232, 87, 4], [236, 90, 4], [240, 88, 12] ],
+      melodyVoices: [{ "inst": "brass", "vol": 0.32 }],
+      tracks: [
+        { name: "Bass", inst: "bass", vol: 0.42, len: 1.7, hits: [
+          { "k": 0, "tone": "root", "off": 0 },
+          { "k": 2, "tone": "root", "off": 0 },
+          { "k": 4, "tone": "root", "off": 0 },
+          { "k": 6, "tone": "root", "off": 12 },
+          { "k": 8, "tone": "root", "off": 0 },
+          { "k": 10, "tone": "root", "off": 0 },
+          { "k": 12, "tone": "root", "off": 0 },
+          { "k": 14, "tone": "root", "off": 12 } ] },
+        { name: "Arpeggio", inst: "pluck", vol: 0.11, len: 1.6, hits: [
+          { "k": 0, "tone": "root", "off": 24 },
+          { "k": 1, "tone": "third", "off": 24 },
+          { "k": 2, "tone": "fifth", "off": 24 },
+          { "k": 3, "tone": "third", "off": 24 },
+          { "k": 4, "tone": "root", "off": 24 },
+          { "k": 5, "tone": "third", "off": 24 },
+          { "k": 6, "tone": "fifth", "off": 24 },
+          { "k": 7, "tone": "third", "off": 24 },
+          { "k": 8, "tone": "root", "off": 24 },
+          { "k": 9, "tone": "third", "off": 24 },
+          { "k": 10, "tone": "fifth", "off": 24 },
+          { "k": 11, "tone": "third", "off": 24 },
+          { "k": 12, "tone": "root", "off": 24 },
+          { "k": 13, "tone": "third", "off": 24 },
+          { "k": 14, "tone": "fifth", "off": 24 },
+          { "k": 15, "tone": "third", "off": 24 } ] },
+        { name: "Strings", inst: "strings", vol: 0.15, len: 16, hits: [
+          { "k": 0, "tone": "chord", "off": 24 } ] },
+        { name: "Kick", inst: "kick", vol: 0.7, hits: [
+          { "k": 0 },
+          { "k": 8 },
+          { "k": 10, "vol": 0.5, "bars": {"every": 2, "at": [1]} } ] },
+        { name: "Snare", inst: "snare", vol: 0.4, hits: [
+          { "k": 4 },
+          { "k": 12 },
+          { "k": 12, "vol": 0.2, "bars": {"every": 8, "at": [7]} },
+          { "k": 13, "vol": 0.3, "bars": {"every": 8, "at": [7]} },
+          { "k": 14, "vol": 0.4, "bars": {"every": 8, "at": [7]} },
+          { "k": 15, "vol": 0.5, "bars": {"every": 8, "at": [7]} } ] },
+        { name: "Hi-hat", inst: "hat", vol: 0.07, hits: [
+          { "k": 0 },
+          { "k": 2 },
+          { "k": 4 },
+          { "k": 6 },
+          { "k": 8 },
+          { "k": 10 },
+          { "k": 12 },
+          { "k": 14, "open": true } ] },
+        { name: "Crash", inst: "crash", vol: 0.25, hits: [
+          { "k": 0, "bars": {"every": 8, "at": [0]} } ] } ] },
+    boss: { name: "Void Titan (boss)", bpm: 168, barSteps: 16,
+      chords: [
+      [38, 1], [34, 0], [31, 1], [33, 0], [38, 1], [34, 0], [36, 0], [33, 0] ],
+      melody: [
+        [0, 74, 4], [4, 77, 4], [8, 81, 4], [12, 86, 4], [16, 84, 6], [22, 82, 2], [24, 81, 4], [28, 77, 4], [32, 82, 4], [36, 79, 4],
+        [40, 74, 4], [44, 79, 4], [48, 85, 8], [56, 81, 4], [60, 85, 4], [64, 86, 6], [70, 84, 2], [72, 82, 4], [76, 81, 4], [80, 82, 6],
+        [86, 81, 2], [88, 79, 4], [92, 77, 4], [96, 79, 4], [100, 84, 4], [104, 79, 4], [108, 76, 4], [112, 81, 4], [116, 85, 4], [120, 88, 8] ],
+      melodyVoices: [{ "inst": "brass", "vol": 0.34 },{ "inst": "strings", "vol": 0.16, "off": -12 }],
+      tracks: [
+        { name: "Galloping bass", inst: "bass", vol: 0.28, len: 0.95, hits: [
+          { "k": 0, "tone": "root", "vol": 0.5 },
+          { "k": 1, "tone": "root" },
+          { "k": 2, "tone": "root", "off": 12 },
+          { "k": 3, "tone": "root" },
+          { "k": 4, "tone": "root", "vol": 0.5 },
+          { "k": 5, "tone": "root" },
+          { "k": 6, "tone": "root", "off": 12 },
+          { "k": 7, "tone": "root" },
+          { "k": 8, "tone": "root", "vol": 0.5 },
+          { "k": 9, "tone": "root" },
+          { "k": 10, "tone": "root", "off": 12 },
+          { "k": 11, "tone": "root" },
+          { "k": 12, "tone": "root", "vol": 0.5 },
+          { "k": 13, "tone": "root" },
+          { "k": 14, "tone": "root", "off": 12 },
+          { "k": 15, "tone": "root" } ] },
+        { name: "Strings", inst: "strings", vol: 0.17, len: 16, hits: [
+          { "k": 0, "tone": "chord", "off": 24 } ] },
+        { name: "Brass stabs", inst: "brass", vol: 0.12, len: 6, hits: [
+          { "k": 0, "tone": "chord", "off": 24 },
+          { "k": 10, "tone": "chord", "off": 24, "len": 2, "vol": 0.1 } ] },
+        { name: "Timpani", inst: "timpani", vol: 0.55, hits: [
+          { "k": 0, "tone": "root", "off": 12 },
+          { "k": 3, "tone": "root", "off": 12 },
+          { "k": 6, "tone": "root", "off": 12 } ] },
+        { name: "Kick", inst: "kick", vol: 0.6, hits: [
+          { "k": 0 },
+          { "k": 4 },
+          { "k": 8 },
+          { "k": 12 } ] },
+        { name: "Snare", inst: "snare", vol: 0.5, hits: [
+          { "k": 4 },
+          { "k": 12 } ] },
+        { name: "Hi-hat", inst: "hat", vol: 0.05, hits: [
+          { "k": 0 },
+          { "k": 1 },
+          { "k": 2 },
+          { "k": 3 },
+          { "k": 4 },
+          { "k": 5 },
+          { "k": 6 },
+          { "k": 7 },
+          { "k": 8 },
+          { "k": 9 },
+          { "k": 10 },
+          { "k": 11 },
+          { "k": 12 },
+          { "k": 13 },
+          { "k": 14, "open": true },
+          { "k": 15 } ] },
+        { name: "Crash", inst: "crash", vol: 0.3, hits: [
+          { "k": 0, "bars": {"every": 4, "at": [0]} } ] } ] }
+  },
+};
