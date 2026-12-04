@@ -110,6 +110,9 @@ const partText = p => ({
   sleep: () => "Skips its next turn",
   counterBoost: () => `Counter DMG ${signed(p.value)}`,
   weaknessMod: () => `Weakness DMG x${p.value}`,
+  ignoreDef: () => `Ignores ${Math.round(p.value * 100)}% of the target's DEF and MDEF`,
+  skillDiscount: () => `Damaging skills cost ${p.value} SP less`,
+  freeAction: () => "This turn does not count as an action",
   doubleCounter: () => "Counters twice per hit",
 }[p.type]());
 

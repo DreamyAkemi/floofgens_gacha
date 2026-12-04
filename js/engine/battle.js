@@ -20,6 +20,16 @@ FG.createAlly = (c, slot) => {
   };
 };
 
+// The skill point cap right now: the base cap plus every living ally's passive `maxSpBonus` (Oarebt).
+FG.maxSp = state => B().maxSp + living(state.allies).reduce((n, a) => n + ((passiveOf(a) || {}).maxSpBonus || 0), 0);
+
+// What an ability costs in SP for this unit right now: a "skillDiscount" effect (Fired Up) lowers the cost of damaging skills.
+FG.abilityCost = (unit, ability) => {
+  const base = ability.cost || 0;
+  if (!base || !ability.damageType || !unit.kit || unit.kit.basic === ability || unit.kit.ultimate === ability) return base;
+  return Math.max(0, base - FG.effectSum(unit, "skillDiscount"));
+};
+
 // Energy needed for this unit's ultimate (set `energyCost` on the ultimate; stronger ults cost more).
 FG.ultCost = unit => unit.kit.ultimate.energyCost || B().energyDefaultUlt;
 // Energy gained by using an ability: basics give a little, skills scale with their SP cost.
@@ -84,10 +94,10 @@ FG.getActions = state => {
   return FG.abilityList(unit).map(({ key, ability }) => {
     let reason = null;
     if (key === "ultimate" && unit.energy < FG.ultCost(unit)) reason = "Energy not full";
-    else if ((ability.cost || 0) > state.sp) reason = "Not enough skill points";
+    else if (FG.abilityCost(unit, ability) > state.sp) reason = "Not enough skill points";
     else if (ability.byRats && !FG.summonsOf(state, unit).length) reason = "Needs a rat on the field";
     else if (ability.perStack && !FG.validTargets(state, unit, ability).length) reason = "No enemy has any " + FG.STACK_TYPES[ability.perStack.id].name.toLowerCase();
-    return { key, ability, usable: !reason, reason };
+    return { key, ability, cost: FG.abilityCost(unit, ability), usable: !reason, reason };
   });
 };
 
@@ -103,15 +113,16 @@ FG.act = (state, key, targetId) => {
   const targets = resolveTargets(state, unit, entry.ability, targetId);
   if (!targets.length) throw new Error("No valid target");
 
-  if (unit.freeTurn) unit.freeTurn = false;   // a turn given by Baton Pass does not count as an action
-  else state.actionCount += 1;
-  state.sp = cap(state.sp - (entry.ability.cost || 0) + (entry.ability.spGain || 0), B().maxSp);
+  if (!unit.effects.some(e => e.type === "freeAction")) state.actionCount += 1;   // a turn given by Baton Pass ([Fired Up]) does not count as an action
+  state.sp = cap(state.sp - FG.abilityCost(unit, entry.ability) + (entry.ability.spGain || 0), FG.maxSp(state));
   if (key === "ultimate") unit.energy = 0;
   else gainEnergy(unit, FG.energyGain(key, entry.ability));
 
   useAbility(state, unit, entry.ability, targets);
   tickEffects(state, unit);
   unit.dist = B().turnDistance;
+  unit.onMovedTurn = false;
+  if (unit.advancePending) { unit.advancePending = false; advanceBeforeEnemy(state, unit); }   // Baton Pass: her next turn slips in before the next enemy
   afterAction(state);
   runAutoEnemies(state);
 };
@@ -319,7 +330,7 @@ const useAbility = (state, caster, ability, targets) => {
 };
 const useAbilityNow = (state, caster, ability, targets) => {
   log(state, `${caster.name} uses ${ability.name}`);
-  emit(state, { type: "act", casterId: caster.id, name: ability.name, cost: ability.cost || 0, spGain: ability.spGain || 0, dtype: ability.damageType, vfx: ability.vfx, element: FG.abilityElement(caster, ability),
+  emit(state, { type: "act", casterId: caster.id, name: ability.name, cost: FG.abilityCost(caster, ability), spGain: ability.spGain || 0, dtype: ability.damageType, vfx: ability.vfx, element: FG.abilityElement(caster, ability),
     ult: Boolean(caster.kit && caster.kit.ultimate === ability) });
   const host = targets[0] || caster;
   const fx = ability.effects || [];
@@ -388,6 +399,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
     if (target.isSummon) { killSummon(state, target, "enemy"); return; }
     runHooks(state, "unitDown", target);
     target.alive = false;
+    state.sp = Math.min(state.sp, FG.maxSp(state));
     target.effects = [];
     log(state, `  ${target.name} is down`);
     emit(state, { type: "down", targetId: target.id });
@@ -516,12 +528,14 @@ const applyEffect = (state, caster, target, effect) => {
   if (effect.chance !== undefined && effect.type !== "stacks" && state.rng.next() * 100 >= effect.chance) return;   // (stacks roll their own chance)
   if (effect.type === "cover") {
     applyCover(state, caster, target, effect);
-  } else if (effect.type === "batonPass") {   // the target's next turn comes right after the caster's, and does not count as an action
+  } else if (effect.type === "batonPass") {   // the target acts right after the caster, under [Fired Up]; the caster's own next turn slips in before the next enemy
     if (target === caster) return;
     target.dist = 0;
-    target.freeTurn = true;
+    target.nextUp = true;
     log(state, `  ${target.name} will act next`);
     emit(state, { type: "effect", targetId: target.id, label: "Acts next!", kind: "gain", name: "Baton Pass", good: true });
+    applyBuff(state, target, FG.buffSpec({ type: "buff", id: "firedUp" }), 1, caster);
+    if (effect.advanceSelf && !caster.onMovedTurn) caster.advancePending = true;
   } else if (effect.type === "implant") {
     implantWeakness(state, caster, target, effect.duration);
   } else if (effect.type === "extendDebuffs") {   // every debuff on this target lasts longer
@@ -586,15 +600,19 @@ const isAsleep = u => u.effects.some(e => e.type === "sleep");
 const nextTurn = state => {
   for (;;) {
     let actor = null, best = Infinity;
-    for (const u of timeline(state)) if (eta(u) < best - 1e-9) { actor = u; best = eta(u); }
+    const passed = timeline(state).find(u => u.nextUp);   // Baton Pass: this unit goes first, whatever else is due
+    if (passed) { passed.nextUp = false; actor = passed; best = eta(passed); }
+    else for (const u of timeline(state)) if (eta(u) < best - 1e-9) { actor = u; best = eta(u); }
     for (const u of timeline(state)) if (u !== actor) u.dist = Math.max(0, u.dist - best * SPD(u));
     actor.dist = 0;
+    actor.onMovedTurn = Boolean(actor.movedPending);   // a turn that Baton Pass moved cannot be moved again (no endless chain)
+    actor.movedPending = false;
     state.time += best;
     if (!state.started) { state.started = true; state.time = 0; }   // the first turn happens at time 0
     if (isAsleep(actor)) {   // a sleeping unit loses its turn
       log(state, `${actor.name} is asleep`);
       emit(state, { type: "skip", targetId: actor.id, reason: "sleep" });
-      actor.freeTurn = false;
+      actor.onMovedTurn = false;
       tickEffects(state, actor);
       actor.dist = B().turnDistance;
       continue;
@@ -604,6 +622,16 @@ const nextTurn = state => {
     else { state.phase = "enemy"; state.activeEnemy = actor; }
     return;
   }
+};
+
+// Put `unit`'s next turn right before the soonest enemy turn (after any ally that is due now). Fails when an enemy is due right now.
+const advanceBeforeEnemy = (state, unit) => {
+  const foes = living(state.enemies);
+  if (!foes.length) return;
+  const soonest = Math.min(...foes.map(eta));
+  if (soonest < 2e-6) return;
+  unit.dist = Math.max(0, (soonest - 1e-6) * SPD(unit));
+  unit.movedPending = true;
 };
 
 // Restart the timeline from scratch (everyone at full distance). Used by tests after editing speeds.

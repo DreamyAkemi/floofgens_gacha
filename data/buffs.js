@@ -68,6 +68,11 @@ FG.NAMED_BUFFS = {
     name: "Rallying Cheer", good: true, icon: "spd",
     effects: [{ type: "statMod", stat: "spd", value: 0.1 }, { type: "weaknessMod", value: 1.7 }],
   },
+  // Baton Pass: on the ally who was passed the baton, for their next turn only.
+  firedUp: {
+    name: "Fired Up", good: true, icon: "dmg",
+    effects: [{ type: "ignoreDef", value: 0.15 }, { type: "skillDiscount", value: 1 }, { type: "freeAction" }],
+  },
   heroShield: {
     name: "A Hero's Shield", good: true, icon: "guard",
     effects: [

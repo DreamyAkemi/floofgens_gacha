@@ -38,7 +38,8 @@ FG.weaknessMultiplier = (target, element, caster) =>
 FG.calcDamage = (caster, ability, target) => {
   const magic = ability.damageType === "magic";
   const attack = FG.currentStat(caster, ability.scale || (magic ? "matk" : "atk"));   // `scale` lets a kit scale off another stat (Knot: DEF)
-  const defence = FG.currentStat(target, magic ? "mdef" : "def");
+  const pierce = Math.min(1, Math.max(0, FG.effectSum(caster, "ignoreDef")));   // [Fired Up]: ignores part of the target's DEF / MDEF
+  const defence = FG.currentStat(target, magic ? "mdef" : "def") * (1 - pierce);
   const element = FG.abilityElement(caster, ability);
 
   const dealt = Math.max(FG.BATTLE.dealtFloor, 1 + FG.effectSum(caster, "damageDealt", e => !e.element || e.element === element));

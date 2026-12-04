@@ -9,7 +9,7 @@ FG.autoChoose = function (state) {
   const lowest = list => list.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
   let best = null;
 
-  for (const { key, ability, usable } of FG.getActions(state)) {
+  for (const { key, ability, usable, cost } of FG.getActions(state)) {
     if (!usable) continue;
     if (ability.target === "ally" && !FG.validTargets(state, unit, ability).length) continue;   // e.g. Cover with nobody else alive
     let score = 0, targetId;
@@ -57,7 +57,7 @@ FG.autoChoose = function (state) {
       else if (e.type === "statMod") score += e.value > 0 ? 70 : 90;
       else score += 80;
     }
-    if (ability.cost && state.sp - ability.cost < 1) score *= 0.7;       // conserve points
+    if (cost && state.sp - cost < 1) score *= 0.7;       // conserve points
     if (key === "ultimate") score *= 1.5;
     if (!targetId && ability.target === "enemy") {   // no damage to compare: the middle enemy has the most neighbours
       let pool = FG.validTargets(state, unit, ability);

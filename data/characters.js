@@ -281,27 +281,28 @@ FG.characters = [
     "moves": [
       {
         "name": "Baton Pass", "vfx": "batonPass",
-        "description": "Passes the baton to one other ally: their next turn comes right after Oarebt's, and it does not count as an action.",
-        "target": "ally", "spGain": 1, "energy": 15,
-        "effects": [{ "type": "batonPass" }]
+        "description": "Moves the next turn of one other ally to right after Oarebt's and grants them [Fired Up]. Oarebt's next turn is moved to right before the next enemy turn (a moved turn cannot be moved again).",
+        "target": "ally", "cost": 1,
+        "effects": [{ "type": "batonPass", "advanceSelf": true }],
+        "definitions": [{ "buff": "firedUp", "duration": 1 }]
       },
       {
         "name": "Pep Talk", "vfx": "pepTalk",
-        "description": "Grants ATK +20% for 3T and MATK +20% for 3T to one ally target.",
+        "description": "Grants ATK +35% for 4T and MATK +35% for 4T to one ally target.",
         "target": "ally", "cost": 1,
-        "effects": [{ "type": "statMod", "stat": "atk", "value": 0.2, "duration": 3 }, { "type": "statMod", "stat": "matk", "value": 0.2, "duration": 3 }]
+        "effects": [{ "type": "statMod", "stat": "atk", "value": 0.35, "duration": 4 }, { "type": "statMod", "stat": "matk", "value": 0.35, "duration": 4 }]
       }
     ],
     "ultimate": {
       "name": "Rallying Cheer", "vfx": "rallyingCheer",
-      "description": "Grants [Rallying Cheer] to all ally targets.",
-      "target": "allAllies", "energyCost": 80,
+      "description": "Grants [Rallying Cheer] to all ally targets. Regenerates 3 skill points.",
+      "target": "allAllies", "energyCost": 80, "spGain": 3,
       "effects": [{ "type": "buff", "id": "rallyingCheer", "duration": 2 }]
     },
     "passive": {
-      "name": "Encore!",
-      "description": "Whenever Oarebt deals damage, increases the duration of all buffs currently active on allies that have been applied by Oarebt by 1T.",
-      "hook": "encore", "extend": 1
+      "name": "Cheerleader",
+      "description": "While Oarebt is alive, the maximum SP is increased by 1. Whenever an ally with a buff applied by Oarebt deals damage, Oarebt gains 5 energy.",
+      "hook": "cheerleader", "maxSpBonus": 1, "energy": 5
     }
   },
   {

@@ -214,7 +214,7 @@
     drawRats();
     drawTurnOrder();
     drawIntents();
-    FG.$("sp-pips").innerHTML = Array.from({ length: FG.BATTLE.maxSp }, (_, i) =>
+    FG.$("sp-pips").innerHTML = Array.from({ length: FG.maxSp(S) }, (_, i) =>
       `<i class="pip ${i < S.sp ? "full" : ""}"></i>`).join("");
     drawActions();
     if (!busy) setBanner(playing ? `${S.allies[S.active].name}'s turn` : "");
@@ -263,9 +263,9 @@
     const unit = S.allies[S.active];
     const actions = FG.getActions(S);
     box.innerHTML = `<div class="ability-row">` +
-      actions.map(({ key, ability, usable }, i) => {
+      actions.map(({ key, ability, usable, cost: spCost }, i) => {
         const cost = key === "ultimate" ? `${Math.floor(100 * unit.energy / FG.ultCost(unit))}%`
-          : ability.spGain ? `+${ability.spGain} SP` : ability.cost ? `-${ability.cost} SP` : "Free";
+          : ability.spGain ? `+${ability.spGain} SP` : spCost ? `-${spCost} SP` : "Free";
         const off = !(usable && !busy);
         const ael = abilityEl(ability);
         return `<button class="ability ${key} ${ael ? "has-el" : ""} ${key === pendingKey ? "pending" : ""} ${off ? "disabled" : ""}" data-key="${key}" aria-disabled="${off}"${ael ? ` style="--ael:${(FG.ELEMENTS[ael] || FG.ELEMENT_NONE).color}"` : ""}>
@@ -329,7 +329,7 @@
     const a = entry.ability;
     const kind = entry.key === "basic" ? "Basic attack" : entry.key === "ultimate" ? "Ultimate" : "Skill";
     const cost = entry.key === "ultimate" ? "Needs a full gauge. Costs no skill points."
-      : a.spGain ? `Gives +${a.spGain} skill point.` : `Costs ${a.cost || 0} skill point${(a.cost || 0) === 1 ? "" : "s"}.`;
+      : a.spGain ? `Gives +${a.spGain} skill point.` : `Costs ${entry.cost} skill point${entry.cost === 1 ? "" : "s"}${entry.cost < (a.cost || 0) ? " (reduced)" : ""}.`;
     let rows = "";
     if (a.damageType) {
       const element = FG.abilityElement(unit, a);

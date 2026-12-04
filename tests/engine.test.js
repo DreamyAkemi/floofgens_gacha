@@ -721,57 +721,105 @@ const oarebtTurn = () => {
   const s = start(oarebtTeam(), FG.encounters.alphaEasy, 3);
   s.enemies.forEach(e => { e.hp = e.maxHp = 100000; });
   s.allies.forEach(a => { a.effects = []; });
+  s.allies.forEach(u => { u.stats.spd = 100; u.dist = FG.BATTLE.turnDistance; }); s.allies[0].dist = 0; s.enemies.forEach(u => { u.stats.spd = 100; u.dist = FG.BATTLE.turnDistance; });   // Oarebt is up; everyone else has a full distance to run
   s.phase = "player"; s.active = 0; s.current = s.allies[0]; s.sp = 3;
   return s;
 };
 
-test("Oarebt: Sparkle Squeak is 25% MATK Light Magic and gives +1 SP; Baton Pass gives +1 SP, Pep Talk costs 1 SP", () => {
+test("Oarebt: kit numbers (costs, Pep Talk 35% for 4T, ultimate +3 SP at 80 energy) match the data and the text", () => {
   const o = FG.getKit(char("Oarebt"));
   assert.strictEqual(o.basic.spGain, 1);
   assert.ok(o.basic.description.includes("(25% MATK, Single) Light Magic"));
-  assert.strictEqual(o.moves[0].spGain, 1);
-  assert.ok(!o.moves[0].cost);
+  assert.strictEqual(o.moves[0].cost, 1); assert.ok(!o.moves[0].spGain);
   assert.strictEqual(o.moves[1].cost, 1);
-  const s = oarebtTurn(), sp = s.sp;
-  FG.act(s, "move0", "ally1");
-  assert.strictEqual(s.sp, sp + 1, "Baton Pass gives 1 SP");
-  assert.ok(s.allies[0].energy >= 15, "Baton Pass still charges the ultimate");
-  const s2 = oarebtTurn();
-  FG.act(s2, "move1", "ally1");
-  assert.strictEqual(s2.sp, sp - 1, "Pep Talk costs 1 SP");
+  assert.ok(o.moves[1].description.includes("ATK +35% for 4T and MATK +35% for 4T"));
+  assert.strictEqual(o.ultimate.energyCost, 80); assert.strictEqual(o.ultimate.spGain, 3);
+  assert.ok(o.ultimate.description.includes("Regenerates 3 skill points"));
+  const pas = char("Oarebt").passive;
+  assert.ok(pas.description.includes(`increased by ${pas.maxSpBonus}`) && pas.description.includes(`gains ${pas.energy} energy`));
 });
 
-test("Oarebt: Pep Talk gives ATK and MATK +20% for 3T on the target ally", () => {
-  const s = oarebtTurn(), knot = s.allies[1];
+test("Oarebt: Pep Talk gives ATK and MATK +35% for 4T on the target ally and costs 1 SP", () => {
+  const s = oarebtTurn(), knot = s.allies[1], sp = s.sp;
   FG.act(s, "move1", "ally1");
+  assert.strictEqual(s.sp, sp - 1);
   const mods = knot.effects.filter(e => e.type === "statMod");
   assert.deepStrictEqual(mods.map(e => e.stat).sort(), ["atk", "matk"]);
-  assert.ok(mods.every(e => e.value === 0.2 && e.turns === 3));
+  assert.ok(mods.every(e => e.value === 0.35 && e.turns === 4));
 });
 
-test("Oarebt: Baton Pass puts the ally right after her and that turn does not count as an action", () => {
-  const s = oarebtTurn(), oarebt = s.allies[0], mlem = s.allies[2];
-  assert.throws(() => FG.act(s, "move0", "ally0"), "cannot target himself");
-  const before = s.actionCount;
+test("skill points: the cap is 6, and 7 while Oarebt is alive (it drops back when she falls)", () => {
+  const s = start([char("Knotanother"), char("Mlem"), char("Jello")], FG.encounters.alphaEasy, 3);
+  assert.strictEqual(FG.maxSp(s), 6);
+  const t = oarebtTurn();
+  assert.strictEqual(FG.maxSp(t), 7);
+  t.sp = 7;
+  FG.act(t, "basic", "enemy0");
+  assert.strictEqual(t.sp, 7, "basic cannot go over 7");
+  t.allies[0].hp = 1; t.allies[0].alive = true;
+  t.phase = "enemy"; t.activeEnemy = t.enemies[0];
+  t.enemies[0].moves = [{ name: "Smack", damageType: "physical", power: 500, target: "enemy" }]; t.enemies[0].moveIndex = 0;
+  t.enemies[0].intent = { move: t.enemies[0].moves[0], targetIds: ["ally0"] };
+  FG.stepEnemy(t);
+  assert.ok(!t.allies[0].alive);
+  assert.ok(t.sp <= 6 && FG.maxSp(t) === 6, "the pool is cut to the new cap");
+});
+
+test("Oarebt: Baton Pass costs 1 SP, passes the baton under [Fired Up], and her next turn slips in before the enemies", () => {
+  const s = oarebtTurn(), oarebt = s.allies[0], mlem = s.allies[2], foe = s.enemies[0];
+  assert.throws(() => FG.act(s, "move0", "ally0"), "cannot target herself");
+  const sp = s.sp, count = s.actionCount;
   FG.act(s, "move0", "ally2");
-  assert.strictEqual(s.actionCount, before + 1, "Baton Pass itself is an action");
+  assert.strictEqual(s.sp, sp - 1, "costs 1 SP");
+  assert.strictEqual(s.actionCount, count + 1, "Baton Pass itself is an action");
   assert.strictEqual(s.current, mlem, "Mlem acts next");
-  FG.act(s, "basic", "enemy0");
-  assert.strictEqual(s.actionCount, before + 1, "Mlem's passed turn is free");
-  assert.ok(!mlem.freeTurn);
-  const mid = s.actionCount;
-  FG.act(s, FG.getActions(s)[0].key, "enemy0");   // whoever is next: a normal turn counts again (enemy turns count too)
-  assert.ok(s.actionCount > mid, "normal turns count again");
-  assert.ok(oarebt.alive);
+  const fired = mlem.effects.filter(e => e.buffKey === "firedUp");
+  assert.deepStrictEqual(fired.map(e => e.type).sort(), ["freeAction", "ignoreDef", "skillDiscount"]);
+  assert.ok(fired.every(e => e.turns === 1));
+  // 15% of DEF / MDEF is ignored
+  const plain = FG.calcDamage({ ...mlem, effects: [] }, { damageType: "magic", power: 100, target: "enemy" }, foe).amount;
+  const boosted = FG.calcDamage(mlem, { damageType: "magic", power: 100, target: "enemy" }, foe).amount;
+  assert.ok(boosted > plain, `ignores DEF (${boosted} vs ${plain})`);
+  // the next damaging skill costs 1 SP less (Littering: 1 SP -> free); a basic is unchanged
+  const acts = FG.getActions(s);
+  assert.strictEqual(acts.find(a => a.key === "move1").cost, 0, "Littering is free");
+  assert.strictEqual(acts.find(a => a.key === "move0").cost, 2, "Zero-Day does no damage, so no discount");
+  const sp2 = s.sp;
+  FG.act(s, "move1", "enemy0");
+  assert.strictEqual(s.sp, sp2, "no SP spent");
+  assert.strictEqual(s.actionCount, count + 1, "the passed turn does not count as an action");
+  assert.ok(!mlem.effects.some(e => e.buffKey === "firedUp"), "[Fired Up] lasts that one turn");
+  assert.strictEqual(s.current, oarebt, "Oarebt acts again before any enemy");
+  assert.strictEqual(s.phase, "player");
 });
 
-test("Oarebt: Rallying Cheer gives every ally SPD +10% and Weakness DMG x1.7 for 2T on their own turns", () => {
+test("Oarebt: a moved turn cannot be moved again, and nothing is moved when an enemy is due right now", () => {
+  const s = oarebtTurn(), oarebt = s.allies[0];
+  s.sp = 6;
+  FG.act(s, "move0", "ally2");
+  const fastDist = oarebt.dist;
+  assert.ok(fastDist < FG.BATTLE.turnDistance, "her turn was moved up");
+  FG.act(s, "basic", "enemy0");                      // Mlem's passed turn
+  assert.strictEqual(s.current, oarebt);
+  FG.act(s, "move0", "ally1");                       // Baton Pass on her moved turn: Knot goes, she does not jump the queue again
+  assert.strictEqual(s.current, s.allies[1]);
+  assert.strictEqual(oarebt.dist, FG.BATTLE.turnDistance, "no second jump");
+  // an enemy that is due right now: nothing to slip in front of
+  const t = oarebtTurn();
+  t.enemies[0].dist = 0;
+  FG.act(t, "move0", "ally2");
+  assert.strictEqual(t.allies[0].dist, FG.BATTLE.turnDistance, "the move failed");
+  assert.strictEqual(t.current, t.allies[2], "the passed ally still acts next");
+});
+
+test("Oarebt: Rallying Cheer gives every ally SPD +10% and Weakness DMG x1.7 for 2T on their own turns, and recovers 3 SP", () => {
   const s = oarebtTurn(), foe = s.enemies[0];
   s.allies[0].energy = FG.ultCost(s.allies[0]);
-  const hitBefore = FG.calcDamage(s.allies[2], { damageType: "magic", power: 100, element: "Cosmic", target: "enemy" }, foe).amount;
   foe.weaknesses = ["Cosmic"];
   const weakBefore = FG.calcDamage(s.allies[2], { damageType: "magic", power: 100, element: "Cosmic", target: "enemy" }, foe).amount;
+  s.sp = 2;
   FG.act(s, "ultimate");
+  assert.strictEqual(s.sp, 5, "recovers 3 SP");
   for (const a of s.allies) {
     const cheer = a.effects.filter(e => e.buffKey === "rallyingCheer");
     assert.strictEqual(cheer.length, 2, `${a.name} has both parts`);
@@ -779,20 +827,23 @@ test("Oarebt: Rallying Cheer gives every ally SPD +10% and Weakness DMG x1.7 for
   }
   assert.ok(Math.abs(FG.currentStat(s.allies[2], "spd") / s.allies[2].stats.spd - 1.1) < 1e-9);
   const weakAfter = FG.calcDamage(s.allies[2], { damageType: "magic", power: 100, element: "Cosmic", target: "enemy" }, foe).amount;
-  assert.ok(Math.abs(weakAfter / weakBefore - 1.7 / 1.5) < 0.02, `weakness x1.7 instead of x1.5 (${weakAfter} vs ${weakBefore}, plain ${hitBefore})`);
+  assert.ok(Math.abs(weakAfter / weakBefore - 1.7 / 1.5) < 0.02, `weakness x1.7 instead of x1.5 (${weakAfter} vs ${weakBefore})`);
 });
 
-test("Oarebt: Encore! adds 1T to buffs she gave allies whenever she deals damage, once per action", () => {
-  const s = oarebtTurn(), knot = s.allies[1];
-  FG.act(s, "move1", "ally1");
-  while (s.current !== s.allies[0]) FG.act(s, FG.getActions(s)[0].key, "enemy0");
-  const own = e => e.sourceId === s.allies[0].id;
-  const turns = () => knot.effects.filter(own).map(e => e.turns);
-  const before = turns();
-  assert.ok(before.length === 2, "Knot still carries both Pep Talk buffs");
-  FG.act(s, "basic", "enemy0");
-  const after = turns();
-  assert.deepStrictEqual(after, before.map(t => t + 1), "+1T, once");
+test("Oarebt: Cheerleader gives her 5 energy when an ally carrying her buff deals damage (once per action), and not otherwise", () => {
+  const s = oarebtTurn(), oarebt = s.allies[0];
+  s.autoEnemies = false;
+  s.allies[1].dist = 0;                              // Knot is due right after her
+  FG.act(s, "move1", "ally1");                       // Pep Talk on Knot
+  assert.strictEqual(s.current, s.allies[1]);
+  const e0 = oarebt.energy;
+  s.allies[2].dist = 0;                              // Mlem is due after Knot
+  FG.act(s, "basic", "enemy0");                      // Knot (buffed) attacks
+  assert.strictEqual(oarebt.energy, e0 + 5, "+5 energy");
+  assert.strictEqual(s.current, s.allies[2]);
+  const e1 = oarebt.energy;
+  FG.act(s, "basic", "enemy0");                      // Mlem has none of her buffs
+  assert.strictEqual(oarebt.energy, e1, "no energy");
 });
 
 test("wording: generic buffs read 'STAT +20% for 3T' without parentheses, several to the same targets in one sentence, and are coloured", () => {

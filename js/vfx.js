@@ -275,7 +275,7 @@ FG.vfx = (() => {
     if (ev.stackId === "rats") EFFECT.rat(card);
     else if (n === "Covered") { EFFECT.cover(card, color, casterCard); setCovered(card, true, casterCard && casterCard.dataset.uid); }
     else if (n === "Braced" || n === "Unyielding") EFFECT.brace(card);
-    else if (n === "Rallying Cheer" || n === "Baton Pass") EFFECT.cheer(card);
+    else if (n === "Rallying Cheer" || n === "Baton Pass" || n === "Fired Up") EFFECT.cheer(card);
     else if (/^Buffs \+/.test(n)) EFFECT.encore(card);
     else if (/ Weakness$/.test(n)) EFFECT.glitch(card, color);
     else if (ev.good) EFFECT.buff(card);

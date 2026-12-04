@@ -169,16 +169,16 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 
 - Stats: HP 650, ATK 45, MATK 45 (the lowest of the roster), DEF 65, MDEF 65, SPD 101 (just behind Jello at 102 and above the enemies at 100, so she acts after the damage dealers). No sustain: she buffs and moves turns.
 - **Sparkle Squeak** (basic, +1 SP): 25% MATK Light Magic, Single.
-- **Baton Pass** (+1 SP; charges 15 energy): another ally's next turn comes right after hers (effect `batonPass`: that unit's distance is set to 0 and `freeTurn` is set, so `FG.act` does not add that turn to `actionCount`). Cannot target herself.
-- **Pep Talk** (1 SP): one ally gets ATK +20% and MATK +20%, 3T. Two ordinary `statMod` buffs.
-- **Rallying Cheer** (ultimate, 80 energy): named buff `rallyingCheer` on every ally, 2T on their own turns: SPD +10% and Weakness DMG x1.7 (`weaknessMod`: `FG.weaknessMultiplier` takes the larger of the base x1.5 and the caster's `weaknessMod`).
-- **Encore!** (passive, hook `damageDealt`): whenever she deals damage, every buff she gave allies (herself included) lasts 1T longer, once per action. Works through `sourceId` on effects.
+- **Baton Pass** (1 SP): effect `batonPass`. Another ally (never herself) acts right after her (`nextUp`, distance 0) with the named buff **[Fired Up]** for 1T: ignores 15% of the target's DEF and MDEF (`ignoreDef`), their damaging skills cost 1 SP less (`skillDiscount`, see `FG.abilityCost`), and the turn does not count as an action (`freeAction`, checked in `FG.act`). With `advanceSelf`, her own next turn is also moved to right before the soonest enemy turn (`advanceBeforeEnemy`). A moved turn cannot be moved again (`onMovedTurn`), so there is no endless chain, and nothing moves when an enemy is due right now.
+- **Pep Talk** (1 SP): one ally gets ATK +35% and MATK +35%, 4T. Two ordinary `statMod` buffs.
+- **Rallying Cheer** (ultimate, 80 energy, regenerates 3 SP): named buff `rallyingCheer` on every ally, 2T on their own turns: SPD +10% and Weakness DMG x1.7 (`weaknessMod`: `FG.weaknessMultiplier` takes the larger of the base x1.5 and the caster's `weaknessMod`).
+- **Cheerleader** (passive, hook `damageDealt`): while she is alive the SP cap is +1 (`maxSpBonus`, read by `FG.maxSp`; the pool is cut back if she falls), and whenever an ally carrying one of her buffs deals damage she gains 5 energy (once per ally action; works through `sourceId` on effects).
 - Visuals: orange / yellow cheer lines, stars and sparkles (`cheerLines`, `stars`, `sparkles` in js/vfx.js); a spinning baton for Baton Pass; squeaks and a happy arpeggio (`cheer`, `cheerBig`).
 - Unlocked in `FG.ALPHA.characters` (data/alpha.js) for testing; remove her from that list to make her a reward again.
 
 ## Alpha v0.1 balance (Knotanother + Jello + Mlem)
 - Rule: every basic attack gives +1 SP (enforced by a test). Mlem's ultimate costs 60; Jello's passive always adds a rat (100%).
-- SP: battle starts at 4; only Basic attacks (+1) give SP. There is no SP at turn start (tried and removed: the party sat at 5 SP all the time).
+- SP: the cap is 6 (7 while Oarebt is alive); battle starts at 4; Basic attacks (+1), Knot's ultimate (+1) and Oarebt's ultimate (+3) give SP. There is no SP at turn start (tried and removed: the party sat at 5 SP all the time).
 - **Alpha gating** (`data/alpha.js`): only Knotanother, Jello and Mlem can be picked, and only the two fights marked `alpha: true` can be started; everything else shows greyed out ("Coming soon"). Open the site with `?dev` to unlock everything.
 - **Meadow Scuffle** (`alphaEasy`): one wave, Mossling + Gale Wisp + Bolt Beetle. Bot wins ~100%.
 - **The Void Titan** (`alphaHard`): wave 1 = two Void Spawn (500 HP, fragile); wave 2 = Void Spawn (1000 HP), **Void Titan** (3000 HP, middle, weak to Water + Earth; left wave-2 Void Spawn weak to Water + Fire, so Mlem's implant matters; right one 1000 HP, Light + Fire), Void Spawn. Titan cycle (5 moves): Crushing Blow (single), Withering Pulse (small Full AoE, DEF and MDEF -15% for 3T), Crushing Blow, **Gather Void** (telegraph: it deals +65% damage but takes +30% for 1T), **Void Nova** (big Full AoE). Cover cannot stop the AoEs, so Braced / Unyielding timing and burst during Gather Void matter. Bot wins ~78%; the team has no healing, so chip damage is permanent.
