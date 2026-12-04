@@ -145,7 +145,7 @@ FG.Studio = FG.Studio || {};
       modules().forEach(m => tabs.append(h("button", { class: `tab ${m.id === app.module ? "on" : ""} ${m.soon ? "soon" : ""}`, title: m.soon ? `${m.tip} (coming soon)` : m.tip, disabled: m.soon,
         onclick: () => { app.module = m.id; drawTabs(); mount(); } }, h("span", { class: "ico" }, m.icon), m.title)));
     };
-    const mount = () => { app.dropModuleListeners(); S.clear(main); main.className = "main"; const mod = S.modules[app.module]; if (mod) mod.mount(main, app); };
+    const mount = () => { const prev = S.modules[app.mountedModule]; if (prev && prev.unmount) prev.unmount(); app.mountedModule = app.module; app.dropModuleListeners(); S.clear(main); main.className = "main"; const mod = S.modules[app.module]; if (mod) mod.mount(main, app); };
     app.remount = mount;
 
     const undoBtn = h("button", { class: "btn small", onclick: app.undo, title: "Undo (Ctrl+Z)" }, "↶ Undo");

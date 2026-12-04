@@ -118,6 +118,9 @@ FG.Studio = FG.Studio || {};
       const sw = h("input", { type: "color", class: "swatch", value: norm(Array.isArray(cur) ? cur[0] : cur), oninput: e => { text.value = e.target.value; set(e.target.value); } });
       const el = spec.element === false ? null : h("label", { class: "chk-row small" }, h("input", { type: "checkbox", checked: isEl, onchange: e => { set(e.target.checked ? "$color" : norm(text.value)); ctx.rerender && ctx.rerender(); } }), " element colour");
       input = h("div", { class: "color-field" }, isEl ? h("span", { class: "muted" }, "the attack's element colour") : [sw, text], el);
+    } else if (spec.type === "numlist") {   // a list of numbers typed as "72, 76, 79"
+      input = h("input", { type: "text", class: "text", value: Array.isArray(cur) ? cur.join(", ") : "", placeholder: spec.placeholder,
+        oninput: e => { const list = e.target.value.split(/[,\s]+/).filter(Boolean).map(Number); if (list.every(Number.isFinite)) { e.target.classList.remove("bad"); set(list); } else e.target.classList.add("bad"); } });
     } else if (spec.type === "bool") {
       input = h("input", { type: "checkbox", class: "chk", checked: !!cur, onchange: e => set(e.target.checked ? true : (spec.optional ? undefined : false)) });
     } else if (spec.type === "long") {

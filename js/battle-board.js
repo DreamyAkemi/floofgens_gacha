@@ -460,7 +460,7 @@
     return null;
   };
 
-  const waveMusic = () => FG.audio.music(S.enemies.some(e => e.stats.hp > 2000) ? "boss" : "battle");   // a big enemy gets the boss music
+  const waveMusic = () => FG.audio.music(encounter && encounter.music && FG.AUDIO.songs[encounter.music] ? encounter.music : S.enemies.some(e => e.stats.hp > 2000) ? "boss" : "battle");   // a fight can name its song; else a big enemy gets the boss music
   const shake = () => {   // a very mild screen shake
     const box = FG.$("stage-box");
     if (!box) return;

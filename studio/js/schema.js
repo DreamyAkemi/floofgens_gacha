@@ -152,3 +152,34 @@ FG.Studio = FG.Studio || {};
   // Which abilities use an animation name
   S.vfxUsers = name => FG.characters.flatMap(c => [["Basic", c.basic], ["Ultimate", c.ultimate], ...(c.moves || []).map(m => ["Move", m])].filter(([, a]) => a && a.vfx === name).map(([k, a]) => `${c.name}: ${a.name}`));
 })();
+
+// ---- sound layers and instruments (data/audio-data.js) ----
+(() => {
+  const S = FG.Studio;
+  const wave = { key: "wave", label: "Wave", type: "select", options: ["sine", "triangle", "square", "sawtooth"], optional: true, blank: "(square)" };
+  const at = { key: "at", label: "Starts after", type: "number", unit: "s", min: 0, optional: true, step: 0.01 };
+  const n = (key, label, extra = {}) => Object.assign({ key, label, type: "number", step: "any" }, extra);
+  S.SFX_LAYERS = {
+    tone: { label: "Tone", make: () => ({ type: "tone", f: 440, len: 0.15, vol: 0.3, wave: "triangle" }),
+      fields: [n("f", "Pitch", { unit: "Hz", optional: true, help: "e.g. 440 = A. Use this or the note below." }), n("note", "or note", { unit: "MIDI", optional: true, help: "60 = middle C" }), n("to", "Slides to", { unit: "Hz", optional: true }),
+        n("len", "Lasts", { unit: "s", min: 0.01 }), n("vol", "Loudness", { min: 0, max: 1.5 }), wave, n("attack", "Fade-in", { unit: "s", optional: true, min: 0 }), at],
+      span: L => [L.at || 0, (L.at || 0) + (L.len || 0.1)] },
+    noise: { label: "Noise (hits, hiss, blasts)", make: () => ({ type: "noise", len: 0.1, vol: 0.3, freq: 2000, q: 0.8, filter: "bandpass" }),
+      fields: [n("len", "Lasts", { unit: "s", min: 0.01 }), n("vol", "Loudness", { min: 0, max: 1.5 }), n("freq", "Filter pitch", { unit: "Hz", optional: true, help: "Low = rumble, high = hiss" }), n("q", "Sharpness", { optional: true, min: 0.1 }),
+        { key: "filter", label: "Filter", type: "select", options: ["bandpass", "highpass", "lowpass"], optional: true, blank: "(bandpass)" }, n("sweep", "Filter slides to", { unit: "Hz", optional: true }), at],
+      span: L => [L.at || 0, (L.at || 0) + (L.len || 0.1)] },
+    run: { label: "Run of notes", make: () => ({ type: "run", notes: [72, 76, 79, 84], gap: 0.07, len: 0.2, vol: 0.3, wave: "triangle" }),
+      fields: [{ key: "notes", label: "Notes (MIDI)", type: "numlist", help: "60 = middle C; 72 = the C above" }, n("gap", "Gap between notes", { unit: "s", min: 0.01 }), n("len", "Each lasts", { unit: "s", optional: true, min: 0.01 }), n("vol", "Loudness", { min: 0, max: 1.5 }), wave, at],
+      span: L => [L.at || 0, (L.at || 0) + Math.max(0, (L.notes || []).length - 1) * (L.gap || 0.1) + (L.len || 0.16)] },
+    play: { label: "Play another sound", make: () => ({ type: "play", name: "click" }),
+      fields: [{ key: "name", label: "Sound", type: "select", options: () => Object.keys(FG.AUDIO.sfx) }, Object.assign({}, at, { help: "Empty: right away" })], span: L => [L.at || 0, (L.at || 0) + 0.15] },
+    squeak: { label: "Rat squeak (code)", make: () => ({ type: "squeak" }), fields: [], span: () => [0, 0.2] },
+    squeakSwarm: { label: "Rat swarm (code)", make: () => ({ type: "squeakSwarm" }), fields: [], span: () => [0, 2] },
+  };
+  S.INSTRUMENTS = [
+    { id: "pluck", label: "Pluck (harp, lute)", pitched: true }, { id: "flute", label: "Flute", pitched: true }, { id: "bell", label: "Bell (music box)", pitched: true }, { id: "strings", label: "Strings (pad)", pitched: true },
+    { id: "brass", label: "Brass (lead)", pitched: true }, { id: "bass", label: "Bass", pitched: true },
+    { id: "kick", label: "Kick drum" }, { id: "snare", label: "Snare" }, { id: "hat", label: "Hi-hat" }, { id: "crash", label: "Crash cymbal" }, { id: "shaker", label: "Shaker" },
+    { id: "timpani", label: "Timpani", tuned: true }, { id: "tom", label: "Tom", tuned: true }];
+  S.instrumentDef = id => S.INSTRUMENTS.find(i => i.id === id) || { id, label: id };
+})();

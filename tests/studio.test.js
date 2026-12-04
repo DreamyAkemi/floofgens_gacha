@@ -276,6 +276,30 @@ test("animation presets (vfx) are editable data: edits diff to small paths, new 
   for (const def of Object.values(FG.Studio.VFX_LAYERS)) { const L = def.make(); assert.ok(def.span(L).length === 2); }
 });
 
+test("audio is editable data and the melody writer is deterministic, in range and fills every bar", () => {
+  const FG = fresh();
+  const pristine = FG.Studio.snapshot();
+  FG.AUDIO.sfx.click.layers[0].vol = 0.5;
+  FG.AUDIO.songs.home.bpm = 80;
+  FG.AUDIO.songs.mine = { name: "Mine", bpm: 100, barSteps: 16, chords: [[48, 0]], melody: [], melodyVoices: [], tracks: [] };
+  const d = FG.Studio.diff(pristine, FG.Studio.snapshot());
+  assert.strictEqual(d.audio["sfx.click.layers.0.vol"], 0.5);
+  assert.strictEqual(d.audio["songs.home.bpm"], 80);
+  assert.ok(d.audio["songs.mine"]);
+  const FG2 = fresh(); FG2.applyOverrides(JSON.parse(JSON.stringify(d)));
+  assert.ok(FG2.Studio.deepEqual(FG2.Studio.snapshot(), FG.Studio.snapshot()));
+  for (const p of Object.values(FG.AUDIO.sfx)) for (const L of p.layers) assert.ok(FG.Studio.SFX_LAYERS[L.type], `no form for sound layer ${L.type}`);
+  for (const p of Object.values(FG.AUDIO.songs)) for (const t of p.tracks) assert.ok(FG.Studio.INSTRUMENTS.some(i => i.id === t.inst), `unknown instrument ${t.inst}`);
+  const chords = FG.AUDIO.songs.battle.chords, S = FG.Studio;
+  const a = S.composeMelody({ chords, seed: 7, mode: "minor", lo: 64, hi: 88 }), b = S.composeMelody({ chords, seed: 7, mode: "minor", lo: 64, hi: 88 }), c2 = S.composeMelody({ chords, seed: 8, mode: "minor", lo: 64, hi: 88 });
+  assert.strictEqual(JSON.stringify(a), JSON.stringify(b));
+  assert.notStrictEqual(JSON.stringify(a), JSON.stringify(c2));
+  const total = chords.length * 16;
+  assert.ok(a.every(([st, m, len]) => st >= 0 && st + len <= total && len >= 1 && m >= 64 && m <= 88));
+  assert.strictEqual(a.reduce((n, x) => n + x[2], 0), total);   // no gaps, no overlaps
+  assert.strictEqual(S.noteName(60), "C4"); assert.strictEqual(S.chordLabel([40, 1]), "Em");
+});
+
 let failed = 0;
 (async () => {
 for (const [name, fn] of tests) {

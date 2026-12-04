@@ -198,6 +198,7 @@
     // for FloofStudio: hear one note of an instrument, and ask where the music is
     note(inst, midi, seconds = 0.5, vol = 0.3) { if (!start() || !I[inst]) return; const t = ctx.currentTime + 0.02; if (["kick", "snare", "crash", "shaker", "hat"].includes(inst)) I[inst](t, vol); else if (inst === "timpani" || inst === "tom") I[inst](t, hz(midi), vol); else I[inst](hz(midi), t, seconds, vol); },
     position() { const song = songs()[current]; return song ? { song: current, step, total: song.chords.length * song.barSteps, nextTime, now: ctx ? ctx.currentTime : 0, stepSec: stepSecOf(song) } : null; },
+    studioOn() { muted = false; start(); if (master) master.gain.value = VOL.master; },   // FloofStudio: previews are always audible (not saved as a setting)
     stopMusic() { A.music(null); wanted = null; },
     _tap: () => { start(); return { ctx, master: out }; },   // for tests
   };
@@ -206,18 +207,20 @@
   addEventListener("pointerdown", start, { once: true });
   addEventListener("keydown", start, { once: true });
 
-  // every button gets a click sound
-  document.addEventListener("click", e => {
-    if (e.target.closest("#mute-btn")) return;
-    const b = e.target.closest("button, .ccard, .chip, .enc");
-    if (b && !b.disabled) A.play("click");
-  });
+  // every button gets a click sound (FloofStudio sets FG.NO_UI_SOUNDS and has no sounds on its own buttons)
+  if (!FG.NO_UI_SOUNDS) {
+    document.addEventListener("click", e => {
+      if (e.target.closest("#mute-btn")) return;
+      const b = e.target.closest("button, .ccard, .chip, .enc");
+      if (b && !b.disabled) A.play("click");
+    });
 
-  // the mute button, in the corner of every screen
-  const btn = document.createElement("button");
-  btn.id = "mute-btn"; btn.type = "button";
-  const label = () => { btn.textContent = muted ? "🔇" : "🔊"; btn.title = muted ? "Sound off (click to turn on)" : "Sound on (click to mute)"; };
-  btn.onclick = () => { A.toggle(); label(); };
-  label();
-  document.body.appendChild(btn);
+    // the mute button, in the corner of every screen
+    const btn = document.createElement("button");
+    btn.id = "mute-btn"; btn.type = "button";
+    const label = () => { btn.textContent = muted ? "🔇" : "🔊"; btn.title = muted ? "Sound off (click to turn on)" : "Sound on (click to mute)"; };
+    btn.onclick = () => { A.toggle(); label(); };
+    label();
+    document.body.appendChild(btn);
+  }
 })();

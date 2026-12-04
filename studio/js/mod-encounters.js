@@ -89,6 +89,7 @@ FG.Studio.modules = FG.Studio.modules || {};
           { key: "name", label: "Name", type: "text" },
           { key: "difficulty", label: "Difficulty tag", type: "select", options: ["Easy", "Medium", "Hard"], optional: true, blank: "(none)" },
           { key: "par", label: "Par (actions)", type: "int", min: 1, optional: true, help: "A run this many actions long earns the full speed score. Empty: total enemy HP / 120." },
+          { key: "music", label: "Music", type: "select", options: () => Object.entries(FG.AUDIO.songs).map(([k, s]) => ({ value: k, label: s.name || k })), optional: true, blank: "(automatic: boss music for big enemies)" },
           { key: "alpha", label: "Shown in the alpha stage list", type: "bool", optional: true },
           { key: "blurb", label: "Blurb (stage screen)", type: "long", rows: 3, optional: true }], enc, c), { id: `${id}|profile` }));
         const waves = enc.waves = enc.waves || [];
