@@ -15,34 +15,72 @@ FG.Studio = FG.Studio || {};
   // note lengths that fill one bar of 16 steps, from calm to busy
   const RHYTHMS = [[16], [8, 8], [8, 4, 4], [4, 4, 8], [6, 2, 8], [4, 4, 4, 4], [6, 2, 4, 4], [6, 2, 6, 2], [4, 2, 2, 4, 4], [2, 2, 4, 4, 4], [4, 4, 2, 2, 2, 2], [2, 2, 2, 2, 4, 4], [2, 2, 2, 2, 2, 2, 2, 2]];
 
-  // Writes a melody over the chords: chord tones on the strong beats, steps through the scale in between, an ending on the home chord.
+  // Writes a melody over the chords like a tune, not a random walk: it invents a short motif (a rhythm and a contour), repeats it
+  // with variations, answers it with a contrasting phrase, leaves rests, and ends on the home note. Strong beats land on chord notes.
   // opts: { chords: [[root, minor]], barSteps, mode, seed, density 0..1 (calm..busy), lo, hi (MIDI range), tonic (pitch class) }
-  // Returns [[step, midi, length]] sorted by step.
+  // Returns [[step, midi, length]] sorted by step; every bar has at least one note.
   S.composeMelody = ({ chords, barSteps = 16, mode = "major", seed = 1, density = 0.5, lo = 60, hi = 88, tonic }) => {
-    const rnd = S.rng(seed), scale = (S.SCALES[mode] || S.SCALES.major).steps;
+    const rnd = S.rng(seed * 2654435 + 97), ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), chance = p => rnd() < p, pickOf = arr => arr[Math.floor(rnd() * arr.length)];
+    const scale = (S.SCALES[mode] || S.SCALES.major).steps;
     if (tonic === undefined) tonic = ((chords[0][0] % 12) + 12) % 12;
-    const inScale = m => scale.includes((((m - tonic) % 12) + 12) % 12);
-    const cands = []; for (let m = lo; m <= hi; m++) if (inScale(m)) cands.push(m);
-    const out = []; let prev = cands[Math.floor(cands.length / 2)];
+    const pc = m => ((m % 12) + 12) % 12;
+    const cands = []; for (let m = lo; m <= hi; m++) if (scale.includes(pc(m - tonic))) cands.push(m);
+    const nearest = (m) => { let bi = 0; cands.forEach((c, i) => { if (Math.abs(c - m) < Math.abs(cands[bi] - m)) bi = i; }); return bi; };
     const rhythms = RHYTHMS.filter(r => barSteps === 16 || r.reduce((a, b) => a + b, 0) === barSteps);
-    chords.forEach(([root, minor], bar) => {
-      const tones = [0, minor ? 3 : 4, 7].map(i => (((root + i) % 12) + 12) % 12);
-      const last = bar === chords.length - 1;
-      const pattern = last ? [Math.round(barSteps / 2), Math.round(barSteps / 2)] : rhythms[Math.min(rhythms.length - 1, Math.floor(Math.max(0, Math.min(0.999, rnd() * 0.55 + density * 0.55)) * rhythms.length))];
-      let at = 0;
-      pattern.forEach((len, i) => {
-        const strong = i === 0 || at % (barSteps / 2) === 0, final = last && i === pattern.length - 1;
-        let pool = cands.filter(m => Math.abs(m - prev) <= (strong ? 7 : 4));
-        if (final) pool = cands.filter(m => ((m % 12) + 12) % 12 === tones[0]);
-        else if (strong) { const ct = pool.filter(m => tones.includes(((m % 12) + 12) % 12)); if (ct.length) pool = ct; }
-        if (!pool.length) pool = cands;
-        pool = pool.slice().sort((a, b) => Math.abs(a - prev) - Math.abs(b - prev));
-        const near = final ? pool.slice(0, 2) : pool.slice(0, Math.max(2, Math.ceil(pool.length * 0.7)));   // mostly close to the last note, sometimes a leap
-        const m = near[Math.floor(rnd() * near.length)];
-        out.push([bar * barSteps + at, m, len]); prev = m; at += len;
+    const dens = Math.max(0, Math.min(1, density + (rnd() - 0.5) * 0.5));   // every tune is a bit busier or calmer than the setting
+    const bars = chords.length, half = Math.round(barSteps / 2);
+    const rhythmFor = () => { const i = Math.min(rhythms.length - 1, Math.floor(Math.max(0, Math.min(0.999, rnd() * 0.5 + dens * 0.6)) * rhythms.length)); return rhythms[i]; };
+    // a motif: two bars of [length, rest?] plus a contour of scale-step intervals
+    const makeMotif = (echo) => {
+      const r1 = rhythmFor(), r2 = echo && chance(0.6) ? r1.slice() : rhythmFor();
+      const bar = r => r.map((len, i) => ({ len, rest: i > 0 && chance(0.18 * (1.1 - dens)) }));
+      const notes = [...bar(r1), ...bar(r2)];
+      const leapy = chance(0.35), moves = leapy ? [-4, -3, -2, -1, -1, 0, 1, 1, 2, 3, 4, 5] : [-2, -1, -1, -1, 0, 1, 1, 1, 2, 2, 3];
+      const cont = notes.map((n, i) => (i === 0 ? 0 : pickOf(moves)));
+      if (chance(0.5)) { const k = ri(1, Math.max(1, notes.length - 2)); cont[k] = pickOf([-5, -4, 4, 5]); }   // one bigger jump gives the tune its character
+      return { bar1: r1.length, notes, cont };
+    };
+    const A = makeMotif(true), B = makeMotif(false), form = pickOf([["A", "A2", "B", "A3"], ["A", "B", "A2", "B2"], ["A", "A", "B", "A2"], ["A", "A2", "A", "B"]]);
+    const out = []; let prevIdx = nearest((lo + hi) / 2 + ri(-3, 3));
+    const chordTones = bar => { const [root, minor] = chords[bar]; return [0, minor ? 3 : 4, 7].map(i => pc(root + i)); };
+    const snapToChord = (idx, bar) => { const t = chordTones(bar); let best = idx; for (let d = 0; d <= 3; d++) for (const j of [idx - d, idx + d]) if (cands[j] !== undefined && t.includes(pc(cands[j])) && (best === idx && !t.includes(pc(cands[idx])) || false)) best = j; return t.includes(pc(cands[idx])) ? idx : best; };
+    for (let ph = 0; ph * 2 < bars; ph++) {
+      const kind = form[ph % form.length], base = kind[0] === "B" ? B : A, variant = kind.length > 1;
+      let cont = base.cont.slice();
+      if (kind === "A2" || kind === "B2") { for (let k = cont.length - 3; k < cont.length; k++) if (k > 0) cont[k] = pickOf([-2, -1, 1, 2, 3]); }   // same start, different ending
+      if (kind === "A3") cont = cont.map((v, k) => (k && chance(0.3) ? v + pickOf([-1, 1]) : v));
+      if (kind === "B" && chance(0.4)) cont = cont.map(v => -v);   // upside down answer
+      let at = 0, idx = prevIdx, notesIn = 0;
+      const startBar = ph * 2;
+      base.notes.forEach((n, i) => {
+        const bar = startBar + (i < base.bar1 ? 0 : 1);
+        if (bar >= bars) return;
+        const barStart = bar * barSteps, inBarStart = i === 0 || i === base.bar1;
+        if (inBarStart) at = bar * barSteps - startBar * barSteps;
+        if (i === 0) idx = nearest(cands[prevIdx] + (kind[0] === "B" ? ri(0, 4) : ri(-2, 2)));
+        else idx = Math.max(0, Math.min(cands.length - 1, idx + cont[i]));
+        if (idx === 0 && cont[i] < 0 || idx === cands.length - 1 && cont[i] > 0) idx = Math.max(0, Math.min(cands.length - 1, idx - cont[i] * 2));   // bounce off the top and bottom of the range
+        const step = startBar * barSteps + at, strong = inBarStart || step % half === 0;
+        if (!n.rest) {
+          let useIdx = strong || chance(0.2) ? snapToChord(idx, bar) : idx;
+          if (strong) idx = useIdx;
+          out.push([step, cands[useIdx], Math.min(n.len, barStart + barSteps - step)]); prevIdx = useIdx;
+        }
+        at += n.len;
       });
-    });
-    return out;
+    }
+    // every bar needs a note (rests could have emptied one): fill from the chord
+    for (let b = 0; b < bars; b++) if (!out.some(n => n[0] >= b * barSteps && n[0] < (b + 1) * barSteps)) {
+      const t = chordTones(b), m = cands.filter(c => t.includes(pc(c))).sort((x, y) => Math.abs(x - cands[prevIdx]) - Math.abs(y - cands[prevIdx]))[0] ?? cands[prevIdx];
+      out.push([b * barSteps, m, half]);
+    }
+    // the ending: the last bar is the home note, long
+    const lastStart = (bars - 1) * barSteps, home = cands.filter(c => pc(c) === tonic), prevNote = out.filter(n => n[0] < lastStart).pop();
+    const tonicNote = home.sort((x, y) => Math.abs(x - (prevNote ? prevNote[1] : cands[prevIdx])) - Math.abs(y - (prevNote ? prevNote[1] : cands[prevIdx])))[0] ?? cands[0];
+    for (let i = out.length - 1; i >= 0; i--) if (out[i][0] >= lastStart) out.splice(i, 1);
+    if (bars > 1 && prevNote) { const up = cands[Math.min(cands.length - 1, Math.max(0, cands.indexOf(tonicNote) + (prevNote[1] > tonicNote ? 1 : -1)))]; out.push([lastStart, up, Math.round(barSteps * 0.25)], [lastStart + Math.round(barSteps * 0.25), tonicNote, barSteps - Math.round(barSteps * 0.25)]); }
+    else out.push([lastStart, tonicNote, barSteps]);
+    return out.sort((x, y) => x[0] - y[0]);
   };
 
   // ---- drums: a drum track's notes pick the piece by pitch (General MIDI numbers) ----
@@ -79,39 +117,62 @@ FG.Studio = FG.Studio || {};
     boss: { label: "Boss (heavy)", mode: "minor", bpm: 168, density: 0.7, lo: 62, hi: 90, voices: [{ inst: "brass", vol: 0.34 }, { inst: "strings", vol: 0.16, off: -12 }], bass: ["bass", 0.45, "gallop"], arp: null, pad: ["strings", 0.17], drums: "heavy" },
     spooky: { label: "Spooky (mystery)", mode: "minorPent", bpm: 92, density: 0.25, lo: 62, hi: 86, voices: [{ inst: "flute", vol: 0.3 }], bass: ["bass", 0.35, "halves"], arp: ["bell", 0.1], pad: ["strings", 0.12], drums: "sparse" },
   };
+  // chord moves that sound natural (scale degree -> likely next degrees); the progression is walked through this, not picked from four fixed ones
+  const NEXT = { major: { 0: [3, 4, 5, 1, 2], 1: [4, 5], 2: [5, 3], 3: [0, 4, 1, 4], 4: [0, 5, 0], 5: [3, 1, 4, 0], 6: [0, 2] },
+    minor: { 0: [5, 6, 3, 2, 4], 2: [5, 6, 3, 0], 3: [4, 0, 6], 4: [0, 5, 0], 5: [2, 3, 6, 4], 6: [0, 2, 5, 3], 1: [4, 0] } };
+  // alternatives per style: the seed picks one of each, so two songs of the same style are not the same arrangement
+  const ALT = {
+    voices: { cozy: ["bell", "flute", "pluck"], adventure: ["flute", "brass", "pluck", "bell"], battle: ["brass", "flute", "pluck"], boss: ["brass", "strings"], spooky: ["flute", "bell", "strings"] },
+    bass: { cozy: ["halves", "walk", "offbeat"], adventure: ["eighths", "walk", "sync", "offbeat"], battle: ["eighths", "sync", "gallop", "walk"], boss: ["gallop", "sync", "eighths"], spooky: ["halves", "walk"] },
+    arp: [[0, 1, 2, 1], [0, 2, 1, 2], [0, 1, 2, 3], [2, 1, 0, 1], [0, 0, 1, 2]],
+    kick: [[0, 8], [0, 6, 8, 14], [0, 10], [0, 3, 8, 11], [0, 8, 10]], snare: [[4, 12], [4, 12], [12], [4, 12, 15], [4, 10, 12]],
+  };
   // opts: { style, bars, tonic (0-11), seed, bpm?, mode? } -> a complete song: { bpm, barSteps, chords, melody, melodyVoices, tracks }
   S.composeSong = ({ style = "battle", bars = 8, tonic = 4, seed = 1, bpm, mode }) => {
-    const st = S.STYLES[style] || S.STYLES.battle, rnd = S.rng(seed * 7919 + 13), m = mode || st.mode, key = m.startsWith("minor") ? "minor" : "major";
-    const scale = S.SCALES[key].steps, prog = PROGRESSIONS[key][Math.floor(rnd() * PROGRESSIONS[key].length)];
+    const st = S.STYLES[style] || S.STYLES.battle, rnd = S.rng(seed * 7919 + 13), ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), chance = p => rnd() < p, pickOf = arr => arr[Math.floor(rnd() * arr.length)];
+    const key = (mode || st.mode).startsWith("minor") ? "minor" : "major", scale = S.SCALES[key].steps;
+    // melody scale: the style's own, or its pentatonic cousin now and then
+    const m = mode || (chance(0.3) ? (key === "minor" ? "minorPent" : "majorPent") : key);
+    // chords: walk the chord moves; a 2- or 4-bar loop that comes back to the home chord at the end
+    const loopLen = bars >= 4 && chance(0.7) ? 4 : 2, prog = [0]; while (prog.length < loopLen) { const prev = prog[prog.length - 1]; prog.push(pickOf(NEXT[key][prev])); }
     const chords = Array.from({ length: bars }, (_, b) => { const d = b === bars - 1 ? 0 : prog[b % prog.length]; return [36 + (((tonic + scale[d]) % 12) + 12) % 12, QUALITY[key][d]]; });
-    const hits = (list, f) => list.flatMap(f), tracks = [];
-    const steps = Array.from({ length: bars * 16 }, (_, i) => i);
-    const bar = b => b * 16;
+    const tracks = [], bar = b => b * 16;
     const track = (name, inst, vol, notes) => tracks.push({ name, inst, vol, hits: [], notes });
+    const bassPat = pickOf(ALT.bass[style] || ALT.bass.battle), arpPat = pickOf(ALT.arp), kickPat = pickOf(ALT.kick), snarePat = pickOf(ALT.snare), hatStep = pickOf([2, 2, 1, 4]);
     if (st.bass) {
-      const [inst, vol, pat] = st.bass;
-      const notes = chords.flatMap(([root], b) => pat === "halves" ? [[bar(b), root, 7, 1], [bar(b) + 8, root + 7, 7, 0.75]]
-        : pat === "gallop" ? Array.from({ length: 16 }, (_, k) => [bar(b) + k, root + (k % 4 === 2 ? 12 : 0), 0.95, k % 4 === 0 ? 1.8 : 1])
-        : [0, 2, 4, 6, 8, 10, 12, 14].map(k => [bar(b) + k, root + (k % 8 === 6 ? 12 : 0), 1.7, 1]));
+      const [inst, vol] = st.bass;
+      const notes = chords.flatMap(([root], b) => {
+        const o = bar(b);
+        if (bassPat === "halves") return [[o, root, 7, 1], [o + 8, root + 7, 7, 0.75]];
+        if (bassPat === "gallop") return Array.from({ length: 16 }, (_, k) => [o + k, root + (k % 4 === 2 ? 12 : 0), 0.95, k % 4 === 0 ? 1.8 : 1]);
+        if (bassPat === "walk") return [[o, root, 3.5, 1], [o + 4, root + 7, 3.5, 0.8], [o + 8, root + 12, 3.5, 0.9], [o + 12, root + 7, 3.5, 0.8]];
+        if (bassPat === "offbeat") return [2, 6, 10, 14].map(k => [o + k, root + (k === 14 ? 7 : 0), 1.8, 1]);
+        if (bassPat === "sync") return [0, 3, 6, 8, 11, 14].map((k, i) => [o + k, root + (i % 3 === 2 ? 7 : 0), 2.2, k === 0 ? 1.4 : 1]);
+        return [0, 2, 4, 6, 8, 10, 12, 14].map(k => [o + k, root + (k % 8 === 6 ? 12 : 0), 1.7, 1]);
+      });
       track("Bass", inst, vol, notes);
     }
-    if (st.pad) track("Pad", st.pad[0], st.pad[1], chords.flatMap(([root, minor], b) => [0, minor ? 3 : 4, 7].map(i => [bar(b), root + 24 + i, 16, 1])));
-    if (st.arp) track("Arpeggio", st.arp[0], st.arp[1], chords.flatMap(([root, minor], b) => Array.from({ length: 16 }, (_, k) => [bar(b) + k, root + 24 + [0, minor ? 3 : 4, 7, minor ? 3 : 4][k % 4], 1.6, 1])));
+    if (st.pad && chance(0.85)) track("Pad", pickOf([st.pad[0], st.pad[0], "flute"]), st.pad[1], chords.flatMap(([root, minor], b) => [0, minor ? 3 : 4, 7].map(i => [bar(b), root + 24 + i, 16, 1])));
+    if (st.arp && chance(0.9) || (!st.arp && style === "boss" && chance(0.4))) {
+      const [inst, vol] = st.arp || ["pluck", 0.1], dbl = chance(0.3);   // dbl: every other note an octave up
+      track("Arpeggio", inst, vol, chords.flatMap(([root, minor], b) => Array.from({ length: 16 }, (_, k) => { const t = [0, minor ? 3 : 4, 7, 12][arpPat[k % 4]]; return [bar(b) + k, root + 24 + t + (dbl && k % 2 ? 12 : 0), 1.6, 1]; })));
+    }
     const D = { kick: 36, snare: 38, hat: 42, open: 46, crash: 49 };
-    const drumNotes = [];
-    const put = (b, k, piece, vel = 1) => drumNotes.push([bar(b) + k, D[piece], 1, vel]);
+    const drumNotes = [], put = (b, k, piece, vel = 1) => drumNotes.push([bar(b) + k, D[piece], 1, vel]);
     if (st.drums !== "none") for (let b = 0; b < bars; b++) {
-      if (st.drums === "sparse") { put(b, 0, "kick", 0.8); if (b % 2) put(b, 8, "kick", 0.6); put(b, 12, "hat", 0.5); continue; }
-      if (st.drums === "light") { [0, 8].forEach(k => put(b, k, "kick", 0.7)); put(b, 4, "hat", 0.8); put(b, 12, "hat", 0.8); put(b, 12, "snare", 0.5); continue; }
-      [0, 8].forEach(k => put(b, k, "kick")); if (st.drums === "heavy") [4, 12].forEach(k => put(b, k, "kick", 0.9));
-      [4, 12].forEach(k => put(b, k, "snare", st.drums === "heavy" ? 1.2 : 1));
-      for (let k = 0; k < 16; k += 2) put(b, k, k === 14 ? "open" : "hat", 0.7);
+      if (st.drums === "sparse") { put(b, 0, "kick", 0.8); if (b % 2) put(b, 8, "kick", 0.6); put(b, 12, "hat", 0.5); if (chance(0.3)) put(b, 6, "hat", 0.4); continue; }
+      if (st.drums === "light") { kickPat.slice(0, 2).forEach(k => put(b, k, "kick", 0.7)); put(b, 4, "hat", 0.8); put(b, 12, "hat", 0.8); put(b, 12, "snare", 0.5); continue; }
+      kickPat.forEach(k => put(b, k, "kick", st.drums === "heavy" ? 1 : 0.95)); if (st.drums === "heavy") [4, 12].forEach(k => put(b, k, "kick", 0.9));
+      snarePat.forEach(k => put(b, k, "snare", (st.drums === "heavy" ? 1.2 : 1) * (k === 15 ? 0.4 : 1)));
+      for (let k = 0; k < 16; k += hatStep) put(b, k, k === 14 ? "open" : "hat", k % 4 === 0 ? 0.8 : 0.6);
       if (b % 4 === 0) put(b, 0, "crash", 1);
       if (b % 8 === 7) [12, 13, 14, 15].forEach((k, i) => put(b, k, "snare", 0.5 + i * 0.2));
     }
     if (drumNotes.length) track("Drums", "drums", 0.45, drumNotes);
-    const melody = S.composeMelody({ chords, barSteps: 16, mode: m, seed, density: st.density, lo: st.lo, hi: st.hi, tonic }).map(n => [...n, 1]);
-    return { bpm: bpm || st.bpm, barSteps: 16, chords, melody, melodyVoices: S.copy ? S.copy(st.voices) : JSON.parse(JSON.stringify(st.voices)), tracks };
+    const voice = pickOf(ALT.voices[style] || [st.voices[0].inst]), voices = S.copy ? S.copy(st.voices) : JSON.parse(JSON.stringify(st.voices)); voices[0].inst = voice;
+    const shift = ri(-3, 3), outBpm = bpm || Math.round(st.bpm * (0.88 + rnd() * 0.24));
+    const melody = S.composeMelody({ chords, barSteps: 16, mode: m, seed, density: st.density, lo: st.lo + shift, hi: st.hi + shift, tonic }).map(n => [...n, 1]);
+    return { bpm: outBpm, barSteps: 16, chords, melody, melodyVoices: voices, tracks };
   };
 
   // ---- MIDI files (format 0 / 1) ----

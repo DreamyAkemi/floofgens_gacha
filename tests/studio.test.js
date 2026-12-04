@@ -296,7 +296,12 @@ test("audio is editable data and the melody writer is deterministic, in range an
   assert.notStrictEqual(JSON.stringify(a), JSON.stringify(c2));
   const total = chords.length * 16;
   assert.ok(a.every(([st, m, len]) => st >= 0 && st + len <= total && len >= 1 && m >= 64 && m <= 88));
-  assert.strictEqual(a.reduce((n, x) => n + x[2], 0), total);   // no gaps, no overlaps
+  a.forEach((x, i) => { if (i) assert.ok(a[i - 1][0] + a[i - 1][2] <= x[0], "notes overlap"); });   // rests are allowed, overlaps are not
+  for (let bar = 0; bar < chords.length; bar++) assert.ok(a.some(x => x[0] >= bar * 16 && x[0] < bar * 16 + 16), `bar ${bar} is empty`);
+  // different seeds give really different tunes (rhythm and contour), not variations of one random walk
+  const sigs = new Set(), rhy = new Set();
+  for (let seed = 1; seed <= 20; seed++) { const m = S.composeMelody({ chords, seed, mode: "minor", lo: 64, hi: 88 }); sigs.add(JSON.stringify(m)); rhy.add(m.map(x => x[0] + ":" + x[2]).join(",")); }
+  assert.strictEqual(sigs.size, 20); assert.ok(rhy.size >= 12, `only ${rhy.size} different rhythms in 20 seeds`);
   assert.strictEqual(S.noteName(60), "C4"); assert.strictEqual(S.chordLabel([40, 1]), "Em");
 });
 
@@ -307,6 +312,10 @@ test("music tools: pattern tracks convert to notes, MIDI round trips, composeSon
   const a = S.composeSong({ style: "boss", bars: 8, tonic: 2, seed: 5 }), b = S.composeSong({ style: "boss", bars: 8, tonic: 2, seed: 5 }), c = S.composeSong({ style: "boss", bars: 8, tonic: 2, seed: 6 });
   assert.deepStrictEqual(a, b); assert.notDeepStrictEqual(a, c); assert.strictEqual(a.chords.length, 8);
   for (const t of a.tracks) assert.ok(t.notes.every(n => n[0] >= 0 && n[0] + n[2] <= 8 * 16 + 1e-6), t.name);
+  // the same style with other seeds must not be the same arrangement
+  const arr = new Set(), tempos = new Set();
+  for (let seed = 1; seed <= 12; seed++) { const g = S.composeSong({ style: "battle", bars: 8, tonic: 4, seed }); arr.add(g.tracks.map(t => t.name + t.notes.length).join() + g.chords.map(S.chordLabel).join()); tempos.add(g.bpm); }
+  assert.ok(arr.size >= 9, `only ${arr.size} different arrangements in 12 seeds`); assert.ok(tempos.size >= 8);
   const m = S.midiImport(S.midiExport(a));
   assert.strictEqual(m.bpm, a.bpm); assert.ok(m.tracks.length >= a.tracks.length);
   assert.strictEqual(m.tracks.reduce((n, t) => n + t.notes.length, 0) > 0, true);
