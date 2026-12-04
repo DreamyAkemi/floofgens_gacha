@@ -101,6 +101,37 @@ FG.Studio = FG.Studio || {};
     redo() { if (!this.canRedo) return null; return this.items[++this.at].snap; }
   };
 
+  // data/characters.js is a comment header followed by `FG.characters = [ ...JSON... ];`. Given its current text and the roster to
+  // write, returns the new text (header kept). With an unchanged roster the text comes back identical.
+  const CHAR_MARKER = "FG.characters = ";
+  S.charactersFileText = (existing, characters) => {
+    const i = existing.indexOf(CHAR_MARKER);
+    if (i < 0) throw new Error("data/characters.js does not contain `FG.characters = `");
+    return `${existing.slice(0, i + CHAR_MARKER.length)}${S.formatJson(characters)};\n`;
+  };
+
+  // JSON in a compact, stable layout: anything that fits in `width` columns stays on one line, the rest is spread out.
+  // (Formatting the result again gives the same text, so repeated saves never produce noise in git.)
+  S.formatJson = (v, indent = 0, width = 100) => {
+    const inline = x => Array.isArray(x) ? (x.length ? `[${x.map(inline).join(", ")}]` : "[]")
+      : x && typeof x === "object" ? (Object.keys(x).length ? `{ ${Object.entries(x).map(([k, val]) => `${JSON.stringify(k)}: ${inline(val)}`).join(", ")} }` : "{}")
+      : JSON.stringify(x);
+    const flat = inline(v);
+    if (v === null || typeof v !== "object" || flat.length + indent <= width) return flat;
+    const pad = " ".repeat(indent);
+    if (Array.isArray(v)) return `[\n${v.map(x => `${pad}  ${S.formatJson(x, indent + 2, width)}`).join(",\n")}\n${pad}]`;
+    return `{\n${Object.entries(v).map(([k, val]) => `${pad}  ${JSON.stringify(k)}: ${S.formatJson(val, indent + 2, width)}`).join(",\n")}\n${pad}}`;
+  };
+
+  // Overrides that remain after the characters were folded into the data file (everything else still lives in the overrides).
+  S.afterFold = overrides => {
+    const out = copy(overrides);
+    out.characters = {};
+    if (out.added) { delete out.added.characters; if (!Object.keys(out.added).length) delete out.added; }
+    if (out.removed) { delete out.removed.characters; if (!Object.keys(out.removed).length) delete out.removed; }
+    return out;
+  };
+
   // The text written to data/dev-overrides.js.
   S.OVERRIDES_HEADER = `// Edits made in FloofStudio (/studio/) or the in-game dev panel (?dev). Do not hand-edit: save from Studio instead.
 // tools/fold-overrides.js merges these edits into the data files and resets this file.

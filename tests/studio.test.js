@@ -153,6 +153,23 @@ test("github: a refused token gives a readable message", async () => {
   await assert.rejects(() => gh.commit([{ path: "a", text: "b" }], "m"), /token/);
 });
 
+test("fold: writing the roster is stable (same text again), keeps every value, and edits land in the file and leave other overrides alone", () => {
+  const fs = require("fs"), path = require("path");
+  const text = fs.readFileSync(path.join(__dirname, "../data/characters.js"), "utf8");
+  const FG = fresh();
+  const once = FG.Studio.charactersFileText(text, FG.characters);
+  assert.ok(FG.Studio.charactersFileText(once, FG.characters) === once, "writing twice must give the same text");
+  const reread = fresh(); require("vm").runInContext(once.replace(/^[\s\S]*?(?=FG\.characters = )/, ""), (() => { const c = require("vm").createContext({ FG: reread }); return c; })());
+  assert.ok(FG.Studio.deepEqual(reread.characters, FG.characters), "no value changed");
+  const overrides = { battle: { maxSp: 8 }, roleStats: {}, characters: { Jello: { "basic.power": 77 } }, enemies: {}, added: { characters: [{ name: "Newbie" }], enemies: { blob: { name: "Blob" } } }, removed: { characters: ["Bob"] } };
+  const rest = FG.Studio.afterFold(overrides);
+  assert.strictEqual(JSON.stringify(rest), JSON.stringify({ battle: { maxSp: 8 }, roleStats: {}, characters: {}, enemies: {}, added: { enemies: { blob: { name: "Blob" } } } }));
+  FG.applyOverrides(overrides);
+  const out = FG.Studio.charactersFileText(text, FG.characters);
+  assert.ok(out.startsWith(text.slice(0, text.indexOf("FG.characters = "))), "the comment header is kept");
+  assert.ok(out.includes('"Newbie"') && !out.includes('"Bob"') && out.includes("77"));
+});
+
 let failed = 0;
 (async () => {
 for (const [name, fn] of tests) {

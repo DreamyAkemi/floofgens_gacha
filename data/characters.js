@@ -112,35 +112,54 @@ FG.characters = [
     "lore": "",
     "stats": { "hp": 780, "atk": 55, "matk": 130, "def": 40, "mdef": 65, "spd": 102 },
     "basic": {
-      "name": "Cheese Toss", "vfx": "cheese",
+      "name": "Cheese Toss",
+      "vfx": "cheese",
       "description": "Hurls cheese at one enemy, dealing (33% MATK, Single) Neutral Magic damage. 50% chance to inflict 1 stack of [Rats] on the target.",
-      "damageType": "magic", "element": "None", "power": 33, "target": "enemy", "spGain": 1,
+      "damageType": "magic",
+      "element": "None",
+      "power": 33,
+      "target": "enemy",
+      "spGain": 1,
       "effects": [{ "type": "stacks", "id": "rats", "count": 1, "chance": 50 }]
     },
     "moves": [
       {
-        "name": "Call the Pack", "vfx": "ratCall",
+        "name": "Call the Pack",
+        "vfx": "ratCall",
         "description": "Inflicts 2 stacks of [Rats] on one enemy.",
-        "target": "enemy", "cost": 1,
+        "target": "enemy",
+        "cost": 1,
         "effects": [{ "type": "stacks", "id": "rats", "count": 2 }]
       },
       {
-        "name": "Gnaw", "vfx": "bite",
+        "name": "Gnaw",
+        "vfx": "bite",
         "description": "Deals (55% MATK per [Rats] stack, Single) Neutral Magic damage to one enemy, then inflicts 1 stack of [Rats] on it. The stacks are not consumed. Can only target an enemy with [Rats].",
-        "damageType": "magic", "element": "None", "target": "enemy", "cost": 2, "perStack": { "id": "rats", "power": 55 },
+        "damageType": "magic",
+        "element": "None",
+        "target": "enemy",
+        "cost": 2,
+        "perStack": { "id": "rats", "power": 55 },
         "effects": [{ "type": "stacks", "id": "rats", "count": 1 }]
       }
     ],
     "ultimate": {
-      "name": "Infestation", "vfx": "swarm",
+      "name": "Infestation",
+      "vfx": "swarm",
       "description": "Inflicts 2 stacks of [Rats] on every enemy, then detonates all [Rats] stacks on the field, dealing (33% MATK per [Rats] stack, Blast) Light Magic damage to each affected enemy and adjacent targets.",
-      "target": "allEnemies", "energyCost": 100, "detonate": "rats",
+      "target": "allEnemies",
+      "energyCost": 100,
+      "detonate": "rats",
       "effects": [{ "type": "stacks", "id": "rats", "count": 2 }]
     },
     "passive": {
       "name": "I love rats",
       "description": "After an enemy's turn, inflicts 1 stack of [Rats] on the enemy. At the start of an enemy's turn with [Rats], all stacks detonate, dealing (33% MATK per [Rats] stack, Blast) Light Magic damage to it and adjacent targets. Each detonated stack has a 30% chance to be inflicted again. Jello gains 8 energy per detonation. If an enemy with [Rats] is defeated, its stacks pass to a random adjacent enemy target.",
-      "hook": "infestation", "definitions": [{ "stack": "rats" }], "chance": 100, "reapplyChance": 30, "energy": 8
+      "hook": "infestation",
+      "definitions": [{ "stack": "rats" }],
+      "chance": 100,
+      "reapplyChance": 30,
+      "energy": 8
     }
   },
   {
@@ -153,35 +172,57 @@ FG.characters = [
     "lore": "",
     "stats": { "hp": 1500, "atk": 100, "matk": 55, "def": 115, "mdef": 95, "spd": 84 },
     "basic": {
-      "name": "Headbutt", "vfx": "headbutt",
+      "name": "Headbutt",
+      "vfx": "headbutt",
       "description": "Headbutts one enemy, dealing (25% DEF, Single) Earth Physical damage.",
-      "damageType": "physical", "scale": "def", "power": 25, "target": "enemy", "spGain": 1
+      "damageType": "physical",
+      "scale": "def",
+      "power": 25,
+      "target": "enemy",
+      "spGain": 1
     },
     "moves": [
       {
-        "name": "Cover", "vfx": "cover",
+        "name": "Cover",
+        "vfx": "cover",
         "description": "Covers one ally, granting [Covered]. Only one ally can be covered at a time: covering another ally replaces the previous one. Cover does not stop area attacks.",
-        "target": "ally", "cost": 1,
+        "target": "ally",
+        "cost": 1,
         "effects": [{ "type": "cover", "duration": 3 }]
       },
       {
-        "name": "Brawl & Brace", "vfx": "headbutt",
+        "name": "Brawl & Brace",
+        "vfx": "headbutt",
         "description": "Deals (60% DEF, Single) Earth Physical damage to one enemy target. Gains [Braced].",
-        "damageType": "physical", "scale": "def", "power": 60, "element": "Earth",
-        "target": "enemy", "cost": 1,
+        "damageType": "physical",
+        "scale": "def",
+        "power": 60,
+        "element": "Earth",
+        "target": "enemy",
+        "cost": 1,
         "effects": [{ "type": "buff", "id": "braced", "duration": 2, "to": "self" }]
       }
     ],
     "ultimate": {
-      "name": "Nobody Gets Hurt!", "vfx": "fortress",
+      "name": "Nobody Gets Hurt!",
+      "vfx": "fortress",
       "description": "Knotanother gains [Unyielding] and [Braced]. Regenerates 1 skill point.",
-      "target": "self", "energyCost": 90, "spGain": 1,
-      "effects": [{ "type": "buff", "id": "unyielding", "duration": 1 }, { "type": "buff", "id": "braced", "duration": 2 }]
+      "target": "self",
+      "energyCost": 90,
+      "spGain": 1,
+      "effects": [
+        { "type": "buff", "id": "unyielding", "duration": 1 },
+        { "type": "buff", "id": "braced", "duration": 2 }
+      ]
     },
     "passive": {
       "name": "Counter",
       "description": "Whenever Knotanother is hit by an attack and survives, he counters, dealing (40% DEF, Single) Earth Physical damage to the enemy target that hit him. Knotanother gains 5 energy per counter. At the start of each wave, Knotanother gains [Braced].",
-      "hook": "counter", "scale": "def", "counterPower": 40, "energy": 5, "definitions": [{ "buff": "braced", "duration": 2 }]
+      "hook": "counter",
+      "scale": "def",
+      "counterPower": 40,
+      "energy": 5,
+      "definitions": [{ "buff": "braced", "duration": 2 }]
     }
   },
   {
@@ -207,28 +248,43 @@ FG.characters = [
     "lore": "",
     "stats": { "hp": 720, "atk": 80, "matk": 105, "def": 35, "mdef": 45, "spd": 112 },
     "basic": {
-      "name": "Scratch.exe", "vfx": "claws",
+      "name": "Scratch.exe",
+      "vfx": "claws",
       "description": "Claws one enemy, dealing (20% ATK, Single) Cosmic Physical damage.",
-      "damageType": "physical", "power": 20, "target": "enemy", "spGain": 1
+      "damageType": "physical",
+      "power": 20,
+      "target": "enemy",
+      "spGain": 1
     },
     "moves": [
       {
-        "name": "Zero-Day", "vfx": "glitchCast",
+        "name": "Zero-Day",
+        "vfx": "glitchCast",
         "description": "Implants a random [Weakness] on one enemy, chosen from the elements your party can use (never Cosmic, never one the enemy already has). An enemy can only carry one implant: a new one replaces the old.",
-        "target": "enemy", "cost": 2,
+        "target": "enemy",
+        "cost": 2,
         "effects": [{ "type": "implant", "duration": 3 }]
       },
       {
-        "name": "Littering", "vfx": "can",
+        "name": "Littering",
+        "vfx": "can",
         "description": "Hurls an empty can at one enemy, dealing (40% MATK, Single) Cosmic Magic damage. Increases the duration of all debuffs on the target by 1T.",
-        "damageType": "magic", "power": 40, "target": "enemy", "cost": 1,
+        "damageType": "magic",
+        "power": 40,
+        "target": "enemy",
+        "cost": 1,
         "effects": [{ "type": "extendDebuffs", "turns": 1 }]
       }
     ],
     "ultimate": {
-      "name": "Matrix Breach", "vfx": "matrix",
+      "name": "Matrix Breach",
+      "vfx": "matrix",
       "description": "Deals (150% MATK, Blast) Cosmic Magic damage to the target and adjacent targets. Inflicts [Corrupted] on every enemy hit.",
-      "damageType": "magic", "power": 150, "aoe": "blast", "target": "enemy", "energyCost": 60,
+      "damageType": "magic",
+      "power": 150,
+      "aoe": "blast",
+      "target": "enemy",
+      "energyCost": 60,
       "effects": [{ "type": "buff", "id": "corrupted", "duration": 3 }]
     },
     "passive": {
@@ -274,35 +330,51 @@ FG.characters = [
     "lore": "",
     "stats": { "hp": 650, "atk": 45, "matk": 45, "def": 65, "mdef": 65, "spd": 101 },
     "basic": {
-      "name": "Sparkle Squeak", "vfx": "sparkle",
+      "name": "Sparkle Squeak",
+      "vfx": "sparkle",
       "description": "Squeaks a burst of sparkles at one enemy, dealing (25% MATK, Single) Light Magic damage.",
-      "damageType": "magic", "power": 25, "target": "enemy", "spGain": 1
+      "damageType": "magic",
+      "power": 25,
+      "target": "enemy",
+      "spGain": 1
     },
     "moves": [
       {
-        "name": "Baton Pass", "vfx": "batonPass",
+        "name": "Baton Pass",
+        "vfx": "batonPass",
         "description": "Moves the next turn of one other ally to right after Oarebt's and grants them [Fired Up]. Oarebt's next turn is moved to right before the next enemy turn (a moved turn cannot be moved again).",
-        "target": "ally", "cost": 1,
+        "target": "ally",
+        "cost": 1,
         "effects": [{ "type": "batonPass", "advanceSelf": true }],
         "definitions": [{ "buff": "firedUp", "duration": 1 }]
       },
       {
-        "name": "Pep Talk", "vfx": "pepTalk",
+        "name": "Pep Talk",
+        "vfx": "pepTalk",
         "description": "Grants ATK +35% for 4T and MATK +35% for 4T to one ally target.",
-        "target": "ally", "cost": 1,
-        "effects": [{ "type": "statMod", "stat": "atk", "value": 0.35, "duration": 4 }, { "type": "statMod", "stat": "matk", "value": 0.35, "duration": 4 }]
+        "target": "ally",
+        "cost": 1,
+        "effects": [
+          { "type": "statMod", "stat": "atk", "value": 0.35, "duration": 4 },
+          { "type": "statMod", "stat": "matk", "value": 0.35, "duration": 4 }
+        ]
       }
     ],
     "ultimate": {
-      "name": "Rallying Cheer", "vfx": "rallyingCheer",
+      "name": "Rallying Cheer",
+      "vfx": "rallyingCheer",
       "description": "Grants [Rallying Cheer] to all ally targets. Regenerates 3 skill points.",
-      "target": "allAllies", "energyCost": 80, "spGain": 3,
+      "target": "allAllies",
+      "energyCost": 80,
+      "spGain": 3,
       "effects": [{ "type": "buff", "id": "rallyingCheer", "duration": 2 }]
     },
     "passive": {
       "name": "Cheerleader",
       "description": "While Oarebt is alive, the maximum SP is increased by 1. Whenever an ally with a buff applied by Oarebt deals damage, Oarebt gains 5 energy.",
-      "hook": "cheerleader", "maxSpBonus": 1, "energy": 5
+      "hook": "cheerleader",
+      "maxSpBonus": 1,
+      "energy": 5
     }
   },
   {

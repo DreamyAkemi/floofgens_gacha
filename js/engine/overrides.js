@@ -84,6 +84,13 @@ FG.mergeOverrides = (base, extra) => {
       if (q === "0") { ls.removeItem("fg-dev"); ls.removeItem("fg-dev-overrides"); }
       else if (q !== null) ls.setItem("fg-dev", "1");
       if (ls.getItem("fg-dev") === "1" && ls.getItem("fg-dev-overrides")) local = JSON.parse(ls.getItem("fg-dev-overrides"));
+      // ?studio: play with the edits FloofStudio has in this browser instead of the committed file (they already contain it)
+      if (new URLSearchParams(location.search).get("studio") !== null && ls.getItem("fg-studio-working")) {
+        FG.OVERRIDES = JSON.parse(ls.getItem("fg-studio-working"));
+        FG.applyOverrides(FG.OVERRIDES);
+        local = null;
+        return;
+      }
     }
   } catch (e) { /* no storage: ignore */ }
   FG.applyOverrides(FG.OVERRIDES);
