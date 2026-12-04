@@ -106,7 +106,7 @@ FG.Studio = FG.Studio || {};
   const SHAPES = ["circle", "soft", "square", "streak", "plus", "chev", "text"];
   const num = (key, label, extra = {}) => Object.assign({ key, label, type: "number", step: "any" }, extra);
   // type -> { label, fields, make(), span(layer) -> [start, end] seconds (for the timeline) }
-  S.VFX_LAYERS = {
+  const CLASSIC = {
     ring: { label: "Ring", make: () => ({ type: "ring", r0: 10, r1: 100, life: 0.45, w0: 8, color: "$color" }),
       fields: [num("r0", "Starts at radius", { unit: "px" }), num("r1", "Grows to radius", { unit: "px" }), num("life", "Lasts", { unit: "s", min: 0.05 }), num("w0", "Thickness", { unit: "px" }), colorOpt, delay, num("alpha", "Opacity", { optional: true, min: 0, max: 1 })],
       span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.45)] },
@@ -144,6 +144,46 @@ FG.Studio = FG.Studio || {};
       span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.4)] },
     glitch: { label: "Glitch", make: () => ({ type: "glitch", color: "$color" }), fields: [colorOpt], span: () => [0, 0.6] },
   };
+  const fx = { key: "img", label: "Picture", type: "asset", folder: "fx", help: "A picture or a sprite sheet (frames side by side / in a grid) from the Assets tab, “Effect art”" };
+  const trackHelp = "Curves over time: drag the dots in the keyframe boxes below";
+  S.EASES = [["linear", "Straight"], ["in", "Slow start"], ["out", "Slow end"], ["inOut", "Slow both"], ["back", "Overshoot"], ["bounce", "Bounce"], ["step", "Jump"]];
+  // which properties can be keyframed, with the value range their curve boxes show
+  S.VFX_TRACKS = {
+    x: { label: "Move right", unit: "px", def: 0, range: [-150, 150] }, y: { label: "Move down", unit: "px", def: 0, range: [-150, 150] },
+    scale: { label: "Scale", unit: "×", def: 1, range: [0, 2] }, alpha: { label: "Opacity", unit: "", def: 1, range: [0, 1] }, rot: { label: "Rotation", unit: "°", def: 0, range: [-360, 360] },
+    p: { label: "Travel caster → target", unit: "0 to 1", def: 0, range: [0, 1], needsBoth: true },
+  };
+  const lifeF = (d) => num("life", "Lasts", { unit: "s", min: 0.05, help: d });
+  const SHAPE2 = ["circle", "ring", "rect", "line", "star", "diamond", "heart", "soft", "text"];
+  const actorSpan = L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.6)];
+  const KEYS = (x = 0.6, ys) => ({ alpha: [[0, 0], [0.06, 1, "out"], [x - 0.15, 1], [x, 0, "in"]], scale: [[0, 0.6], [x, 1.2, "out"]], ...(ys || {}) });
+  Object.assign(S.VFX_LAYERS = {}, {
+    sprite: { label: "★ Picture / frame animation", tracks: true, make: () => ({ type: "sprite", img: "", frames: 1, cols: 1, fps: 12, anim: "loop", size: 96, life: 0.6, add: false, keys: KEYS(0.6) }),
+      fields: [fx, num("size", "Width on screen", { unit: "px", min: 4 }), lifeF(),
+        num("frames", "Frames in the sheet", { min: 1, help: "1 = a single picture" }), num("cols", "Frames per row", { min: 1, help: "A sheet laid out in one row: same as the frame count" }), num("fps", "Frames per second", { min: 1 }),
+        { key: "anim", label: "Plays", type: "select", options: [{ value: "loop", label: "Over and over" }, { value: "once", label: "Once, then holds the last frame" }, { value: "fit", label: "Once, spread over its lifetime" }] },
+        { key: "add", label: "Glowing (adds light)", type: "bool", optional: true }, { key: "flip", label: "Mirrored", type: "bool", optional: true },
+        num("rot0", "Starting angle", { unit: "°", optional: true }), num("alpha", "Overall opacity", { optional: true, min: 0, max: 1, step: 0.05 }), delay],
+      span: actorSpan },
+    shape: { label: "★ Drawn shape / text", tracks: true, make: () => ({ type: "shape", shape: "star", size: 40, life: 0.6, color: "$color", keys: KEYS(0.6) }),
+      fields: [{ key: "shape", label: "Shape", type: "select", options: SHAPE2 }, num("size", "Size", { unit: "px", min: 2 }), lifeF(), colorOpt, { key: "color2", label: "Fades to colour", type: "color", optional: true },
+        { key: "text", label: "Text or emoji", type: "text", optional: true, show: L => L.shape === "text" }, { key: "outline", label: "Text outline", type: "color", optional: true, show: L => L.shape === "text" },
+        num("lineW", "Line thickness", { unit: "px", optional: true, min: 1 }), num("glow", "Glow", { unit: "px", optional: true, min: 0 }), { key: "add", label: "Glowing (adds light)", type: "bool", optional: true },
+        num("rot0", "Starting angle", { unit: "°", optional: true }), num("alpha", "Overall opacity", { optional: true, min: 0, max: 1, step: 0.05 }), delay],
+      span: actorSpan },
+    emitter: { label: "★ Particle emitter", make: () => ({ type: "emitter", n: 24, over: 0.2, shape: "soft", color: "$color", color2: "#ffffff", size0: [14, 22], size1: 0, alpha0: 1, alpha1: 0, speed: [60, 200], life: [0.4, 0.8], dir: [0, 360], gravity: 0, drag: 0.94, add: true }),
+      fields: [num("n", "How many", { min: 1 }), num("over", "Spread out over", { unit: "s", optional: true, min: 0, help: "0 = all at once" }), { key: "shape", label: "Shape", type: "select", options: [...SHAPE2.filter(x => x !== "line"), "streak", "image"] },
+        { key: "img", label: "Picture (for “image”)", type: "asset", folder: "fx", optional: true, show: L => L.shape === "image" }, colorOpt, { key: "color2", label: "Ends as colour", type: "color", optional: true },
+        { key: "size0", label: "Size at the start", type: "pair", unit: "px" }, { key: "size1", label: "Size at the end", type: "pair", unit: "px" }, num("alpha0", "Opacity at the start", { min: 0, max: 1, step: 0.05 }), num("alpha1", "Opacity at the end", { min: 0, max: 1, step: 0.05 }),
+        { key: "speed", label: "Speed", type: "pair", unit: "px/s" }, { key: "life", label: "Lifetime", type: "pair", unit: "s" }, { key: "dir", label: "Direction", type: "pair", unit: "°", help: "0 = right, 90 = down, -90 = up; two different numbers = any direction in between (0 to 360 = all around)" },
+        num("radius", "Starts spread over radius", { unit: "px", optional: true, min: 0 }), num("gravity", "Gravity", { optional: true, help: "Positive falls, negative floats up" }), num("drag", "Slows down", { optional: true, min: 0.5, max: 1, step: 0.01, help: "1 = never, 0.9 = quickly" }),
+        num("spin", "Spin", { unit: "°/s", optional: true }), { key: "add", label: "Glowing (adds light)", type: "bool", optional: true }, delay],
+      span: L => [L.delay || 0, (L.delay || 0) + (L.over || 0) + ((Array.isArray(L.life) ? L.life[1] : L.life) || 0.8)] },
+    shake: { label: "★ Screen shake", make: () => ({ type: "shake", amp: 8, life: 0.3 }), fields: [num("amp", "Strength", { unit: "px", min: 0 }), lifeF(), delay], span: actorSpan },
+    tint: { label: "★ Screen flash / tint", make: () => ({ type: "tint", color: "#ffffff", alpha: 0.35, life: 0.4 }), fields: [colorOpt, num("alpha", "Strongest at", { min: 0, max: 1, step: 0.05 }), lifeF("Fades in and out"), delay], span: actorSpan },
+    sound: { label: "★ Play a sound", make: () => ({ type: "sound", name: "hitPhys" }), fields: [{ key: "name", label: "Sound", type: "select", options: () => Object.keys(FG.AUDIO.sfx) }, delay], span: L => [L.delay || 0, (L.delay || 0) + 0.15] },
+  });
+  Object.assign(S.VFX_LAYERS, CLASSIC);
   S.LAYER_PLACE = [
     { key: "at", label: "Placed on", type: "select", options: [{ value: "target", label: "The target" }, { value: "caster", label: "The caster" }], optional: true, blank: "The target" },
     { key: "ox", label: "Shift right", type: "number", unit: "px", optional: true, step: "any" }, { key: "oy", label: "Shift down", type: "number", unit: "px", optional: true, step: "any" },

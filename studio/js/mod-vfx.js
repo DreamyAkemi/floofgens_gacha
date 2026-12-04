@@ -25,6 +25,9 @@ FG.Studio.modules = FG.Studio.modules || {};
     if (!p.layers || !p.layers.length) out.push("No layers: this animation shows nothing.");
     (p.layers || []).forEach((L, i) => {
       if (!S.VFX_LAYERS[L.type]) out.push(`Layer ${i + 1}: unknown type "${L.type}" (it is skipped).`);
+      if (L.type === "sprite" && !L.img) out.push(`Layer ${i + 1}: no picture chosen yet.`);
+      if (L.type === "sound" && !FG.AUDIO.sfx[L.name]) out.push(`Layer ${i + 1}: the sound “${L.name}” does not exist.`);
+      if (L.keys && L.keys.p && kind !== "cast") out.push(`Layer ${i + 1}: “travel caster → target” only works in casts.`);
       if (kind === "impact" && (L.at === "caster" || L.type === "projectile")) out.push(`Layer ${i + 1}: a hit look has no caster, so this layer is skipped.`);
     });
     return out;
@@ -36,7 +39,9 @@ FG.Studio.modules = FG.Studio.modules || {};
       const list = h("aside", { class: "list" }), center = h("section", { class: "center" }), side = h("aside", { class: "inspector" });
       main.append(list, center, side);
       if (!cur() && !isCode()) { sel.kind = "impact"; sel.id = Object.keys(FG.VFX.impact)[0]; }
-      let timer = null, loopTimer = null;
+      let timer = null, loopTimer = null, clockTimer = null;
+      FG.vfxImageUrl = p => S.assets.url(p);   // pictures staged in the Assets tab show up before they are saved
+      const KEYSEL = {};
       const stage = { caster: h("div", { class: "mock-card ally" }, h("b", null, "Caster")), target: h("div", { class: "mock-card enemy" }, h("b", null, "Target")) };
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
       const ctx = { refreshers: [], changed: (label, merge) => app.commit(label, merge), rerender: () => drawCenter(true) };
@@ -46,6 +51,8 @@ FG.Studio.modules = FG.Studio.modules || {};
       // ---- playing ----
       const play = () => {
         if (!document.body.contains(center) || reduced) return;
+        if (FG.audio && FG.audio.studioOn) FG.audio.studioOn();
+        FG.vfx.ctl.clock = 0;
         const color = colorOf(), t = stage.target, c = stage.caster;
         const code = CODE.find(([k, id]) => k === sel.kind && id === sel.id);
         if (sel.kind === "impact") FG.vfx.impact(t, { vfx: sel.id, dtype: "physical", color, weak: pv.weak, amount: 1 });
@@ -76,9 +83,14 @@ FG.Studio.modules = FG.Studio.modules || {};
         list.append(body);
       };
       const newPreset = async kind => {
-        const name = await S.prompt(kind === "impact" ? "New hit look" : "New cast", "Name"); if (!name) return;
+        const o = { name: "", start: "pop" };
+        const ok = await new Promise(res => S.modal(kind === "impact" ? "New hit look" : "New cast", S.fields([{ key: "name", label: "Name", type: "text" },
+          { key: "start", label: "Start from", type: "select", options: [{ value: "pop", label: "A shape that pops (easy to restyle)" }, { value: "sprite", label: "A picture / frame animation" }, { value: "burst", label: "A ring and sparks" }, { value: "blank", label: "Nothing (add layers myself)" }] }], o, { changed: () => {}, rerender: () => {} }),
+          [{ label: "Cancel", onclick: cl => { cl(); res(false); } }, { label: "Create", primary: true, onclick: cl => { cl(); res(true); } }]));
+        const name = o.name && o.name.trim(); if (!ok || !name) return;
         const id = slug(name, FG.VFX[kind]);
-        FG.VFX[kind][id] = kind === "cast" ? { name, ms: 500, layers: [S.VFX_LAYERS.projectile.make()] } : { name, layers: [S.VFX_LAYERS.ring.make(), S.VFX_LAYERS.sparks.make()] };
+        const L = { pop: () => [S.VFX_LAYERS.shape.make(), S.VFX_LAYERS.emitter.make()], sprite: () => [S.VFX_LAYERS.sprite.make()], burst: () => [S.VFX_LAYERS.ring.make(), S.VFX_LAYERS.sparks.make()], blank: () => [] }[o.start]();
+        FG.VFX[kind][id] = kind === "cast" ? { name, ms: 500, layers: [S.VFX_LAYERS.projectile.make(), ...L] } : { name, layers: L };
         app.commit(`New ${name}`); pick(kind, id);
       };
       const duplicate = async () => {
@@ -93,13 +105,52 @@ FG.Studio.modules = FG.Studio.modules || {};
         sel.id = Object.keys(FG.VFX[sel.kind])[0]; drawAll();
       };
 
+      // ---- keyframe curves of one layer ----
+      const curveBox = (L, i, tr, c, p) => {
+        const T = S.VFX_TRACKS[tr], keys = L.keys[tr], W = 560, Hh = 92, PAD = 8, life = Math.max(0.05, L.life ?? 0.6), id = `${sel.kind}.${sel.id}|${i}|${tr}`;
+        const cv = h("canvas", { class: "key-canvas", width: W, height: Hh }), info = h("div", { class: "key-info" });
+        const range = () => { let lo = T.range[0], hi = T.range[1]; for (const k of keys) { lo = Math.min(lo, k[1]); hi = Math.max(hi, k[1]); } if (hi - lo < 1e-6) hi = lo + 1; return [lo, hi]; };
+        const X = t => PAD + (t / life) * (W - PAD * 2), Y = (v, [lo, hi]) => Hh - PAD - ((v - lo) / (hi - lo)) * (Hh - PAD * 2);
+        const rnd = v => (T.range[1] - T.range[0] > 20 ? Math.round(v) : Math.round(v * 100) / 100);
+        const draw = () => {
+          const g = cv.getContext("2d"), r = range(); g.clearRect(0, 0, W, Hh); g.fillStyle = "#120d0a"; g.fillRect(0, 0, W, Hh);
+          g.strokeStyle = "#2a2119"; g.lineWidth = 1; for (let k = 0; k <= 10; k++) { const x = X(life * k / 10); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, Hh); g.stroke(); }
+          const y0 = Y(T.def, r); g.strokeStyle = "#4a3827"; g.beginPath(); g.moveTo(0, y0); g.lineTo(W, y0); g.stroke();
+          g.strokeStyle = "#d9a441"; g.lineWidth = 2; g.beginPath(); for (let k = 0; k <= 120; k++) { const t = life * k / 120, v = FG.vfx.sample(keys, t, T.def); k ? g.lineTo(X(t), Y(v, r)) : g.moveTo(X(t), Y(v, r)); } g.stroke();
+          keys.forEach((kk, n) => { g.beginPath(); g.arc(X(kk[0]), Y(kk[1], r), n === KEYSEL[id] ? 6 : 4.5, 0, 6.283); g.fillStyle = n === KEYSEL[id] ? "#ffe9a8" : "#d9a441"; g.fill(); g.strokeStyle = "#000"; g.lineWidth = 1; g.stroke(); });
+          g.fillStyle = "#8b7a63"; g.font = "10px sans-serif"; g.fillText(`${rnd(r[1])}`, 2, 10); g.fillText(`${rnd(r[0])}`, 2, Hh - 2); g.fillText(`${life.toFixed(2)} s`, W - 44, Hh - 2);
+        };
+        const hit = e => { const b = cv.getBoundingClientRect(), mx = (e.clientX - b.left) * W / b.width, my = (e.clientY - b.top) * Hh / b.height, r = range(); let best = -1, bd = 12; keys.forEach((kk, n) => { const d = Math.hypot(X(kk[0]) - mx, Y(kk[1], r) - my); if (d < bd) { bd = d; best = n; } }); return { n: best, mx, my, r }; };
+        const toVal = (my, r) => rnd(r[0] + (1 - (my - PAD) / (Hh - PAD * 2)) * (r[1] - r[0])), toTime = mx => Math.max(0, Math.min(life, Math.round((mx - PAD) / (W - PAD * 2) * life * 100) / 100));
+        const sortKeys = () => keys.sort((a, b) => a[0] - b[0]);
+        const drawInfo = () => { S.clear(info); const n = KEYSEL[id]; if (n === undefined || !keys[n]) return info.append(h("span", { class: "muted" }, "Drag a dot to move it. Double-click empty space to add one; right-click a dot to remove it."));
+          const kk = keys[n]; info.append(S.fields([{ key: "0", label: "Time", type: "number", unit: "s", min: 0, step: 0.01 }, { key: "1", label: `${T.label}`, type: "number", step: "any", unit: T.unit },
+            { key: "2", label: "Gets there", type: "select", options: S.EASES.map(([v, t]) => ({ value: v, label: t })), optional: true, blank: "Straight" }], kk, Object.assign({}, c, { changed: (l, m) => { if (kk[2] == null) kk.length = 2; c.changed(`${p.name}: ${T.label}`, true); draw(); }, rerender: () => {} }))); };
+        let drag = -1;
+        cv.addEventListener("pointerdown", e => { if (e.button !== 0) return; const h0 = hit(e); if (h0.n < 0) return; drag = h0.n; KEYSEL[id] = drag; cv.setPointerCapture(e.pointerId); draw(); drawInfo(); });
+        cv.addEventListener("pointermove", e => { if (drag < 0) return; const h0 = hit({ clientX: e.clientX, clientY: e.clientY }), b = cv.getBoundingClientRect(), mx = (e.clientX - b.left) * W / b.width, my = (e.clientY - b.top) * Hh / b.height, r = range(); const kk = keys[drag]; kk[0] = toTime(mx); kk[1] = toVal(my, r); draw(); c.changed(`${p.name}: ${T.label}`, true); });
+        cv.addEventListener("pointerup", () => { if (drag < 0) return; const kk = keys[drag]; sortKeys(); KEYSEL[id] = keys.indexOf(kk); drag = -1; draw(); drawInfo(); c.changed(`${p.name}: ${T.label}`, true); });
+        cv.addEventListener("dblclick", e => { const h0 = hit(e); if (h0.n >= 0) return; const t = toTime(h0.mx); keys.push([t, toVal(h0.my, h0.r)]); sortKeys(); KEYSEL[id] = keys.findIndex(k => k[0] === t); draw(); drawInfo(); c.changed(`${p.name}: ${T.label}`); });
+        cv.addEventListener("contextmenu", e => { e.preventDefault(); const h0 = hit(e); if (h0.n < 0 || keys.length <= 1) return; keys.splice(h0.n, 1); KEYSEL[id] = undefined; draw(); drawInfo(); c.changed(`${p.name}: ${T.label}`); });
+        draw(); drawInfo();
+        return h("div", { class: "key-box" }, h("div", { class: "key-head" }, h("b", null, T.label), h("span", { class: "muted" }, `${T.unit} over time`), h("span", { class: "grow" }), iconBtn("✕", "Stop animating this", () => { delete L.keys[tr]; c.changed(`${p.name}: ${T.label} off`); drawCenter(true); }, "danger")), cv, info);
+      };
+      const keysEditor = (L, i, c, p) => {
+        L.keys = L.keys || {};
+        const present = Object.keys(S.VFX_TRACKS).filter(t => L.keys[t]), life = L.life ?? 0.6;
+        return h("div", { class: "keys-ed" }, h("div", { class: "fld-label" }, "Animate over time (keyframes)"), h("p", { class: "muted" }, "Each curve changes one thing over the layer's lifetime. Nothing animated = it just sits there."),
+          present.map(t => curveBox(L, i, t, c, p)),
+          h("select", { class: "sel", onchange: e => { const t = e.target.value; if (!t) return; const T = S.VFX_TRACKS[t]; L.keys[t] = [[0, T.def], [life, t === "scale" ? 1.5 : t === "alpha" ? 0 : t === "p" ? 1 : T.def + (t === "rot" ? 180 : 60)]]; c.changed(`${p.name}: animate ${T.label}`); drawCenter(true); } },
+            h("option", { value: "" }, "+ Animate…"), Object.entries(S.VFX_TRACKS).filter(([t]) => !L.keys[t]).map(([t, T]) => h("option", { value: t }, `${T.label}${T.needsBoth ? " (casts only)" : ""}`))));
+      };
+
       // ---- editor ----
       const layerEditor = (p, c) => {
         const wrap = h("div", { class: "editor" });
         const layers = p.layers = p.layers || [];
         layers.forEach((L, i) => {
           const def = S.VFX_LAYERS[L.type];
-          const body = def ? h("div", null, S.fields(def.fields, L, c), h("details", { class: "mini-det" }, h("summary", null, "Where"), S.fields(S.LAYER_PLACE.filter(f => !(sel.kind === "impact" && f.key === "at")), L, c)),
+          const body = def ? h("div", null, S.fields(def.fields, L, c), def.tracks ? keysEditor(L, i, c, p) : null, h("details", { class: "mini-det" }, h("summary", null, "Where"), S.fields(S.LAYER_PLACE.filter(f => !(sel.kind === "impact" && f.key === "at")), L, c)),
             sel.kind === "effect" ? S.fields([{ key: "skipIfSelf", label: "Skip when the caster is the target", type: "bool", optional: true }], L, c) : null)
             : h("p", { class: "muted" }, `Unknown layer type "${L.type}". Edit it in the raw JSON below.`);
           wrap.append(S.section(`${i + 1}. ${def ? def.label : L.type}`, body, { id: `vfx|${sel.kind}|${sel.id}|${i}|${L.type}`, open: layers.length <= 4, actions: [
@@ -126,6 +177,10 @@ FG.Studio.modules = FG.Studio.modules || {};
         h("div", { class: "vfx-stage" }, stage.caster, stage.target),
         h("div", { class: "vfx-controls" },
           h("button", { class: "btn primary", onclick: play }, "▶ Play"),
+          h("div", { class: "seg small", title: "Slow motion" }, [[0.1, "0.1×"], [0.25, "0.25×"], [0.5, "0.5×"], [1, "1×"]].map(([v, t]) => h("button", { class: FG.vfx.ctl.speed === v ? "on" : "", onclick: e => { FG.vfx.ctl.speed = v; e.target.parentNode.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === e.target)); } }, t))),
+          h("button", { class: `btn small ${FG.vfx.ctl.paused ? "on" : ""}`, title: "Freeze the animation, then press Play and step through it", onclick: e => { FG.vfx.ctl.paused = !FG.vfx.ctl.paused; e.target.classList.toggle("on", FG.vfx.ctl.paused); e.target.textContent = FG.vfx.ctl.paused ? "▶ Resume" : "⏸ Pause"; } }, FG.vfx.ctl.paused ? "▶ Resume" : "⏸ Pause"),
+          h("button", { class: "btn small", title: "Advance one frame (while paused)", onclick: () => { FG.vfx.ctl.paused = true; FG.vfx.ctl.step++; } }, "⏭ Frame"),
+          h("span", { class: "muted clock" }, "0.00 s"),
           h("label", { class: "chk-row" }, h("input", { type: "checkbox", checked: pv.replay, onchange: e => { pv.replay = e.target.checked; } }), " Play again when I change something"),
           h("label", { class: "chk-row" }, h("input", { type: "checkbox", checked: pv.loop, onchange: e => setLoop(e.target.checked) }), " Loop"),
           sel.kind !== "effect" ? h("label", { class: "chk-row" }, h("input", { type: "checkbox", checked: pv.weak, onchange: e => { pv.weak = e.target.checked; } }), " As a weakness hit") : null,
@@ -175,9 +230,10 @@ FG.Studio.modules = FG.Studio.modules || {};
       const drawAll = () => { drawList(); drawCenter(false); drawSide(); };
       app.on("change", () => { if (!document.body.contains(center)) return; ctx.refreshers.forEach(f => f()); drawSide(); drawList(); replay(); }, "module");
       app.on("restore", () => { if (!document.body.contains(center)) return; if (!cur() && !isCode()) { sel.kind = "impact"; sel.id = Object.keys(FG.VFX.impact)[0]; } drawList(); drawCenter(true); }, "module");
+      clockTimer = setInterval(() => { const e = center.querySelector(".clock"); if (!e) return clearInterval(clockTimer); e.textContent = `${FG.vfx.ctl.clock.toFixed(2)} s`; }, 80);
       drawAll();
       setTimeout(play, 300);
     },
-    unmount() { /* timers stop themselves once the module's elements leave the page */ },
+    unmount() { Object.assign(FG.vfx.ctl, { speed: 1, paused: false, step: 0 }); },
   };
 })();

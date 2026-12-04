@@ -27,14 +27,19 @@ FG.vfx = (() => {
     const fit = () => { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px"; };
     fit(); addEventListener("resize", fit);
   };
+  // playback controls used by FloofStudio's preview (slow motion, pause, frame step); the game never touches them
+  const ctl = { speed: 1, paused: false, step: 0, clock: 0 };
   const tick = now => {
-    const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    let dt = Math.min(0.05, (now - lastT) / 1000) * ctl.speed; lastT = now;
+    if (ctl.paused) { if (ctl.step > 0) { ctl.step--; dt = 1 / 60; } else dt = 0; }
+    ctl.clock += dt;
     c2.setTransform(dpr, 0, 0, dpr, 0, 0); c2.clearRect(0, 0, W, H);
     for (let i = objs.length - 1; i >= 0; i--) {
       const o = objs[i];
-      if (o.delay > 0) { o.delay -= dt; continue; }
+      if (o.delay > 0) { o.delay -= dt; if (o.delay > 0) continue; }
+      if (!o.started) { o.started = true; if (o.start) try { o.start(o); } catch (err) { console.warn("vfx:", err.message); } }
       o.age += dt;
-      if (o.age >= o.life) { objs.splice(i, 1); continue; }
+      if (o.age >= o.life) { objs.splice(i, 1); if (o.end) o.end(o); continue; }
       c2.save();
       try { if (o.upd) o.upd(o, dt); o.draw(c2, o, o.age / o.life); }
       catch (err) { console.warn("vfx:", err.message, String(o.draw).slice(0, 90)); objs.splice(i, 1); }   // one broken effect must not stop the rest
@@ -183,6 +188,88 @@ FG.vfx = (() => {
   // ---- data presets (data/vfx-data.js): a list of layers, each placed on the caster or the target card ----
   const colorOf = (v, ctx) => { if (Array.isArray(v)) v = pick(v); if (typeof v === "string" && v.startsWith("$color")) return ctx.color || v.split("|")[1] || "#ffffff"; return v; };
   const numOf = v => (Array.isArray(v) ? rand(v[0], v[1]) : v);
+  // ---- keyframes, sprites, shapes, emitters, screen effects (the "make your own" layers) ----
+  // keys: [[seconds, value, easing?], ...]; the easing of a key shapes the way INTO it. Between keys the value is blended.
+  const EASES = { linear: t => t, in: t => t * t, out: t => 1 - (1 - t) * (1 - t), inOut: t => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2),
+    back: t => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2), bounce: t => { const n = 7.5625, d = 2.75; if (t < 1 / d) return n * t * t; if (t < 2 / d) return n * (t -= 1.5 / d) * t + 0.75; if (t < 2.5 / d) return n * (t -= 2.25 / d) * t + 0.9375; return n * (t -= 2.625 / d) * t + 0.984375; }, step: t => (t < 1 ? 0 : 1) };
+  const sample = (keys, t, def) => {
+    if (!keys || !keys.length) return def;
+    if (t <= keys[0][0]) return keys[0][1];
+    for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) { const a = keys[i - 1], b = keys[i], span = b[0] - a[0] || 1e-6, e = EASES[b[2]] || EASES.linear; return a[1] + (b[1] - a[1]) * e((t - a[0]) / span); }
+    return keys[keys.length - 1][1];
+  };
+  const hex3 = col => { let h = String(col).replace("#", ""); if (h.length === 3) h = h.split("").map(x => x + x).join(""); return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0]; };
+  const mix = (c1, c2, t) => { const a = hex3(c1), b = hex3(c2); return `rgb(${Math.round(a[0] + (b[0] - a[0]) * t)},${Math.round(a[1] + (b[1] - a[1]) * t)},${Math.round(a[2] + (b[2] - a[2]) * t)})`; };
+  const imgs = {};
+  const imgUrl = path => (FG.vfxImageUrl ? FG.vfxImageUrl(path) : path);
+  const loadImg = path => {
+    const url = imgUrl(path); let r = imgs[url];
+    if (!r) { r = imgs[url] = { img: new Image(), ready: false }; r.img.onload = () => { r.ready = true; }; r.img.src = url; }
+    return r;
+  };
+  const star = (c, r, n = 5) => { c.beginPath(); for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / n, rr = i % 2 ? r * 0.45 : r; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); };
+  const drawShape = (c, shape, size, color, L, t) => {
+    c.fillStyle = color; c.strokeStyle = color; const r = size / 2;
+    if (shape === "ring") { c.lineWidth = Math.max(1, L.lineW ?? size * 0.1); c.beginPath(); c.arc(0, 0, r, 0, 6.283); c.stroke(); }
+    else if (shape === "rect") { c.fillRect(-r, -r * (L.aspect ?? 1), size, size * (L.aspect ?? 1)); }
+    else if (shape === "line") { c.lineWidth = Math.max(1, L.lineW ?? 6); c.lineCap = "round"; c.beginPath(); c.moveTo(-r, 0); c.lineTo(r, 0); c.stroke(); }
+    else if (shape === "star") { star(c, r); c.fill(); }
+    else if (shape === "diamond") { c.beginPath(); c.moveTo(0, -r); c.lineTo(r * 0.7, 0); c.lineTo(0, r); c.lineTo(-r * 0.7, 0); c.closePath(); c.fill(); }
+    else if (shape === "heart") { c.beginPath(); c.moveTo(0, r * 0.9); c.bezierCurveTo(-r * 1.4, -r * 0.2, -r * 0.5, -r * 1.2, 0, -r * 0.4); c.bezierCurveTo(r * 0.5, -r * 1.2, r * 1.4, -r * 0.2, 0, r * 0.9); c.fill(); }
+    else if (shape === "soft") { const g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, color); g.addColorStop(1, fade(color.startsWith("#") ? color : "#ffffff")); c.fillStyle = g; c.fillRect(-r, -r, size, size); }
+    else if (shape === "text") { c.font = `bold ${Math.max(8, size)}px sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; if (L.outline) { c.lineWidth = Math.max(2, size / 8); c.strokeStyle = L.outline; c.lineJoin = "round"; c.strokeText(L.text || "!", 0, 0); } c.fillText(L.text || "!", 0, 0); }
+    else { c.beginPath(); c.arc(0, 0, r, 0, 6.283); c.fill(); }
+  };
+  // one thing on screen with keyframed position / scale / rotation / opacity: a sprite (frame animation) or a drawn shape
+  const actor = (L, p, ctx, kind) => {
+    const life = Math.max(0.05, L.life ?? 0.6), K = L.keys || {}, col = colorOf(L.color, ctx) || "#ffffff", col2 = L.color2 && colorOf(L.color2, ctx), a0 = ctx.caster, b0 = ctx.target;
+    const img = kind === "sprite" ? loadImg(L.img) : null, frames = Math.max(1, L.frames || 1), cols = Math.max(1, L.cols || frames), rows = Math.ceil(frames / cols);
+    const size = numOf(L.size ?? 64), rot0 = numOf(L.rot0 ?? 0) * Math.PI / 180, hold = L.hold ?? 0;
+    add({ life, delay: L.delay || 0,
+      draw(c, o, t) {
+        const age = o.age;
+        let x = p.x + sample(K.x, age, 0), y = p.y + sample(K.y, age, 0);
+        if (K.p && a0 && b0) { const q = sample(K.p, age, 0); x += a0.cx + (b0.cx - a0.cx) * q - p.x; y += a0.cy + (b0.cy - a0.cy) * q - p.y; if (L.arc) y -= Math.sin(Math.max(0, Math.min(1, q)) * Math.PI) * L.arc; }
+        const sc = sample(K.scale, age, 1), al = Math.max(0, Math.min(1, sample(K.alpha, age, 1) * (L.alpha ?? 1))), rot = rot0 + sample(K.rot, age, 0) * Math.PI / 180;
+        if (al <= 0.001 || sc === 0) return;
+        c.translate(x, y); c.rotate(rot); c.scale(sc * (L.flip ? -1 : 1), sc); c.globalAlpha = al; c.globalCompositeOperation = L.add ? "lighter" : "source-over";
+        if (L.glow) { c.shadowColor = col; c.shadowBlur = L.glow; }
+        if (kind === "sprite") {
+          if (!img.ready) return;
+          const fw = img.img.width / cols, fh = img.img.height / rows, w = size, hh = size * fh / fw;
+          const f = L.anim === "fit" ? Math.min(frames - 1, Math.floor(t * frames)) : L.anim === "once" ? Math.min(frames - 1, Math.floor(age * (L.fps || 12))) : Math.floor(age * (L.fps || 12)) % frames;
+          c.drawImage(img.img, (f % cols) * fw, Math.floor(f / cols) * fh, fw, fh, -w / 2, -hh / 2, w, hh);
+        } else drawShape(c, L.shape || "circle", size, col2 ? mix(col, col2, Math.min(1, age / life)) : col, L, t);
+      } });
+  };
+  // particles with a start and an end value for size, opacity and colour (not just "shrink and fade")
+  const emitter = (L, p, ctx) => {
+    const n = Math.max(1, Math.round(L.n ?? 12)), over = L.over || 0, col = colorOf(L.color, ctx) || "#ffffff", col2 = L.color2 ? colorOf(L.color2, ctx) : null;
+    for (let i = 0; i < n; i++) {
+      const dir = (numOf(L.dir ?? [0, 360])) * Math.PI / 180, sp = numOf(L.speed ?? [60, 160]), life = Math.max(0.05, numOf(L.life ?? [0.4, 0.8]));
+      const sr = numOf(L.radius ?? 0), sa = rand(0, 6.283), shape = L.shape || "circle", s0 = numOf(L.size0 ?? 8), s1 = numOf(L.size1 ?? 0), al0 = L.alpha0 ?? 1, al1 = L.alpha1 ?? 0;
+      const spread = (L.spread ?? 0) * Math.PI / 180, ang = L.spread === undefined ? dir : (L.dir0 ?? -90) * Math.PI / 180 + rand(-spread / 2, spread / 2);
+      const o = { x: p.x + Math.cos(sa) * sr, y: p.y + Math.sin(sa) * sr, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life, delay: (L.delay || 0) + (over ? (i / n) * over : 0), rot: rand(0, 6.28), spin: numOf(L.spin ?? 0) };
+      const grav = L.gravity || 0, drag = L.drag ?? 0.96, img = shape === "image" ? loadImg(L.img) : null;
+      add({ ...o, upd(q, dt) { q.vx *= Math.pow(drag, dt * 60); q.vy = q.vy * Math.pow(drag, dt * 60) + grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.spin * dt * Math.PI / 180; },
+        draw(c, q, t) {
+          const size = s0 + (s1 - s0) * t, al = Math.max(0, al0 + (al1 - al0) * t); if (al <= 0.001 || size <= 0.1) return;
+          c.globalAlpha = Math.min(1, al); c.globalCompositeOperation = L.add ? "lighter" : "source-over"; c.translate(q.x, q.y); c.rotate(q.rot);
+          if (img) { if (img.ready) c.drawImage(img.img, -size / 2, -size / 2, size, size); } else drawShape(c, shape === "streak" ? "line" : shape, size, col2 ? mix(col, col2, t) : col, L, t);
+        } });
+    }
+  };
+  const shakeLayer = (L, ctx) => {
+    const el = document.getElementById("battle-main") || document.querySelector(".vfx-stage"); if (!el) return;
+    const life = Math.max(0.05, L.life ?? 0.3), amp = numOf(L.amp ?? 8);
+    add({ life, delay: L.delay || 0, draw(c, o, t) { const k = (1 - t) * amp; el.style.transform = `translate(${rand(-k, k).toFixed(1)}px,${rand(-k, k).toFixed(1)}px)`; if (t > 0.97) el.style.transform = ""; }, end() { el.style.transform = ""; } });
+  };
+  const tintLayer = (L, ctx) => {
+    const col = colorOf(L.color, ctx) || "#ffffff", life = Math.max(0.05, L.life ?? 0.4), peak = L.alpha ?? 0.35;
+    add({ life, delay: L.delay || 0, draw(c, o, t) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = peak * Math.sin(Math.PI * t) ** 0.7; c.fillStyle = col; c.fillRect(0, 0, cv.width, cv.height); } });
+  };
+  const soundLayer = (L) => { if (!L.name) return; add({ life: 0.01, delay: L.delay || 0, draw() {}, start() { if (FG.audio && FG.audio.play) FG.audio.play(L.name); } }); };
+
   const LAYERS = {
     ring: (L, p, r, ctx) => ring(p.x, p.y, { r0: L.r0, r1: L.r1, life: L.life, w0: L.w0, color: colorOf(L.color, ctx), delay: L.delay, alpha: L.alpha }),
     flash: (L, p, r, ctx) => flash(p.x, p.y, L.r ?? 100, L.life, colorOf(L.color, ctx), L.delay),
@@ -196,6 +283,12 @@ FG.vfx = (() => {
     cheer: (L, p, r) => cheerAt(r, L.big ?? 1, L.delay || 0),
     rise: (L, p, r, ctx) => rise(r, colorOf(L.color, ctx), L.shape || "plus", L.n),
     glitch: (L, p, r, ctx) => glitchAt(r, colorOf(L.color, ctx) || "#ff4de0"),
+    sprite: (L, p, r, ctx) => actor(L, p, ctx, "sprite"),
+    shape: (L, p, r, ctx) => actor(L, p, ctx, "shape"),
+    emitter: (L, p, r, ctx) => emitter(L, p, ctx),
+    shake: (L, p, r, ctx) => shakeLayer(L, ctx),
+    tint: (L, p, r, ctx) => tintLayer(L, ctx),
+    sound: (L) => soundLayer(L),
     projectile: (L, p, r, ctx) => { if (!ctx.caster || !ctx.target) return; projectile({ x: ctx.caster.cx, y: ctx.caster.cy }, { x: ctx.target.cx, y: ctx.target.cy }, { shape: L.shape, color: colorOf(L.color, ctx), life: L.life, arc: L.arc, delay: L.delay }); },
   };
   FG.VFX_LAYER_TYPES = Object.keys(LAYERS);
@@ -391,6 +484,6 @@ FG.vfx = (() => {
     playLayers(pr.layers, { caster: caster ? R(caster) : null, target: R(target), color, casterCard: caster, targetCard: target });
     return pr.ms || 0;
   };
-  return { play, settle, embers, impact, cast: castFor, effect, heal, explode, setSleeping, vanish, ratsAppear, setCovered, clearTethers, setBubble, dash, undash, cutIn, banner, confetti, defeat };
+  return { ctl, sample, play, settle, embers, impact, cast: castFor, effect, heal, explode, setSleeping, vanish, ratsAppear, setCovered, clearTethers, setBubble, dash, undash, cutIn, banner, confetti, defeat };
 })();
 if (!FG.IN_STUDIO) FG.vfx.embers();   // FloofStudio shows no ambient embers

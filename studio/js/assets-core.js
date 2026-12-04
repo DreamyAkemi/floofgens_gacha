@@ -8,6 +8,7 @@ FG.Studio = FG.Studio || {};
     { id: "portraits", path: "assets/portraits/", title: "Portraits", aspect: 1, size: 680, help: "Character art: square, 680 × 680 WebP." },
     { id: "ui", path: "assets/ui/", title: "Battle UI", aspect: null, help: "Frames, ribbons, buttons, icons and bars of the battle screen. Each file fills a slot (see UI slots)." },
     { id: "icons", path: "assets/icons/", title: "Element icons", aspect: 1, help: "The element badges (and the ultimate icon)." },
+    { id: "fx", path: "assets/fx/", title: "Effect art", aspect: null, help: "Pictures and sprite sheets used by animations (Effects tab). A sheet is frames side by side or in a grid; tell the layer how many." },
     { id: "tutorial", path: "assets/tutorial/", title: "Tutorial", aspect: null, help: "Pictures used by the how-to-play pages." },
   ];
   S.folderOf = path => S.ASSET_FOLDERS.find(f => path.startsWith(f.path));
@@ -29,6 +30,7 @@ FG.Studio = FG.Studio || {};
       }
     };
     walk(FG.UI_ASSETS, []);
+    for (const [kind, group] of Object.entries(FG.VFX || {})) for (const [id, pr] of Object.entries(group)) (pr.layers || []).forEach((L, i) => { if (L.img === path) out.push({ kind: "vfx", label: `Animation ${pr.name || id}, layer ${i + 1}` }); });
     return out;
   };
   // Files the game code names directly (so they must not be deleted from here).

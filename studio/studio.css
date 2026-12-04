@@ -259,3 +259,11 @@ ul.plain{margin:0;padding-left:18px}
 .lane-add{display:flex;gap:6px;flex-wrap:wrap}
 .keys-row{display:flex;gap:4px;margin:8px 0;flex-wrap:wrap}.keys-row .key{padding:14px 12px;background:#e8d9b8;color:#2a1a05;border:0;border-radius:0 0 6px 6px;cursor:pointer;font-weight:600}
 .keys-row .key:active{background:#d9a441}
+
+/* ---- effects: keyframe curves ---- */
+.keys-ed{margin-top:10px}.key-box{border:1px solid #3a2c1f;border-radius:var(--r);padding:6px 8px;margin:8px 0;background:#161009}
+.key-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.key-canvas{width:100%;max-width:560px;height:92px;display:block;border-radius:4px;cursor:crosshair;touch-action:none}
+.key-info{margin-top:4px;min-height:24px}
+.vfx-controls .clock{min-width:50px;font-variant-numeric:tabular-nums}
+.btn.on{background:var(--gold);color:#2a1a05}
