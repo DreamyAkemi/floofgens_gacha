@@ -318,25 +318,8 @@ test("Sugar Crash is a Blast: the main target and its neighbours all get the one
 });
 
 test("wording rules: every kit text uses the standard damage format, bracketed unique buffs and their definition lines", () => {
-  const stats = /\b(ATK|MATK|DEF|MDEF|SPD)\b(?! [+-]\d+%)(?= [+-])/;   // a stat followed by a sign must have the % after it
-  for (const c of FG.characters) {
-    const abilities = [c.basic, ...(c.moves || []), c.ultimate, c.passive].filter(Boolean);
-    for (const a of abilities) {
-      const d = a.description || "", where = `${c.name} / ${a.name}`;
-      if (a.damageType && (a.power || a.perStack)) {
-        assert.ok(/\(\d+% (ATK|MATK|DEF)( per [^,)]+)?, (Single|Split|Blast|Full)\)/.test(d), `${where}: damage must read "(X% STAT, Shape)"`);
-        assert.ok(/(Neutral|Physical|Magic)/.test(d) && /(Physical|Magic) damage/.test(d), `${where}: needs "<Element> Physical|Magic damage"`);
-      }
-      if (/per \[Rats\] stack, Blast/.test(d)) assert.ok(d.includes(`(${FG.STACK_TYPES.rats.damagePerStack}% MATK per [Rats] stack, Blast)`), `${where}: rat damage differs from FG.STACK_TYPES.rats.damagePerStack`);
-      assert.ok(!/turns? longer|lasts \d turn/.test(d), `${where}: say "increases the duration ... by 1T"`);
-      assert.ok(!stats.test(d), `${where}: put the % after the stat value (SPD +20%)`);
-      assert.ok(!/\n\[[^\]]+\] :/.test(d), `${where}: do not write definition lines by hand, they are generated from the buff data`);
-      for (const line of FG.definitionLines(a)) {
-        assert.ok(d.includes(line.split(" : ")[0]), `${where}: ${line.split(" : ")[0]} is not named (in brackets) in the text`);
-        assert.ok(FG.abilityText(a).includes("\n" + line), `${where}: definition line missing from the shown text`);
-      }
-    }
-  }
+  const problems = FG.lintCharacters();
+  assert.strictEqual(problems.length, 0, problems.map(p => `${p.where}: ${p.message}`).join("\n"));
 });
 
 const knotTurn = s => { s.active = 0; s.phase = "player"; return s; };

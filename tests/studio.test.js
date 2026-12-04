@@ -118,10 +118,47 @@ test("overridesFile: the saved file loads back as FG.OVERRIDES", () => {
   assert.strictEqual(JSON.stringify(ctx.FG.OVERRIDES), JSON.stringify(o));
 });
 
+test("github: commits several files in one commit to a branch that is created from main the first time", async () => {
+  const FG = fresh();
+  const calls = [];
+  const fakeFetch = async (url, opts) => {
+    const path = url.replace("https://api.github.com/repos/o/r", ""), method = opts.method;
+    calls.push([method, path, opts.body ? JSON.parse(opts.body) : null, opts.headers.Authorization]);
+    const reply = (status, data) => ({ status, ok: status < 400, json: async () => data });
+    if (method === "GET" && path === "/git/ref/heads/studio") return reply(404, { message: "Not Found" });
+    if (method === "GET" && path === "/git/ref/heads/main") return reply(200, { object: { sha: "base1" } });
+    if (method === "POST" && path === "/git/refs") return reply(201, {});
+    if (method === "GET" && path === "/git/commits/base1") return reply(200, { tree: { sha: "tree0" } });
+    if (method === "POST" && path === "/git/blobs") return reply(201, { sha: "blob" + calls.length });
+    if (method === "POST" && path === "/git/trees") return reply(201, { sha: "tree1" });
+    if (method === "POST" && path === "/git/commits") return reply(201, { sha: "c1" });
+    if (method === "PATCH" && path === "/git/refs/heads/studio") return reply(200, {});
+    return reply(500, { message: "unexpected " + method + " " + path });
+  };
+  const gh = FG.Studio.github({ owner: "o", repo: "r", branch: "studio", token: "T", fetch: fakeFetch });
+  const out = await gh.commit([{ path: "data/dev-overrides.js", text: "x" }, { path: "assets/a.webp", base64: "AAAA" }], "msg");
+  assert.strictEqual(out.sha, "c1");
+  assert.ok(out.commitUrl.endsWith("/commit/c1"));
+  const tree = calls.find(c => c[1] === "/git/trees")[2];
+  assert.strictEqual(tree.base_tree, "tree0");
+  assert.strictEqual(tree.tree.length, 2);
+  assert.strictEqual(calls.find(c => c[1] === "/git/commits" && c[0] === "POST")[2].parents[0], "base1");
+  assert.ok(calls.every(c => c[3] === "Bearer T"));
+  assert.ok(gh.pullRequestUrl().endsWith("/compare/main...studio?expand=1"));
+});
+
+test("github: a refused token gives a readable message", async () => {
+  const FG = fresh();
+  const gh = FG.Studio.github({ owner: "o", repo: "r", branch: "b", token: "bad", fetch: async () => ({ status: 401, ok: false, json: async () => ({ message: "Bad credentials" }) }) });
+  await assert.rejects(() => gh.commit([{ path: "a", text: "b" }], "m"), /token/);
+});
+
 let failed = 0;
+(async () => {
 for (const [name, fn] of tests) {
-  try { fn(); console.log("  ok  ", name); }
+  try { await fn(); console.log("  ok  ", name); }
   catch (e) { failed++; console.log("  FAIL", name, "\n      ", e.message); }
 }
 console.log(failed ? `\n${failed} failed` : `\nall ${tests.length} passed`);
 process.exit(failed ? 1 : 0);
+})();
