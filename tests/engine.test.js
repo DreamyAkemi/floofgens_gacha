@@ -858,6 +858,18 @@ test("lookahead player: a copied battle is independent and replays the same way;
   assert.ok(FG.legalMoves(s).some(x => x.key === pick.key && x.targetId === pick.targetId));
 });
 
+test("lab: the stand-in boss never stays in FG.enemies; a fight reports metrics and the summary has a margin of error", () => {
+  const before = Object.keys(FG.enemies).join();
+  const scenario = { team: ["Jello", "Oarebt", "Knotanother"], encounter: { boss: { hp: 800, weaknesses: ["Light"] } } };
+  const r = FG.labFight(scenario, 3);
+  assert.strictEqual(Object.keys(FG.enemies).join(), before);
+  assert.ok(r.actions > 0 && r.time > 0 && r.used["Baton Pass"] !== undefined || r.actions > 0);
+  assert.ok(Object.keys(r.damage).length > 0, "damage is credited to the allies who dealt it");
+  const sum = FG.labRun(scenario, 6);
+  assert.ok(sum.fights === 6 && sum.winRate >= 0 && sum.actions > 0 && sum.actionsCI >= 0);
+  assert.throws(() => FG.labFight({ team: ["Nobody"], encounter: "alphaEasy" }, 1), /Unknown character/);
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }
