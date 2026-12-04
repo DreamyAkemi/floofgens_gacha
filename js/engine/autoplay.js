@@ -69,18 +69,89 @@ FG.autoChoose = function (state) {
   return best;
 };
 
-FG.autoFight = function (chars, encounter, seed) {
+// ---- the smart player ----
+// Copy of a battle (units, effects, timeline, random numbers) for "what if" play. Static data (kits, moves, encounters) is shared.
+FG.cloneState = state => {
+  const seen = new Map(), shared = new Set(["char", "kit", "moves", "encounter"]);
+  const copy = (v, key) => {
+    if (v === null || typeof v !== "object" || shared.has(key)) return v;
+    if (seen.has(v)) return seen.get(v);
+    if (Array.isArray(v)) { const o = []; seen.set(v, o); v.forEach((x, i) => { o[i] = copy(x); }); return o; }
+    const o = {}; seen.set(v, o);
+    for (const k of Object.keys(v)) o[k] = copy(v[k], k);
+    return o;
+  };
+  const { rng, events, log, ...rest } = state;
+  const out = copy(rest);
+  out.rng = FG.makeRng(rng.state()); out.events = []; out.log = [];
+  return out;
+};
+
+// Every (ability, target) the active ally could pick now.
+FG.legalMoves = state => {
+  const unit = state.allies[state.active], out = [];
+  for (const { key, ability, usable } of FG.getActions(state)) {
+    if (!usable) continue;
+    if (ability.target === "enemy" || ability.target === "ally") for (const t of FG.validTargets(state, unit, ability)) out.push({ key, targetId: t.id });
+    else out.push({ key, targetId: undefined });
+  }
+  return out;
+};
+
+// How good is a battle position for the party, compared with the start of a lookahead: damage dealt counts, damage taken
+// and deaths count against, a little for energy (ultimates) and SP, and a win is worth a lot.
+const worth = (before, after) => {
+  const hp = list => list.reduce((n, u) => n + u.hp, 0);
+  const dealt = before.enemyHp - (after.enemies.reduce((n, e) => n + (e.alive ? e.hp : 0), 0)) - (after.waveIndex > before.waveIndex ? 0 : 0);
+  const taken = before.allyHp - hp(after.allies);
+  const deaths = after.allies.filter(a => !a.alive).length - before.deaths;
+  const energy = after.allies.reduce((n, a) => n + a.energy / FG.ultCost(a), 0) - before.energy;
+  return dealt - 0.7 * taken - 350 * deaths + 25 * energy + 12 * (after.sp - before.sp) + (after.result === "won" ? 2500 : 0) - (after.result === "lost" ? 2500 : 0);
+};
+const snapshot = s => ({ enemyHp: s.enemies.reduce((n, e) => n + (e.alive ? e.hp : 0), 0), allyHp: s.allies.reduce((n, a) => n + a.hp, 0),
+  deaths: s.allies.filter(a => !a.alive).length, energy: s.allies.reduce((n, a) => n + a.energy / FG.ultCost(a), 0), sp: s.sp, waveIndex: s.waveIndex });
+
+// Lookahead player: for each legal move, copy the battle, play the move, let the simple player (autoChoose) carry on for
+// a stretch of battle time (free turns cost no time, so they are rewarded), and keep the move with the best outcome.
+//   horizon  battle time to look ahead (one enemy of speed 100 acts every 100)
+//   samples  random futures per move (enemy targets and chances differ between them)
+FG.smartChoose = (state, { horizon = 230, samples = 2 } = {}) => {
+  const moves = FG.legalMoves(state);
+  if (moves.length <= 1) return moves[0] ? { key: moves[0].key, targetId: moves[0].targetId } : FG.autoChoose(state);
+  const before = snapshot(state);
+  let best = null;
+  for (const m of moves) {
+    let total = 0;
+    for (let k = 0; k < samples; k++) {
+      const sim = FG.cloneState(state);
+      sim.rng = FG.makeRng(state.rng.state() + 7919 * (k + 1));
+      const t0 = sim.time;
+      FG.act(sim, m.key, m.targetId);
+      let guard = 0;
+      while (sim.phase === "player" && sim.time - t0 < horizon && guard++ < 12) {
+        const a = FG.autoChoose(sim);
+        FG.act(sim, a.key, a.targetId);
+      }
+      total += worth({ ...before, enemyHp: before.enemyHp }, sim);
+    }
+    const score = total / samples;
+    if (!best || score > best.score) best = { key: m.key, targetId: m.targetId, score };
+  }
+  return best;
+};
+
+FG.autoFight = function (chars, encounter, seed, { smart = false } = {}) {
   const state = FG.startBattle(chars, encounter, seed);
   let guard = 0;
   while (state.phase === "player" && state.actionCount <= FG.BATTLE.maxActions && guard++ < 5000) {
-    const a = FG.autoChoose(state);
+    const a = smart ? FG.smartChoose(state) : FG.autoChoose(state);
     FG.act(state, a.key, a.targetId);
   }
   return state;
 };
 
 // Plays `fights` random-team battles per encounter. Returns win rates per encounter and per character.
-FG.simulate = ({ fights = 500, only = null, seed = 12345, filterTeam = null } = {}) => {
+FG.simulate = ({ fights = 500, only = null, seed = 12345, filterTeam = null, smart = false } = {}) => {
   const rng = FG.makeRng(seed);
   const byChar = {}, encounters = [];
   for (const [id, enc] of Object.entries(FG.encounters)) {
@@ -88,7 +159,7 @@ FG.simulate = ({ fights = 500, only = null, seed = 12345, filterTeam = null } = 
     let wins = 0, actions = 0, survivors = 0;
     for (let i = 0; i < fights; i++) {
       const team = rng.shuffle(FG.characters.slice()).slice(0, 3);
-      const s = FG.autoFight(team, enc, i + 1);
+      const s = FG.autoFight(team, enc, i + 1, { smart });
       const won = s.result === "won";
       wins += won; actions += s.actionCount; survivors += s.allies.filter(a => a.alive).length;
       for (const c of team) {

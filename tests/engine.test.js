@@ -859,6 +859,22 @@ test("wording: generic buffs read 'STAT +20% for 3T' without parentheses, severa
   assert.ok(!/\(/.test(char("Oarebt").moves[1].description), "no parentheses in Pep Talk");
 });
 
+test("lookahead player: a copied battle is independent and replays the same way; the smart player picks a legal move", () => {
+  const s = start([char("Jello"), char("Oarebt"), char("Knotanother")], FG.encounters.alphaEasy, 5);
+  const copy = FG.cloneState(s);
+  const hp = s.enemies.map(e => e.hp), sp = s.sp;
+  const m = FG.legalMoves(copy)[0];
+  FG.act(copy, m.key, m.targetId);
+  assert.deepStrictEqual(s.enemies.map(e => e.hp), hp, "the original is untouched");
+  assert.strictEqual(s.sp, sp);
+  assert.ok(copy.actionCount > s.actionCount);
+  const again = FG.cloneState(s);
+  FG.act(again, m.key, m.targetId);
+  assert.deepStrictEqual(again.enemies.map(e => e.hp), copy.enemies.map(e => e.hp), "same random numbers, same result");
+  const pick = FG.smartChoose(s);
+  assert.ok(FG.legalMoves(s).some(x => x.key === pick.key && x.targetId === pick.targetId));
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

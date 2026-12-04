@@ -10,6 +10,7 @@ FG.makeRng = seed => {
   };
   return {
     next,
+    state: () => a,   // where it is now: FG.makeRng(rng.state()) continues the same sequence (used to copy a battle)
     pick: arr => arr[Math.floor(next() * arr.length)],
     shuffle: arr => {
       for (let i = arr.length - 1; i > 0; i--) {
