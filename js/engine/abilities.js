@@ -116,6 +116,8 @@ const partText = p => ({
   doubleCounter: () => "Counters twice per hit",
 }[p.type]());
 
+FG.partText = partText;   // also used for relic texts
+
 // The definition line of a unique (named) buff or debuff: "[Overclocked] : SPD +20%, Cosmic DMG +20%, 2T"
 FG.buffLine = (id, duration) => {
   const def = FG.NAMED_BUFFS[id];

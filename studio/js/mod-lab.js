@@ -8,7 +8,7 @@ FG.Studio.modules = FG.Studio.modules || {};
   const lab = S.lab = {
     scenario: "boss",           // "boss" | an encounter key
     boss: { hp: 3000, weaknesses: ["Light"], atk: 135, matk: 170, def: 80, mdef: 80, spd: 90 },
-    smart: true, fights: 40, mode: "teams",   // "teams" | "edits"
+    relic: "", smart: true, fights: 40, mode: "teams",   // "teams" | "edits"
     teamA: ["Jello", "Oarebt", "Knotanother"], teamB: ["Jello", "Mlem", "Knotanother"],
     runs: [], running: false, cancel: false,
   };
@@ -61,6 +61,9 @@ FG.Studio.modules = FG.Studio.modules || {};
         const enc = h("select", { class: "sel", onchange: e => { lab.scenario = e.target.value; drawConfig(); } },
           h("option", { value: "boss", selected: lab.scenario === "boss" }, "Stand-in boss (one big enemy)"),
           Object.entries(FG.encounters).map(([k, e]) => h("option", { value: k, selected: lab.scenario === k }, e.name)));
+        const relicSel = h("select", { class: "sel", onchange: e => { lab.relic = e.target.value; } },
+          h("option", { value: "" }, "No relic"),
+          Object.entries(FG.relics || {}).map(([k, r]) => h("option", { value: k, selected: lab.relic === k }, r.name + (r.enabled ? "" : " (turned off)"))));
         const weak = h("div", { class: "chips" }, FG.WEAKNESS_ELEMENTS.map(el => h("label", { class: "chip" },
           h("input", { type: "checkbox", checked: lab.boss.weaknesses.includes(el), onchange: e => { lab.boss.weaknesses = FG.WEAKNESS_ELEMENTS.filter(x => (x === el ? e.target.checked : lab.boss.weaknesses.includes(x))); } }), el)));
         const teamBox = (title, team) => h("div", { class: "teambox" }, h("h4", null, title), [0, 1, 2].map(i => charSel(team, i)));
@@ -69,7 +72,7 @@ FG.Studio.modules = FG.Studio.modules || {};
           h("div", { class: "seg" }, ["teams", "edits"].map(m => h("button", { class: lab.mode === m ? "on" : "", onclick: () => { lab.mode = m; drawConfig(); } },
             m === "teams" ? "Team vs team" : "My edits vs saved"))),
           lab.mode === "edits" ? h("p", { class: "muted" }, "Plays Team A twice with the same random fights: once with the data as of your last save, once with what you have now. Shows whether your edits made them faster or slower.") : null,
-          h("h3", null, "Fight"), enc,
+          h("h3", null, "Fight"), enc, h("div", { class: "fld-label" }, "Relic"), relicSel,
           lab.scenario === "boss" ? [h("div", { class: "fields tight" }, numField(lab.boss, "hp", "Boss HP"), numField(lab.boss, "spd", "Boss SPD")),
             h("div", { class: "fld-label" }, "Boss is weak to"), weak,
             h("details", { class: "mini-det" }, h("summary", null, "More boss numbers"), h("div", { class: "fields tight" }, ["atk", "matk", "def", "mdef"].map(k => numField(lab.boss, k, k.toUpperCase()))))] : null,
@@ -81,7 +84,7 @@ FG.Studio.modules = FG.Studio.modules || {};
           runBtn, cancelBtn, bar));
       };
 
-      const scenarioFor = team => ({ team, encounter: lab.scenario === "boss" ? { boss: S.copy(lab.boss) } : lab.scenario, smart: lab.smart });
+      const scenarioFor = team => ({ team, encounter: lab.scenario === "boss" ? { boss: S.copy(lab.boss) } : lab.scenario, smart: lab.smart, relic: lab.relic && FG.relics[lab.relic] ? lab.relic : "" });
       const describe = () => lab.scenario === "boss" ? `${lab.boss.hp} HP boss, weak to ${lab.boss.weaknesses.join("/") || "nothing"}` : FG.encounters[lab.scenario].name;
 
       const start = async () => {

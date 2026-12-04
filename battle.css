@@ -514,3 +514,9 @@
 .score-grade{margin-top:4px;font:900 30px/1 var(--display);padding:4px 16px;border-radius:6px;border:3px solid currentColor;transform:rotate(-4deg)}
 .score-grade.gS{color:#c0392b}.score-grade.gA{color:#c9742a}.score-grade.gB{color:#2f6b3a}.score-grade.gC{color:#3b6fb0}.score-grade.gD{color:#6b5233}
 .score-best{margin-top:6px;font-weight:800;color:#6b5233}
+
+/* relic picker on the team-select screen */
+.relic-row{display:flex;flex-wrap:wrap;gap:10px}
+.relic{display:flex;flex-direction:column;gap:3px;text-align:left;max-width:260px;min-width:170px;background:var(--paper-2);border:2px solid var(--brown-2);border-radius:3px;padding:8px 10px;color:var(--ink)}
+.relic:hover{background:var(--gold)}.relic.picked{border-color:var(--gold-2,#c9922a);background:var(--paper-3);box-shadow:inset 0 0 0 2px var(--gold,#f2c14e)}
+.relic strong{font:small-caps 700 15px var(--display)}.relic span{font-size:12.5px;line-height:1.3}

@@ -20,9 +20,10 @@ FG.Studio = FG.Studio || {};
   };
 
   // ---- snapshots of the game data ----
-  S.SECTIONS = ["characters", "enemies", "battle", "roleStats", "uiAssets", "ui"];
+  S.SECTIONS = ["characters", "enemies", "encounters", "relics", "battle", "roleStats", "uiAssets", "ui"];
+  S.MAPS = ["enemies", "encounters", "relics"];   // { id: entry } sections
   S.FLAT = ["battle", "roleStats", "uiAssets", "ui"];
-  S.snapshot = () => copy({ characters: FG.characters, enemies: FG.enemies, battle: FG.BATTLE, roleStats: FG.ROLE_STATS, uiAssets: FG.UI_ASSETS, ui: FG.UI_META });
+  S.snapshot = () => copy({ characters: FG.characters, enemies: FG.enemies, encounters: FG.encounters, relics: FG.relics, battle: FG.BATTLE, roleStats: FG.ROLE_STATS, uiAssets: FG.UI_ASSETS, ui: FG.UI_META });
 
   const replaceObject = (target, source) => {   // keep the same object (other scripts hold it), swap its contents
     for (const k of Object.keys(target)) delete target[k];
@@ -31,6 +32,8 @@ FG.Studio = FG.Studio || {};
   S.restore = snap => {
     FG.characters.splice(0, FG.characters.length, ...copy(snap.characters));
     replaceObject(FG.enemies, snap.enemies);
+    replaceObject(FG.encounters, snap.encounters);
+    replaceObject(FG.relics, snap.relics);
     replaceObject(FG.BATTLE, snap.battle);
     replaceObject(FG.ROLE_STATS, snap.roleStats);
     replaceObject(FG.UI_ASSETS, snap.uiAssets);
@@ -57,7 +60,7 @@ FG.Studio = FG.Studio || {};
 
   // pristine / now: snapshots (see S.snapshot). Returns the overrides that turn pristine into now.
   S.diff = (pristine, now) => {
-    const out = { characters: {}, enemies: {} };
+    const out = { characters: {}, enemies: {}, encounters: {}, relics: {} };
     for (const sec of S.FLAT) out[sec] = diffObject(pristine[sec], now[sec], "", {});
     const added = {}, removed = {};
     const pc = new Map(pristine.characters.map(c => [c.name, c])), nc = new Map(now.characters.map(c => [c.name, c]));
@@ -66,11 +69,13 @@ FG.Studio = FG.Studio || {};
       else { const d = diffObject(pc.get(name), c, "", {}); if (Object.keys(d).length) out.characters[name] = d; }
     }
     for (const name of pc.keys()) if (!nc.has(name)) (removed.characters = removed.characters || []).push(name);
-    for (const [id, e] of Object.entries(now.enemies)) {
-      if (!(id in pristine.enemies)) (added.enemies = added.enemies || {})[id] = copy(e);
-      else { const d = diffObject(pristine.enemies[id], e, "", {}); if (Object.keys(d).length) out.enemies[id] = d; }
+    for (const map of S.MAPS) {
+      for (const [id, e] of Object.entries(now[map])) {
+        if (!(id in pristine[map])) (added[map] = added[map] || {})[id] = copy(e);
+        else { const d = diffObject(pristine[map][id], e, "", {}); if (Object.keys(d).length) out[map][id] = d; }
+      }
+      for (const id of Object.keys(pristine[map])) if (!(id in now[map])) (removed[map] = removed[map] || []).push(id);
     }
-    for (const id of Object.keys(pristine.enemies)) if (!(id in now.enemies)) (removed.enemies = removed.enemies || []).push(id);
     if (Object.keys(added).length) out.added = added;
     if (Object.keys(removed).length) out.removed = removed;
     return out;
@@ -80,9 +85,10 @@ FG.Studio = FG.Studio || {};
   S.countEdits = overrides => {
     let n = 0;
     for (const sec of S.FLAT) n += Object.keys(overrides[sec] || {}).length;
-    for (const sec of ["characters", "enemies"]) for (const v of Object.values(overrides[sec] || {})) n += Object.keys(v).length;
+    for (const sec of ["characters", ...S.MAPS]) for (const v of Object.values(overrides[sec] || {})) n += Object.keys(v).length;
     const a = overrides.added || {}, r = overrides.removed || {};
-    n += (a.characters || []).length + Object.keys(a.enemies || {}).length + (r.characters || []).length + (r.enemies || []).length;
+    n += (a.characters || []).length + (r.characters || []).length;
+    for (const map of S.MAPS) n += Object.keys(a[map] || {}).length + (r[map] || []).length;
     return n;
   };
 

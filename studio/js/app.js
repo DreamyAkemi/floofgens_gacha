@@ -4,7 +4,7 @@ FG.Studio = FG.Studio || {};
   const S = FG.Studio, { h } = S;
   const ls = (() => { try { return localStorage; } catch (e) { return null; } })();
   const WORK_KEY = "fg-studio-working", GH_KEY = "fg-studio-gh";
-  const normalise = o => Object.assign({ battle: {}, roleStats: {}, uiAssets: {}, ui: {}, characters: {}, enemies: {} }, S.copy(o));
+  const normalise = o => Object.assign({ battle: {}, roleStats: {}, uiAssets: {}, ui: {}, characters: {}, enemies: {}, encounters: {}, relics: {} }, S.copy(o));
 
   const app = S.app = {
     module: "data", listeners: {},
@@ -80,9 +80,9 @@ FG.Studio = FG.Studio || {};
     const summary = h("ul", { class: "summary" },
       Object.entries({ "Game numbers": Object.keys(o.battle).length + Object.keys(o.roleStats).length,
         "Character edits": Object.values(o.characters).reduce((a, v) => a + Object.keys(v).length, 0),
-        "Enemy edits": Object.values(o.enemies).reduce((a, v) => a + Object.keys(v).length, 0),
-        "New characters / enemies": ((o.added || {}).characters || []).length + Object.keys((o.added || {}).enemies || {}).length,
-        "Removed": ((o.removed || {}).characters || []).length + ((o.removed || {}).enemies || []).length,
+        "Enemy, fight and relic edits": S.MAPS.reduce((n, m) => n + Object.values(o[m] || {}).reduce((a, v) => a + Object.keys(v).length, 0), 0),
+        "New characters, enemies, fights, relics": ((o.added || {}).characters || []).length + S.MAPS.reduce((n, m) => n + Object.keys((o.added || {})[m] || {}).length, 0),
+        "Removed": ((o.removed || {}).characters || []).length + S.MAPS.reduce((n, m) => n + ((o.removed || {})[m] || []).length, 0),
         "Images (new, replaced, deleted)": S.assets.pendingCount() })
         .filter(([, v]) => v).map(([k, v]) => h("li", null, `${k}: ${v}`)));
     const file = "data/dev-overrides.js";

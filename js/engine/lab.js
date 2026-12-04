@@ -29,7 +29,7 @@ const withBoss = (scenario, fn) => {
 FG.labFight = (scenario, seed) => withBoss(scenario, enc => {
   const team = scenario.team.map(n => FG.characters.find(c => c.name === n));
   if (team.some(c => !c)) throw new Error(`Unknown character in team: ${scenario.team.join(", ")}`);
-  const s = FG.startBattle(team, enc, seed);
+  const s = FG.startBattle(team, enc, seed, scenario.relic ? { relic: scenario.relic } : {});
   let guard = 0, allyTurns = 0, freeTurns = 0;
   const used = {};
   while (s.phase === "player" && s.actionCount <= FG.BATTLE.maxActions && guard++ < 5000) {

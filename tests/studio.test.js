@@ -45,7 +45,7 @@ test("diff: no edits gives an empty overrides object", () => {
   const FG = fresh();
   const snap = FG.Studio.snapshot();
   const d = FG.Studio.diff(snap, copy(snap));
-  assert.strictEqual(JSON.stringify(d), JSON.stringify({ characters: {}, enemies: {}, battle: {}, roleStats: {}, uiAssets: {}, ui: {} }));
+  assert.strictEqual(JSON.stringify(d), JSON.stringify({ characters: {}, enemies: {}, encounters: {}, relics: {}, battle: {}, roleStats: {}, uiAssets: {}, ui: {} }));
   assert.strictEqual(FG.Studio.countEdits(d), 0);
 });
 
@@ -237,6 +237,27 @@ test("github: a deleted file goes into the tree with a null sha", async () => {
   } });
   await gh.commit([{ path: "assets/ui/old.webp", delete: true }], "m");
   assert.strictEqual(tree[0].sha, null);
+});
+
+test("encounters and relics are edited, added and removed like enemies, and round trip through overrides", () => {
+  const FG = fresh();
+  const pristine = FG.Studio.snapshot();
+  const first = Object.keys(FG.encounters)[0];
+  FG.encounters[first].name = "Renamed fight";
+  FG.encounters[first].waves[0][0] = "emberImp";
+  FG.encounters.newFight = { name: "New fight", waves: [["mossling"]] };
+  FG.relics.luckyCharm.enabled = true;
+  FG.relics.mine = { name: "Mine", enabled: true, effects: [] };
+  delete FG.relics.whetstone;
+  const d = FG.Studio.diff(pristine, FG.Studio.snapshot());
+  assert.strictEqual(d.encounters[first].name, "Renamed fight");
+  assert.strictEqual(d.encounters[first]["waves.0.0"], "emberImp");
+  assert.ok(d.added.encounters.newFight && d.added.relics.mine);
+  assert.strictEqual(JSON.stringify(d.removed.relics), JSON.stringify(["whetstone"]));
+  assert.strictEqual(d.relics.luckyCharm.enabled, true);
+  const FG2 = fresh(); FG2.applyOverrides(JSON.parse(JSON.stringify(d)));
+  assert.ok(FG2.Studio.deepEqual(FG2.Studio.snapshot(), FG.Studio.snapshot()));
+  assert.strictEqual(FG.Studio.countEdits(d), 2 + 1 + 1 + 1 + 1);
 });
 
 let failed = 0;

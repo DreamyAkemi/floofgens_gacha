@@ -870,6 +870,26 @@ test("lab: the stand-in boss never stays in FG.enemies; a fight reports metrics 
   assert.throws(() => FG.labFight({ team: ["Nobody"], encounter: "alphaEasy" }, 1), /Unknown character/);
 });
 
+test("relics: only enabled ones are offered; effects last the whole fight, start SP and energy apply, texts are generated", () => {
+  assert.strictEqual(FG.relicList().length, 0, "the example relics are turned off");
+  FG.relics.testRelic = { name: "Test", enabled: true, startSp: 1, startEnergy: 50, effects: [{ type: "damageDealt", value: 0.1 }, { type: "statMod", stat: "spd", value: 0.05 }] };
+  try {
+    assert.ok(FG.relicList().some(r => r.id === "testRelic"));
+    const without = start([char("Jello"), char("Mlem"), char("Knotanother")], FG.encounters.alphaEasy, 4);
+    const s = FG.startBattle([char("Jello"), char("Mlem"), char("Knotanother")], FG.encounters.alphaEasy, 4, { relic: "testRelic" });
+    assert.strictEqual(s.sp, without.sp + 1);
+    for (const a of s.allies) {
+      assert.ok(a.effects.some(e => e.type === "damageDealt" && e.turns === Infinity));
+      assert.ok(a.energy > 0 && a.energy <= FG.ultCost(a));
+    }
+    FG.act(s, "basic", s.enemies[0].id);
+    assert.ok(s.allies.every(a => a.effects.some(e => e.type === "damageDealt")), "still there after a turn");
+    assert.strictEqual(FG.describeRelic(FG.relics.testRelic), "Whole party: DMG +10%, SPD +5%. Starts the fight with +1 skill point. Every ally starts with 50% of their ultimate charged.");
+    assert.strictEqual(FG.relicText({ description: "Hand written", effects: [] }), "Hand written");
+    FG.startBattle([char("Jello"), char("Mlem"), char("Knotanother")], FG.encounters.alphaEasy, 4, { relic: "doesNotExist" });   // unknown id: ignored
+  } finally { delete FG.relics.testRelic; }
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

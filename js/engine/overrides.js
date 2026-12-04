@@ -2,9 +2,9 @@
 //
 // Format (all parts optional):
 //   battle / roleStats / uiAssets / ui    { "dotted.path": value }
-//   characters / enemies    { "<name or id>": { "dotted.path": value } }
-//   added                   { characters: [ fullCharacter ], enemies: { id: fullEnemy } }   whole entries that do not exist in the data files
-//   removed                 { characters: [ name ], enemies: [ id ] }                        entries taken out of the game
+//   characters / enemies / encounters / relics    { "<name or id>": { "dotted.path": value } }
+//   added                   { characters: [ fullCharacter ], enemies|encounters|relics: { id: fullEntry } }   whole entries that do not exist in the data files
+//   removed                 { characters: [ name ], enemies|encounters|relics: [ id ] }                        entries taken out of the game
 // A path value of { "$unset": true } deletes that key. Arrays are always replaced whole.
 FG.setPath = (obj, path, value) => {
   const keys = path.split(".");
@@ -26,20 +26,25 @@ FG.overrideTargets = () => ({
   uiAssets: FG.UI_ASSETS,   // which file fills each art slot of the battle screen
   ui: FG.UI_META,           // { version }: cache-busting number for assets/ui
   enemies: FG.enemies,
+  encounters: FG.encounters,
+  relics: FG.relics,
   characters: Object.fromEntries(FG.characters.map(c => [c.name, c])),
 });
 
 const copy = o => JSON.parse(JSON.stringify(o));
-const FLAT = ["battle", "roleStats", "uiAssets", "ui"];   // sections that are one { "dotted.path": value } map
+const FLAT = ["battle", "roleStats", "uiAssets", "ui"];
+const MAPS = ["enemies", "encounters", "relics"];   // sections that are { id: entry } objects (characters are a list, keyed by name)   // sections that are one { "dotted.path": value } map
 const isUnset = v => v && typeof v === "object" && !Array.isArray(v) && v.$unset === true;
 
 FG.applyOverrides = overrides => {
   // whole entries first, so path edits can also reach an added character
   const add = overrides.added || {}, rem = overrides.removed || {};
   for (const c of add.characters || []) if (!FG.characters.some(x => x.name === c.name)) FG.characters.push(copy(c));
-  for (const [id, e] of Object.entries(add.enemies || {})) if (!FG.enemies[id]) FG.enemies[id] = copy(e);
   for (const name of rem.characters || []) { const i = FG.characters.findIndex(c => c.name === name); if (i >= 0) FG.characters.splice(i, 1); }
-  for (const id of rem.enemies || []) delete FG.enemies[id];
+  for (const map of MAPS) {
+    for (const [id, e] of Object.entries(add[map] || {})) if (!FG[map][id]) FG[map][id] = copy(e);
+    for (const id of rem[map] || []) delete FG[map][id];
+  }
 
   const targets = FG.overrideTargets();
   for (const [section, entries] of Object.entries(overrides)) {
@@ -64,10 +69,10 @@ FG.mergeOverrides = (base, extra) => {
     else if (section === "added") {
       const a = base.added = base.added || {};
       if (entries.characters) a.characters = [...(a.characters || []).filter(c => !entries.characters.some(x => x.name === c.name)), ...entries.characters];
-      if (entries.enemies) a.enemies = Object.assign(a.enemies || {}, entries.enemies);
+      for (const map of MAPS) if (entries[map]) a[map] = Object.assign(a[map] || {}, entries[map]);
     } else if (section === "removed") {
       const r = base.removed = base.removed || {};
-      for (const k of ["characters", "enemies"]) if (entries[k]) r[k] = [...new Set([...(r[k] || []), ...entries[k]])];
+      for (const k of ["characters", ...MAPS]) if (entries[k]) r[k] = [...new Set([...(r[k] || []), ...entries[k]])];
     } else {
       base[section] = base[section] || {};
       for (const [key, val] of Object.entries(entries)) base[section][key] = Object.assign(base[section][key] || {}, val);

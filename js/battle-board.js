@@ -2,7 +2,7 @@
 // The engine finishes each action instantly; this file replays its events step by step.
 (() => {
   let S = null;                 // engine state
-  let team = [], encounter = null;
+  let team = [], encounter = null, relicId = "";
   let shownEnemies = [];        // the enemy row currently on screen (can lag behind S during a wave change)
   let view = { hp: {}, shield: {}, down: {}, stacks: {} };
   let cards = {};               // unit id -> card element
@@ -14,10 +14,10 @@
   const sleep = ms => new Promise(r => setTimeout(r, fast ? ms / 5 : ms));
   const unitsById = () => Object.fromEntries([...S.allies, ...S.summons, ...shownEnemies, ...S.enemies].map(u => [u.id, u]));
 
-  FG.startBoard = (chosenTeam, enc) => {
-    team = chosenTeam; encounter = enc;
+  FG.startBoard = (chosenTeam, enc, relic = "") => {
+    team = chosenTeam; encounter = enc; relicId = relic;
     FG.applyUiAssets();
-    S = FG.startBattle(team, enc, Math.floor(Math.random() * 1e6), { autoEnemies: false });   // enemy turns are played one at a time (runEnemyTurns)
+    S = FG.startBattle(team, enc, Math.floor(Math.random() * 1e6), { autoEnemies: false, relic: relicId });   // enemy turns are played one at a time (runEnemyTurns)
     shownEnemies = S.enemies;
     pendingKey = null; busy = false;
     FG.vfx.clearTethers(true);
@@ -677,7 +677,7 @@
       const step = now => { const k = Math.min(1, (now - t0) / dur); el.textContent = n(Math.round(sc.total * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step);
     }
-    FG.$("again").onclick = () => FG.startBoard(team, encounter);
+    FG.$("again").onclick = () => FG.startBoard(team, encounter, relicId);
     FG.$("change").onclick = () => FG.showSetup();
   };
   FG.board = { state: () => S, refresh: () => { syncView(); refreshAll(); } };   // used by the dev panel

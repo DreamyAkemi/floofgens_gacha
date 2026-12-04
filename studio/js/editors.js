@@ -7,24 +7,25 @@ FG.Studio = FG.Studio || {};
   const iconBtn = (text, title, fn, extra = "") => h("button", { class: `icon-btn ${extra}`, title, onclick: e => { e.preventDefault(); e.stopPropagation(); fn(); } }, text);
 
   // ---- a list of effects ----
-  S.effectsEditor = (list, ctx, owner) => {   // owner: the ability; its `effects` key only exists while the list is not empty
+  S.effectsEditor = (list, ctx, owner, opts = {}) => {   // opts: { types: [allowed effect types], hide: [field keys not to show] }
+    const allowed = Object.entries(S.EFFECT_TYPES).filter(([k]) => !opts.types || opts.types.includes(k));   // owner: the ability; its `effects` key only exists while the list is not empty
     const sync = () => { if (owner) { if (list.length) owner.effects = list; else delete owner.effects; } };
     const box = h("div", { class: "effects" });
     list.forEach((e, i) => {
       const def = S.EFFECT_TYPES[e.type];
       const typeSel = h("select", { class: "sel type", onchange: ev => { list[i] = S.EFFECT_TYPES[ev.target.value].make(); sync(); ctx.changed(`${ctx.where}: effect type`); ctx.rerender(); } },
-        Object.entries(S.EFFECT_TYPES).map(([k, v]) => h("option", { value: k, selected: k === e.type }, v.label)),
-        def ? null : h("option", { value: "", selected: true }, `${e.type} (raw)`));
+        allowed.map(([k, v]) => h("option", { value: k, selected: k === e.type }, v.label)),
+        def && allowed.some(([k]) => k === e.type) ? null : h("option", { value: "", selected: true }, `${e.type} (raw)`));
       const holder = { get raw() { return list[i]; }, set raw(v) { list[i] = v; } };
       box.append(h("div", { class: "effect" },
         h("div", { class: "effect-head" }, typeSel, h("span", { class: "grow" }),
           iconBtn("↑", "Move up", () => { if (swap(list, i, i - 1)) { sync(); ctx.changed(`${ctx.where}: reorder effects`); ctx.rerender(); } }),
           iconBtn("↓", "Move down", () => { if (swap(list, i, i + 1)) { sync(); ctx.changed(`${ctx.where}: reorder effects`); ctx.rerender(); } }),
           iconBtn("✕", "Remove effect", () => { list.splice(i, 1); sync(); ctx.changed(`${ctx.where}: remove effect`); ctx.rerender(); }, "danger")),
-        def ? S.fields(def.fields, e, sub(ctx, def.label)) : S.field({ key: "raw", type: "json", label: "Effect (JSON)" }, holder, ctx)));
+        def ? S.fields(def.fields.filter(f => !(opts.hide || []).includes(f.key)), e, sub(ctx, def.label)) : S.field({ key: "raw", type: "json", label: "Effect (JSON)" }, holder, ctx)));
     });
     box.append(h("select", { class: "sel add", onchange: ev => { if (!ev.target.value) return; list.push(S.EFFECT_TYPES[ev.target.value].make()); sync(); ctx.changed(`${ctx.where}: add effect`); ctx.rerender(); } },
-      h("option", { value: "" }, "+ Add effect…"), Object.entries(S.EFFECT_TYPES).map(([k, v]) => h("option", { value: k }, v.label))));
+      h("option", { value: "" }, "+ Add effect…"), allowed.map(([k, v]) => h("option", { value: k }, v.label))));
     return box;
   };
 

@@ -62,6 +62,7 @@ FG.startBattle = (characters, encounter, seed = 1, opts = {}) => {
     events: [],   // structured events (damage, heal, ...) the UI replays; see emit()
   };
   for (const a of state.allies) a.squad = state.allies;   // so damage rules can see party-wide effects (Unyielding)
+  if (opts.relic) FG.applyRelic(state, opts.relic);
   spawnWave(state);
   nextTurn(state);
   runAutoEnemies(state);
