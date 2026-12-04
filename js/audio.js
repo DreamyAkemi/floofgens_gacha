@@ -204,11 +204,13 @@
   };
 
   // first click or key press unlocks the audio and starts whatever music was asked for
-  addEventListener("pointerdown", start, { once: true });
-  addEventListener("keydown", start, { once: true });
+  if (!FG.IN_STUDIO) {   // FloofStudio starts audio only when you press Play, never on a random click or key
+    addEventListener("pointerdown", start, { once: true });
+    addEventListener("keydown", start, { once: true });
+  }
 
-  // every button gets a click sound (FloofStudio sets FG.NO_UI_SOUNDS and has no sounds on its own buttons)
-  if (!FG.NO_UI_SOUNDS) {
+  // every button gets a click sound (FloofStudio sets FG.IN_STUDIO and has no sounds on its own buttons)
+  if (!FG.IN_STUDIO) {
     document.addEventListener("click", e => {
       if (e.target.closest("#mute-btn")) return;
       const b = e.target.closest("button, .ccard, .chip, .enc");

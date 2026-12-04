@@ -224,3 +224,4 @@ ul.plain{margin:0;padding-left:18px}
 .step{width:30px;height:30px;border:1px solid #3a2f25;background:#1b1410;color:#7d6b55;border-radius:4px;font-size:11px;cursor:pointer;padding:0}
 .step.beat{border-color:#6b5a45}.step.on{background:#d9a441;color:#2a1a05;border-color:#ffe08a;font-weight:700}
 .hit-row{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #2a2119}
+#fx-canvas{position:fixed;inset:0;z-index:45;pointer-events:none}   /* the preview effects (from vfx.css, which Studio does not load) */

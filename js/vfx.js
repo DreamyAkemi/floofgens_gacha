@@ -393,4 +393,4 @@ FG.vfx = (() => {
   };
   return { play, settle, embers, impact, cast: castFor, effect, heal, explode, setSleeping, vanish, ratsAppear, setCovered, clearTethers, setBubble, dash, undash, cutIn, banner, confetti, defeat };
 })();
-FG.vfx.embers();
+if (!FG.IN_STUDIO) FG.vfx.embers();   // FloofStudio shows no ambient embers
