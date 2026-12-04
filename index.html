@@ -54,7 +54,16 @@
 <script src="js/battle-setup.js"></script>
 <script src="js/battle-board.js"></script>
 <script src="js/tutorial.js"></script>
-<script src="js/dev-panel.js"></script>
-<script src="js/main.js"></script>
+<script>
+// The owner-only debug panel lives in /dev/ (locked with Cloudflare Access) and is only requested when asked for.
+// If that request is blocked, the game simply starts without it.
+(function () {
+  var ls = null; try { ls = localStorage; } catch (e) {}
+  var q = location.search, on = (/[?&]dev(=(?!0)[^&]*|&|$)/.test(q)) || (ls && ls.getItem("fg-dev") === "1" && !/[?&]dev=0/.test(q));
+  function start() { var m = document.createElement("script"); m.src = "js/main.js"; document.body.appendChild(m); }
+  if (!on) return start();
+  var d = document.createElement("script"); d.src = "dev/dev-panel.js"; d.onload = d.onerror = start; document.body.appendChild(d);
+})();
+</script>
 </body>
 </html>

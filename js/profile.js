@@ -1,5 +1,5 @@
 // Character profile dialog.
-// Dev mode only: text you can click and type in; blur saves it as a dev edit (see FG.devSetText in dev-panel.js).
+// Dev mode only: text you can click and type in; blur saves it as a dev edit (see FG.devSetText in dev/dev-panel.js).
 FG.editable = (tag, text, owner, path, extra = "") => FG.devOn && owner
   ? `<${tag} class="${extra} dv-edit" contenteditable="plaintext-only" spellcheck="false" data-char="${FG.escapeText(owner)}" data-path="${path}">${FG.escapeText(text)}</${tag}>`
   : `<${tag} class="${extra}">${FG.escapeText(text)}</${tag}>`;

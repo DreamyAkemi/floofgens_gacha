@@ -32,6 +32,10 @@ The other navigation sections remain placeholders. All gameplay attributes are f
 
 To add an element: add an entry in data/constants.js and an SVG in assets/icons/.
 
+## Owner-only tools (Studio and debug panel)
+
+`/studio/` (FloofStudio) and `/dev/` (the `?dev` debug panel, `dev/dev-panel.js`) are meant for the owner only. The game only requests the debug panel when `?dev` is in the address, so if `/dev/*` is blocked the game just starts without it. A static site cannot hide files by itself, so lock both folders with **Cloudflare Access**: Cloudflare dashboard → Zero Trust → Access → Applications → Add → Self-hosted; add the game's domain with paths `/studio/*` and `/dev/*`; policy: Allow, emails = yours. Anyone else is sent to a login page. Saving from Studio also needs your own GitHub token, which only lives in your browser.
+
 ## FloofStudio (the editor)
 Open `studio/index.html` (or `/studio/` on the site): a full-screen editor on the same engine. **Data** lets you edit every character (profile, stats, basic / skills / ultimate / passive, effects), enemy, battle number and role stat with forms; the player-facing text is previewed live (with the wording rules checked), and *Generate description* writes the standard wording from the numbers. Ctrl+Z / Ctrl+Y undo and redo, edits survive a page reload, **Play with these edits** opens the game with them.
 **Save** commits `data/dev-overrides.js` to a branch (default `studio-edits`) through the GitHub API with a token you paste once (kept in this browser only); open a pull request from that branch to publish. *Download file* is the no-token fallback. `node tools/fold-overrides.js` merges saved character edits into `data/characters.js` and empties the overrides.
