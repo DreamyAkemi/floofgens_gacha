@@ -13,7 +13,8 @@ FG.Studio = FG.Studio || {};
     { value: "allAllies", label: "All allies" }, { value: "self", label: "Self" }];
 
   S.vfxNames = () => {
-    const known = ["cheese", "can", "swarm", "matrix", "ratCall", "bite", "headbutt", "fortress", "cover", "claws", "glitchCast", "sparkle", "rallyingCheer", "batonPass", "pepTalk"];
+    const known = ["cheese", "can", "swarm", "matrix", "ratCall", "bite", "headbutt", "fortress", "cover", "claws", "glitchCast", "sparkle", "rallyingCheer", "batonPass", "pepTalk",
+      ...Object.keys((FG.VFX && FG.VFX.impact) || {}), ...Object.keys((FG.VFX && FG.VFX.cast) || {})];
     const used = FG.characters.flatMap(c => [c.basic, c.ultimate, c.passive, ...(c.moves || [])]).filter(a => a && a.vfx).map(a => a.vfx);
     return [...new Set([...known, ...used])].sort();
   };
@@ -94,4 +95,60 @@ FG.Studio = FG.Studio || {};
     { key: "target", label: "Target", type: "select", options: [{ value: "enemy", label: "One ally (of the player)" }, { value: "allEnemies", label: "The whole player team" }] },
     { key: "aoe", label: "Area shape", type: "select", options: ["split", "blast"], optional: true, blank: "Full" },
   ];
+})();
+
+// ---- animation layers (data/vfx-data.js) ----
+FG.Studio = FG.Studio || {};
+(() => {
+  const S = FG.Studio;
+  const colorOpt = { key: "color", label: "Colour", type: "color" };
+  const delay = { key: "delay", label: "Starts after", type: "number", unit: "s", min: 0, optional: true, step: 0.01 };
+  const SHAPES = ["circle", "soft", "square", "streak", "plus", "chev", "text"];
+  const num = (key, label, extra = {}) => Object.assign({ key, label, type: "number", step: "any" }, extra);
+  // type -> { label, fields, make(), span(layer) -> [start, end] seconds (for the timeline) }
+  S.VFX_LAYERS = {
+    ring: { label: "Ring", make: () => ({ type: "ring", r0: 10, r1: 100, life: 0.45, w0: 8, color: "$color" }),
+      fields: [num("r0", "Starts at radius", { unit: "px" }), num("r1", "Grows to radius", { unit: "px" }), num("life", "Lasts", { unit: "s", min: 0.05 }), num("w0", "Thickness", { unit: "px" }), colorOpt, delay, num("alpha", "Opacity", { optional: true, min: 0, max: 1 })],
+      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.45)] },
+    flash: { label: "Flash", make: () => ({ type: "flash", r: 100, life: 0.25, color: "#ffb22e" }),
+      fields: [num("r", "Size", { unit: "px" }), num("life", "Lasts", { unit: "s", min: 0.05 }), colorOpt, delay], span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.25)] },
+    slash: { label: "Slash", make: () => ({ type: "slash", angle: [-0.9, -0.4], len: 160, w: 9, color: "$color" }),
+      fields: [{ key: "angle", label: "Angle", type: "pair", help: "Radians: 0 points right, -1.57 up. Two different numbers = random in between." }, num("len", "Length", { unit: "px" }), num("w", "Thickness", { unit: "px" }), colorOpt, num("life", "Lasts", { unit: "s", optional: true, min: 0.05 }), delay],
+      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.3)] },
+    fang: { label: "Jaws (bite)", make: () => ({ type: "fang", up: true, size: 60, color: "#fff4e6" }),
+      fields: [{ key: "up", label: "Closes from above", type: "bool", help: "Off: closes from below" }, num("size", "Size", { unit: "px" }), colorOpt, num("life", "Lasts", { unit: "s", optional: true, min: 0.05 }), delay], span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.4)] },
+    burst: { label: "Particle burst", make: () => ({ type: "burst", n: 10, speed: [60, 200], life: [0.4, 0.8], size: [4, 8], shape: "circle", color: "$color" }),
+      fields: [num("n", "How many", { min: 1 }), { key: "speed", label: "Speed", type: "pair", unit: "px/s" }, { key: "life", label: "Lifetime", type: "pair", unit: "s" }, { key: "size", label: "Size", type: "pair", unit: "px" },
+        { key: "shape", label: "Shape", type: "select", options: SHAPES }, colorOpt, num("g", "Gravity", { optional: true, help: "Positive falls, negative floats up" }), num("drag", "Slow-down", { optional: true, min: 0, max: 1, help: "1 = never slows, 0.9 = slows quickly" }),
+        num("alpha", "Opacity", { optional: true, min: 0, max: 1 }), { key: "add", label: "Glowing (adds light)", type: "bool", optional: true }, num("grow", "Grows by", { optional: true, help: "e.g. 1.7 = ends 1.7 times bigger" }),
+        { key: "angle", label: "Aim", type: "pair", optional: true, help: "Radians. Empty = in every direction" }, num("spread", "Spread", { optional: true, help: "Width of the cone when aimed (radians)" }),
+        delay, num("stagger", "Spread out over", { unit: "s", optional: true, min: 0 }), { key: "text", label: "Character", type: "text", optional: true, show: L => L.shape === "text" }],
+      span: L => [L.delay || 0, (L.delay || 0) + (L.stagger || 0) + ((L.life || [0.5, 0.5])[1])] },
+    sparks: { label: "Sparks", make: () => ({ type: "sparks", n: 10, color: "$color" }),
+      fields: [num("n", "How many", { min: 1 }), { key: "speed", label: "Speed", type: "pair", optional: true, unit: "px/s", help: "Empty: 80 to 240" }, colorOpt], span: () => [0, 0.55] },
+    cheerLines: { label: "Radiating lines", make: () => ({ type: "cheerLines", n: 12, r0: 30, r1: 120, life: 0.5, w: 5 }),
+      fields: [num("n", "How many", { min: 1 }), num("r0", "Inner radius", { unit: "px" }), num("r1", "Outer radius", { unit: "px" }), num("life", "Lasts", { unit: "s", min: 0.05 }), num("w", "Thickness", { unit: "px" }), { key: "color", label: "Colour", type: "color", optional: true, element: false }, delay],
+      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.5)] },
+    stars: { label: "Stars", make: () => ({ type: "stars", n: 6, speed: [60, 190], size: [12, 20] }),
+      fields: [num("n", "How many", { min: 1 }), { key: "speed", label: "Speed", type: "pair", optional: true }, { key: "life", label: "Lifetime", type: "pair", optional: true, unit: "s" }, { key: "size", label: "Size", type: "pair", optional: true, unit: "px" }, num("g", "Gravity", { optional: true }),
+        delay, num("stagger", "Spread out over", { unit: "s", optional: true, min: 0 }), num("angle", "Aim", { optional: true, help: "Radians" }), num("spread", "Spread", { optional: true })],
+      span: L => [L.delay || 0, (L.delay || 0) + (L.n ?? 6) * (L.stagger ?? 0.1) + ((L.life || [0.6, 1.1])[1])] },
+    sparkles: { label: "Sparkles", make: () => ({ type: "sparkles", n: 8 }),
+      fields: [num("n", "How many", { min: 1 }), { key: "speed", label: "Speed", type: "pair", optional: true }, delay], span: L => [L.delay || 0, (L.delay || 0) + (L.n ?? 6) * 0.12 + 0.8] },
+    cheer: { label: "Cheer (combo)", make: () => ({ type: "cheer", big: 1 }),
+      fields: [num("big", "Size", { help: "1 = normal, 0.8 = small" }), delay], span: L => [L.delay || 0, (L.delay || 0) + 0.85] },
+    rise: { label: "Rising marks", make: () => ({ type: "rise", n: 8, shape: "chev", color: "#8de7ff" }),
+      fields: [num("n", "How many", { min: 1 }), { key: "shape", label: "Shape", type: "select", options: ["plus", "chev", "circle", "square"] }, colorOpt], span: () => [0, 1.65] },
+    projectile: { label: "Thrown object", make: () => ({ type: "projectile", shape: "orb", color: "$color", life: 0.4, arc: 80 }),
+      fields: [{ key: "shape", label: "Object", type: "select", options: ["orb", "cheese", "can", "baton"] }, colorOpt, num("life", "Flight time", { unit: "s", min: 0.05 }), num("arc", "Arc height", { unit: "px" }), delay],
+      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.4)] },
+    glitch: { label: "Glitch", make: () => ({ type: "glitch", color: "$color" }), fields: [colorOpt], span: () => [0, 0.6] },
+  };
+  S.LAYER_PLACE = [
+    { key: "at", label: "Placed on", type: "select", options: [{ value: "target", label: "The target" }, { value: "caster", label: "The caster" }], optional: true, blank: "The target" },
+    { key: "ox", label: "Shift right", type: "number", unit: "px", optional: true, step: "any" }, { key: "oy", label: "Shift down", type: "number", unit: "px", optional: true, step: "any" },
+    { key: "oyf", label: "Shift down", type: "number", unit: "× card height", optional: true, step: "any", help: "0.2 = a fifth of the card's height lower" },
+  ];
+  // Which abilities use an animation name
+  S.vfxUsers = name => FG.characters.flatMap(c => [["Basic", c.basic], ["Ultimate", c.ultimate], ...(c.moves || []).map(m => ["Move", m])].filter(([, a]) => a && a.vfx === name).map(([k, a]) => `${c.name}: ${a.name}`));
 })();

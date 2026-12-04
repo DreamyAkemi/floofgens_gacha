@@ -384,6 +384,13 @@ FG.vfx = (() => {
 
   // resolves once every canvas effect has played out (or after maxMs), so the next action never starts on top of this one
   const settle = (maxMs = 1400) => new Promise(res => { const t0 = performance.now(); const chk = () => (!objs.some(o => !o.persist) || performance.now() - t0 > maxMs ? res() : setTimeout(chk, 40)); chk(); });
-  return { settle, embers, impact, cast: castFor, effect, heal, explode, setSleeping, vanish, ratsAppear, setCovered, clearTethers, setBubble, dash, undash, cutIn, banner, confetti, defeat };
+  // Plays one data preset on its own (FloofStudio's preview). o: { caster, target, color } are cards. Returns the cast's duration in ms.
+  const play = (kind, name, { caster, target, color } = {}) => {
+    const pr = preset(kind, name);
+    if (reduced() || !pr || !target) return 0;
+    playLayers(pr.layers, { caster: caster ? R(caster) : null, target: R(target), color, casterCard: caster, targetCard: target });
+    return pr.ms || 0;
+  };
+  return { play, settle, embers, impact, cast: castFor, effect, heal, explode, setSleeping, vanish, ratsAppear, setCovered, clearTethers, setBubble, dash, undash, cutIn, banner, confetti, defeat };
 })();
 FG.vfx.embers();

@@ -100,6 +100,24 @@ FG.Studio = FG.Studio || {};
         const p = await S.pickAsset({ folder: spec.folder, current: text.value });
         if (p) { text.value = p; thumb.src = S.assets.url(p); set(p); ctx.rerender(); }
       } }, "Choose…"));
+    } else if (spec.type === "pair") {   // "from … to": the game picks a random value in between (a pair with both equal is a fixed number)
+      const p = Array.isArray(cur) ? cur : cur === undefined ? ["", ""] : [cur, cur];
+      const a = h("input", { type: "number", class: "num", step: spec.step ?? "any", value: p[0], placeholder: "from" }), b = h("input", { type: "number", class: "num", step: spec.step ?? "any", value: p[1], placeholder: "to" });
+      const upd = () => {
+        if (a.value === "" && b.value === "") return set(spec.optional ? undefined : [0, 0]);
+        const x = Number(a.value === "" ? b.value : a.value), y = Number(b.value === "" ? a.value : b.value);
+        if (Number.isFinite(x) && Number.isFinite(y)) set([x, y]);
+      };
+      a.addEventListener("input", upd); b.addEventListener("input", upd);
+      input = h("div", { class: "pair-field" }, a, h("span", null, "to"), b);
+    } else if (spec.type === "color") {   // "#rrggbb", "$color" (the colour of the attack's element), or a list of colours (one picked at random)
+      const norm = c => (/^#[0-9a-f]{6}$/i.test(c) ? c : /^#[0-9a-f]{3}$/i.test(c) ? `#${c.slice(1).split("").map(x => x + x).join("")}` : "#ffffff");
+      const isEl = typeof cur === "string" && cur.startsWith("$color");
+      const text = h("input", { type: "text", class: "text hex", value: Array.isArray(cur) ? cur.join(", ") : cur ?? "", placeholder: "#rrggbb",
+        oninput: e => { const v = e.target.value.trim(); if (v === "") return set(spec.optional ? undefined : "#ffffff"); const list = v.split(",").map(x => x.trim()).filter(Boolean); if (list.length > 1) set(list); else { set(v); if (/^#[0-9a-f]{6}$/i.test(v)) sw.value = v; } } });
+      const sw = h("input", { type: "color", class: "swatch", value: norm(Array.isArray(cur) ? cur[0] : cur), oninput: e => { text.value = e.target.value; set(e.target.value); } });
+      const el = spec.element === false ? null : h("label", { class: "chk-row small" }, h("input", { type: "checkbox", checked: isEl, onchange: e => { set(e.target.checked ? "$color" : norm(text.value)); ctx.rerender && ctx.rerender(); } }), " element colour");
+      input = h("div", { class: "color-field" }, isEl ? h("span", { class: "muted" }, "the attack's element colour") : [sw, text], el);
     } else if (spec.type === "bool") {
       input = h("input", { type: "checkbox", class: "chk", checked: !!cur, onchange: e => set(e.target.checked ? true : (spec.optional ? undefined : false)) });
     } else if (spec.type === "long") {

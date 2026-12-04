@@ -260,6 +260,22 @@ test("encounters and relics are edited, added and removed like enemies, and roun
   assert.strictEqual(FG.Studio.countEdits(d), 2 + 1 + 1 + 1 + 1);
 });
 
+test("animation presets (vfx) are editable data: edits diff to small paths, new ones are added, and every layer type has a form", () => {
+  const FG = fresh();
+  const pristine = FG.Studio.snapshot();
+  FG.VFX.impact.slash.layers[0].len = 300;
+  FG.VFX.impact.mine = { name: "Mine", layers: [{ type: "ring", r0: 1, r1: 50, life: 0.3, w0: 4, color: "$color" }] };
+  FG.VFX.cast.can.ms = 600;
+  const d = FG.Studio.diff(pristine, FG.Studio.snapshot());
+  assert.strictEqual(d.vfx["impact.slash.layers.0.len"], 300);
+  assert.strictEqual(d.vfx["cast.can.ms"], 600);
+  assert.ok(d.vfx["impact.mine"] && d.vfx["impact.mine"].layers.length === 1);
+  const FG2 = fresh(); FG2.applyOverrides(JSON.parse(JSON.stringify(d)));
+  assert.ok(FG2.Studio.deepEqual(FG2.Studio.snapshot(), FG.Studio.snapshot()));
+  for (const kind of Object.values(FG.VFX)) for (const p of Object.values(kind)) for (const L of p.layers) assert.ok(FG.Studio.VFX_LAYERS[L.type], `no form for layer type ${L.type}`);
+  for (const def of Object.values(FG.Studio.VFX_LAYERS)) { const L = def.make(); assert.ok(def.span(L).length === 2); }
+});
+
 let failed = 0;
 (async () => {
 for (const [name, fn] of tests) {
