@@ -11,6 +11,7 @@ const start = (chars, enc, seed, spd = 100) => {
   return s;
 };
 const char = name => FG.characters.find(c => c.name === name);
+const PRISTINE_DRLA = JSON.parse(JSON.stringify(char("DRLa")));   // other tests borrow DRLa as a stand-in and rewrite his moves
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 
@@ -24,13 +25,13 @@ const enemy = (weaknesses, stats = {}) => {
 const strike = { damageType: "physical", power: 100, target: "enemy" };
 
 test("damage formula: power x ATK x 100/(100+DEF)", () => {
-  const ally = FG.createAlly(char("DRLa"), 0);           // Fighter, ATK 120
+  const ally = FG.createAlly(char("DRLa"), 0); ally.stats.atk = 120;   // Fighter, pinned ATK
   const foe = enemy([], { def: 100 });
   assert.strictEqual(FG.calcDamage(ally, strike, foe).amount, 60);
 });
 
 test("weakness is x1.5 on enemies and x1.25 on allies", () => {
-  const ally = FG.createAlly(char("DRLa"), 0);            // Water
+  const ally = FG.createAlly(char("DRLa"), 0); ally.stats.atk = 120;   // Water
   const foe = enemy(["Water"], { def: 100 });
   assert.strictEqual(FG.calcDamage(ally, strike, foe).amount, 90);
   const weakAlly = FG.createAlly(char("Bob"), 0);         // weak to Thunder
@@ -829,6 +830,63 @@ test("Oarebt: Cheerleader gives her 5 energy when an ally carrying her buff deal
   assert.strictEqual(oarebt.energy, e1, "no energy");
 });
 
+const drlaTurn = () => {
+  const s = start([PRISTINE_DRLA, char("Knotanother"), char("Mlem")], FG.encounters.alphaEasy, 3);
+  s.enemies.forEach(e => { e.hp = e.maxHp = 100000; e.stats.def = 80; });
+  s.allies.forEach(a => { a.effects = []; });
+  s.allies.forEach(u => { u.stats.spd = 100; u.dist = FG.BATTLE.turnDistance; }); s.allies[0].dist = 0; s.enemies.forEach(u => { u.stats.spd = 100; u.dist = FG.BATTLE.turnDistance; });
+  s.phase = "player"; s.active = 0; s.current = s.allies[0]; s.sp = 4; s.autoEnemies = false;
+  return s;
+};
+
+test("DRLa: starts with 1 Tidal Charge, the ultimate sets it to 3", () => {
+  const s = drlaTurn(), d = s.allies[0];
+  assert.strictEqual(d.stack.count, 1);
+  d.energy = 100;
+  FG.act(s, "ultimate", "enemy0");
+  assert.strictEqual(d.stack.count, 3);
+});
+
+test("DRLa: Eyes on You marks one enemy (DEF -30%) and re-marking moves the mark", () => {
+  const s = drlaTurn(), d = s.allies[0];
+  const marked = e => e.effects.some(x => x.buffKey === "marked");
+  FG.act(s, "move0", "enemy0");
+  assert.ok(marked(s.enemies[0]));
+  d.dist = 0;
+  FG.act(s, "move0", "enemy1");
+  assert.ok(marked(s.enemies[1]) && !marked(s.enemies[0]), "mark moved");
+});
+
+test("DRLa: Wait For It follows up once per ally action on the Marked enemy, costs 1 stack, +8 energy, never from his own actions", () => {
+  const s = drlaTurn(), d = s.allies[0];
+  d.stack.count = 3;
+  FG.act(s, "move0", "enemy0");                      // his own hit: no follow-up
+  assert.strictEqual(d.stack.count, 3);
+  s.active = 1; s.current = s.allies[1];              // hand the turn to Knot
+  const e0 = d.energy, hp0 = s.enemies[0].hp;
+  FG.act(s, "basic", "enemy0");                      // the next ally hits the marked enemy
+  assert.strictEqual(d.stack.count, 2);
+  assert.strictEqual(d.energy, e0 + 8);
+  assert.ok(s.enemies[0].hp < hp0);
+  const c = d.stack.count;
+  FG.act(s, "basic", "enemy1");                      // someone else's target: nothing
+  assert.strictEqual(d.stack.count, c);
+});
+
+test("DRLa: no follow-up without stacks, and none when the action kills the Marked enemy", () => {
+  let s = drlaTurn(), d = s.allies[0];
+  d.stack.count = 0;
+  FG.act(s, "move0", "enemy0");
+  s.active = 1; s.current = s.allies[1];
+  FG.act(s, "basic", "enemy0");
+  assert.strictEqual(d.stack.count, 0);
+  s = drlaTurn(); d = s.allies[0]; d.stack.count = 3;
+  FG.act(s, "move0", "enemy0");
+  s.enemies[0].hp = 1; s.active = 1; s.current = s.allies[1];
+  FG.act(s, "basic", "enemy0");
+  assert.strictEqual(d.stack.count, 3, "target died first");
+});
+
 test("wording: generic buffs read 'STAT +20% for 3T' without parentheses, several to the same targets in one sentence, and are coloured", () => {
   const ab = { target: "ally", effects: [{ type: "statMod", stat: "atk", value: 0.2, duration: 3 }, { type: "statMod", stat: "matk", value: 0.2, duration: 3 }] };
   assert.strictEqual(FG.describeAbility(ab), "Grants ATK +20% for 3T and MATK +20% for 3T to one ally target.");
@@ -893,7 +951,7 @@ test("relics: only enabled ones are offered; effects last the whole fight, start
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }
-  catch (e) { failed++; console.log("  FAIL", name, "\n      ", e.message); }
+  catch (e) { failed++; console.log("  FAIL", name, "\n      ", e.message, process.env.TRACE ? e.stack : ""); }
 }
 console.log(failed ? `\n${failed} failed` : `\nall ${tests.length} passed`);
 process.exit(failed ? 1 : 0);

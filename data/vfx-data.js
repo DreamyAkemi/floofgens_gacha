@@ -12,6 +12,23 @@
 // Presets the game still draws with code (not editable yet): cast swarm, matrix, rallyingCheer, fortress; effect rat, ratGather.
 FG.VFX = {
   impact: {
+    jab: { name: "Jab", layers: [
+      { type: "slash", angle: [-0.35, -0.15], len: 130, w: 8, color: "$color", life: 0.22 },
+      { type: "burst", n: 6, speed: [50, 160], life: [0.3, 0.6], size: [3, 6], color: "$color", g: 120 } ] },
+    undertow: { name: "Undertow", layers: [
+      { type: "slash", angle: [0.5, 0.8], len: 150, w: 9, color: "$color", life: 0.3 },
+      { type: "ring", r0: 8, r1: 90, life: 0.4, w0: 7, color: "$color", delay: 0.08 },
+      { type: "burst", n: 12, speed: [40, 150], life: [0.4, 0.8], size: [4, 8], shape: "soft", color: "$color", g: -60, alpha: 0.8 } ] },
+    followUp: { name: "Follow-up", layers: [
+      { type: "slash", angle: [-1.25, -0.95], len: 170, w: 10, color: "$color", life: 0.26 },
+      { type: "flash", r: 70, life: 0.18, color: "$color" },
+      { type: "sparks", n: 8, color: "$color" } ] },
+    monsoon: { name: "Monsoon", layers: [
+      { type: "flash", r: 150, life: 0.3, color: "$color" },
+      { type: "ring", r0: 10, r1: 170, life: 0.5, w0: 14, color: "$color" },
+      { type: "ring", r0: 6, r1: 120, life: 0.4, w0: 8, color: "#ffffff", delay: 0.08 },
+      { type: "burst", n: 20, speed: [80, 280], life: [0.5, 1], size: [5, 10], shape: "soft", color: "$color", g: 380, drag: 0.94, alpha: 0.9 },
+      { type: "slash", angle: -0.1, len: 220, w: 12, color: "$color", life: 0.35 } ] },
     slash: { name: "Slash", layers: [
       { type: "slash", angle: [-0.9, -0.4], len: 170, w: 10, color: "$color" },
       { type: "sparks", n: 8, color: "$color" } ] },

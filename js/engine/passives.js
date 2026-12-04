@@ -97,3 +97,21 @@ FG.PASSIVES.counter = {
     }
   },
 };
+
+// DRLa: follow-up attacks. Whenever an ally's action damages the enemy he has [Marked] and he has [Tidal Charge], he spends one
+// and attacks that enemy. Once per ally action (an area attack counts once); never from his own actions or from a follow-up;
+// no follow-up when that action defeated the Marked enemy. The charge only refills with his ultimate (setCharge effect).
+//   power   % ATK of the follow-up (Water Physical, Single)
+//   energy  energy DRLa gets per follow-up
+FG.PASSIVES.waitForIt = {
+  allyActionEnd(state, owner, caster, ability, hits, p) {
+    if (caster === owner || !owner.stack || owner.stack.count <= 0) return;
+    const marked = hits.find(u => u.alive && u.effects.some(e => e.buffKey === "marked" && e.sourceId === owner.id));
+    if (!marked) return;
+    FG.engine.setCharge(state, owner, owner.stack.count - 1);
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Wait For It", cost: 0, spGain: 0, passive: true, dtype: "physical", say: "Wait for it..." });
+    FG.engine.log(state, `${owner.name}: Wait For It (follow-up on ${marked.name})`);
+    FG.engine.dealDamage(state, owner, { name: "Wait For It", damageType: "physical", element: "Water", power: p.power, target: "enemy", vfx: "followUp" }, marked, {});
+    FG.engine.gainEnergy(owner, p.energy);
+  },
+};

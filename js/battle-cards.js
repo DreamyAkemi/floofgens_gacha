@@ -108,8 +108,9 @@ FG.updateCard = (card, unit, view) => {
   const stacks = card.querySelector(".fcard-stacks");
   if (stacks) {
     const s = down ? null : unit.stack;
-    stacks.innerHTML = s ? Array.from({ length: s.max }, (_, i) => `<i class="${i < s.count ? "on" : ""}"></i>`).join("") : "";
-    stacks.title = s ? `${s.name}: ${s.count}/${s.max}` : "";
+    const count = s ? (view.charge && view.charge[unit.id] !== undefined ? view.charge[unit.id] : s.count) : 0;   // the replay shows the count as of the event being played
+    stacks.innerHTML = s ? Array.from({ length: s.max }, (_, i) => `<i class="${i < count ? "on" : ""}"></i>`).join("") : "";
+    stacks.title = s ? `${s.name}: ${count}/${s.max}` : "";
   }
 };
 

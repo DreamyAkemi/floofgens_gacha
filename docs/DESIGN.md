@@ -176,6 +176,16 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 - Visuals: orange / yellow cheer lines, stars and sparkles (`cheerLines`, `stars`, `sparkles` in js/vfx.js); a spinning baton for Baton Pass; squeaks and a happy arpeggio (`cheer`, `cheerBig`).
 - Unlocked in `FG.ALPHA.characters` (data/alpha.js) for testing; remove her from that list to make her a reward again.
 
+## DRLa (Water Fighter, follow-up attacks)
+Stats HP 900, ATK 125, MATK 45, DEF 65, MDEF 45, SPD 104. Halberd fighter whose niche is **follow-up attacks (FuA)**.
+- **Lazy Jab** (basic): (30% ATK, Single) Water Physical, +1 SP.
+- **Eyes on You** (1 SP): (40% ATK, Single), inflicts [Marked] (DEF -30%, 3T). Unique: one Marked enemy per caster, re-marking moves it. Marked only lowers DEF, so it helps physical damage (about +15% for the team), not mages.
+- **Undertow** (2 SP): (60% ATK, Single), inflicts [Soaked] (Water DMG Taken +20%, 3T) and gives DRLa [Riptide] (DMG +25%, 3T).
+- **Monsoon Reap** (ultimate, 100 energy): (140% ATK, Blast), sets [Tidal Charge] to 3 stacks.
+- **Wait For It** (passive, hook `waitForIt`): when an ally's action damages the Marked enemy and DRLa has a Tidal Charge, he spends 1 and follows up with (50% ATK, Single) Water Physical, +8 energy. Once per ally action (AoE counts once); never from his own actions or follow-ups; no FuA if the action killed the Marked enemy. Only the ultimate refills stacks; he starts each fight with 1.
+- Engine: hook `allyActionEnd(caster, ability, hits)` runs after each ally action (`state.actionHits` collects enemies damaged during it, so counters and enemy-turn damage never trigger FuA). Resource shown as beads on the card's bottom edge (`unit.stack`, `charge` replay event). New effect `setCharge`, named-buff flag `unique`, `FG.CHARGE_TYPES`.
+- Sim (alpha teams): about 95-110 damage per own turn, in line with the roster. Known quirk: he idles on stacks after 3 FuAs until the next ultimate.
+
 ## Alpha v0.1 balance (Knotanother + Jello + Mlem)
 - Rule: every basic attack gives +1 SP (enforced by a test). Mlem's ultimate costs 60; Jello's passive always adds a rat (100%).
 - SP: the cap is 6 (7 while Oarebt is alive); battle starts at 4; Basic attacks (+1), Knot's ultimate (+1) and Oarebt's ultimate (+3) give SP. There is no SP at turn start (tried and removed: the party sat at 5 SP all the time).

@@ -45,10 +45,59 @@ FG.characters = [
     "role": "Fighter",
     "weakness": "Thunder",
     "lore": "",
-    "basic": null,
-    "moves": [],
-    "ultimate": null,
-    "passive": null
+    "stats": { "hp": 900, "atk": 125, "matk": 45, "def": 65, "mdef": 45, "spd": 104 },
+    "basic": {
+      "name": "Lazy Jab",
+      "vfx": "jab",
+      "description": "Jabs one enemy with the butt of the halberd, dealing (30% ATK, Single) Water Physical damage.",
+      "damageType": "physical",
+      "power": 30,
+      "target": "enemy",
+      "spGain": 1
+    },
+    "moves": [
+      {
+        "name": "Eyes on You",
+        "vfx": "jab",
+        "description": "Stabs one enemy, dealing (40% ATK, Single) Water Physical damage. Inflicts [Marked] on the target. Only one enemy can be [Marked] at a time: marking another one moves it.",
+        "damageType": "physical",
+        "power": 40,
+        "target": "enemy",
+        "cost": 1,
+        "effects": [{ "type": "buff", "id": "marked", "duration": 3 }]
+      },
+      {
+        "name": "Undertow",
+        "vfx": "undertow",
+        "description": "Hooks one enemy with the halberd, dealing (60% ATK, Single) Water Physical damage. Inflicts [Soaked] on the target and gains [Riptide].",
+        "damageType": "physical",
+        "power": 60,
+        "target": "enemy",
+        "cost": 2,
+        "effects": [{ "type": "buff", "id": "soaked", "duration": 3 }, { "type": "buff", "id": "riptide", "duration": 3, "to": "self" }]
+      }
+    ],
+    "ultimate": {
+      "name": "Monsoon Reap",
+      "vfx": "monsoon",
+      "description": "Sweeps the halberd around, dealing (140% ATK, Blast) Water Physical damage to the target and adjacent targets. Sets [Tidal Charge] to 3 stacks.",
+      "damageType": "physical",
+      "power": 140,
+      "aoe": "blast",
+      "target": "enemy",
+      "energyCost": 100,
+      "effects": [{ "type": "setCharge", "id": "tidalCharge", "count": 3, "to": "self" }]
+    },
+    "passive": {
+      "name": "Wait For It",
+      "description": "Whenever an ally damages the [Marked] enemy, DRLa spends 1 [Tidal Charge] to follow up with (50% ATK, Single) Water Physical damage on it and gains 8 energy. Triggers once per ally action. DRLa starts each fight with 1 stack.",
+      "hook": "waitForIt",
+      "power": 50,
+      "energy": 8,
+      "charge": "tidalCharge",
+      "chargeStart": 1,
+      "definitions": [{ "buff": "marked", "duration": 3 }, { "charge": "tidalCharge" }]
+    }
   },
   {
     "name": "Erlyn",

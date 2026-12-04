@@ -4,7 +4,7 @@
   let S = null;                 // engine state
   let team = [], encounter = null, relicId = "";
   let shownEnemies = [];        // the enemy row currently on screen (can lag behind S during a wave change)
-  let view = { hp: {}, shield: {}, down: {}, stacks: {} };
+  let view = { hp: {}, shield: {}, down: {}, stacks: {}, charge: {} };
   let cards = {};               // unit id -> card element
   let pendingKey = null;        // ability waiting for a target
   let busy = false;
@@ -165,7 +165,7 @@
 
 
   const syncView = () => {
-    view = { hp: {}, shield: {}, down: {}, rats: {}, stacks: {} };
+    view = { hp: {}, shield: {}, down: {}, rats: {}, stacks: {}, charge: {} };
     for (const r of S.summons.filter(r => r.alive)) view.rats[r.id] = { hostId: r.hostId, name: r.name, hp: r.hp, maxHp: r.maxHp };
     for (const u of [...S.allies, ...shownEnemies]) {
       view.hp[u.id] = u.hp; view.shield[u.id] = FG.shieldTotal(u); view.down[u.id] = !u.alive;
@@ -595,6 +595,10 @@
         await sleep(700);
       } else if (ev.type === "pause") {
         await sleep(ev.ms);
+      } else if (ev.type === "charge" && card) {   // a character's own resource changed (DRLa's [Tidal Charge])
+        view.charge[ev.targetId] = ev.count;
+        FG.updateCard(card, unit, view);
+        if (!ev.silent) { FG.floatText(card, `${ev.name} ${ev.count}/${ev.max}`, "good"); await sleep(250); }
       } else if (ev.type === "stacks" && card) {
         (view.stacks[ev.targetId] = view.stacks[ev.targetId] || {})[ev.stackId] = ev.stackCount;
         FG.updateCard(card, unit, view);

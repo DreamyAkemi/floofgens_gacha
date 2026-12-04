@@ -17,6 +17,7 @@ FG.createAlly = (c, slot) => {
     element: c.element, weakness: c.weakness, role: c.role,
     stats, hp: stats.hp, maxHp: stats.hp, alive: true, energy: 0, effects: [], dist: B().turnDistance,
     kit: FG.getKit(c), moveIndex: 0,
+    ...(c.passive && c.passive.charge ? { stack: { id: c.passive.charge, name: FG.CHARGE_TYPES[c.passive.charge].name, count: Math.min(c.passive.chargeStart || 0, FG.CHARGE_TYPES[c.passive.charge].max), max: FG.CHARGE_TYPES[c.passive.charge].max } } : {}),   // a character's own resource (DRLa's [Tidal Charge]), shown as beads on the card
   };
 };
 
@@ -63,6 +64,7 @@ FG.startBattle = (characters, encounter, seed = 1, opts = {}) => {
   };
   for (const a of state.allies) a.squad = state.allies;   // so damage rules can see party-wide effects (Unyielding)
   if (opts.relic) FG.applyRelic(state, opts.relic);
+  for (const a of state.allies) if (a.stack) emit(state, { type: "charge", targetId: a.id, name: a.stack.name, count: a.stack.count, max: a.stack.max, silent: true });   // so the replay starts from the right beads
   spawnWave(state);
   nextTurn(state);
   runAutoEnemies(state);
@@ -119,7 +121,10 @@ FG.act = (state, key, targetId) => {
   if (key === "ultimate") unit.energy = 0;
   else gainEnergy(unit, FG.energyGain(key, entry.ability));
 
+  state.actionHits = [];
   useAbility(state, unit, entry.ability, targets);
+  const hits = [...new Set(state.actionHits)]; state.actionHits = null;
+  runHooks(state, "allyActionEnd", unit, entry.ability, hits);
   tickEffects(state, unit);
   unit.dist = B().turnDistance;
   unit.onMovedTurn = false;
@@ -286,6 +291,7 @@ const applyCover = (state, caster, target, effect) => {
 //   unitDown(unit)         a unit just reached 0 HP (its effects are still there)
 //   unitHit(target, attacker, amount)  an ally was hit by an enemy and is still standing
 //   damageDealt(caster, target)  an ally just dealt damage to `target` (before it is removed if that was lethal)
+//   allyActionEnd(caster, ability, hits)  an ally's action just finished; `hits` lists the living enemies it damaged (once each). Follow-ups (DRLa) react here
 //   waveStart()            a wave of enemies just appeared (wave 1 included)
 //   debuffApplied(caster, target)  a debuff (or implanted weakness) was just put on `target` by `caster`
 // Add a new hook point here when a kit first needs one.
@@ -395,7 +401,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   emit(state, { type: "damage", targetId: target.id, amount: remaining, weak, element, dtype: ability.damageType, vfx: ability.vfx, hpAfter: target.hp,
     shieldAfter: FG.shieldTotal(target), fromId: opts.fromId });
   if (target.side === "ally" && !target.isSummon) gainEnergy(target, B().energyOnHit);
-  if (caster.side === "ally") runHooks(state, "damageDealt", caster, target);
+  if (caster.side === "ally") { runHooks(state, "damageDealt", caster, target); if (state.actionHits && target.side === "enemy" && !target.isSummon) state.actionHits.push(target); }
   if (target.hp === 0) {
     if (target.isSummon) { killSummon(state, target, "enemy"); return; }
     runHooks(state, "unitDown", target);
@@ -425,7 +431,7 @@ FG.buffSpec = effect => {
   if (effect.type === "buff") {
     const def = FG.NAMED_BUFFS[effect.id];
     if (!def) throw new Error(`Unknown named buff ${effect.id}`);
-    return { key: effect.id, name: def.name, good: def.good !== false, icon: def.icon, description: def.description, tickOn: def.tickOn, skipTick: effect.skipTick,
+    return { key: effect.id, name: def.name, good: def.good !== false, icon: def.icon, description: def.description, tickOn: def.tickOn, skipTick: effect.skipTick, unique: def.unique,
       parts: def.effects.map(p => ({ ...p })) };
   }
   const v = effect.value || 0, el = effect.element ? ` ${effect.element}` : "";
@@ -466,6 +472,12 @@ const makeRoom = (state, target, good) => {
 const ownAction = (state, caster, target) => Boolean(caster) && caster === target && state.current === caster;
 
 const applyBuff = (state, target, spec, duration, caster) => {
+  if (spec.unique && caster) {   // a "unique" buff (DRLa's [Marked]) lives on one unit per caster: putting it elsewhere takes it off the old one
+    for (const u of [...state.allies, ...state.enemies]) if (u !== target && u.effects.some(e => e.buffKey === spec.key && e.sourceId === caster.id)) {
+      u.effects = u.effects.filter(e => !(e.buffKey === spec.key && e.sourceId === caster.id));
+      emit(state, { type: "effect", targetId: u.id, label: `${spec.name} moves`, kind: "dispel", name: spec.name, good: spec.good, shieldAfter: FG.shieldTotal(u) });
+    }
+  }
   const existing = target.effects.filter(e => e.buffKey === spec.key);
   const skip = spec.skipTick || ownAction(state, caster, target);
   if (existing.length) {
@@ -524,6 +536,13 @@ const implantWeakness = (state, caster, target, duration) => {
 // For tools (the dev panel): put one buff / debuff effect on a unit, with the normal stacking rules.
 FG.addBuff = (state, target, effect, duration = 3) => applyBuff(state, target, FG.buffSpec(effect), duration);
 
+// A character's own resource (unit.stack): set it and let the UI show the beads change.
+const setCharge = (state, unit, count) => {
+  if (!unit.stack) return;
+  unit.stack.count = Math.max(0, Math.min(unit.stack.max, count));
+  emit(state, { type: "charge", targetId: unit.id, name: unit.stack.name, count: unit.stack.count, max: unit.stack.max });
+};
+
 const applyEffect = (state, caster, target, effect) => {
   if (!target.alive) return;
   if (effect.chance !== undefined && effect.type !== "stacks" && state.rng.next() * 100 >= effect.chance) return;   // (stacks roll their own chance)
@@ -537,6 +556,8 @@ const applyEffect = (state, caster, target, effect) => {
     emit(state, { type: "effect", targetId: target.id, label: "Acts next!", kind: "gain", name: "Baton Pass", good: true });
     applyBuff(state, target, FG.buffSpec({ type: "buff", id: "firedUp" }), 1, caster);
     if (effect.advanceSelf && !caster.onMovedTurn) caster.advancePending = true;
+  } else if (effect.type === "setCharge") {   // fill the caster's own resource (DRLa's ultimate: [Tidal Charge] back to full)
+    setCharge(state, target, effect.count);
   } else if (effect.type === "implant") {
     implantWeakness(state, caster, target, effect.duration);
   } else if (effect.type === "extendDebuffs") {   // every debuff on this target lasts longer
@@ -771,4 +792,4 @@ FG.turnOrder = (state, count = 10) => {
 };
 
 // Internals for FG.PASSIVES handlers (js/engine/passives.js).
-FG.engine = { applyEffect, implantWeakness, emitAoeFx, dealDamage, expandHits, emit, log, gainEnergy, living, addStacks, takeStacks, neighbours };
+FG.engine = { setCharge, applyEffect, implantWeakness, emitAoeFx, dealDamage, expandHits, emit, log, gainEnergy, living, addStacks, takeStacks, neighbours };

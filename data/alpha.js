@@ -2,7 +2,7 @@
 // Open the site with ?dev (see js/dev-panel.js) to unlock everything for testing.
 FG.VERSION = "0.2.4";   // shown on the title screen
 FG.ALPHA = {
-  characters: ["Knotanother", "Jello", "Mlem", "Oarebt"],
+  characters: ["Knotanother", "Jello", "Mlem", "Oarebt", "DRLa"],
 };
 FG.isPlayable = c => FG.devOn || FG.ALPHA.characters.includes(c.name);
 FG.isFightOpen = id => FG.devOn || Boolean(FG.encounters[id].alpha);

@@ -127,6 +127,8 @@ FG.buffLine = (id, duration) => {
 FG.implantLine = duration => `[${FG.IMPLANT.name}] : ${FG.IMPLANT.line(duration)}`;
 FG.coverLine = duration => `[${FG.COVER.name}] : ${FG.COVER.line(duration)}`;
 // The definition line of a stack debuff: "[Rats] : Max 5 stacks, ..."
+// The definition line of a character's own resource: "[Tidal Charge] : Max 3 stacks. ..."
+FG.chargeLine = id => `[${FG.CHARGE_TYPES[id].name}] : ${FG.CHARGE_TYPES[id].line}`;
 FG.stackLine = id => `[${FG.STACK_TYPES[id].name}] : ${FG.STACK_TYPES[id].line.replace("{dmg}", FG.STACK_TYPES[id].damagePerStack)}`;
 
 // Every unique buff / debuff / stack an ability names, as its definition lines (for descriptions and tests).
@@ -139,11 +141,13 @@ FG.definitionLines = ability => {
     else if (e.type === "stacks") out.push(FG.stackLine(e.id));
     else if (e.type === "implant") out.push(FG.implantLine(e.duration));
     else if (e.type === "cover") out.push(FG.coverLine(e.duration));
+    else if (e.type === "setCharge") out.push(FG.chargeLine(e.id));
   }
   for (const d of ability.definitions || []) {
     if (d.buff) out.push(FG.buffLine(d.buff, d.duration));
     else if (d.implant) out.push(FG.implantLine(d.implant));
     else if (d.stack) out.push(FG.stackLine(d.stack));
+    else if (d.charge) out.push(FG.chargeLine(d.charge));
   }
   if (ability.perStack) out.push(FG.stackLine(ability.perStack.id));
   if (ability.detonate) out.push(FG.stackLine(ability.detonate));
@@ -194,6 +198,7 @@ FG.describeAbility = (a, side = "ally", element = null) => {
       else { generic.set(key, { first: e, texts: [one], at: parts.length }); parts.push(apply(e, one, good)); }
     } else if (e.type === "buff") parts.push(apply(e, `[${FG.NAMED_BUFFS[e.id].name}]`, FG.NAMED_BUFFS[e.id].good !== false));
     else if (e.type === "cover") parts.push(apply(e, `[${FG.COVER.name}]`, true));
+    else if (e.type === "setCharge") parts.push(`Sets [${FG.CHARGE_TYPES[e.id].name}] to ${e.count} stacks`);
     else if (e.type === "stacks") {
       const n = `${e.count} stack${e.count > 1 ? "s" : ""} of [${FG.STACK_TYPES[e.id].name}]`;
       parts.push(`${e.chance !== undefined ? `${e.chance}% chance to inflict` : "Inflicts"} ${n} on ${who}`
@@ -226,6 +231,7 @@ FG.richParts = text => {
   const good = {};
   for (const b of Object.values(FG.NAMED_BUFFS)) good[b.name] = b.good !== false;
   for (const s of Object.values(FG.STACK_TYPES)) good[s.name] = s.good;
+  for (const c of Object.values(FG.CHARGE_TYPES || {})) good[c.name] = c.good;
   good[FG.IMPLANT.name] = FG.IMPLANT.good;
   good[FG.COVER.name] = FG.COVER.good;
   const nameSpan = n => `<span class="${good[n] ? "bf-good" : "bf-bad"}">[${n}]</span>`;

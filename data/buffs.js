@@ -29,6 +29,13 @@ FG.STACK_TYPES = {
     description: "{n} {stacks}. Detonates at the start of the target's turn, dealing ({dmg}% MATK per stack, Blast) Light Magic damage to the target and adjacent targets." },
 };
 
+// A character's own resource, shown as beads at the bottom of the card (unit.stack). DRLa's [Tidal Charge].
+//   max   most stacks;   line   the definition line shown under every ability that names it
+FG.CHARGE_TYPES = {
+  tidalCharge: { name: "Tidal Charge", good: true, max: 3,
+    line: "Max 3 stacks. Each follow-up spends 1 stack. Only DRLa's ultimate refills it" },
+};
+
 // The implanted weakness (Mlem's Zero-Day / passive): one debuff, text defined once.
 FG.IMPLANT = { name: "Weakness", good: false, takenBonus: 0.15,   // extra damage taken from the implanted element, on top of the usual weakness multiplier
   line: duration => `Implants an elemental weakness and increases DMG taken from that element by ${Math.round(FG.IMPLANT.takenBonus * 100)}%, ${duration}T` };
@@ -37,6 +44,22 @@ FG.IMPLANT = { name: "Weakness", good: false, takenBonus: 0.15,   // extra damag
 FG.COVER = { name: "Covered", good: true, line: duration => `Single-target attacks aimed at this ally hit the covering ally instead (area attacks are not stopped), ${duration}T` };
 
 FG.NAMED_BUFFS = {
+  // DRLa's Eyes on You: a debuff on ONE enemy per caster (marking another enemy moves it). His passive follows ally hits on it.
+  marked: {
+    name: "Marked", good: false, icon: "def", unique: true,
+    description: "DEF -30%. DRLa follows up when an ally damages this enemy",
+    effects: [{ type: "statMod", stat: "def", value: -0.3 }],
+  },
+  // DRLa's Monsoon Reap (move 2): the target takes more Water damage from everyone
+  soaked: {
+    name: "Soaked", good: false, icon: "vuln",
+    effects: [{ type: "damageTaken", value: 0.2, element: "Water" }],
+  },
+  // DRLa's self buff
+  riptide: {
+    name: "Riptide", good: true, icon: "dmg",
+    effects: [{ type: "damageDealt", value: 0.25 }],
+  },
   braced: {
     name: "Braced", good: true, icon: "guard",
     effects: [{ type: "damageTaken", value: -0.3 }, { type: "counterBoost", value: 0.5 }],
