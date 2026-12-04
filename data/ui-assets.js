@@ -2,9 +2,9 @@
 // Paths are relative to index.html. Raw art lives in assets-src/ui/; run
 //   python3 tools/process-ui-assets.py
 // to clean it up and write the web-ready versions into assets/ui/.
-// Bump this whenever an image in assets/ui is replaced, so browsers do not keep showing the old file.
-FG.UI_VERSION = 3;
-FG.asset = path => path && `${path}?v=${FG.UI_VERSION}`;
+// (FloofStudio bumps this itself when it replaces an image in assets/ui.) Bump it whenever an image in assets/ui is replaced, so browsers do not keep showing the old file.
+FG.UI_META = { version: 3 };
+FG.asset = path => path && `${path}?v=${FG.UI_META.version}`;
 
 FG.UI_ASSETS = {
   background:    "assets/ui/battle-background.webp",  // parchment board with leaf corners (corners keep their shape, the middle stretches)

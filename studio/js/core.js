@@ -20,8 +20,9 @@ FG.Studio = FG.Studio || {};
   };
 
   // ---- snapshots of the game data ----
-  S.SECTIONS = ["characters", "enemies", "battle", "roleStats"];
-  S.snapshot = () => copy({ characters: FG.characters, enemies: FG.enemies, battle: FG.BATTLE, roleStats: FG.ROLE_STATS });
+  S.SECTIONS = ["characters", "enemies", "battle", "roleStats", "uiAssets", "ui"];
+  S.FLAT = ["battle", "roleStats", "uiAssets", "ui"];
+  S.snapshot = () => copy({ characters: FG.characters, enemies: FG.enemies, battle: FG.BATTLE, roleStats: FG.ROLE_STATS, uiAssets: FG.UI_ASSETS, ui: FG.UI_META });
 
   const replaceObject = (target, source) => {   // keep the same object (other scripts hold it), swap its contents
     for (const k of Object.keys(target)) delete target[k];
@@ -32,6 +33,8 @@ FG.Studio = FG.Studio || {};
     replaceObject(FG.enemies, snap.enemies);
     replaceObject(FG.BATTLE, snap.battle);
     replaceObject(FG.ROLE_STATS, snap.roleStats);
+    replaceObject(FG.UI_ASSETS, snap.uiAssets);
+    replaceObject(FG.UI_META, snap.ui);
   };
 
   // ---- diff: pristine data -> overrides ----
@@ -54,7 +57,8 @@ FG.Studio = FG.Studio || {};
 
   // pristine / now: snapshots (see S.snapshot). Returns the overrides that turn pristine into now.
   S.diff = (pristine, now) => {
-    const out = { battle: diffObject(pristine.battle, now.battle, "", {}), roleStats: diffObject(pristine.roleStats, now.roleStats, "", {}), characters: {}, enemies: {} };
+    const out = { characters: {}, enemies: {} };
+    for (const sec of S.FLAT) out[sec] = diffObject(pristine[sec], now[sec], "", {});
     const added = {}, removed = {};
     const pc = new Map(pristine.characters.map(c => [c.name, c])), nc = new Map(now.characters.map(c => [c.name, c]));
     for (const [name, c] of nc) {
@@ -75,7 +79,7 @@ FG.Studio = FG.Studio || {};
   // Number of changed values, for the status bar.
   S.countEdits = overrides => {
     let n = 0;
-    for (const sec of ["battle", "roleStats"]) n += Object.keys(overrides[sec] || {}).length;
+    for (const sec of S.FLAT) n += Object.keys(overrides[sec] || {}).length;
     for (const sec of ["characters", "enemies"]) for (const v of Object.values(overrides[sec] || {})) n += Object.keys(v).length;
     const a = overrides.added || {}, r = overrides.removed || {};
     n += (a.characters || []).length + Object.keys(a.enemies || {}).length + (r.characters || []).length + (r.enemies || []).length;

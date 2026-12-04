@@ -4,7 +4,7 @@ FG.Studio = FG.Studio || {};
   const S = FG.Studio, { h } = S;
   const ls = (() => { try { return localStorage; } catch (e) { return null; } })();
   const WORK_KEY = "fg-studio-working", GH_KEY = "fg-studio-gh";
-  const normalise = o => Object.assign({ battle: {}, roleStats: {}, characters: {}, enemies: {} }, S.copy(o));
+  const normalise = o => Object.assign({ battle: {}, roleStats: {}, uiAssets: {}, ui: {}, characters: {}, enemies: {} }, S.copy(o));
 
   const app = S.app = {
     module: "data", listeners: {},

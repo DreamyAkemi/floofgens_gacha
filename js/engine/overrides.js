@@ -1,7 +1,7 @@
 // Applies FG.OVERRIDES (data/dev-overrides.js, plus this browser's unsaved dev/Studio edits) on top of the data files.
 //
 // Format (all parts optional):
-//   battle / roleStats      { "dotted.path": value }
+//   battle / roleStats / uiAssets / ui    { "dotted.path": value }
 //   characters / enemies    { "<name or id>": { "dotted.path": value } }
 //   added                   { characters: [ fullCharacter ], enemies: { id: fullEnemy } }   whole entries that do not exist in the data files
 //   removed                 { characters: [ name ], enemies: [ id ] }                        entries taken out of the game
@@ -23,11 +23,14 @@ FG.getPath = (obj, path) => path.split(".").reduce((o, k) => (o === undefined ||
 FG.overrideTargets = () => ({
   battle: FG.BATTLE,
   roleStats: FG.ROLE_STATS,
+  uiAssets: FG.UI_ASSETS,   // which file fills each art slot of the battle screen
+  ui: FG.UI_META,           // { version }: cache-busting number for assets/ui
   enemies: FG.enemies,
   characters: Object.fromEntries(FG.characters.map(c => [c.name, c])),
 });
 
 const copy = o => JSON.parse(JSON.stringify(o));
+const FLAT = ["battle", "roleStats", "uiAssets", "ui"];   // sections that are one { "dotted.path": value } map
 const isUnset = v => v && typeof v === "object" && !Array.isArray(v) && v.$unset === true;
 
 FG.applyOverrides = overrides => {
@@ -42,7 +45,7 @@ FG.applyOverrides = overrides => {
   for (const [section, entries] of Object.entries(overrides)) {
     if (section === "added" || section === "removed" || !targets[section]) continue;
     for (const [key, val] of Object.entries(entries)) {
-      if (section === "battle" || section === "roleStats") {
+      if (FLAT.includes(section)) {
         // flat: key is a path inside the section object
         try { isUnset(val) ? FG.unsetPath(targets[section], key) : FG.setPath(targets[section], key, val); } catch (e) { console.warn("override skipped", section, key); }
       } else if (targets[section][key]) {
@@ -57,7 +60,7 @@ FG.applyOverrides = overrides => {
 // Merge `extra` into `base` (both in the format above); `extra` wins. Used to stack browser-local edits on the committed file.
 FG.mergeOverrides = (base, extra) => {
   for (const [section, entries] of Object.entries(extra || {})) {
-    if (section === "battle" || section === "roleStats") base[section] = Object.assign(base[section] || {}, entries);
+    if (FLAT.includes(section)) base[section] = Object.assign(base[section] || {}, entries);
     else if (section === "added") {
       const a = base.added = base.added || {};
       if (entries.characters) a.characters = [...(a.characters || []).filter(c => !entries.characters.some(x => x.name === c.name)), ...entries.characters];

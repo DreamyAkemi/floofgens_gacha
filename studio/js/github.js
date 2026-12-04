@@ -3,7 +3,7 @@
 // "Contents: read and write" on this repository (fine-grained token), kept in this browser only (localStorage).
 //
 //   const gh = FG.Studio.github({ owner, repo, branch, base, token, fetch })
-//   await gh.commit([{ path, text } | { path, base64 }], "message")     -> { commitUrl, branch }
+//   await gh.commit([{ path, text } | { path, base64 } | { path, delete: true }], "message")     -> { commitUrl, branch }
 (() => {
   FG.Studio = FG.Studio || {};
   FG.Studio.github = ({ owner, repo, branch, base = "main", token, fetch: f = (typeof fetch !== "undefined" ? fetch.bind(globalThis) : null) }) => {
@@ -45,6 +45,7 @@
         const headCommit = await call("GET", `/git/commits/${head}`);
         const tree = [];
         for (const file of files) {
+          if (file.delete) { tree.push({ path: file.path, mode: "100644", type: "blob", sha: null }); continue; }   // sha null removes the file
           const blob = await call("POST", "/git/blobs", file.base64 !== undefined ? { content: file.base64, encoding: "base64" } : { content: file.text, encoding: "utf-8" });
           tree.push({ path: file.path, mode: "100644", type: "blob", sha: blob.sha });
         }

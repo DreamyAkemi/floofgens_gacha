@@ -45,7 +45,7 @@ test("diff: no edits gives an empty overrides object", () => {
   const FG = fresh();
   const snap = FG.Studio.snapshot();
   const d = FG.Studio.diff(snap, copy(snap));
-  assert.strictEqual(JSON.stringify(d), JSON.stringify({ battle: {}, roleStats: {}, characters: {}, enemies: {} }));
+  assert.strictEqual(JSON.stringify(d), JSON.stringify({ characters: {}, enemies: {}, battle: {}, roleStats: {}, uiAssets: {}, ui: {} }));
   assert.strictEqual(FG.Studio.countEdits(d), 0);
 });
 
@@ -168,6 +168,75 @@ test("fold: writing the roster is stable (same text again), keeps every value, a
   const out = FG.Studio.charactersFileText(text, FG.characters);
   assert.ok(out.startsWith(text.slice(0, text.indexOf("FG.characters = "))), "the comment header is kept");
   assert.ok(out.includes('"Newbie"') && !out.includes('"Bob"') && out.includes("77"));
+});
+
+test("assets: crop rectangle keeps the shape, stays inside the picture and zooms in on a point", () => {
+  const S = fresh().Studio;
+  const wide = S.cropRect(1000, 500, 1);                       // landscape photo -> centred square
+  assert.deepStrictEqual(JSON.stringify(wide), JSON.stringify({ x: 250, y: 0, w: 500, h: 500 }));
+  const tall = S.cropRect(500, 1000, 1);
+  assert.strictEqual(tall.w, 500); assert.strictEqual(tall.h, 500); assert.strictEqual(tall.y, 250);
+  const zoomed = S.cropRect(1000, 1000, 1, 2, 0, 0);            // 2x zoom aimed past the corner is pulled back inside
+  assert.strictEqual(zoomed.x, 0); assert.strictEqual(zoomed.w, 500);
+  const far = S.cropRect(1000, 1000, 2, 1, 5000, 5000);         // 2:1 shape, centre far outside
+  assert.ok(far.x + far.w <= 1000 && far.y + far.h <= 1000 && Math.abs(far.w / far.h - 2) < 1e-9);
+  const free = S.cropRect(640, 480, null);                       // no aspect: the whole picture
+  assert.strictEqual(free.w, 640); assert.strictEqual(free.h, 480);
+  assert.strictEqual(JSON.stringify(S.outputSize({ w: 500, h: 250 }, 680)), JSON.stringify({ w: 500, h: 250 }), "never bigger than the crop");
+  assert.strictEqual(JSON.stringify(S.outputSize({ w: 1000, h: 500 }, 400)), JSON.stringify({ w: 400, h: 200 }));
+});
+
+test("assets: usage finds portraits, element icons and UI slots; code-referenced files are protected", () => {
+  const FG = fresh(), S = FG.Studio;
+  const jello = FG.characters.find(c => c.name === "Jello");
+  assert.ok(S.assetUsage(jello.image).some(u => u.kind === "character" && u.label.includes("Jello")));
+  assert.ok(S.assetUsage(FG.ELEMENTS.Fire.icon).some(u => u.kind === "element"));
+  assert.ok(S.assetUsage(FG.UI_ASSETS.button).some(u => u.kind === "slot"));
+  assert.ok(S.assetUsage(FG.UI_ASSETS.icons.heal).some(u => u.slot === "icons.heal"));
+  assert.strictEqual(S.assetUsage("assets/portraits/nobody.webp").length, 0);
+  assert.ok(S.assetInCode("assets/icons/ultimate.svg") && S.assetInCode("assets/tutorial/board.webp") && !S.assetInCode(jello.image));
+  assert.strictEqual(S.slugify("My Cool Art (final).PNG"), "my-cool-art-final");
+});
+
+test("assets: manifest follows staged puts and deletes; commit files skip what is already saved", async () => {
+  const S = fresh().Studio;
+  const manifest = [{ path: "assets/ui/a.webp", bytes: 10 }, { path: "assets/ui/b.webp", bytes: 20 }];
+  const staged = new Map([["assets/ui/a.webp", { kind: "put", bytes: 99, blob: "A" }], ["assets/ui/b.webp", { kind: "delete" }], ["assets/ui/c.webp", { kind: "put", bytes: 5, blob: "C" }], ["assets/ui/d.webp", { kind: "put", bytes: 1, blob: "D", saved: true }]]);
+  assert.strictEqual(JSON.stringify(S.updateManifest(manifest, staged)), JSON.stringify([{ path: "assets/ui/a.webp", bytes: 99 }, { path: "assets/ui/c.webp", bytes: 5 }, { path: "assets/ui/d.webp", bytes: 1 }]));
+  const files = await S.stagedCommitFiles(staged, async b => `b64:${b}`);
+  assert.strictEqual(JSON.stringify(files), JSON.stringify([{ path: "assets/ui/a.webp", base64: "b64:A" }, { path: "assets/ui/b.webp", delete: true }, { path: "assets/ui/c.webp", base64: "b64:C" }]));
+  assert.ok(S.manifestFile(manifest).includes('{ "path": "assets/ui/a.webp", "bytes": 10 }'));
+});
+
+test("ui slots and the cache-busting version are editable data (overrides section ui / uiAssets)", () => {
+  const FG = fresh();
+  const pristine = FG.Studio.snapshot();
+  FG.UI_ASSETS.button = "assets/ui/new-button.webp";
+  FG.UI_ASSETS.icons.heal = "assets/ui/heal2.webp";
+  FG.UI_META.version += 1;
+  const d = FG.Studio.diff(pristine, FG.Studio.snapshot());
+  assert.strictEqual(d.uiAssets.button, "assets/ui/new-button.webp");
+  assert.strictEqual(d.uiAssets["icons.heal"], "assets/ui/heal2.webp");
+  assert.strictEqual(d.ui.version, pristine.ui.version + 1);
+  const FG2 = fresh(); FG2.applyOverrides(JSON.parse(JSON.stringify(d)));
+  assert.strictEqual(FG2.UI_ASSETS.icons.heal, "assets/ui/heal2.webp");
+  assert.strictEqual(FG2.asset("x.webp"), `x.webp?v=${pristine.ui.version + 1}`);
+});
+
+test("github: a deleted file goes into the tree with a null sha", async () => {
+  const FG = fresh();
+  let tree = null;
+  const reply = (status, data) => ({ status, ok: status < 400, json: async () => data });
+  const gh = FG.Studio.github({ owner: "o", repo: "r", branch: "b", token: "T", fetch: async (url, o) => {
+    const path = url.replace("https://api.github.com/repos/o/r", "");
+    if (path === "/git/ref/heads/b") return reply(200, { object: { sha: "h" } });
+    if (path === "/git/commits/h") return reply(200, { tree: { sha: "t0" } });
+    if (path === "/git/trees") { tree = JSON.parse(o.body).tree; return reply(201, { sha: "t1" }); }
+    if (path === "/git/commits") return reply(201, { sha: "c" });
+    return reply(200, {});
+  } });
+  await gh.commit([{ path: "assets/ui/old.webp", delete: true }], "m");
+  assert.strictEqual(tree[0].sha, null);
 });
 
 let failed = 0;
