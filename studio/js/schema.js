@@ -211,6 +211,7 @@ FG.Studio = FG.Studio || {};
   S.LAYER_PLACE = [
     { key: "at", label: "Placed on", type: "select", options: [{ value: "target", label: "The target" }, { value: "caster", label: "The caster" }], optional: true, blank: "The target" },
     { key: "ox", label: "Shift right", type: "number", unit: "px", optional: true, step: "any" }, { key: "oy", label: "Shift down", type: "number", unit: "px", optional: true, step: "any" },
+    { key: "once", label: "Once per area attack", type: "bool", optional: true, help: "Area attacks hit several enemies and play the hit look on each; tick this for a wide effect that should only play once" },
     { key: "oyf", label: "Shift down", type: "number", unit: "× card height", optional: true, step: "any", help: "0.2 = a fifth of the card's height lower" },
   ];
   // Which abilities use an animation name

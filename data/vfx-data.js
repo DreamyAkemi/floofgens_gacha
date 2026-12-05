@@ -11,6 +11,7 @@
 //   color   "#rrggbb", a list (one is picked at random), or "$color" = the colour of the attack's element ("$color|#ff4de0" = with a fallback)
 //   [a, b]  wherever a number is a pair, the game picks a random value in between each time
 //   skipIfSelf  skip this layer when the caster and the target are the same card
+//   once        area attacks play a hit look on every target: with once, this layer plays only for the first one (a wide sweep across the whole row)
 // "cast" presets (what happens before damage lands) also have `ms`: how long the game waits before the hit shows.
 // Presets the game still draws with code (not editable yet): cast swarm, matrix, rallyingCheer, fortress; effect rat, ratGather.
 FG.VFX = {
@@ -36,11 +37,9 @@ FG.VFX = {
       { type: "liquid", mode: "splash", r: 26, n: 16, size: [5, 12], speed: [220, 420], spread: 130, oyf: 0.2, delay: 0.1, life: 0.6, color: "$color" },
       { type: "hitstop", ms: 45, delay: 0.1 } ] },
     monsoon: { name: "Monsoon Reap (water)", layers: [
-      { type: "liquid", mode: "wave", r: 140, thick: 66, a0: -195, a1: 15, oy: 95, n: 44, sweep: 0.2, life: 0.8, color: "$color" },
-      { type: "liquid", mode: "wave", r: 98, thick: 42, a0: -10, a1: -170, oy: 70, n: 30, sweep: 0.16, life: 0.7, delay: 0.1, color: "$color" },
-      { type: "liquid", mode: "splash", r: 60, n: 56, size: [10, 26], speed: [300, 680], spread: 170, oyf: 0.25, delay: 0.16, life: 0.9, color: "$color", box: 280 },
-      { type: "liquid", mode: "burst", arms: 9, n: 36, size: [6, 14], speed: [160, 340], delay: 0.16, life: 0.6, color: "$color" },
-      { type: "tint", color: "#ffffff", alpha: 0.35, life: 0.14, delay: 0.14 },
+      { type: "sprite", img: "assets/fx/monsoon-sweep.webp", frames: 6, cols: 3, anim: "fit", size: 560, life: 0.6, oyf: 0.05, once: true, keys: { scale: [[0, 0.85], [0.35, 1.05, "out"], [0.6, 1.12]], alpha: [[0, 1], [0.46, 1], [0.6, 0]] } },
+      { type: "liquid", mode: "splash", r: 60, n: 40, size: [8, 20], speed: [260, 560], spread: 160, oyf: 0.25, delay: 0.14, life: 0.8, color: "$color", box: 260 },
+      { type: "tint", color: "#ffffff", alpha: 0.3, life: 0.14, delay: 0.12 },
       { type: "hitstop", ms: 110, delay: 0.14 }, { type: "punch", amp: 0.04, life: 0.3, delay: 0.14 }, { type: "shake", amp: 9, life: 0.4, delay: 0.14 } ] },
     slash: { name: "Slash", layers: [
       { type: "slash", angle: [-0.9, -0.4], len: 170, w: 10, color: "$color" },
@@ -96,9 +95,8 @@ FG.VFX = {
       { type: "burst", n: 5, speed: [30, 110], life: [0.4, 0.8], size: [8, 12], shape: "plus", color: "#fff" } ] },
   },
   cast: {
-    monsoon: { name: "Monsoon Reap (spin)", ms: 560, layers: [
-      { type: "liquid", at: "caster", mode: "wave", r: 120, thick: 60, a0: -90, a1: 280, n: 46, sweep: 0.3, life: 0.7, color: "$color", squash: 0.75 },
-      { type: "liquid", at: "caster", mode: "wave", r: 80, thick: 40, a0: 90, a1: 460, n: 36, sweep: 0.3, life: 0.7, delay: 0.08, color: "$color", squash: 0.75 },
+    monsoon: { name: "Monsoon Reap (wind-up sweep)", ms: 560, layers: [
+      { type: "sprite", at: "caster", img: "assets/fx/monsoon-sweep.webp", frames: 6, cols: 3, anim: "fit", size: 380, life: 0.55, flip: true, rot0: -8, keys: { scale: [[0, 0.8], [0.3, 1.1, "out"], [0.55, 1.2]], alpha: [[0, 1], [0.42, 1], [0.55, 0]] } },
       { type: "punch", amp: 0.02, life: 0.5 } ] },
     cheese: { name: "Cheese throw", ms: 440, layers: [ { type: "projectile", shape: "cheese", color: "#ffd24d", life: 0.42, arc: 90 } ] },
     can: { name: "Can throw", ms: 440, layers: [ { type: "projectile", shape: "can", color: "$color", life: 0.42, arc: 110 } ] },

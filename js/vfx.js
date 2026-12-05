@@ -448,11 +448,13 @@ FG.vfx = (() => {
   };
   FG.VFX_LAYER_TYPES = Object.keys(LAYERS);
   // ctx: { caster: rect | null, target: rect, color, casterCard, targetCard }
+  const onceAt = new WeakMap();
   const playLayers = (layers, ctx) => {
     for (const L of layers || []) {
       const r = L.at === "caster" ? ctx.caster : ctx.target, draw = LAYERS[L.type];
       if (!r || !draw) continue;
       if (L.skipIfSelf && ctx.casterCard === ctx.targetCard) continue;
+      if (L.once) { const now = performance.now(); if (onceAt.get(L) && now - onceAt.get(L) < (L.once === true ? 700 : L.once * 1000)) continue; onceAt.set(L, now); }   // `once`: plays for the first target of an area attack only
       const p = { x: r.cx + (L.ox || 0), y: r.cy + (L.oy || 0) + (L.oyf || 0) * r.h };
       draw(L, p, r, ctx);
     }
