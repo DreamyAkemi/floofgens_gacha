@@ -29,8 +29,10 @@ FG.vfx = (() => {
   };
   // playback controls used by FloofStudio's preview (slow motion, pause, frame step); the game never touches them
   const ctl = { speed: 1, paused: false, step: 0, clock: 0 };
+  let freezeUntil = 0;
   const tick = now => {
     let dt = Math.min(0.05, (now - lastT) / 1000) * ctl.speed; lastT = now;
+    if (now < freezeUntil) dt = 0;   // hit-stop: everything holds for a few frames on a big hit
     if (ctl.paused) { if (ctl.step > 0) { ctl.step--; dt = 1 / 60; } else dt = 0; }
     ctl.clock += dt;
     c2.setTransform(dpr, 0, 0, dpr, 0, 0); c2.clearRect(0, 0, W, H);
@@ -63,7 +65,7 @@ FG.vfx = (() => {
   const particle = (x, y, o) => add({
     x, y, vx: o.vx || 0, vy: o.vy || 0, g: o.g || 0, drag: o.drag ?? 0.9, life: o.life || 0.5, delay: o.delay || 0,
     s0: o.s0 ?? 4, s1: o.s1 ?? 0, color: o.color || "#fff", alpha: o.alpha ?? 1, add: o.add ?? false, shape: o.shape || "circle",
-    rot: rand(0, 6.28), spin: o.spin ?? rand(-6, 6), text: o.text,
+    rot: rand(0, 6.28), spin: o.spin ?? rand(-6, 6), text: o.text, ink: o.ink,
     upd(p, dt) { p.vx *= Math.pow(p.drag, dt * 60); p.vy = p.vy * Math.pow(p.drag, dt * 60) + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.spin * dt; },
     draw(c, p, t) {
       const s = p.s0 + (p.s1 - p.s0) * t, a = Math.max(0, 1 - t) * p.alpha;
@@ -73,6 +75,11 @@ FG.vfx = (() => {
       else if (p.shape === "square") { c.translate(p.x, p.y); c.rotate(p.rot); c.fillRect(-s / 2, -s / 2, s, s); }
       else if (p.shape === "streak") { const sp = Math.hypot(p.vx, p.vy) || 1; c.lineWidth = Math.max(1, s * 0.6); c.lineCap = "round"; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx / sp * s * 3, p.y - p.vy / sp * s * 3); c.stroke(); }
       else if (p.shape === "text") { c.font = `bold ${Math.max(8, s)}px monospace`; c.textAlign = "center"; c.lineJoin = "round"; if (p.shape === "text" && p.color === "#7fb4ff") { c.strokeStyle = "#10285a"; c.lineWidth = 4; c.strokeText(p.text, p.x, p.y); } c.fillText(p.text, p.x, p.y); }
+      else if (p.shape === "tear") {   // a cel-shaded droplet: round head, pointed tail trailing behind, dark outline, white glint
+        c.translate(p.x, p.y); c.rotate(Math.atan2(p.vy, p.vx)); c.lineJoin = "round";
+        c.beginPath(); c.moveTo(-s * 2.5, 0); c.quadraticCurveTo(-s * 0.7, -s * 1.05, 0, -s); c.arc(0, 0, s, -1.5708, 1.5708); c.quadraticCurveTo(-s * 0.7, s * 1.05, -s * 2.5, 0); c.closePath();
+        c.fill(); c.lineWidth = Math.max(1.5, s * 0.28); c.strokeStyle = p.ink || "#0b2547"; c.stroke();
+        c.fillStyle = "#ffffff"; c.beginPath(); c.ellipse(s * 0.15, -s * 0.38, s * 0.38, s * 0.2, -0.3, 0, 6.283); c.fill(); }
       else if (p.shape === "plus") { c.lineWidth = Math.max(1.5, s / 3); c.lineCap = "round"; c.beginPath(); c.moveTo(p.x - s, p.y); c.lineTo(p.x + s, p.y); c.moveTo(p.x, p.y - s); c.lineTo(p.x, p.y + s); c.stroke(); }
       else if (p.shape === "chev") { c.lineWidth = Math.max(2, s / 3); c.lineCap = "round"; c.lineJoin = "round"; const d = p.vy < 0 ? 1 : -1; c.beginPath(); c.moveTo(p.x - s, p.y + d * s * 0.5); c.lineTo(p.x, p.y - d * s * 0.5); c.lineTo(p.x + s, p.y + d * s * 0.5); c.stroke(); }
     },
@@ -221,6 +228,10 @@ FG.vfx = (() => {
   const star = (c, r, n = 5) => { c.beginPath(); for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / n, rr = i % 2 ? r * 0.45 : r; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); };
   const drawShape = (c, shape, size, color, L, t) => {
     c.fillStyle = color; c.strokeStyle = color; const r = size / 2;
+    if (L.ink && (shape === "ring" || shape === "line")) {   // a dark outline under the line: the cel look
+      c.save(); c.strokeStyle = L.ink; c.lineCap = "round"; c.lineWidth = (L.lineW ?? (shape === "ring" ? size * 0.1 : 6)) + 6; c.beginPath();
+      if (shape === "ring") c.arc(0, 0, r, 0, 6.283); else { c.moveTo(-r, 0); c.lineTo(r, 0); }
+      c.stroke(); c.restore(); }
     if (shape === "ring") { c.lineWidth = Math.max(1, L.lineW ?? size * 0.1); c.beginPath(); c.arc(0, 0, r, 0, 6.283); c.stroke(); }
     else if (shape === "rect") { c.fillRect(-r, -r * (L.aspect ?? 1), size, size * (L.aspect ?? 1)); }
     else if (shape === "line") { c.lineWidth = Math.max(1, L.lineW ?? 6); c.lineCap = "round"; c.beginPath(); c.moveTo(-r, 0); c.lineTo(r, 0); c.stroke(); }
@@ -270,6 +281,79 @@ FG.vfx = (() => {
         } });
     }
   };
+  // ---- cel-shaded pieces: flat colour in two tones, a dark ink outline, no glow, shapes that squash and stretch ----
+  const INK = "#0b2547";
+  const toneOf = (L, ctx) => { const col = colorOf(L.color, ctx) || "#59c6ff"; return { col, hi: (L.color2 && colorOf(L.color2, ctx)) || mix(col, "#ffffff", 0.55), ink: L.ink || INK }; };
+  // a tapered crescent that sweeps along an arc, like the trail of a swung blade; thin at both tips, thick in the middle
+  const swoosh = (L, p, ctx) => {
+    const T = toneOf(L, ctx), r = numOf(L.r ?? 100), th = numOf(L.thick ?? 30), a0 = numOf(L.a0 ?? -150) * Math.PI / 180, a1 = numOf(L.a1 ?? -30) * Math.PI / 180;
+    const sy = L.squash ?? 1, tilt = (L.tilt || 0) * Math.PI / 180, life = L.life ?? 0.28, N = 30;
+    add({ life, delay: L.delay || 0, draw(c, o, t) {
+      const head = EASES.out(Math.min(1, t / 0.55)), tail = EASES.in(Math.max(0, (t - 0.18) / 0.82));
+      if (head - tail < 0.02) return;
+      const edge = (k0, k1, a) => { const pts = []; for (let i = 0; i <= N; i++) { const v = i / N, u = tail + (head - tail) * v, ang = a0 + (a1 - a0) * u, w = Math.sin(Math.PI * Math.pow(v, 0.8)) * th / 2;
+        pts.push([Math.cos(ang) * (r + w * k0), Math.sin(ang) * (r + w * k0), Math.cos(ang) * (r + w * k1), Math.sin(ang) * (r + w * k1)]); } return pts; };
+      c.translate(p.x, p.y); c.rotate(tilt); c.scale(1, sy); c.lineJoin = "round"; c.globalAlpha = t > 0.7 ? Math.max(0, (1 - t) / 0.3) : 1;
+      const trace = (pts, ia, ib) => { c.beginPath(); pts.forEach((q, i) => (i ? c.lineTo(q[ia], q[ia + 1]) : c.moveTo(q[ia], q[ia + 1]))); for (let i = pts.length - 1; i >= 0; i--) c.lineTo(pts[i][ib], pts[i][ib + 1]); c.closePath(); };
+      const body = edge(1, -1);
+      trace(body, 0, 2); c.strokeStyle = T.ink; c.lineWidth = 7; c.stroke(); c.fillStyle = T.col; c.fill();
+      const band = edge(0.85, 0.1); trace(band, 0, 2); c.fillStyle = T.hi; c.fill();   // the lit side of the crescent
+      const core = edge(0.55, 0.3); trace(core, 0, 2); c.fillStyle = "#ffffff"; c.fill();
+    } });
+  };
+  // a cel-shaded splash crown: pointed water spikes shoot up around a flat ring and fall back
+  const crown = (L, p, ctx) => {
+    const T = toneOf(L, ctx), n = Math.max(3, Math.round(L.n ?? 7)), R0 = numOf(L.r ?? 34), H = numOf(L.h ?? 70), W = numOf(L.w ?? 22), spread = (L.spread ?? 160) * Math.PI / 180, life = L.life ?? 0.55;
+    const seeds = Array.from({ length: n }, () => 0.75 + Math.random() * 0.5);
+    add({ life, delay: L.delay || 0, draw(c, o, t) {
+      c.translate(p.x, p.y); c.lineJoin = "round";
+      const grow = EASES.back(Math.min(1, t / 0.32)), fall = t > 0.5 ? Math.max(0, 1 - Math.pow((t - 0.5) / 0.5, 1.5)) : 1;
+      for (let i = 0; i < n; i++) {
+        const f = (i + 0.5) / n, ang = -Math.PI / 2 + (f - 0.5) * spread, dx = Math.cos(ang), dy = Math.sin(ang), h = H * seeds[i] * (0.55 + 0.45 * Math.sin(Math.PI * f)) * grow * fall, w = W * (0.7 + 0.3 * seeds[i]) * (0.4 + 0.6 * fall);
+        if (h < 2) continue;
+        const bx = dx * R0, by = dy * R0 * 0.55, tx = bx + dx * h, ty = by + dy * h, nx = -dy, ny = dx;
+        c.beginPath(); c.moveTo(bx - nx * w / 2, by - ny * w / 2); c.quadraticCurveTo(bx - nx * w * 0.5 + dx * h * 0.55, by - ny * w * 0.5 + dy * h * 0.55, tx, ty);
+        c.quadraticCurveTo(bx + nx * w * 0.5 + dx * h * 0.55, by + ny * w * 0.5 + dy * h * 0.55, bx + nx * w / 2, by + ny * w / 2); c.closePath();
+        c.strokeStyle = T.ink; c.lineWidth = 5; c.stroke(); c.fillStyle = T.col; c.fill();
+        c.beginPath(); c.moveTo(bx - nx * w / 2, by - ny * w / 2); c.quadraticCurveTo(bx - nx * w * 0.5 + dx * h * 0.55, by - ny * w * 0.5 + dy * h * 0.55, tx, ty); c.quadraticCurveTo(bx - nx * w * 0.05 + dx * h * 0.5, by - ny * w * 0.05 + dy * h * 0.5, bx, by); c.closePath();
+        c.fillStyle = T.hi; c.fill();
+        c.beginPath(); c.arc(tx + dx * w * 0.22, ty + dy * w * 0.22, w * 0.3, 0, 6.283); c.fillStyle = T.col; c.fill(); c.strokeStyle = T.ink; c.lineWidth = 3.5; c.stroke();   // a rounded droplet tip: water, not ice
+        c.beginPath(); c.arc(tx + dx * w * 0.18 - nx * w * 0.08, ty + dy * w * 0.18 - ny * w * 0.08, w * 0.1, 0, 6.283); c.fillStyle = "#ffffff"; c.fill();
+      }
+    } });
+  };
+  // a flat ellipse ripple on the ground: ink outline, coloured band, pale inner line
+  const ripple = (L, p, ctx) => {
+    const T = toneOf(L, ctx), r0 = numOf(L.r0 ?? 10), r1 = numOf(L.r1 ?? 110), th = numOf(L.w ?? 12), sy = L.squash ?? 0.42, life = L.life ?? 0.5;
+    add({ life, delay: L.delay || 0, draw(c, o, t) {
+      const rr = r0 + (r1 - r0) * EASES.out(t), w = Math.max(1, th * (1 - t * 0.7));
+      c.translate(p.x, p.y); c.scale(1, sy); c.globalAlpha = t > 0.6 ? (1 - t) / 0.4 : 1;
+      c.beginPath(); c.arc(0, 0, rr, 0, 6.283); c.strokeStyle = T.ink; c.lineWidth = w + 7; c.stroke(); c.strokeStyle = T.col; c.lineWidth = w; c.stroke(); c.strokeStyle = T.hi; c.lineWidth = Math.max(1, w * 0.3); c.stroke();
+    } });
+  };
+  // manga speed lines: thin wedges flying outward from a point, or streaming along a direction
+  const speedlines = (L, p, ctx) => {
+    const col = colorOf(L.color, ctx) || "#ffffff", n = Math.max(2, Math.round(L.n ?? 12)), life = L.life ?? 0.28, directional = L.dir !== undefined;
+    const lines = Array.from({ length: n }, (_, i) => ({ a: (i / n) * 6.283 + rand(-0.15, 0.15), off: rand(-1, 1), k: rand(0.7, 1.2), d: rand(0, 0.08) }));
+    add({ life, delay: L.delay || 0, draw(c, o, t) {
+      c.translate(p.x, p.y); c.fillStyle = col; c.strokeStyle = L.ink || INK; c.lineWidth = L.ink ? 3 : 0; c.lineJoin = "round";
+      for (const q of lines) {
+        const tt = Math.max(0, t - q.d), r0 = L.r0 ?? 30, r1 = L.r1 ?? 150, w = (L.w ?? 7) * q.k, h = EASES.out(Math.min(1, tt / 0.5)), tl = EASES.in(Math.max(0, (tt - 0.15) / 0.85));
+        let ax, ay, bx, by, nx, ny;
+        if (directional) { const d = L.dir * Math.PI / 180, dx = Math.cos(d), dy = Math.sin(d), len = L.len ?? 190, sp = L.span ?? 130; nx = -dy; ny = dx; const ox = nx * q.off * sp, oy = ny * q.off * sp;
+          ax = ox - dx * len / 2 + dx * len * tl * q.k; ay = oy - dy * len / 2 + dy * len * tl * q.k; bx = ox - dx * len / 2 + dx * len * h * q.k; by = oy - dy * len / 2 + dy * len * h * q.k; }
+        else { const dx = Math.cos(q.a), dy = Math.sin(q.a); nx = -dy; ny = dx; ax = dx * (r0 + (r1 - r0) * tl * 0.9); ay = dy * (r0 + (r1 - r0) * tl * 0.9); bx = dx * (r0 + (r1 - r0) * h * q.k); by = dy * (r0 + (r1 - r0) * h * q.k); }
+        c.globalAlpha = Math.max(0, 1 - t * 0.5);
+        c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx + nx * w / 2, by + ny * w / 2); c.lineTo(bx - nx * w / 2, by - ny * w / 2); c.closePath(); if (L.ink) c.stroke(); c.fill();
+      }
+    } });
+  };
+  const hitstopLayer = L => add({ life: 0.01, delay: L.delay || 0, draw() {}, start() { freezeUntil = performance.now() + (L.ms ?? 70); } });
+  const punchLayer = L => {   // the whole board pops toward the camera for a moment (uses the independent `scale` property, so it stacks with a shake)
+    const el = document.getElementById("battle-main") || document.querySelector(".vfx-stage"); if (!el) return;
+    const life = Math.max(0.05, L.life ?? 0.22), amp = L.amp ?? 0.03;
+    add({ life, delay: L.delay || 0, draw(c, o, t) { el.style.scale = String(1 + amp * Math.sin(Math.PI * Math.pow(t, 0.6))); }, end() { el.style.scale = ""; } });
+  };
   const shakeLayer = (L, ctx) => {
     const el = document.getElementById("battle-main") || document.querySelector(".vfx-stage"); if (!el) return;
     const life = Math.max(0.05, L.life ?? 0.3), amp = numOf(L.amp ?? 8);
@@ -298,6 +382,12 @@ FG.vfx = (() => {
     shape: (L, p, r, ctx) => actor(L, p, ctx, "shape"),
     emitter: (L, p, r, ctx) => emitter(L, p, ctx),
     shake: (L, p, r, ctx) => shakeLayer(L, ctx),
+    swoosh: (L, p, r, ctx) => swoosh(L, p, ctx),
+    crown: (L, p, r, ctx) => crown(L, p, ctx),
+    ripple: (L, p, r, ctx) => ripple(L, p, ctx),
+    speedlines: (L, p, r, ctx) => speedlines(L, p, ctx),
+    hitstop: L => hitstopLayer(L),
+    punch: L => punchLayer(L),
     tint: (L, p, r, ctx) => tintLayer(L, ctx),
     sound: (L) => soundLayer(L),
     projectile: (L, p, r, ctx) => { if (!ctx.caster || !ctx.target) return; projectile({ x: ctx.caster.cx, y: ctx.caster.cy }, { x: ctx.target.cx, y: ctx.target.cy }, { shape: L.shape, color: colorOf(L.color, ctx), life: L.life, arc: L.arc, delay: L.delay }); },

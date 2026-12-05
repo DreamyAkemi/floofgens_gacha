@@ -103,7 +103,7 @@ FG.Studio = FG.Studio || {};
   const S = FG.Studio;
   const colorOpt = { key: "color", label: "Colour", type: "color" };
   const delay = { key: "delay", label: "Starts after", type: "number", unit: "s", min: 0, optional: true, step: 0.01 };
-  const SHAPES = ["circle", "soft", "square", "streak", "plus", "chev", "text"];
+  const SHAPES = ["circle", "soft", "square", "streak", "plus", "chev", "text", "tear"];
   const num = (key, label, extra = {}) => Object.assign({ key, label, type: "number", step: "any" }, extra);
   // type -> { label, fields, make(), span(layer) -> [start, end] seconds (for the timeline) }
   const CLASSIC = {
@@ -179,6 +179,22 @@ FG.Studio = FG.Studio || {};
         num("radius", "Starts spread over radius", { unit: "px", optional: true, min: 0 }), num("gravity", "Gravity", { optional: true, help: "Positive falls, negative floats up" }), num("drag", "Slows down", { optional: true, min: 0.5, max: 1, step: 0.01, help: "1 = never, 0.9 = quickly" }),
         num("spin", "Spin", { unit: "°/s", optional: true }), { key: "add", label: "Glowing (adds light)", type: "bool", optional: true }, delay],
       span: L => [L.delay || 0, (L.delay || 0) + (L.over || 0) + ((Array.isArray(L.life) ? L.life[1] : L.life) || 0.8)] },
+    swoosh: { label: "★ Cel: sweeping crescent", make: () => ({ type: "swoosh", r: 100, thick: 30, a0: -150, a1: -30, color: "$color", life: 0.28 }),
+      fields: [num("r", "Arc radius", { unit: "px" }), num("thick", "Thickest point", { unit: "px" }), num("a0", "Starts at angle", { unit: "°", help: "0 = right, 90 = down, -90 = up. The arc is drawn around the layer's position (use Shift to move the centre)." }), num("a1", "Sweeps to angle", { unit: "°", help: "More than 360° apart makes a spin" }),
+        colorOpt, { key: "color2", label: "Light side colour", type: "color", optional: true }, { key: "ink", label: "Outline colour", type: "color", optional: true, element: false },
+        num("squash", "Squash (height)", { optional: true, min: 0.2, max: 1.5, step: 0.05, help: "0.7 = a flatter, perspective ellipse" }), num("tilt", "Tilt", { unit: "°", optional: true }), lifeF(), delay],
+      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.28)] },
+    crown: { label: "★ Cel: splash crown", make: () => ({ type: "crown", n: 7, h: 70, w: 22, r: 34, color: "$color", life: 0.55 }),
+      fields: [num("n", "Spikes", { min: 3 }), num("h", "Height", { unit: "px" }), num("w", "Spike width", { unit: "px" }), num("r", "Ring radius", { unit: "px" }), num("spread", "Fan width", { unit: "°", optional: true }), colorOpt, { key: "color2", label: "Light side colour", type: "color", optional: true }, lifeF(), delay],
+      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.55)] },
+    ripple: { label: "★ Cel: ground ripple", make: () => ({ type: "ripple", r0: 10, r1: 110, w: 12, color: "$color", life: 0.5 }),
+      fields: [num("r0", "Starts at radius", { unit: "px" }), num("r1", "Grows to radius", { unit: "px" }), num("w", "Thickness", { unit: "px" }), num("squash", "Squash (height)", { optional: true, min: 0.1, max: 1, step: 0.05 }), colorOpt, lifeF(), delay],
+      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.5)] },
+    speedlines: { label: "★ Cel: speed lines", make: () => ({ type: "speedlines", n: 12, r0: 30, r1: 150, w: 7, life: 0.28, color: "#ffffff" }),
+      fields: [num("n", "How many", { min: 2 }), num("r0", "Inner radius", { unit: "px" }), num("r1", "Outer radius", { unit: "px" }), num("w", "Thickness", { unit: "px" }), { key: "dir", label: "Stream direction", type: "number", unit: "°", optional: true, help: "Empty = radiating outward. Set an angle for parallel lines streaming that way." }, colorOpt, lifeF(), delay],
+      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.28)] },
+    hitstop: { label: "★ Hit-stop (freeze frames)", make: () => ({ type: "hitstop", ms: 70 }), fields: [num("ms", "Freezes for", { unit: "ms", min: 10 }), delay], span: L => [L.delay || 0, (L.delay || 0) + (L.ms || 70) / 1000] },
+    punch: { label: "★ Zoom punch", make: () => ({ type: "punch", amp: 0.03, life: 0.22 }), fields: [num("amp", "Zoom amount", { step: 0.005, help: "0.03 = 3% bigger at the peak" }), lifeF(), delay], span: actorSpan },
     shake: { label: "★ Screen shake", make: () => ({ type: "shake", amp: 8, life: 0.3 }), fields: [num("amp", "Strength", { unit: "px", min: 0 }), lifeF(), delay], span: actorSpan },
     tint: { label: "★ Screen flash / tint", make: () => ({ type: "tint", color: "#ffffff", alpha: 0.35, life: 0.4 }), fields: [colorOpt, num("alpha", "Strongest at", { min: 0, max: 1, step: 0.05 }), lifeF("Fades in and out"), delay], span: actorSpan },
     sound: { label: "★ Play a sound", make: () => ({ type: "sound", name: "hitPhys" }), fields: [{ key: "name", label: "Sound", type: "select", options: () => Object.keys(FG.AUDIO.sfx) }, delay], span: L => [L.delay || 0, (L.delay || 0) + 0.15] },
