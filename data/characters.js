@@ -58,7 +58,7 @@ FG.characters = [
     "moves": [
       {
         "name": "Eyes on You",
-        "vfx": "jab",
+        "vfx": "mark",
         "description": "Stabs one enemy, dealing (40% ATK, Single) Water Physical damage. Inflicts [Marked] on the target. Only one enemy can be [Marked] at a time: marking another one moves it.",
         "damageType": "physical",
         "power": 40,

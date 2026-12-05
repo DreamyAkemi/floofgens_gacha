@@ -125,12 +125,23 @@ FG.vfx = (() => {
 
   // ---- shapes that fly (cast presets) ----
   const projectile = (from, to, { shape = "orb", color = "#fff", life = 0.4, arc = 70, delay = 0 } = {}) => add({ life, delay, rot: 0,
-    upd(o, dt) { o.rot += dt * 14;
-      const p = Math.min(1, o.age / o.life); o.px = from.x + (to.x - from.x) * p; o.py = from.y + (to.y - from.y) * p - Math.sin(p * Math.PI) * arc;
+    upd(o, dt) {
+      const p = Math.min(1, o.age / o.life), ox = o.px, oy = o.py; o.px = from.x + (to.x - from.x) * p; o.py = from.y + (to.y - from.y) * p - Math.sin(p * Math.PI) * arc;
+      if (shape === "lance") {   // DRLa's water lance: points the way it flies and leaves a spray of droplets and thin streaks behind
+        if (ox !== undefined && (o.px !== ox || o.py !== oy)) o.rot = Math.atan2(o.py - oy, o.px - ox);
+        particle(o.px, o.py, { vx: rand(-40, 40), vy: rand(-40, 40), life: 0.35, s0: rand(4, 8), s1: 0, color, shape: "soft", alpha: 0.7, add: true });
+        if (Math.random() < 0.8) particle(o.px, o.py, { vx: rand(-60, 60), vy: rand(-30, 90), g: 400, life: rand(0.25, 0.45), s0: rand(2, 4), s1: 0, color: "#eaffff", shape: "circle", alpha: 0.9 });
+        return; }
+      o.rot += dt * 14;
       if (Math.random() < 0.9) particle(o.px, o.py, { vx: rand(-20, 20), vy: rand(-20, 20), life: 0.3, s0: 5, s1: 0, color, shape: "soft", alpha: 0.8 }); },
     draw(c, o) {
       c.translate(o.px, o.py); c.rotate(o.rot);
-      if (shape === "cheese") {   // a yellow wedge with holes
+      if (shape === "lance") {   // a tapered blade of water: wide glowing body, white core, sharp tip pointing along the flight
+        c.globalCompositeOperation = "lighter"; c.shadowColor = color; c.shadowBlur = 22;
+        const grad = c.createLinearGradient(-70, 0, 26, 0); grad.addColorStop(0, "rgba(255,255,255,0)"); grad.addColorStop(0.6, color); grad.addColorStop(1, "#ffffff");
+        c.fillStyle = grad; c.beginPath(); c.moveTo(26, 0); c.quadraticCurveTo(0, -11, -70, -3); c.lineTo(-70, 3); c.quadraticCurveTo(0, 11, 26, 0); c.fill();
+        c.shadowBlur = 0; c.fillStyle = "#ffffff"; c.beginPath(); c.moveTo(24, 0); c.lineTo(-36, -2); c.lineTo(-36, 2); c.closePath(); c.fill(); }
+      else if (shape === "cheese") {   // a yellow wedge with holes
         c.fillStyle = "#ffd24d"; c.strokeStyle = "#b67a12"; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-16, 10); c.lineTo(16, 10); c.lineTo(16, -4); c.lineTo(-16, 10); c.closePath(); c.moveTo(-16, 10); c.lineTo(-16, 2); c.lineTo(16, -4); c.fill(); c.stroke();
         c.fillStyle = "#e0a52a"; for (const [x, y, r] of [[4, 6, 2.5], [-6, 7, 1.8], [10, 2, 1.6]]) { c.beginPath(); c.arc(x, y, r, 0, 6.283); c.fill(); } }
       else if (shape === "can") {   // an empty can
@@ -249,7 +260,7 @@ FG.vfx = (() => {
       const dir = (numOf(L.dir ?? [0, 360])) * Math.PI / 180, sp = numOf(L.speed ?? [60, 160]), life = Math.max(0.05, numOf(L.life ?? [0.4, 0.8]));
       const sr = numOf(L.radius ?? 0), sa = rand(0, 6.283), shape = L.shape || "circle", s0 = numOf(L.size0 ?? 8), s1 = numOf(L.size1 ?? 0), al0 = L.alpha0 ?? 1, al1 = L.alpha1 ?? 0;
       const spread = (L.spread ?? 0) * Math.PI / 180, ang = L.spread === undefined ? dir : (L.dir0 ?? -90) * Math.PI / 180 + rand(-spread / 2, spread / 2);
-      const o = { x: p.x + Math.cos(sa) * sr, y: p.y + Math.sin(sa) * sr, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life, delay: (L.delay || 0) + (over ? (i / n) * over : 0), rot: rand(0, 6.28), spin: numOf(L.spin ?? 0) };
+      const o = { x: p.x + Math.cos(sa) * sr, y: p.y + Math.sin(sa) * sr, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life, delay: (L.delay || 0) + (over ? (i / n) * over : 0), rot: L.rot !== undefined ? numOf(L.rot) * Math.PI / 180 : rand(0, 6.28), spin: numOf(L.spin ?? 0) };   // rot (degrees) fixes the angle, e.g. 90 for falling rain streaks
       const grav = L.gravity || 0, drag = L.drag ?? 0.96, img = shape === "image" ? loadImg(L.img) : null;
       add({ ...o, upd(q, dt) { q.vx *= Math.pow(drag, dt * 60); q.vy = q.vy * Math.pow(drag, dt * 60) + grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.spin * dt * Math.PI / 180; },
         draw(c, q, t) {

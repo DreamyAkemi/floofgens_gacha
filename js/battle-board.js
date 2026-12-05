@@ -556,7 +556,7 @@
         }
         actCtx = { caster, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color };
         if (ev.ult && units[ev.casterId]) { FG.vfx.cutIn(units[ev.casterId], ev.name); await sleep(1150); }
-        if ((!ev.passive || ev.counter) && caster) {
+        if ((!ev.passive || ev.counter || ev.cast) && caster) {
           const foes = aheadIds.filter(id => units[id].side !== units[ev.casterId].side);
           const onAllies = ["fortress", "batonPass", "pepTalk", "rallyingCheer"].includes(ev.vfx);   // casts aimed at the caster's own side
           castMs = FG.vfx.cast(ev.vfx, { caster, targets: (onAllies ? aheadIds : foes).slice(0, 5).map(id => cards[id]), color: actCtx.color });

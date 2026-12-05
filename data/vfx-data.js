@@ -12,23 +12,41 @@
 // Presets the game still draws with code (not editable yet): cast swarm, matrix, rallyingCheer, fortress; effect rat, ratGather.
 FG.VFX = {
   impact: {
-    jab: { name: "Jab", layers: [
-      { type: "slash", angle: [-0.35, -0.15], len: 130, w: 8, color: "$color", life: 0.22 },
-      { type: "burst", n: 6, speed: [50, 160], life: [0.3, 0.6], size: [3, 6], color: "$color", g: 120 } ] },
-    undertow: { name: "Undertow", layers: [
-      { type: "slash", angle: [0.5, 0.8], len: 150, w: 9, color: "$color", life: 0.3 },
-      { type: "ring", r0: 8, r1: 90, life: 0.4, w0: 7, color: "$color", delay: 0.08 },
-      { type: "burst", n: 12, speed: [40, 150], life: [0.4, 0.8], size: [4, 8], shape: "soft", color: "$color", g: -60, alpha: 0.8 } ] },
-    followUp: { name: "Follow-up", layers: [
-      { type: "slash", angle: [-1.25, -0.95], len: 170, w: 10, color: "$color", life: 0.26 },
+    jab: { name: "Jab (water)", layers: [
+      { type: "slash", angle: [-0.25, -0.1], len: 150, w: 6, color: "#eaffff", life: 0.2 },
       { type: "flash", r: 70, life: 0.18, color: "$color" },
-      { type: "sparks", n: 8, color: "$color" } ] },
+      { type: "burst", n: 12, speed: [90, 260], life: [0.3, 0.6], size: [3, 7], shape: "circle", color: ["$color", "#eaffff"], g: 520, drag: 0.94 },
+      { type: "ring", oyf: 0.1, r0: 6, r1: 70, life: 0.3, w0: 5, color: "$color" } ] },
+    mark: { name: "Mark (reticle)", layers: [
+      { type: "flash", r: 90, life: 0.2, color: "$color" },
+      { type: "burst", n: 10, speed: [80, 220], life: [0.3, 0.6], size: [3, 6], shape: "circle", color: ["$color", "#eaffff"], g: 480, drag: 0.94 },
+      { type: "shape", shape: "ring", size: 150, lineW: 5, color: "$color", glow: 18, add: true, life: 0.9, keys: { scale: [[0, 2.4], [0.28, 1, "out"], [0.7, 1], [0.9, 1.15]], alpha: [[0, 0], [0.08, 1], [0.65, 1], [0.9, 0]], rot: [[0, 0], [0.9, 50]] } },
+      { type: "shape", shape: "ring", size: 92, lineW: 3, color: "#eaffff", glow: 10, add: true, life: 0.9, keys: { scale: [[0, 0.3], [0.2, 1, "out"], [0.9, 0.9]], alpha: [[0, 0], [0.1, 1], [0.65, 1], [0.9, 0]] } },
+      { type: "shape", shape: "line", size: 190, lineW: 4, color: "$color", glow: 14, add: true, life: 0.9, keys: { scale: [[0, 1.8], [0.25, 1, "out"]], alpha: [[0, 0], [0.1, 1], [0.65, 1], [0.9, 0]] } },
+      { type: "shape", shape: "line", size: 190, lineW: 4, rot0: 90, color: "$color", glow: 14, add: true, life: 0.9, keys: { scale: [[0, 1.8], [0.25, 1, "out"]], alpha: [[0, 0], [0.1, 1], [0.65, 1], [0.9, 0]] } },
+      { type: "sound", name: "weakPing" } ] },
+    undertow: { name: "Undertow", layers: [
+      { type: "ring", r0: 170, r1: 14, life: 0.5, w0: 7, color: "$color" },
+      { type: "ring", r0: 120, r1: 8, life: 0.45, w0: 6, color: "#eaffff", delay: 0.1 },
+      { type: "slash", angle: [0.6, 0.9], len: 190, w: 9, color: "#eaffff", life: 0.3, delay: 0.12 },
+      { type: "burst", n: 18, speed: [120, 340], life: [0.4, 0.8], size: [3, 8], shape: "circle", color: ["$color", "#eaffff"], g: 620, drag: 0.94, angle: -1.57, spread: 1.6, delay: 0.14 },
+      { type: "burst", n: 6, speed: [30, 90], life: [0.5, 0.9], size: [20, 34], shape: "soft", color: "$color", add: false, alpha: 0.5, g: -30, delay: 0.14 },
+      { type: "shake", amp: 5, life: 0.28, delay: 0.12 } ] },
+    followUp: { name: "Follow-up", layers: [
+      { type: "slash", angle: -0.85, len: 190, w: 8, color: "#eaffff", life: 0.22 },
+      { type: "slash", angle: 0.85, len: 190, w: 8, color: "$color", life: 0.22, delay: 0.05 },
+      { type: "flash", r: 90, life: 0.2, color: "$color" },
+      { type: "sparks", n: 10, speed: [120, 320], color: "#eaffff" },
+      { type: "burst", n: 12, speed: [100, 300], life: [0.3, 0.6], size: [3, 7], shape: "circle", color: "$color", g: 560, drag: 0.94 },
+      { type: "shake", amp: 4, life: 0.16 } ] },
     monsoon: { name: "Monsoon", layers: [
-      { type: "flash", r: 150, life: 0.3, color: "$color" },
-      { type: "ring", r0: 10, r1: 170, life: 0.5, w0: 14, color: "$color" },
-      { type: "ring", r0: 6, r1: 120, life: 0.4, w0: 8, color: "#ffffff", delay: 0.08 },
-      { type: "burst", n: 20, speed: [80, 280], life: [0.5, 1], size: [5, 10], shape: "soft", color: "$color", g: 380, drag: 0.94, alpha: 0.9 },
-      { type: "slash", angle: -0.1, len: 220, w: 12, color: "$color", life: 0.35 } ] },
+      { type: "flash", r: 190, life: 0.35, color: "$color" },
+      { type: "ring", r0: 10, r1: 200, life: 0.55, w0: 16, color: "$color" },
+      { type: "ring", r0: 6, r1: 140, life: 0.45, w0: 9, color: "#eaffff", delay: 0.07 },
+      { type: "slash", angle: -0.08, len: 280, w: 14, color: "#eaffff", life: 0.38 },
+      { type: "burst", n: 26, speed: [120, 380], life: [0.5, 1], size: [4, 10], shape: "circle", color: ["$color", "#eaffff"], g: 620, drag: 0.94, angle: -1.57, spread: 2.6 },
+      { type: "burst", n: 8, speed: [40, 140], life: [0.6, 1.1], size: [26, 46], shape: "soft", color: "$color", add: false, alpha: 0.5, g: -20 },
+      { type: "shake", amp: 10, life: 0.4 } ] },
     slash: { name: "Slash", layers: [
       { type: "slash", angle: [-0.9, -0.4], len: 170, w: 10, color: "$color" },
       { type: "sparks", n: 8, color: "$color" } ] },
@@ -83,6 +101,30 @@ FG.VFX = {
       { type: "burst", n: 5, speed: [30, 110], life: [0.4, 0.8], size: [8, 12], shape: "plus", color: "#fff" } ] },
   },
   cast: {
+    jab: { name: "Water jab", ms: 240, layers: [
+      { type: "burst", at: "caster", n: 8, angle: -0.9, spread: 1.4, speed: [90, 220], life: [0.25, 0.5], size: [3, 6], shape: "circle", color: ["$color", "#eaffff"], g: 260, drag: 0.94 },
+      { type: "projectile", shape: "lance", color: "$color", life: 0.18, arc: 0, delay: 0.04 } ] },
+    mark: { name: "Marking lance", ms: 300, layers: [
+      { type: "ring", at: "caster", r0: 8, r1: 60, life: 0.25, w0: 6, color: "$color" },
+      { type: "projectile", shape: "lance", color: "$color", life: 0.22, arc: 10, delay: 0.06 } ] },
+    undertow: { name: "Undertow", ms: 420, layers: [
+      { type: "ring", at: "caster", r0: 10, r1: 90, life: 0.3, w0: 8, color: "$color" },
+      { type: "projectile", shape: "lance", color: "$color", life: 0.32, arc: 90, delay: 0.08 },
+      { type: "projectile", shape: "lance", color: "#eaffff", life: 0.32, arc: -90, delay: 0.12 },
+      { type: "burst", at: "caster", n: 10, angle: -1.2, spread: 1.6, speed: [100, 260], life: [0.3, 0.6], size: [3, 7], shape: "circle", color: "$color", g: 300, drag: 0.94 } ] },
+    followUp: { name: "Follow-up lance", ms: 190, layers: [
+      { type: "projectile", shape: "lance", color: "$color", life: 0.13, arc: 0 },
+      { type: "projectile", shape: "lance", color: "#eaffff", life: 0.13, arc: 0, delay: 0.05 },
+      { type: "burst", at: "caster", n: 6, speed: [90, 200], life: [0.2, 0.4], size: [3, 5], shape: "circle", color: "#eaffff", g: 200 } ] },
+    monsoon: { name: "Monsoon Reap", ms: 760, layers: [
+      { type: "tint", color: "$color", alpha: 0.3, life: 0.95 },
+      { type: "shake", amp: 3, life: 0.7 },
+      { type: "ring", at: "caster", r0: 10, r1: 170, life: 0.5, w0: 12, color: "$color" },
+      { type: "burst", at: "caster", n: 24, speed: [80, 300], life: [0.4, 0.9], size: [4, 9], shape: "circle", color: ["$color", "#eaffff"], g: 300, drag: 0.94, angle: -1.57, spread: 2.4 },
+      { type: "emitter", n: 70, over: 0.5, radius: 150, oyf: -1.1, dir0: 90, spread: 18, speed: [650, 950], life: [0.22, 0.34], size0: [10, 20], size1: 4, alpha0: 1, alpha1: 0.3, shape: "line", lineW: 3, rot: 90, color: "$color", add: true, drag: 1 },
+      { type: "projectile", shape: "lance", color: "$color", life: 0.3, arc: 0, delay: 0.12 },
+      { type: "projectile", shape: "lance", color: "#eaffff", life: 0.3, arc: 30, delay: 0.24 },
+      { type: "projectile", shape: "lance", color: "$color", life: 0.3, arc: -30, delay: 0.36 } ] },
     cheese: { name: "Cheese throw", ms: 440, layers: [ { type: "projectile", shape: "cheese", color: "#ffd24d", life: 0.42, arc: 90 } ] },
     can: { name: "Can throw", ms: 440, layers: [ { type: "projectile", shape: "can", color: "$color", life: 0.42, arc: 110 } ] },
     batonPass: { name: "Baton pass", ms: 700, layers: [
