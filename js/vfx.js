@@ -348,6 +348,59 @@ FG.vfx = (() => {
       }
     } });
   };
+  // ---- liquid: gooey metaball water. Many soft blobs are added up, cut at one level (so they merge and pinch off like real liquid), and shaded flat in
+  // three tones by which side faces the light: no outlines, organic edges, a hand-animated cartoon-water look. Drawn on a small off-screen canvas each frame. ----
+  let blobSprite = null;
+  const getBlobSprite = () => { if (blobSprite) return blobSprite; const b = document.createElement("canvas"); b.width = b.height = 64; const g = b.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return (blobSprite = b); };
+  const rgbOf = (col, to, k = 0) => { const a = hex3(col), b = to ? hex3(to) : a; return [0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i]) * k)); };
+  const liquid = (L, p, ctx) => {
+    const col = colorOf(L.color, ctx) || "#3fa9ff", C0 = rgbOf(col), CH = rgbOf(L.color2 ? colorOf(L.color2, ctx) : col, "#ffffff", L.color2 ? 0 : 0.6), CS = rgbOf(col, L.color3 || "#0a2466", 0.5);
+    const BOX = L.box ?? 230, SC = 0.62, size = Math.ceil(BOX * 2 * SC), life = L.life ?? 0.7, mode = L.mode || "splash", sq = L.squash ?? 1, THR = 0.5, KS = Math.max(2, Math.round((L.shade ?? 7) * SC * 2));
+    const fc = document.createElement("canvas"), oc = document.createElement("canvas"); fc.width = fc.height = oc.width = oc.height = size;
+    const fx = fc.getContext("2d", { willReadFrequently: true }), ox = oc.getContext("2d"), out = ox.createImageData(size, size), sprite = getBlobSprite();
+    const blobs = [], R = (a, b) => rand(a, b), sz = L.size || [6, 14], D = Math.PI / 180;
+    const mk = (x, y, vx, vy, r0, o = {}) => blobs.push({ x, y: y * sq, vx, vy: vy * sq, r0, r1: o.r1 ?? r0 * 0.15, life: o.life ?? R(0.35, 0.65), delay: o.delay || 0, g: o.g ?? (L.g ?? 700), drag: o.drag ?? 0.94, hist: [], age: 0, trail: o.trail ?? (L.trail ?? 4) });
+    const build = () => {
+      const n = Math.round(L.n ?? 24);
+      if (mode === "splash") {   // a fountain: blobs thrown up and out from a base, big and low in the middle, thin and fast at the edges, shedding droplets
+        const r = L.r ?? 30, over = L.over ?? 0.1, spread = (L.spread ?? 110) * D, dir = (L.dir ?? -90) * D;
+        for (let i = 0; i < n; i++) { const f = i / Math.max(1, n - 1), a = dir + (R(0, 1) - 0.5) * spread, edge = Math.abs(a - dir) / (spread / 2 || 1), sp = R(...(L.speed || [220, 460])) * (1 - edge * 0.25);
+          mk(R(-r, r), R(-6, 6), Math.cos(a) * sp, Math.sin(a) * sp, R(sz[0], sz[1]) * (1.1 - edge * 0.45), { delay: over * f, life: R(0.4, 0.75) }); }
+      } else if (mode === "wave") {   // a sweeping crest: blobs laid along an arc one after another, thick in the middle, ragged on the outside, flinging droplets off the tip
+        const r = L.r ?? 100, a0 = (L.a0 ?? -150) * D, a1 = (L.a1 ?? -30) * D, th = L.thick ?? 30, sweep = L.sweep ?? life * 0.35;
+        for (let i = 0; i < n; i++) { const u = i / Math.max(1, n - 1), a = a0 + (a1 - a0) * u, taper = Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.92 + 0.04)), 0.75), nx = Math.cos(a), ny = Math.sin(a), tx = -ny * Math.sign(a1 - a0), ty = nx * Math.sign(a1 - a0), o = R(-0.5, 0.5) * th * 0.7;
+          mk((r + o) * nx, (r + o) * ny, tx * R(30, 120) + nx * R(-10, 50), ty * R(30, 120) + ny * R(-10, 50), Math.max(3, th / 2 * taper * R(0.7, 1.1)), { delay: u * sweep, life: R(0.28, 0.5), g: 120, drag: 0.9 });
+          if (i % 3 === 0 && taper > 0.4) mk(r * nx, r * ny, tx * R(220, 420) + nx * R(40, 160), ty * R(220, 420) + ny * R(40, 160), R(2.5, 5.5), { delay: u * sweep, life: R(0.3, 0.55), g: 500, drag: 0.96, trail: 6 }); }
+      } else if (mode === "burst") {   // a splat: streaky arms flying out in all directions, big blobs near the middle, thin droplets at the ends
+        const arms = Math.max(3, Math.round(L.arms ?? 6)), per = Math.max(2, Math.round(n / arms)), a00 = R(0, 6.28);
+        for (let k = 0; k < arms; k++) { const a = a00 + (k / arms) * 6.283 + R(-0.2, 0.2);
+          for (let j = 0; j < per; j++) { const f = j / (per - 1 || 1), sp = (L.speed ? R(...L.speed) : R(120, 260)) * (0.35 + f * 1.1);
+            mk(Math.cos(a) * 8, Math.sin(a) * 8, Math.cos(a) * sp, Math.sin(a) * sp, Math.max(2.5, R(sz[0], sz[1]) * (1 - f * 0.75)), { life: R(0.3, 0.5) + f * 0.12, delay: f * 0.04, drag: 0.9, g: L.g ?? 200, trail: 5 }); } }
+      } else if (mode === "jet") {   // a stream shooting along a direction
+        const dir = (L.dir ?? -45) * D, spread = (L.spread ?? 14) * D, over = L.over ?? 0.18;
+        for (let i = 0; i < n; i++) { const f = i / Math.max(1, n - 1), a = dir + (R(0, 1) - 0.5) * spread, sp = R(...(L.speed || [500, 900]));
+          mk(0, 0, Math.cos(a) * sp, Math.sin(a) * sp, R(sz[0], sz[1]) * (1 - f * 0.4), { delay: over * f, life: R(0.25, 0.45), g: L.g ?? 300, drag: 0.97, trail: 7 }); }
+      }
+    };
+    add({ life, delay: L.delay || 0, start() { build(); },
+      upd(o, dt) { for (const b of blobs) { if (o.age < b.delay) continue; b.age += dt; const k = Math.pow(b.drag, dt * 60); b.vx *= k; b.vy = b.vy * k + b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.hist.push(b.x, b.y); if (b.hist.length > b.trail * 2) b.hist.splice(0, 2); } },
+      draw(c, o, t) {
+        fx.setTransform(1, 0, 0, 1, 0, 0); fx.clearRect(0, 0, size, size); fx.globalCompositeOperation = "lighter"; const h = size / 2;
+        for (const b of blobs) { if (o.age < b.delay || b.age >= b.life) continue; const tb = Math.pow(b.age / b.life, 0.8), r = (b.r0 + (b.r1 - b.r0) * tb) * SC * 2;
+          fx.drawImage(sprite, h + b.x * SC - r, h + b.y * SC - r, r * 2, r * 2);
+          for (let q = 0; q < b.hist.length - 2; q += 2) { const f = 1 - q / b.hist.length, rr = r * (0.35 + 0.55 * f); fx.drawImage(sprite, h + b.hist[q] * SC - rr, h + b.hist[q + 1] * SC - rr, rr * 2, rr * 2); } }
+        const src = fx.getImageData(0, 0, size, size).data, dst = out.data, at = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? 0 : src[(y * size + x) * 4 + 3] / 255);
+        for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+          const f = src[(y * size + x) * 4 + 3] / 255, i = (y * size + x) * 4;
+          if (f < THR - 0.03) { dst[i + 3] = 0; continue; }
+          const lit = at(x - KS, y - KS) < THR, shade = at(x + KS, y + KS) < THR, C = lit ? CH : shade ? CS : C0;
+          dst[i] = C[0]; dst[i + 1] = C[1]; dst[i + 2] = C[2]; dst[i + 3] = Math.max(0, Math.min(1, (f - (THR - 0.03)) / 0.06)) * 255;
+        }
+        ox.putImageData(out, 0, 0);
+        c.globalAlpha = t > 0.8 ? Math.max(0, (1 - t) / 0.2) : 1; c.imageSmoothingEnabled = true; c.drawImage(oc, p.x - BOX, p.y - BOX, BOX * 2, BOX * 2);
+      } });
+  };
   const hitstopLayer = L => add({ life: 0.01, delay: L.delay || 0, draw() {}, start() { freezeUntil = performance.now() + (L.ms ?? 70); } });
   const punchLayer = L => {   // the whole board pops toward the camera for a moment (uses the independent `scale` property, so it stacks with a shake)
     const el = document.getElementById("battle-main") || document.querySelector(".vfx-stage"); if (!el) return;
@@ -382,6 +435,7 @@ FG.vfx = (() => {
     shape: (L, p, r, ctx) => actor(L, p, ctx, "shape"),
     emitter: (L, p, r, ctx) => emitter(L, p, ctx),
     shake: (L, p, r, ctx) => shakeLayer(L, ctx),
+    liquid: (L, p, r, ctx) => liquid(L, p, ctx),
     swoosh: (L, p, r, ctx) => swoosh(L, p, ctx),
     crown: (L, p, r, ctx) => crown(L, p, ctx),
     ripple: (L, p, r, ctx) => ripple(L, p, ctx),
