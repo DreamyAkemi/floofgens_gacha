@@ -39,7 +39,7 @@ FG.CHARGE_TYPES = {
   pocketRats: { name: "Pocket Rats", good: true, unique: true, max: 9, display: "number", icon: "assets/unique/pocket-rats.webp",
     line: "Max 9 stacks. Gains 1 stack for every [Rats] stack that detonates. Set to 3 at the start of each wave" },
   luckySeven: { name: "Lucky Seven", good: true, unique: true, max: 7, display: "number", icon: "assets/unique/lucky-seven.webp",
-    line: "Max 7 stacks. Gains 1 stack whenever an ally with a Shield is hit by an attack, and 1 stack per action Soloko takes. At 7 stacks, all stacks are spent on Payday" },
+    line: "Max 7 stacks. Gains 1 stack whenever an ally with a Shield is hit by an attack, and 1 stack per action Soloko takes. At 7 stacks, all stacks are spent on Jackpot" },
 };
 
 // The implanted weakness (Mlem's Zero-Day / passive): one debuff, text defined once.

@@ -99,7 +99,7 @@ FG.PASSIVES.cheerleader = {
 
 // Soloko: [Lucky Seven] (his own resource, FG.CHARGE_TYPES.luckySeven) fills up and pays out.
 //   +1 whenever an ally with a Shield is hit by an enemy attack (each ally an area attack hits counts), +1 per action he takes.
-//   At 7 (checked when his action or an enemy's turn ends): all stacks go, "Payday" hits every enemy (`payday`: Split, % of DEF)
+//   At 7 (checked when his action or an enemy's turn ends): all stacks go, "Jackpot" hits every enemy (`payday`: Split, % of DEF)
 //   and every ally gets the `shield` again. When an enemy hits him and he is still standing, `paralyzeChance`% to give it [Paralyzed] 1T.
 const soloko = {
   gain(state, owner, n) { if (owner.stack) FG.engine.setCharge(state, owner, owner.stack.count + n); },
@@ -108,7 +108,7 @@ const soloko = {
     FG.engine.setCharge(state, owner, 0);
     const foes = FG.engine.living(state.enemies);
     const hit = { name: p.payday.name, damageType: "physical", element: "Thunder", power: p.payday.power, scale: "def", target: "allEnemies", aoe: "split", vfx: p.payday.vfx, payday: true };
-    FG.engine.emit(state, { type: "act", casterId: owner.id, name: hit.name, cost: 0, spGain: 0, passive: true, vfx: hit.vfx, element: "Thunder", dtype: "physical", say: "Jackpot! Payday!" });
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: hit.name, cost: 0, spGain: 0, passive: true, vfx: hit.vfx, element: "Thunder", dtype: "physical", say: "*snap* Jackpot!" });
     FG.engine.log(state, `${owner.name}: ${hit.name}`);
     FG.engine.allyReaction(state, owner, hit, () => {
       if (foes.length) {

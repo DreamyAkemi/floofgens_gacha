@@ -507,7 +507,7 @@ FG.characters = [
       }
     ],
     "ultimate": {
-      "name": "Jackpot Roulette",
+      "name": "Roulette Spin",
       "description": "Spins the roulette on one enemy, dealing (150% DEF, Single) Thunder Physical damage. Inflicts ATK -20% for 3T on the target.",
       "damageType": "physical",
       "scale": "def",
@@ -519,12 +519,12 @@ FG.characters = [
     },
     "passive": {
       "name": "The House Always Wins",
-      "description": "Whenever an ally with a Shield is hit by an attack, and whenever Soloko takes an action, he gains 1 [Lucky Seven] stack. At 7 stacks he cashes them all in for Payday, dealing (80% DEF, Split) Thunder Physical damage to all enemy targets and granting each ally target a Shield worth (60% DEF) for 2T. Whenever an enemy hits Soloko, it has a 35% chance to be inflicted with [Paralyzed] for 1T.",
+      "description": "Whenever an ally with a Shield is hit by an attack, and whenever Soloko takes an action, he gains 1 [Lucky Seven] stack. At 7 stacks he cashes them all in for Jackpot: he snaps his fingers and gold coins rain down, dealing (80% DEF, Split) Thunder Physical damage to all enemy targets and granting each ally target a Shield worth (60% DEF) for 2T. Whenever an enemy hits Soloko, it has a 35% chance to be inflicted with [Paralyzed] for 1T.",
       "hook": "houseAlwaysWins",
       "charge": "luckySeven",
       "chargeStart": 0,
       "paralyzeChance": 35,
-      "payday": { "name": "Payday", "power": 80 },
+      "payday": { "name": "Jackpot", "power": 80 },
       "shield": { "type": "shield", "power": 60, "scale": "def", "duration": 2 },
       "definitions": [{ "charge": "luckySeven" }, { "buff": "paralyzed", "duration": 1 }]
     }
