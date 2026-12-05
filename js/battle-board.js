@@ -2,9 +2,9 @@
 // The engine finishes each action instantly; this file replays its events step by step.
 (() => {
   let S = null;                 // engine state
-  let team = [], encounter = null;
+  let team = [], encounter = null, relicId = "";
   let shownEnemies = [];        // the enemy row currently on screen (can lag behind S during a wave change)
-  let view = { hp: {}, shield: {}, down: {}, stacks: {} };
+  let view = { hp: {}, shield: {}, down: {}, stacks: {}, charge: {} };
   let cards = {};               // unit id -> card element
   let pendingKey = null;        // ability waiting for a target
   let busy = false;
@@ -14,10 +14,12 @@
   const sleep = ms => new Promise(r => setTimeout(r, fast ? ms / 5 : ms));
   const unitsById = () => Object.fromEntries([...S.allies, ...S.summons, ...shownEnemies, ...S.enemies].map(u => [u.id, u]));
 
-  FG.startBoard = (chosenTeam, enc) => {
-    team = chosenTeam; encounter = enc;
+  FG.startBoard = (chosenTeam, enc, relic = "") => {
+    team = chosenTeam; encounter = enc; relicId = relic;
     FG.applyUiAssets();
-    S = FG.startBattle(team, enc, Math.floor(Math.random() * 1e6), { autoEnemies: false });   // enemy turns are played one at a time (runEnemyTurns)
+    const seed = Math.floor(Math.random() * 1e6);
+    S = FG.startBattle(team, enc, seed, { autoEnemies: false, relic: relicId });   // enemy turns are played one at a time (runEnemyTurns)
+    FG.battleLog.start(S, { seed, encounter: enc, team, relic: relicId });   // for "Export log" on the result screen
     shownEnemies = S.enemies;
     pendingKey = null; busy = false;
     FG.vfx.clearTethers(true);
@@ -76,6 +78,10 @@
     fitNames();
     FG.$("fast-btn").onclick = e => { fast = !fast; e.target.classList.toggle("on", fast); };
     FG.$("leave-btn").onclick = () => FG.showSetup();
+    // a fight can have its own painted battlefield (encounter.background, set in FloofStudio's Encounters tab); else the wooden table
+    const tb = root().querySelector(".table"), bg = encounter && encounter.background;
+    tb.classList.toggle("stage-bg", !!bg);
+    if (bg) tb.style.setProperty("--stage-bg", `url("${FG.asset(bg)}")`); else tb.style.removeProperty("--stage-bg");
   };
 
   const buildEnemyRow = () => {
@@ -165,7 +171,7 @@
 
 
   const syncView = () => {
-    view = { hp: {}, shield: {}, down: {}, rats: {}, stacks: {} };
+    view = { hp: {}, shield: {}, down: {}, rats: {}, stacks: {}, charge: {} };
     for (const r of S.summons.filter(r => r.alive)) view.rats[r.id] = { hostId: r.hostId, name: r.name, hp: r.hp, maxHp: r.maxHp };
     for (const u of [...S.allies, ...shownEnemies]) {
       view.hp[u.id] = u.hp; view.shield[u.id] = FG.shieldTotal(u); view.down[u.id] = !u.alive;
@@ -214,7 +220,7 @@
     drawRats();
     drawTurnOrder();
     drawIntents();
-    FG.$("sp-pips").innerHTML = Array.from({ length: FG.BATTLE.maxSp }, (_, i) =>
+    FG.$("sp-pips").innerHTML = Array.from({ length: FG.maxSp(S) }, (_, i) =>
       `<i class="pip ${i < S.sp ? "full" : ""}"></i>`).join("");
     drawActions();
     if (!busy) setBanner(playing ? `${S.allies[S.active].name}'s turn` : "");
@@ -263,9 +269,9 @@
     const unit = S.allies[S.active];
     const actions = FG.getActions(S);
     box.innerHTML = `<div class="ability-row">` +
-      actions.map(({ key, ability, usable }, i) => {
+      actions.map(({ key, ability, usable, cost: spCost }, i) => {
         const cost = key === "ultimate" ? `${Math.floor(100 * unit.energy / FG.ultCost(unit))}%`
-          : ability.spGain ? `+${ability.spGain} SP` : ability.cost ? `-${ability.cost} SP` : "Free";
+          : ability.spGain ? `+${ability.spGain} SP` : spCost ? `-${spCost} SP` : "Free";
         const off = !(usable && !busy);
         const ael = abilityEl(ability);
         return `<button class="ability ${key} ${ael ? "has-el" : ""} ${key === pendingKey ? "pending" : ""} ${off ? "disabled" : ""}" data-key="${key}" aria-disabled="${off}"${ael ? ` style="--ael:${(FG.ELEMENTS[ael] || FG.ELEMENT_NONE).color}"` : ""}>
@@ -329,7 +335,7 @@
     const a = entry.ability;
     const kind = entry.key === "basic" ? "Basic attack" : entry.key === "ultimate" ? "Ultimate" : "Skill";
     const cost = entry.key === "ultimate" ? "Needs a full gauge. Costs no skill points."
-      : a.spGain ? `Gives +${a.spGain} skill point.` : `Costs ${a.cost || 0} skill point${(a.cost || 0) === 1 ? "" : "s"}.`;
+      : a.spGain ? `Gives +${a.spGain} skill point.` : `Costs ${entry.cost} skill point${entry.cost === 1 ? "" : "s"}${a.costCycle ? ` (cycles ${a.costCycle.join(" / ")} SP)` : entry.cost < (a.cost || 0) ? " (reduced)" : ""}.`;
     let rows = "";
     if (a.damageType) {
       const element = FG.abilityElement(unit, a);
@@ -378,7 +384,7 @@
   // ---- hover info: abilities, enemy intents and buff/debuff icons (right-click on a card still opens its profile) ----
   const hoverHtml = el => {
     const ability = el.closest(".ability"), intent = el.closest(".intent"), st = el.closest(".st[data-tip-name]");
-    if (st) return `<div class="pop-title">${st.dataset.tipName}</div><div class="desc">${st.dataset.tipDesc}</div>`;
+    if (st) return `<div class="pop-title${st.classList.contains("unique") ? " bf-unique" : ""}">${st.dataset.tipName}</div><div class="desc">${st.dataset.tipDesc}</div>`;
     if (ability && S && S.phase === "player") { const entry = FG.getActions(S).find(a => a.key === ability.dataset.key); if (entry) return abilityInfo(S.allies[S.active], entry); }
     if (intent) { const enemy = shownEnemies.find(en => cards[en.id].parentElement.contains(intent)); if (enemy && enemy.alive && enemy.intent && S.enemies.includes(enemy)) return intentInfo(enemy); }
     return "";
@@ -415,9 +421,11 @@
 
   // Enemies take their turns one by one, the board updating in between.
   const runEnemyTurns = async (cursor, before) => {
-    while (S.phase === "enemy") {
+    const mine = S;   // a battle left (or restarted) mid-turn stops here instead of stepping the new one
+    while (S === mine && S.phase === "enemy") {
       refreshAll();
       await sleep(250);
+      if (S !== mine) return;
       FG.stepEnemy(S);
       await replay(S.events.slice(cursor), before);
       cursor = S.events.length;
@@ -429,6 +437,7 @@
     pendingKey = null;
     let cursor = S.events.length;
     const before = shownEnemies;
+    FG.battleLog.record(S, key, targetId, fast);
     try { FG.act(S, key, targetId); }
     catch (err) { busy = false; console.warn(err.message); refreshAll(); return; }
     drawActions();
@@ -437,6 +446,7 @@
     cursor = S.events.length;
     await runEnemyTurns(cursor, before);
     busy = false;
+    FG.battleLog.afterAction();
     shownEnemies = S.enemies;
     if (before !== shownEnemies) buildEnemyRow();
     syncView();
@@ -460,7 +470,7 @@
     return null;
   };
 
-  const waveMusic = () => FG.audio.music(S.enemies.some(e => e.stats.hp > 2000) ? "boss" : "battle");   // a big enemy gets the boss music
+  const waveMusic = () => FG.audio.music(encounter && encounter.music && FG.AUDIO.songs[encounter.music] ? encounter.music : S.enemies.some(e => e.stats.hp > 2000) ? "boss" : "battle");   // a fight can name its song; else a big enemy gets the boss music
   const shake = () => {   // a very mild screen shake
     const box = FG.$("stage-box");
     if (!box) return;
@@ -468,19 +478,21 @@
   };
   const sfxFor = ev => {
     const a = FG.audio;
+    const own = FG.fx && FG.fx.sounds ? FG.fx.sounds(ev.vfx) : { cast: false, hit: false };   // an effect with its own sounds replaces the generic swing / hit
     if (ev.type === "act") {
-      if (ev.passive) return;
+      if (ev.passive || own.cast) return;
       if (ev.ult) a.play("ult");
       else a.play(ev.dtype === "physical" ? "swingPhys" : ev.dtype === "magic" ? "chargeMagic" : "cast");
     }
     else if (ev.type === "damage") {
       if (ev.vfx === "ratExplosion") return;   // the explosion already played its boom when it went off
       if (!ev.amount) a.play("block");
-      else { a.play(ev.dtype === "physical" ? "hitPhys" : ev.dtype === "magic" ? "hitMagic" : "hit"); if (ev.weak) a.play("weakPing"); }
+      else { if (!own.hit) a.play(ev.dtype === "physical" ? "hitPhys" : ev.dtype === "magic" ? "hitMagic" : "hit"); if (ev.weak) a.play("weakPing"); }
     }
-    else if (ev.type === "fx" && ev.style === "ratExplosion") a.play("squeak");
+    else if (ev.type === "fx" && ev.style === "ratExplosion") { if (!(FG.fx && FG.fx.sounds("jelloRatBoom").hit)) a.play("squeak"); }   // the painted explosion squeaks on its own
     else if (ev.type === "heal") a.play("heal");
-    else if (ev.type === "effect" && ev.kind === "gain") a.play(ev.stackId === "rats" ? "squeak" : ev.stackId ? "stack" : ev.good ? "buff" : "debuff");
+    else if (ev.type === "effect" && ev.kind === "gain" && !ev.stackId && FG.fx && FG.fx.covers && cards[ev.targetId] && FG.fx.covers(cards[ev.targetId])) return;   // the cast's own sound already covers this buff (Oarebt's moves)
+    else if (ev.type === "effect" && ev.kind === "gain") a.play(ev.stackId === "rats" ? (FG.fx && FG.fx.sounds("jelloRatPop").cast ? null : "squeak") : ev.stackId ? "stack" : ev.good ? "buff" : "debuff");
     else if (ev.type === "summon") a.play("summon");
     else if (ev.type === "down") a.play("down");
     else if (ev.type === "wave" && ev.index > 0) a.play("wave");
@@ -496,6 +508,7 @@
   const replay = async (events, before) => {
     const units = unitsById();
     let dashed = null;   // the attacker that has stepped forward
+    let ratChain = 0;   // rat explosions in a row (the ultimate sets off one per enemy): each one sounds a little higher
     let actCtx = { caster: null, color: "#fff" };   // the action being played, for effects that need the caster
     for (let ix = 0; ix < events.length; ix++) {
       const ev = events[ix], prev = events[ix - 1];
@@ -530,18 +543,28 @@
         chatSay({ sub: true, cls: "dmg", unit: { isSummon: true, name: rat.name }, text: `Loses <b>−${ev.amount}</b> HP` });
         await sleep(350);
       } else if (ev.type === "fx") {
-        if (ev.style === "ratExplosion") {   // the rats show up on the target first, then the explosion goes off and the damage numbers follow at once
-          await sleep(FG.vfx.ratsAppear(cards[ev.primaryId]));
-          FG.audio.play("boom"); shake();
-          ev.ids.forEach(id => cards[id] && FG.vfx.explode(cards[id], id === ev.primaryId ? 1 : 0.6));
+        if (ev.style === "ratExplosion") {   // the rats pile onto the target, the pile goes BOOM, the damage numbers follow at once
+          const main = cards[ev.primaryId], n = ev.count || 1, others = ev.ids.filter(id => id !== ev.primaryId).map(id => cards[id]).filter(Boolean);
+          ratChain += 1;
+          if (FG.fx && FG.fx.has("jelloRatBoom") && main) {   // the painted explosion (data/fx-jello.js): more rats, a bigger blast; a chain climbs in pitch
+            const ms = FG.fx.playOn("jelloRatBoom", main, { count: n, scale: 0.8 + 0.08 * Math.min(n, 5), pitch: Math.min(10, (ratChain - 1) * 2) });
+            setTimeout(() => { if (others.length) FG.fx.playOn("jelloRatSplash", others); FG.floatText(main, `Rats ×${n}!`, "combo"); }, Math.max(0, ms - 20));
+            await sleep(ms);
+          } else {
+            await sleep(FG.vfx.ratsAppear(main));
+            FG.audio.play("boom"); shake();
+            ev.ids.forEach(id => cards[id] && FG.vfx.explode(cards[id], id === ev.primaryId ? 1 : 0.6));
+          }
         } else {
           const color = (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color;
-          if (!ev.style) ev.ids.forEach((id, i) => cards[id] && FG.playFx(cards[id], ev.kind, color, {
+          const painted = FG.FX_GENERIC && FG.fx && FG.fx.has(FG.FX_GENERIC.magic);   // the painted default hits replace the old card sweeps
+          if (!ev.style && !painted) ev.ids.forEach((id, i) => cards[id] && FG.playFx(cards[id], ev.kind, color, {
             delay: ev.kind === "split" ? i * 130 : 0, small: ev.kind === "blast" && id !== ev.primaryId }));
           if (ev.kind === "split") await sleep(350 + ev.ids.length * 100);
           else await sleep(80);
         }
       } else if (ev.type === "act") {
+        if (!ev.passive) ratChain = 0;   // a new action: Jello's chain of rat explosions starts over
         if (ix > 0) await settle();   // the previous action's effects must finish before this one starts
         const enemyActs = ev.casterId.startsWith("enemy");
         setRibbonSide(enemyActs);
@@ -556,11 +579,12 @@
         }
         actCtx = { caster, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color };
         if (ev.ult && units[ev.casterId]) { FG.vfx.cutIn(units[ev.casterId], ev.name); await sleep(1150); }
-        if ((!ev.passive || ev.counter) && caster) {
+        if ((!ev.passive || ev.counter || ev.cast) && caster) {
           const foes = aheadIds.filter(id => units[id].side !== units[ev.casterId].side);
-          const onAllies = ["fortress", "batonPass", "pepTalk", "rallyingCheer"].includes(ev.vfx);   // casts aimed at the caster's own side
-          castMs = FG.vfx.cast(ev.vfx, { caster, targets: (onAllies ? aheadIds : foes).slice(0, 5).map(id => cards[id]), color: actCtx.color });
-          if (castMs && ["batonPass", "pepTalk"].includes(ev.vfx)) FG.audio.play("cheer");
+          const fxTags = (FG.VFX && FG.VFX.fx && FG.VFX.fx[ev.vfx] && FG.VFX.fx[ev.vfx].tags) || [];
+          const onAllies = ["fortress", "batonPass", "pepTalk", "rallyingCheer"].includes(ev.vfx) || fxTags.includes("allies");   // casts aimed at the caster's own side
+          castMs = FG.vfx.cast(ev.vfx, { caster, targets: (onAllies ? aheadIds : foes).slice(0, 5).map(id => cards[id]), color: actCtx.color, opt: ev.vfxOpt });
+          if (castMs && ["batonPass", "pepTalk"].includes(ev.vfx) && !FG.fx.sounds(ev.vfx).cast) FG.audio.play("cheer");
           if (castMs && ev.vfx === "rallyingCheer") FG.audio.play("cheerBig");
           if (castMs && ev.vfx === "swarm") FG.audio.play("squeakSwarm");   // squeaks for as long as the rats run
           if (!castMs && !ev.ult && ev.dtype) {   // step toward whoever this attack is about to hit
@@ -580,7 +604,7 @@
           ? `Loses <b>−${ev.amount}</b> HP${ev.weak ? " (weak!)" : ""}` : "Takes no damage (shield)" });
         card.classList.add("hit"); setTimeout(() => card.classList.remove("hit"), 400);
         if (ev.amount) jolt(card, ev.weak || ev.amount >= unit.maxHp * 0.15);   // the card shakes a little when it takes damage
-        if (ev.amount && ev.vfx !== "ratExplosion") FG.vfx.impact(card, { vfx: ev.vfx, dtype: ev.dtype, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color, weak: ev.weak, amount: ev.amount });
+        if (ev.amount && ev.vfx !== "ratExplosion") FG.vfx.impact(card, { vfx: ev.vfx, dtype: ev.dtype, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color, element: ev.element, caster: actCtx.caster, weak: ev.weak, amount: ev.amount });
         await sleep(420);
       } else if (ev.type === "heal" && card) {
         view.hp[ev.targetId] = ev.hpAfter;
@@ -589,12 +613,29 @@
         chatSay({ sub: true, cls: "heal", unit, text: `Recovers <b>+${ev.amount}</b> HP` });
         await sleep(350);
       } else if (ev.type === "skip" && card) {   // a sleeping unit loses its turn
-        FG.floatText(card, "Zzz...", "bad");
-        chatSay({ sub: true, cls: "down", unit, text: "Is asleep and loses the turn" });
+        const para = ev.reason === "paralyzed";
+        FG.floatText(card, para ? "Paralyzed!" : "Zzz...", "bad");
+        if (para) FG.vfx.paralyzed(card);
+        chatSay({ sub: true, cls: "down", unit, text: para ? "Is paralyzed and loses the turn" : "Is asleep and loses the turn" });
         if (!unit.effects.some(x => x.type === "sleep")) { card.classList.remove("asleep"); FG.vfx.setSleeping(card, false); }
         await sleep(700);
+      } else if (ev.type === "burrow" && card) {   // the Dune Tyrant goes underground (out of reach) or comes back up
+        card.classList.toggle("burrowed", ev.hidden);
+        if (!ev.hidden) { FG.floatText(card, "Surfaces!", "bad"); chatSay({ sub: true, cls: "bad", unit, text: "Bursts out of the sand" }); }
+        FG.audio.play(ev.hidden ? "debuff" : "boom");
+        await sleep(ev.hidden ? 450 : 300);
+      } else if (ev.type === "enrage" && card) {   // a boss below half HP changes its pattern
+        card.classList.add("enraged");
+        FG.floatText(card, "Enraged!", "bad"); jolt(card, true); FG.audio.play("boom");
+        FG.vfx.banner("Enraged!", `${ev.name}: faster, stronger, new attack pattern`);
+        chatSay({ system: ev.say || `${ev.name} is enraged!` });
+        await sleep(900);
       } else if (ev.type === "pause") {
         await sleep(ev.ms);
+      } else if (ev.type === "charge" && card) {   // a character's own resource changed (DRLa's [Tidal Charge])
+        view.charge[ev.targetId] = ev.count;
+        FG.updateCard(card, unit, view);
+        if (!ev.silent) { const T = Object.values(FG.CHARGE_TYPES).find(c => c.name === ev.name); FG.floatText(card, `${ev.name} ${ev.count}/${ev.max}`, T && T.unique ? "unique" : "good"); await sleep(250); }
       } else if (ev.type === "stacks" && card) {
         (view.stacks[ev.targetId] = view.stacks[ev.targetId] || {})[ev.stackId] = ev.stackCount;
         FG.updateCard(card, unit, view);
@@ -602,7 +643,7 @@
       } else if (ev.type === "effect" && card) {
         if (ev.stackId) { (view.stacks[ev.targetId] = view.stacks[ev.targetId] || {})[ev.stackId] = ev.stackCount; FG.updateCard(card, unit, view); }
         if (ev.shieldAfter !== undefined) { view.shield[ev.targetId] = ev.shieldAfter; FG.updateCard(card, unit, view); }
-        FG.floatText(card, ev.label, ev.good ? "good" : "bad");
+        FG.floatText(card, ev.label, Object.values(FG.NAMED_BUFFS).some(b => b.aura && b.name === ev.name) ? "unique" : ev.good ? "good" : "bad");
         if (ev.name === "Asleep" && ev.kind === "gain") { card.classList.add("asleep"); FG.vfx.setSleeping(card, true); }
         if (ev.kind === "gain" || (ev.kind === "extend" && ev.good)) FG.vfx.effect(card, ev, actCtx.caster, actCtx.color);
         const nm = `<b>${FG.escapeText(ev.name || ev.label)}</b>`;
@@ -671,14 +712,16 @@
       <div class="setup-actions">
         <button class="btn primary" id="again">Play again</button>
         <button class="btn" id="change">Change party</button>
+        <button class="btn" id="export-log" title="Download this fight as a JSON file (every decision, the board at each turn, the result). Send it to the developer to help balance the game.">Export log</button>
       </div></div>`;
     if (sc) {   // the score counts up
       const el = FG.$("score-num"), t0 = performance.now(), dur = fast ? 200 : 1400;
       const step = now => { const k = Math.min(1, (now - t0) / dur); el.textContent = n(Math.round(sc.total * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step);
     }
-    FG.$("again").onclick = () => FG.startBoard(team, encounter);
+    FG.$("again").onclick = () => FG.startBoard(team, encounter, relicId);
     FG.$("change").onclick = () => FG.showSetup();
+    FG.$("export-log").onclick = () => FG.battleLog.download(S, { score: sc || null });
   };
-  FG.board = { state: () => S, refresh: () => { syncView(); refreshAll(); } };   // used by the dev panel
+  FG.board = { state: () => S, refresh: () => { syncView(); refreshAll(); }, busy: () => busy, perform: (key, targetId) => perform(key, targetId) };   // used by the dev panel and UI checks
 })();

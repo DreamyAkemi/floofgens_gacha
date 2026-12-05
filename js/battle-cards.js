@@ -1,5 +1,5 @@
 // Card markup shared by the battle screens: the tabletop "card" look from the mockup.
-// Frame colour follows rarity, background follows element.
+// Background follows element.
 
 // Placeholder creature art for enemies (swap in real art later with an `image` field on the enemy).
 FG.enemyArt = (def, boss) => {
@@ -29,8 +29,8 @@ FG.cardHtml = unit => {
     <div class="fcard-inner">
       <div class="fcard-art" style="--el:${tint}"><img src="${art}" alt=""></div>
       <div class="fcard-name">${FG.escapeText(unit.name)}</div>
-      <div class="fcard-float"></div>
-    </div>`;
+    </div>
+    <div class="fcard-float"></div>`;   // outside the clipped inner area, so long labels are never cut
 };
 
 // Pieces outside the clipped inner area. The HP bar sits inside the frame at the bottom (the frame
@@ -43,13 +43,13 @@ FG.cardExtras = unit => {
   }
   return `<div class="role-badge" title="${unit.role}"><img src="${FG.asset(FG.UI_ASSETS.roleIcons[unit.role])}" alt="${unit.role}"></div>
     <div class="ult-gauge" title="Ultimate: fills as you act and get hit"><div class="ult-core"><img src="assets/icons/ultimate.svg" alt="Ultimate"></div></div>
-    <div class="fcard-stacks"></div>
+    <div class="fcard-unique"></div><div class="fcard-stacks"></div>
     ${bars}<div class="fcard-summons"></div>`;
 };
 
 FG.makeCard = unit => {
   const card = document.createElement("div");
-  card.className = `fcard ${unit.side} rarity-${unit.side === "ally" ? unit.char.rarity : "E"}`;
+  card.className = `fcard ${unit.side}`;
   card.dataset.id = unit.id;
   if (unit.side === "enemy" && unit.stats.hp > 2000) card.classList.add("boss");
   card.innerHTML = FG.cardHtml(unit) + FG.cardExtras(unit) + "<i class=\"fglow\"></i>";
@@ -65,9 +65,12 @@ FG.updateCard = (card, unit, view) => {
   const down = view.down[unit.id] ?? !unit.alive;
   card.classList.toggle("down", down);
   card.querySelector(".hp i").style.setProperty("--hp", `${100 * hp / unit.maxHp}%`);
-  card.querySelector(".shield-fill").style.width = `${Math.min(100, 100 * shield / unit.maxHp)}%`;
+  const sf = card.querySelector(".shield-fill"), shPct = `${Math.min(100, 100 * shield / unit.maxHp)}%`;
+  sf.style.width = shPct; sf.style.setProperty("--sh", shPct);   // painted bars use --sh (the shield takes the bar's own shape)
   card.querySelector(".hp span").textContent = shield ? `${hp} / ${unit.maxHp}  +${shield}` : `${hp} / ${unit.maxHp}`;
   card.querySelector(".hp").classList.toggle("shielded", shield > 0);
+  const sh = unit.effects.find(e => e.type === "shield");   // a Shield is not a buff icon: hover the bar to read it
+  card.querySelector(".hp").title = shield > 0 ? `Shield: absorbs ${shield} more damage${sh && sh.turns !== Infinity ? ` (${sh.turns}T left)` : ""}` : "";
 
   if (FG.vfx) { card.dataset.uid = unit.id; const asleep = !down && unit.effects.some(e => e.type === "sleep"); card.classList.toggle("asleep", asleep); FG.vfx.setSleeping(card, asleep); const cv = !down && unit.effects.find(e => e.type === "cover"); FG.vfx.setCovered(card, !!cv, cv && cv.sourceId); }
   const gauge = card.querySelector(".ult-gauge");
@@ -108,8 +111,21 @@ FG.updateCard = (card, unit, view) => {
   const stacks = card.querySelector(".fcard-stacks");
   if (stacks) {
     const s = down ? null : unit.stack;
-    stacks.innerHTML = s ? Array.from({ length: s.max }, (_, i) => `<i class="${i < s.count ? "on" : ""}"></i>`).join("") : "";
-    stacks.title = s ? `${s.name}: ${s.count}/${s.max}` : "";
+    const count = s ? (view.charge && view.charge[unit.id] !== undefined ? view.charge[unit.id] : s.count) : 0;   // the replay shows the count as of the event being played
+    const T = s && FG.CHARGE_TYPES[s.id], asNumber = T && T.display === "number", asFraction = T && T.display === "fraction";   // a big max is a number, not beads
+    stacks.innerHTML = s && !asNumber && !asFraction ? Array.from({ length: s.max }, (_, i) => `<i class="${i < count ? "on" : ""}"></i>`).join("") : "";
+    stacks.title = s ? `${s.name}: ${count}/${s.max}` : "";
+    // the unique effect's icon sits above the beads (hover: what it does)
+    const uq = card.querySelector(".fcard-unique");
+    if (uq) uq.innerHTML = s && s.icon ? `<span class="st unique${count > 0 ? "" : " off"}" data-tip-name="${FG.escapeText(s.name)} · ${count}/${s.max}" data-tip-desc="${FG.escapeText(`${T ? T.line : ""}.`)}"><img src="${FG.asset(s.icon)}" alt="${FG.escapeText(s.name)}">${asNumber ? `<b class="uq-n">${count}</b>` : asFraction ? `<b class="uq-f">${count}/${s.max}</b>` : ""}</span>` : "";
+    card.classList.toggle("has-unique", !!(s && s.icon));
+    // a unique effect that is a buff (Knot's [Unyielding], passive `aura`): lit while the buff is up, grey otherwise
+    const A = !s && unit.char && unit.char.passive && unit.char.passive.aura && FG.NAMED_BUFFS[unit.char.passive.aura];
+    if (uq && A) {
+      const on = !down && unit.effects.find(e => e.buffKey === unit.char.passive.aura);
+      uq.innerHTML = `<span class="st unique${on ? "" : " off"}" data-tip-name="${FG.escapeText(A.name)} · ${on ? `${on.turns}T` : "inactive"}" data-tip-desc="${FG.escapeText(`${A.description || A.effects.map(FG.partText).join(", ")}.`)}"><img src="${FG.asset(A.uniqueIcon)}" alt="${FG.escapeText(A.name)}"></span>`;
+      card.classList.add("has-unique");
+    }
   }
 };
 
@@ -119,14 +135,21 @@ FG.playFx = (card, kind, color, { delay = 0, small = false } = {}) => {
   fx.className = `fx fx-${kind}${small ? " small" : ""}`;
   fx.style.setProperty("--fx", color);
   fx.style.animationDelay = `${delay}ms`;
-  card.querySelector(".fcard-float").append(fx);
+  card.querySelector(".fcard-inner").append(fx);
   setTimeout(() => fx.remove(), 1200 + delay);
 };
 
+// Floating text on a card, painted like the effects: the words on a brush swash in the kind's pigment.
+// kind: dmg | weak | heal | good | bad. Numbers and labels have their own lanes; a new one moves past the ones still showing.
 FG.floatText = (card, text, kind) => {
+  const host = card && card.querySelector(".fcard-float"); if (!host) return;
+  const label = kind === "good" || kind === "bad" || kind === "unique", lane = label ? ".float.good,.float.bad,.float.unique" : ".float.dmg,.float.weak,.float.heal";
+  const n = host.querySelectorAll(lane).length;
   const span = document.createElement("span");
-  span.className = `float ${kind}`;
-  span.textContent = text;
-  card.querySelector(".fcard-float").append(span);
+  span.className = `float ${kind}${text === "Blocked" ? " blocked" : ""}`;
+  span.style.setProperty("--n", String(Math.min(n, 4)));
+  span.style.setProperty("--tilt", `${(Math.random() * 6 - 3).toFixed(1)}deg`);
+  span.innerHTML = `<b>${FG.escapeText(text)}</b>`;
+  host.append(span);
   setTimeout(() => span.remove(), 2300);
 };

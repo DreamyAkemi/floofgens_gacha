@@ -24,21 +24,58 @@
 //   name, icon, max (highest count), description (shown in tooltips; {n} is the current count)
 FG.STACK_TYPES = {
   //   damagePerStack  % MATK of Light Magic damage per stack when they detonate (Blast); the one place this number lives
-  rats: { name: "Rats", icon: "rat", max: 5, good: false, damagePerStack: 33,
+  rats: { name: "Rats", icon: "rat", max: 5, good: false, damagePerStack: 30,
     line: "Max 5 stacks, detonates at the start of the target's turn, dealing ({dmg}% MATK per stack, Blast) Light Magic damage to the target and adjacent targets",
     description: "{n} {stacks}. Detonates at the start of the target's turn, dealing ({dmg}% MATK per stack, Blast) Light Magic damage to the target and adjacent targets." },
 };
 
+// UNIQUE EFFECTS: every character's own effect, an aura counted apart from the 5 buff and 5 debuff slots. It shows as its icon at the
+// bottom centre of the card (with beads under it when it has stacks), and its name is purple in the texts. DRLa's [Tidal Charge].
+//   max   most stacks (beads; display "number": the count on the icon's corner; "fraction": "X/max" under the icon);   line   the definition line shown under every ability that names it;   icon   the 60x60 picture
+FG.CHARGE_TYPES = {
+  tidalCharge: { name: "Tidal Charge", good: true, unique: true, max: 3, icon: "assets/unique/tidal-charge.webp",
+    line: "Max 3 stacks. Each follow-up spends 1 stack. Only DRLa's ultimate refills it" },
+  // display "number": no beads, the count is written on the icon's bottom-left corner (for big maxes)
+  pocketRats: { name: "Pocket Rats", good: true, unique: true, max: 9, display: "number", icon: "assets/unique/pocket-rats.webp",
+    line: "Max 9 stacks. Gains 1 stack each time [Rats] detonate (however many stacks go off). Set to 3 at the start of each wave" },
+  luckySeven: { name: "Lucky Seven", good: true, unique: true, max: 7, display: "fraction", icon: "assets/unique/lucky-seven.webp",
+    line: "Max 7 stacks. Gains 3 stacks at the start of each wave, 1 stack whenever an ally is hit by an attack, and 1 stack per action Soloko takes. At 7 stacks, all stacks are spent on Jackpot" },
+};
+
 // The implanted weakness (Mlem's Zero-Day / passive): one debuff, text defined once.
-FG.IMPLANT = { name: "Weakness", good: false, line: duration => `Implants an elemental weakness, ${duration}T` };
+FG.IMPLANT = { name: "Weakness", good: false, takenBonus: 0.15,   // extra damage taken from the implanted element, on top of the usual weakness multiplier
+  line: duration => `Implants an elemental weakness and increases DMG taken from that element by ${Math.round(FG.IMPLANT.takenBonus * 100)}%, ${duration}T` };
 
 // Knot's cover: a unique buff on an ally (one Cover at a time), text defined once.
 FG.COVER = { name: "Covered", good: true, line: duration => `Single-target attacks aimed at this ally hit the covering ally instead (area attacks are not stopped), ${duration}T` };
 
 FG.NAMED_BUFFS = {
+  // DRLa's Eyes on You: a debuff on ONE enemy per caster (marking another enemy moves it). His passive follows ally hits on it.
+  marked: {
+    name: "Marked", good: false, icon: "mark", unique: true,
+    description: "DEF -30%. DRLa follows up when an ally damages this enemy",
+    effects: [{ type: "statMod", stat: "def", value: -0.3 }],
+  },
+  // DRLa's Monsoon Reap (move 2): the target takes more Water damage from everyone
+  soaked: {
+    name: "Soaked", good: false, icon: "vuln",
+    effects: [{ type: "damageTaken", value: 0.2, element: "Water" }],
+  },
+  // DRLa's self buff
+  riptide: {
+    name: "Riptide", good: true, icon: "dmg",
+    effects: [{ type: "damageDealt", value: 0.25 }],
+  },
   braced: {
     name: "Braced", good: true, icon: "guard",
     effects: [{ type: "damageTaken", value: -0.3 }, { type: "counterBoost", value: 0.5 }],
+  },
+  // Paralyzed: a generic debuff, not tied to any character: any ability or passive (ally or enemy) can give it with { type: "buff", id: "paralyzed" }.
+  // At the start of each of the holder's turns, `chance`% to lose that turn (see nextTurn in js/engine/battle.js).
+  paralyzed: {
+    name: "Paralyzed", good: false, icon: "paralyze",
+    description: "SPD -10% and a 40% chance to lose each turn",
+    effects: [{ type: "statMod", stat: "spd", value: -0.1 }, { type: "paralyze", chance: 40 }],
   },
   // Asleep: skips its next turn (what else sleep should do is still to be decided)
   asleep: {
@@ -52,21 +89,37 @@ FG.NAMED_BUFFS = {
       { type: "statMod", stat: "mdef", value: -0.2 },
     ],
   },
-  overclocked: {
-    name: "Overclocked", good: true, icon: "spd",
-    effects: [{ type: "statMod", stat: "spd", value: 0.2 }, { type: "damageDealt", element: "Cosmic", value: 0.3 }],
+  // Mlem's UNIQUE EFFECT (aura: no buff slot, shown as his unique icon). sapOnHit: per enemy he damages, `chance`% to inflict one
+  // of `stats` (random) at `value` for `duration` turns (a generic debuff), see FG.PASSIVES.whiteEnergyDrink.damageDealt
+  monsterized: {
+    name: "Monsterized", good: true, icon: "spd", aura: true, uniqueIcon: "assets/unique/monsterized.webp",
+    effects: [{ type: "statMod", stat: "spd", value: 0.2 }, { type: "damageDealt", element: "Cosmic", value: 0.3 },
+      { type: "sapOnHit", chance: 70, stats: ["atk", "matk", "spd"], value: -0.1, duration: 3 }],
   },
   // Knot's ultimate: a buff on Knot only. While it is up every ally takes 50% less damage and Knot counters twice per hit.
   // It lasts until Knot's next turn (it counts the SOURCE's turns, like Cover), so the timing matters.
+  // It is Knot's UNIQUE EFFECT (aura: true): it takes no buff slot, shows as his unique icon (purple name) instead of a badge.
   unyielding: {
-    name: "Unyielding", good: true, icon: "guard", tickOn: "source",
+    name: "Unyielding", good: true, icon: "guard", tickOn: "source", aura: true, uniqueIcon: "assets/unique/unyielding.webp",
     description: "All allies take 50% less damage and Knotanother counters twice per hit, until Knotanother's next turn",
     effects: [{ type: "allyGuard", value: -0.5 }, { type: "doubleCounter" }],
+  },
+  // Oarebt's UNIQUE EFFECT (aura: no buff slot, shown as her unique icon): her passive gives it after any action she takes, unless it
+  // was already up, so it is up every other action. While it is up her abilities cost no SP.
+  fluffyCompanion: {
+    name: "Fluffy Companion", good: true, icon: "spd", aura: true, uniqueIcon: "assets/unique/fluffy-companion.webp",
+    description: "Oarebt's abilities cost no SP. Cannot be gained again while it is active",
+    effects: [{ type: "noSpCost" }],
   },
   // Oarebt's ultimate: on every ally; counts the holder's own turns. Weakness hits on enemies do x1.7 instead of x1.5.
   rallyingCheer: {
     name: "Rallying Cheer", good: true, icon: "spd",
     effects: [{ type: "statMod", stat: "spd", value: 0.1 }, { type: "weaknessMod", value: 1.7 }],
+  },
+  // Baton Pass: on the ally who was passed the baton, for their next turn only.
+  firedUp: {
+    name: "Fired Up", good: true, icon: "dmg",
+    effects: [{ type: "ignoreDef", value: 0.15 }, { type: "skillDiscount", value: 1 }, { type: "freeAction" }],
   },
   heroShield: {
     name: "A Hero's Shield", good: true, icon: "guard",

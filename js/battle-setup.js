@@ -3,6 +3,8 @@ FG.renderTeamSelect = () => {
   const { team, encounter } = FG.setup;
   const enc = FG.encounters[encounter];
   const root = FG.$("battle-setup");
+  const relics = FG.relicList();
+  if (FG.setup.relic && !relics.some(r => r.id === FG.setup.relic)) FG.setup.relic = "";
   root.innerHTML = `
     <div class="screen-head"><h2>Choose your team</h2><button class="btn" id="back-team">← Back</button></div>
     <div class="panel setup-wrap">
@@ -12,6 +14,13 @@ FG.renderTeamSelect = () => {
       <div class="party-slots">${[0, 1, 2].map(i => team[i]
         ? `<button class="slot filled" data-remove="${i}">${slotCard(team[i])}</button>`
         : `<div class="slot empty">${i + 1}</div>`).join("")}</div>
+      ${relics.length ? `<div class="setup-section">RELIC <small class="muted">(one per fight)</small></div>
+      <div class="relic-row">
+        <button class="relic ${FG.setup.relic ? "" : "picked"}" data-relic="">
+          <strong>No relic</strong><span>Fight with the party as it is.</span></button>
+        ${relics.map(r => `<button class="relic ${FG.setup.relic === r.id ? "picked" : ""}" data-relic="${r.id}">
+          <strong>${FG.escapeText(r.name)}</strong><span>${FG.escapeText(FG.relicText(r))}</span></button>`).join("")}
+      </div>` : ""}
       <div class="setup-actions">
         <button class="btn" id="random-team">Random party</button>
         <button class="btn primary" id="start-battle" ${team.length === 3 ? "" : "disabled"}>Start battle</button>
@@ -37,10 +46,11 @@ FG.renderTeamSelect = () => {
     FG.setup.team = FG.characters.filter(FG.isPlayable).sort(() => Math.random() - 0.5).slice(0, 3);
     FG.renderTeamSelect();
   };
-  FG.$("start-battle").onclick = () => FG.startBoard(team.slice(), FG.encounters[FG.setup.encounter]);
+  root.querySelectorAll("[data-relic]").forEach(b => b.onclick = () => { FG.setup.relic = b.dataset.relic; FG.renderTeamSelect(); });
+  FG.$("start-battle").onclick = () => FG.startBoard(team.slice(), FG.encounters[FG.setup.encounter], FG.setup.relic || "");
 };
 
 const slotCard = c => `
   <div class="slot-art" style="--el:${FG.ELEMENTS[c.element].color}"><img src="${c.image}" alt=""></div>
   <div class="slot-name">${FG.escapeText(c.name)}</div>
-  <div class="slot-meta">${c.rarity} · ${c.element} · ${c.role}</div>`;
+  <div class="slot-meta">${c.element} · ${c.role}</div>`;

@@ -6,6 +6,7 @@
 //   element     omit to use the caster's own element
 //   target      relative to the caster: "enemy" | "allEnemies" | "ally" | "allAllies" | "self"
 //   cost        skill points spent (moves)
+//   costCycle   [0, 1]: the cost cycles through these values, one per use by that unit (overrides cost; `cost` still drives energy gain). Using any other ability resets the cycle
 //   spGain      skill points gained (basic attacks, and Knot's ultimate)
 //   effects     [{ type, ... }]  (see data/buffs.js for buff stacking rules)  applied to every target of the ability (or to the caster with to:"self")
 //     heal         { power, scale }              scale = "matk" (default) | "atk" | "def" | "mdef"
@@ -110,10 +111,19 @@ const partText = p => ({
   sleep: () => "Skips its next turn",
   counterBoost: () => `Counter DMG ${signed(p.value)}`,
   weaknessMod: () => `Weakness DMG x${p.value}`,
+  ignoreDef: () => `Ignores ${Math.round(p.value * 100)}% of the target's DEF and MDEF`,
+  skillDiscount: () => `Damaging skills cost ${p.value} SP less`,
+  freeAction: () => "This turn does not count as an action",
   doubleCounter: () => "Counters twice per hit",
+  noSpCost: () => "Abilities cost no SP",
+  paralyze: () => `${p.chance}% chance to lose each turn`,
+  venom: () => `When it runs out, bursts for (${p.power}% MATK) ${p.element || "Earth"} Magic damage from the one who stung (a Shield absorbs it; it fades if they are defeated)`,
+  sapOnHit: () => `${p.chance}% chance per enemy damaged to inflict ${p.stats.map(s => `${STAT_LABEL[s]} ${signed(p.value)}`).join(", ").replace(/, ([^,]*)$/, " or $1")} for ${p.duration}T (random)`,
 }[p.type]());
 
-// The definition line of a unique (named) buff or debuff: "[Overclocked] : SPD +20%, Cosmic DMG +20%, 2T"
+FG.partText = partText;   // also used for relic texts
+
+// The definition line of a unique (named) buff or debuff: "[Monsterized] : SPD +20%, Cosmic DMG +20%, 2T"
 FG.buffLine = (id, duration) => {
   const def = FG.NAMED_BUFFS[id];
   return `[${def.name}] : ${def.effects.map(partText).join(", ")}, ${duration}T`;
@@ -122,6 +132,8 @@ FG.buffLine = (id, duration) => {
 FG.implantLine = duration => `[${FG.IMPLANT.name}] : ${FG.IMPLANT.line(duration)}`;
 FG.coverLine = duration => `[${FG.COVER.name}] : ${FG.COVER.line(duration)}`;
 // The definition line of a stack debuff: "[Rats] : Max 5 stacks, ..."
+// The definition line of a character's own resource: "[Tidal Charge] : Max 3 stacks. ..."
+FG.chargeLine = id => `[${FG.CHARGE_TYPES[id].name}] : ${FG.CHARGE_TYPES[id].line}`;
 FG.stackLine = id => `[${FG.STACK_TYPES[id].name}] : ${FG.STACK_TYPES[id].line.replace("{dmg}", FG.STACK_TYPES[id].damagePerStack)}`;
 
 // Every unique buff / debuff / stack an ability names, as its definition lines (for descriptions and tests).
@@ -134,11 +146,14 @@ FG.definitionLines = ability => {
     else if (e.type === "stacks") out.push(FG.stackLine(e.id));
     else if (e.type === "implant") out.push(FG.implantLine(e.duration));
     else if (e.type === "cover") out.push(FG.coverLine(e.duration));
+    else if (e.type === "setCharge") out.push(FG.chargeLine(e.id));
+    else if (e.type === "releaseCharge") out.push(FG.chargeLine(e.id), FG.stackLine(e.stack));
   }
   for (const d of ability.definitions || []) {
     if (d.buff) out.push(FG.buffLine(d.buff, d.duration));
     else if (d.implant) out.push(FG.implantLine(d.implant));
     else if (d.stack) out.push(FG.stackLine(d.stack));
+    else if (d.charge) out.push(FG.chargeLine(d.charge));
   }
   if (ability.perStack) out.push(FG.stackLine(ability.perStack.id));
   if (ability.detonate) out.push(FG.stackLine(ability.detonate));
@@ -174,6 +189,7 @@ FG.describeAbility = (a, side = "ally", element = null) => {
   };
   const apply0 = (e, text, good) => {
     if (e.to === "allies") return `Grants ${text} to all ally targets`;
+    if (e.to === "boss") return `Grants ${text} to its boss (or itself)`;
     const toSelf = e.to === "self" || a.target === "self";
     if (toSelf) return `Gains ${text}`;
     if (good) return `Grants ${text} to ${who}`;
@@ -189,6 +205,9 @@ FG.describeAbility = (a, side = "ally", element = null) => {
       else { generic.set(key, { first: e, texts: [one], at: parts.length }); parts.push(apply(e, one, good)); }
     } else if (e.type === "buff") parts.push(apply(e, `[${FG.NAMED_BUFFS[e.id].name}]`, FG.NAMED_BUFFS[e.id].good !== false));
     else if (e.type === "cover") parts.push(apply(e, `[${FG.COVER.name}]`, true));
+    else if (e.type === "venom") parts.push(apply(e, `[Venom] for ${e.duration}T`, false) + ` ([Venom] : ${partText(e)})`);
+    else if (e.type === "burrow") parts.push("Burrows underground: it cannot be targeted or hit until its next turn");
+    else if (e.type === "setCharge") parts.push(`Sets [${FG.CHARGE_TYPES[e.id].name}] to ${e.count} stacks`);
     else if (e.type === "stacks") {
       const n = `${e.count} stack${e.count > 1 ? "s" : ""} of [${FG.STACK_TYPES[e.id].name}]`;
       parts.push(`${e.chance !== undefined ? `${e.chance}% chance to inflict` : "Inflicts"} ${n} on ${who}`
@@ -221,9 +240,11 @@ FG.richParts = text => {
   const good = {};
   for (const b of Object.values(FG.NAMED_BUFFS)) good[b.name] = b.good !== false;
   for (const s of Object.values(FG.STACK_TYPES)) good[s.name] = s.good;
+  for (const c of Object.values(FG.CHARGE_TYPES || {})) good[c.name] = c.good;
   good[FG.IMPLANT.name] = FG.IMPLANT.good;
   good[FG.COVER.name] = FG.COVER.good;
-  const nameSpan = n => `<span class="${good[n] ? "bf-good" : "bf-bad"}">[${n}]</span>`;
+  const unique = new Set([...Object.values(FG.CHARGE_TYPES || {}).filter(c => c.unique), ...Object.values(FG.NAMED_BUFFS).filter(b => b.aura)].map(c => c.name));   // a character's unique effect: purple
+  const nameSpan = n => `<span class="${unique.has(n) ? "bf-unique" : good[n] ? "bf-good" : "bf-bad"}">[${n}]</span>`;
   const name = s => s.replace(/\[([^\]]+)\]/g, (m, n) => good[n] === undefined ? m : nameSpan(n));
   // generic buffs read "SPD +20% for 2T": coloured by whether the change helps (damage TAKEN going down helps)
   const els = Object.keys(FG.ELEMENTS).join("|");

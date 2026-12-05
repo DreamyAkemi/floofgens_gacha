@@ -7,9 +7,14 @@
 //   reapplyChance  % per detonated stack to be inflicted again (every detonation, ultimate included)
 //   (damage per rat lives in FG.STACK_TYPES.rats.damagePerStack)
 //   energy     energy Jello gets per detonation (not per rat)
+//   charge / chargeStart  his [Pocket Rats] (FG.CHARGE_TYPES.pocketRats): +1 per detonation (however many rats went off), back to chargeStart every wave
 FG.PASSIVES = {
   infestation: {
+    waveStart(state, owner, p) {   // [Pocket Rats] are back to their starting count every wave
+      if (owner.stack && owner.stack.count !== p.chargeStart) FG.engine.setCharge(state, owner, p.chargeStart);
+    },
     enemyTurnEnd(state, owner, enemy, p) {
+      if (FG.isHidden(enemy)) return;   // it just burrowed: out of reach
       if (state.rng.next() * 100 < p.chance) FG.engine.addStacks(state, enemy, "rats", 1, owner.id);
     },
     enemyTurnStart(state, owner, enemy) {
@@ -33,7 +38,7 @@ FG.STACK_TYPES.rats.detonate = (state, caster, enemy, name = "Rat Swarm") => {
   const n = FG.engine.takeStacks(enemy, "rats");
   if (!n) return 0;
   FG.engine.emit(state, { type: "stacks", targetId: enemy.id, stackId: "rats", stackCount: 0 });
-  const hit = { name, damageType: "magic", element: "Light", power: FG.STACK_TYPES.rats.damagePerStack * n, target: "enemy", aoe: "blast", vfx: "ratExplosion" };
+  const hit = { name, damageType: "magic", element: "Light", power: FG.STACK_TYPES.rats.damagePerStack * n, target: "enemy", aoe: "blast", vfx: "ratExplosion", stacks: n };
   FG.engine.emit(state, { type: "act", casterId: caster.id, name: `${name} x${n}`, cost: 0, spGain: 0, passive: true, say: `Rats explode! (x${n})` });
   FG.engine.log(state, `${caster.name}: ${name} x${n}`);
   const hits = FG.engine.expandHits(state, caster, hit, [enemy]);
@@ -42,6 +47,7 @@ FG.STACK_TYPES.rats.detonate = (state, caster, enemy, name = "Rat Swarm") => {
     if (unit.alive) FG.engine.dealDamage(state, caster, hit, unit, { mult });
   }
   FG.engine.gainEnergy(caster, p.energy);
+  if (caster.stack && caster.stack.id === "pocketRats") FG.engine.setCharge(state, caster, caster.stack.count + 1);   // one rat per detonation comes back to Jello's pocket
   // each detonated stack has a chance to be inflicted again (Jello's passive, so every detonation gets it)
   let back = 0;
   for (let i = 0; i < n; i++) if (state.rng.next() * 100 < (p.reapplyChance || 0)) back += 1;
@@ -50,34 +56,84 @@ FG.STACK_TYPES.rats.detonate = (state, caster, enemy, name = "Rat Swarm") => {
 };
 
 // Mlem: implants weaknesses and gets faster (and hits harder with Cosmic) the more he debuffs.
-//   definitions      { implant: turns } for the free wave-start implant, { buff: "overclocked", duration } for the speed buff
+//   definitions      { implant: turns } for the free wave-start implant, { buff: "monsterized", duration } for the speed buff
 FG.PASSIVES.whiteEnergyDrink = {
   waveStart(state, owner, p) {
-    const foes = FG.engine.living(state.enemies);
-    if (foes.length) FG.engine.implantWeakness(state, owner, foes[Math.floor(state.rng.next() * foes.length)], p.definitions.find(d => d.implant).implant);
+    const foes = FG.engine.living(state.enemies), duration = p.definitions.find(d => d.implant).implant;
+    const boss = foes.find(u => u.boss);
+    if (boss && FG.engine.implantWeakness(state, owner, boss, duration)) return;   // the boss first, if it can take one
+    const rest = foes.filter(u => u !== boss);
+    if (rest.length) FG.engine.implantWeakness(state, owner, rest[Math.floor(state.rng.next() * rest.length)], duration);
+  },
+  // [Monsterized]'s sapOnHit: every enemy he damages may get a random generic stat debuff
+  damageDealt(state, owner, caster, target) {
+    if (caster !== owner || target.side !== "enemy" || !target.alive || target.hp <= 0) return;
+    const sap = owner.effects.find(e => e.type === "sapOnHit");
+    if (!sap || state.rng.next() * 100 >= sap.chance) return;
+    const stat = sap.stats[Math.floor(state.rng.next() * sap.stats.length)];
+    FG.engine.applyEffect(state, owner, target, { type: "statMod", stat, value: sap.value, duration: sap.duration });
   },
   debuffApplied(state, owner, caster, target, p) {
-    if (caster !== owner || owner._overclockedAt === state.actionCount) return;   // once per action, however many enemies were debuffed
-    owner._overclockedAt = state.actionCount;
-    FG.engine.applyEffect(state, owner, owner, { type: "buff", id: "overclocked", duration: p.definitions.find(d => d.buff === "overclocked").duration, skipTick: true });   // the turn it is gained on does not count (at wave start that is his first turn, so it covers his first three)
+    if (caster !== owner || owner._monsterizedAt === state.actionCount) return;   // once per action, however many enemies were debuffed
+    owner._monsterizedAt = state.actionCount;
+    FG.engine.applyEffect(state, owner, owner, { type: "buff", id: "monsterized", duration: p.definitions.find(d => d.buff === "monsterized").duration, skipTick: true });   // the turn it is gained on does not count (at wave start that is his first turn, so it covers his first three)
   },
 };
 
-// Oarebt: whenever she deals damage, every buff she has given allies (herself included) lasts 1T longer.
-//   extend  turns added (once per action, however many hits it has)
-FG.PASSIVES.encore = {
-  damageDealt(state, owner, caster, target, p) {
-    if (caster !== owner || owner._encoreAt === state.actionCount) return;
-    const mine = FG.engine.living(state.allies).filter(a => a.effects.some(e => e.good && e.sourceId === owner.id && e.turns !== Infinity));
-    if (!mine.length) return;
-    owner._encoreAt = state.actionCount;
-    FG.engine.emit(state, { type: "act", casterId: owner.id, name: p.name, cost: 0, spGain: 0, passive: true, vfx: "encore", say: `${owner.name}: Encore!` });
-    FG.engine.log(state, `${owner.name}: ${p.name}`);
-    for (const ally of mine) {
-      for (const e of ally.effects) if (e.good && e.sourceId === owner.id && e.turns !== Infinity) e.turns += p.extend;
-      FG.engine.emit(state, { type: "effect", targetId: ally.id, label: `Buffs +${p.extend}T`, kind: "extend", name: `Buffs +${p.extend}T`, good: true });
-    }
+// Oarebt: raises the skill point cap by `maxSpBonus` while she is alive (see FG.maxSp), and charges her ultimate whenever an
+// ally carrying one of her buffs deals damage.
+//   energy  gained once per ally action
+//   companion  her unique effect: after any action she takes she gains [Fluffy Companion] for 1T, unless it was already up (no loop)
+FG.PASSIVES.cheerleader = {
+  allyActionEnd(state, owner, caster, ability, hits, p) {
+    if (caster !== owner || owner.effects.some(e => e.buffKey === p.companion)) return;
+    FG.engine.applyEffect(state, owner, owner, { type: "buff", id: p.companion, duration: 1 });
   },
+  damageDealt(state, owner, caster, target, p) {
+    if (!caster.effects.some(e => e.good && e.sourceId === owner.id)) return;
+    const key = `${state.actionCount}:${caster.id}`;
+    if (owner._cheerKey === key) return;
+    owner._cheerKey = key;
+    FG.engine.gainEnergy(owner, p.energy);
+  },
+};
+
+// Soloko: [Lucky Seven] (his own resource, FG.CHARGE_TYPES.luckySeven) fills up and pays out.
+//   +1 whenever an ally is hit by an enemy attack (each ally an area attack hits counts), +1 per action he takes, +`waveGain` at each wave start.
+//   At 7 (checked when his action or an enemy's turn ends): all stacks go, "Jackpot" hits every enemy (`payday`: Split, % of DEF)
+//   and every ally gets the `shield` again. When an enemy hits him and he is still standing, `paralyzeChance`% to give it [Paralyzed] 1T.
+const soloko = {
+  gain(state, owner, n) { if (owner.stack && n) FG.engine.setCharge(state, owner, Math.min(owner.stack.max, owner.stack.count + n)); },
+  payout(state, owner, p) {
+    if (!owner.stack || owner.stack.count < owner.stack.max || !owner.alive) return;
+    FG.engine.setCharge(state, owner, 0);
+    const foes = FG.engine.reachable(state.enemies);   // (a burrowed enemy is out of reach)
+    const hit = { name: p.payday.name, damageType: "physical", element: "Thunder", power: p.payday.power, scale: "def", target: "allEnemies", aoe: "split", vfx: p.payday.vfx, payday: true };
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: hit.name, cost: 0, spGain: 0, passive: true, cast: true, vfx: hit.vfx, element: "Thunder", dtype: "physical", say: "*snap* Jackpot!" });
+    FG.engine.log(state, `${owner.name}: ${hit.name}`);
+    FG.engine.allyReaction(state, owner, hit, () => {
+      if (foes.length) {
+        const hits = FG.engine.expandHits(state, owner, hit, foes);
+        FG.engine.emitAoeFx(state, owner, hit, foes, hits);
+        for (const { unit, mult } of hits) if (unit.alive) FG.engine.dealDamage(state, owner, hit, unit, { mult });
+      }
+      for (const ally of FG.engine.living(state.allies)) FG.engine.applyEffect(state, owner, ally, p.shield);
+    });
+  },
+};
+FG.PASSIVES.houseAlwaysWins = {
+  waveStart(state, owner, p) { soloko.gain(state, owner, p.waveGain || 0); },
+  allyHit(state, owner, target, attacker, p) { soloko.gain(state, owner, 1); },
+  unitHit(state, owner, target, attacker, amount, p) {
+    if (target !== owner || !attacker.alive || state.rng.next() * 100 >= p.paralyzeChance) return;
+    FG.engine.applyEffect(state, owner, attacker, { type: "buff", id: "paralyzed", duration: 1, skipTick: true });   // the turn it is given on does not count: it is up for the attacker's next turn
+  },
+  allyActionEnd(state, owner, caster, ability, hits, p) {
+    if (caster !== owner || ability.payday) return;
+    soloko.gain(state, owner, 1);
+    soloko.payout(state, owner, p);
+  },
+  enemyTurnEnd(state, owner, enemy, p) { soloko.payout(state, owner, p); },
 };
 
 // Knotanother: counters every attack that hits him (and does not defeat him).
@@ -94,10 +150,35 @@ FG.PASSIVES.counter = {
     const power = Math.round(p.counterPower * Math.max(0, 1 + FG.effectSum(owner, "counterBoost")));
     const times = owner.effects.some(e => e.type === "doubleCounter") ? 2 : 1;   // [Unyielding]: twice per hit
     for (let i = 0; i < times && attacker.alive; i++) {
-      FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Counter", cost: 0, spGain: 0, passive: true, counter: true, dtype: "physical", say: `${owner.name} counters!` });
+      FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Counter", cost: 0, spGain: 0, passive: true, counter: true, vfx: p.vfx || "counter", element: "Earth", dtype: "physical", say: `${owner.name} counters!` });
       FG.engine.log(state, `${owner.name}: Counter`);
-      FG.engine.dealDamage(state, owner, { name: "Counter", damageType: "physical", element: "Earth", power, scale: p.scale, target: "enemy", vfx: "counter" }, attacker, {});
+      const counter = { name: "Counter", damageType: "physical", element: "Earth", power, scale: p.scale, target: "enemy", vfx: p.vfx || "counter" };
+      FG.engine.allyReaction(state, owner, counter, () => FG.engine.dealDamage(state, owner, counter, attacker, {}));   // a counter is an ally action: DRLa can follow it up
       FG.engine.gainEnergy(owner, p.energy);
     }
+  },
+};
+
+// DRLa: follow-up attacks. Whenever an ally's action damages the enemy he has [Marked] and he has [Tidal Charge], he spends one
+// and attacks that enemy. Once per ally action (an area attack counts once); never from his own actions or from a follow-up;
+// no follow-up when that action defeated the Marked enemy. The charge only refills with his ultimate (setCharge effect).
+//   power   % ATK of the follow-up (Water Physical, Single)
+//   energy  energy DRLa gets per follow-up
+//   vfx     the follow-up's effect (default: the classic "followUp" preset)
+FG.PASSIVES.waitForIt = {
+  waveStart(state, owner, p) {   // every wave opens with a Marked enemy: the boss if there is one, else a random enemy
+    const foes = FG.engine.living(state.enemies);
+    const target = foes.find(u => u.boss) || foes[Math.floor(state.rng.next() * foes.length)];
+    if (target) FG.engine.applyEffect(state, owner, target, { type: "buff", id: "marked", duration: p.definitions.find(d => d.buff === "marked").duration });
+  },
+  allyActionEnd(state, owner, caster, ability, hits, p) {
+    if (caster === owner || !owner.stack || owner.stack.count <= 0) return;
+    const marked = hits.find(u => u.alive && u.effects.some(e => e.buffKey === "marked" && e.sourceId === owner.id));
+    if (!marked) return;
+    FG.engine.setCharge(state, owner, owner.stack.count - 1);
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Wait For It", cost: 0, spGain: 0, passive: true, cast: true, vfx: p.vfx || "followUp", element: "Water", dtype: "physical", say: "Wait for it..." });
+    FG.engine.log(state, `${owner.name}: Wait For It (follow-up on ${marked.name})`);
+    FG.engine.dealDamage(state, owner, { name: "Wait For It", damageType: "physical", element: "Water", power: p.power, target: "enemy", vfx: p.vfx || "followUp" }, marked, {});
+    FG.engine.gainEnergy(owner, p.energy);
   },
 };

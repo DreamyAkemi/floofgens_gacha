@@ -1,15 +1,75 @@
 // Auto-player and simulator shared by tools/simulate.js and the in-browser dev panel.
 // The auto-player is a crude stand-in for a human: it picks the highest-scoring usable ability.
 
+// ---- valuing buffs and debuffs in damage ----
+// A buff is worth the extra damage it lets its holder deal: the holder's best hit with the buff minus without it,
+// times the turns it lasts (capped at 3). A debuff on an enemy is worth the extra damage the whole party deals to it.
+// Computed by really putting the effect on the unit for a moment, so ATK/MATK, DMG dealt/taken, DEF down, ignore-DEF
+// and weakness bonuses all count the way the damage formula counts them.
+const DAMAGING = u => FG.abilityList(u).slice(0, -1).map(x => x.ability).filter(a => a.damageType && a.power);   // basic + skills (not the ultimate)
+const hitOn = (u, foe) => Math.max(0, ...DAMAGING(u).map(a => FG.calcDamage(u, a, foe).amount * (a.target === "allEnemies" ? 1.6 : 1)));
+const typicalHit = (u, foes) => Math.max(0, ...foes.map(f => hitOn(u, f)));
+const withParts = (unit, effect, fn) => {
+  const saved = unit.effects;
+  let parts = [];
+  try { parts = FG.buffSpec(effect).parts || []; } catch (e) { parts = []; }
+  unit.effects = saved.concat(parts.map(p => ({ ...p, turns: 99 })));
+  try { return fn(); } finally { unit.effects = saved; }
+};
+const BUFFISH = new Set(["statMod", "buff", "damageDealt", "damageTaken"]);
+// Damage an ally deals per action: what they have really done this fight (after 2 actions), else an estimate that
+// also counts damage that does not come from their own ability power (Jello's rats blow up with his MATK).
+const dpaCache = new WeakMap();
+const estDPA = (state, u, foes) => {
+  let memo = dpaCache.get(state);
+  if (!memo || memo.n !== state.events.length) { memo = { n: state.events.length, rows: state.events.length ? FG.battleStats(state).list : [], v: new Map() }; dpaCache.set(state, memo); }
+  if (memo.v.has(u)) return memo.v.get(u);
+  const row = memo.rows.find(r => r.id === u.id);
+  let v = typicalHit(u, foes);
+  if (u.char && u.char.passive && u.char.passive.hook === "infestation" && foes[0])   // ~3 rats go off per Jello action, with blast splash
+    v += FG.calcDamage(u, { damageType: "magic", element: "Light", power: FG.STACK_TYPES.rats.damagePerStack * 3 }, foes[0]).amount * (foes.length > 1 ? 1.5 : 1);
+  if (row && row.actions >= 2) v = Math.max(row.dealt / row.actions, v * 0.5);
+  memo.v.set(u, v);
+  return v;
+};
+// How much more damage `attacker` deals to `foe` with `effect` on `who` (the attacker for a buff, the foe for a debuff), as a ratio.
+const probeOf = u => ({ damageType: FG.currentStat(u, "matk") > FG.currentStat(u, "atk") ? "magic" : "physical", power: 100, element: u.element, target: "enemy" });
+const gainRatio = (attacker, foe, who, effect) => {
+  const probe = probeOf(attacker), base = FG.calcDamage(attacker, probe, foe).amount;
+  if (!base) return 0;
+  return Math.max(0, withParts(who, effect, () => FG.calcDamage(attacker, probe, foe).amount) / base - 1);
+};
+const avg = list => list.length ? list.reduce((n, x) => n + x, 0) / list.length : 0;
+const buffValue = (state, holder, effect, foes) => {   // holder: ally gaining a buff
+  if (!holder.alive || !foes.length) return 0;
+  const turns = Math.min(effect.duration || 2, 3);
+  return estDPA(state, holder, foes) * avg(foes.map(f => gainRatio(holder, f, holder, effect))) * turns;
+};
+const debuffValue = (state, foe, effect) => {   // foe: enemy taking a debuff; most of the party's hits would land on it
+  if (!foe || !foe.alive) return 0;
+  const turns = Math.min(effect.duration || 2, 3), foes = FG.targetableEnemies(state);
+  return state.allies.filter(a => a.alive).reduce((n, a) => n + estDPA(state, a, foes) * gainRatio(a, foe, foe, effect), 0) * turns * 0.6;
+};
+// What the effects of `ability` are worth on each candidate: [{ unit, value }]
+const effectWorth = (state, unit, ability, candidates, foes) => candidates.map(c => {
+  let value = 0;
+  for (const e of ability.effects || []) {
+    if (e.to === "self" && c !== unit) continue;
+    if (e.type === "batonPass") value += c === unit ? 0 : estDPA(state, c, foes) * 0.9 * (1 + avg(foes.map(f => gainRatio(c, f, c, { type: "buff", id: "firedUp" }))));
+    else if (BUFFISH.has(e.type) && c.side === "ally") value += buffValue(state, c, e, foes);
+  }
+  return { unit: c, value };
+});
+
 // A simple stand-in for a human: picks the highest-scoring usable ability.
 FG.autoChoose = function (state) {
   const unit = state.allies[state.active];
-  const enemies = state.enemies.filter(e => e.alive);
+  const enemies = FG.targetableEnemies(state);
   const allies = state.allies.filter(a => a.alive);
   const lowest = list => list.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
   let best = null;
 
-  for (const { key, ability, usable } of FG.getActions(state)) {
+  for (const { key, ability, usable, cost } of FG.getActions(state)) {
     if (!usable) continue;
     if (ability.target === "ally" && !FG.validTargets(state, unit, ability).length) continue;   // e.g. Cover with nobody else alive
     let score = 0, targetId;
@@ -41,6 +101,11 @@ FG.autoChoose = function (state) {
     for (const e of ability.effects || []) {
       if (e.type === "implant") score += 200 * Math.min(2, enemies.length) / 2 + 60;
       else if (e.type === "extendDebuffs") score += 40;
+      else if (e.type === "releaseCharge") {   // every stored rat becomes a stack (as far as there is room)
+        const per = FG.calcDamage(unit, { damageType: "magic", power: FG.STACK_TYPES[e.stack].damagePerStack }, enemies[0]).amount;
+        const room = enemies.reduce((n, x) => n + FG.STACK_TYPES[e.stack].max - FG.stacksOf(x, e.stack), 0);
+        score += Math.min(unit.stack ? unit.stack.count : 0, room) * per * 0.8;
+      }
       else if (e.type === "stacks") {   // rats are worth the damage they will do later, discounted by the chance
         const per = FG.calcDamage(unit, { damageType: "magic", power: FG.STACK_TYPES.rats.damagePerStack }, enemies[0]).amount;
         score += (e.count + (e.adjacent || 0) * 2) * (e.chance === undefined ? 1 : e.chance / 100) * per * 0.8;
@@ -51,13 +116,30 @@ FG.autoChoose = function (state) {
         const missing = allies.reduce((s, a) => s + a.maxHp - a.hp, 0);
         score += Math.min(e.power / 100 * unit.stats.matk * (ability.target === "allAllies" ? allies.length : 1), missing) * 0.9;
         targetId = t.id;
-      } else if (e.type === "shield") score += 90;
+      } else if (e.type === "shield") {   // worth the extra absorb it adds (nothing for allies already shielded as much)
+        const v = FG.estimateEffect(unit, e), who = ability.target === "allAllies" ? allies : [lowest(allies)];
+        score += who.reduce((n, a) => n + Math.max(0, v - FG.shieldTotal(a)), 0) * 0.7 + 20;
+      }
       else if (e.type === "taunt") score += 120;
       else if (e.type === "cover") score += (e.all ? 150 : 110) * (allies.length > 1 ? 1 : 0.2);
-      else if (e.type === "statMod") score += e.value > 0 ? 70 : 90;
+      else if (BUFFISH.has(e.type) || e.type === "batonPass") {
+        if (e.to === "self") score += buffValue(state, unit, e, enemies);
+        else if (ability.target === "allAllies") score += allies.reduce((n, a) => n + buffValue(state, a, e, enemies), 0);
+        else if (ability.target === "self") score += buffValue(state, unit, e, enemies);
+        else if (ability.target === "allEnemies") score += enemies.reduce((n, f) => n + debuffValue(state, f, e), 0);
+        else if (ability.target === "enemy") {   // a debuff: on the damage target if there is one, else on the enemy it helps most
+          if (!targetId) targetId = enemies.map(f => ({ f, v: debuffValue(state, f, e) })).sort((a, b) => b.v - a.v)[0].f.id;
+          score += debuffValue(state, enemies.find(f => f.id === targetId) || enemies[0], e) * (ability.aoe === "blast" ? 1.6 : 1);
+        }
+        // ally-targeted buffs are scored below, per candidate ally
+      }
       else score += 80;
     }
-    if (ability.cost && state.sp - ability.cost < 1) score *= 0.7;       // conserve points
+    if (ability.target === "ally" && (ability.effects || []).some(e => BUFFISH.has(e.type) || e.type === "batonPass")) {   // pick the ally it helps most (usually the damage dealer)
+      const best = effectWorth(state, unit, ability, FG.validTargets(state, unit, ability), enemies).sort((a, b) => b.value - a.value)[0];
+      if (best) { score += best.value; targetId = best.unit.id; }
+    }
+    if (cost && state.sp - cost < 1) score *= 0.7;       // conserve points
     if (key === "ultimate") score *= 1.5;
     if (!targetId && ability.target === "enemy") {   // no damage to compare: the middle enemy has the most neighbours
       let pool = FG.validTargets(state, unit, ability);
@@ -69,18 +151,89 @@ FG.autoChoose = function (state) {
   return best;
 };
 
-FG.autoFight = function (chars, encounter, seed) {
+// ---- the smart player ----
+// Copy of a battle (units, effects, timeline, random numbers) for "what if" play. Static data (kits, moves, encounters) is shared.
+FG.cloneState = state => {
+  const seen = new Map(), shared = new Set(["char", "kit", "moves", "encounter"]);
+  const copy = (v, key) => {
+    if (v === null || typeof v !== "object" || shared.has(key)) return v;
+    if (seen.has(v)) return seen.get(v);
+    if (Array.isArray(v)) { const o = []; seen.set(v, o); v.forEach((x, i) => { o[i] = copy(x); }); return o; }
+    const o = {}; seen.set(v, o);
+    for (const k of Object.keys(v)) o[k] = copy(v[k], k);
+    return o;
+  };
+  const { rng, events, log, ...rest } = state;
+  const out = copy(rest);
+  out.rng = FG.makeRng(rng.state()); out.events = []; out.log = [];
+  return out;
+};
+
+// Every (ability, target) the active ally could pick now.
+FG.legalMoves = state => {
+  const unit = state.allies[state.active], out = [];
+  for (const { key, ability, usable } of FG.getActions(state)) {
+    if (!usable) continue;
+    if (ability.target === "enemy" || ability.target === "ally") for (const t of FG.validTargets(state, unit, ability)) out.push({ key, targetId: t.id });
+    else out.push({ key, targetId: undefined });
+  }
+  return out;
+};
+
+// How good is a battle position for the party, compared with the start of a lookahead: damage dealt counts, damage taken
+// and deaths count against, a little for energy (ultimates) and SP, and a win is worth a lot.
+const worth = (before, after) => {
+  const hp = list => list.reduce((n, u) => n + u.hp, 0);
+  const dealt = before.enemyHp - (after.enemies.reduce((n, e) => n + (e.alive ? e.hp : 0), 0)) - (after.waveIndex > before.waveIndex ? 0 : 0);
+  const taken = before.allyHp - hp(after.allies);
+  const deaths = after.allies.filter(a => !a.alive).length - before.deaths;
+  const energy = after.allies.reduce((n, a) => n + a.energy / FG.ultCost(a), 0) - before.energy;
+  return dealt - 0.7 * taken - 350 * deaths + 25 * energy + 12 * (after.sp - before.sp) + (after.result === "won" ? 2500 : 0) - (after.result === "lost" ? 2500 : 0);
+};
+const snapshot = s => ({ enemyHp: s.enemies.reduce((n, e) => n + (e.alive ? e.hp : 0), 0), allyHp: s.allies.reduce((n, a) => n + a.hp, 0),
+  deaths: s.allies.filter(a => !a.alive).length, energy: s.allies.reduce((n, a) => n + a.energy / FG.ultCost(a), 0), sp: s.sp, waveIndex: s.waveIndex });
+
+// Lookahead player: for each legal move, copy the battle, play the move, let the simple player (autoChoose) carry on for
+// a stretch of battle time (free turns cost no time, so they are rewarded), and keep the move with the best outcome.
+//   horizon  battle time to look ahead (one enemy of speed 100 acts every 100)
+//   samples  random futures per move (enemy targets and chances differ between them)
+FG.smartChoose = (state, { horizon = 230, samples = 2 } = {}) => {
+  const moves = FG.legalMoves(state);
+  if (moves.length <= 1) return moves[0] ? { key: moves[0].key, targetId: moves[0].targetId } : FG.autoChoose(state);
+  const before = snapshot(state);
+  let best = null;
+  for (const m of moves) {
+    let total = 0;
+    for (let k = 0; k < samples; k++) {
+      const sim = FG.cloneState(state);
+      sim.rng = FG.makeRng(state.rng.state() + 7919 * (k + 1));
+      const t0 = sim.time;
+      FG.act(sim, m.key, m.targetId);
+      let guard = 0;
+      while (sim.phase === "player" && sim.time - t0 < horizon && guard++ < 12) {
+        const a = FG.autoChoose(sim);
+        FG.act(sim, a.key, a.targetId);
+      }
+      total += worth({ ...before, enemyHp: before.enemyHp }, sim);
+    }
+    const score = total / samples;
+    if (!best || score > best.score) best = { key: m.key, targetId: m.targetId, score };
+  }
+  return best;
+};
+
+FG.autoFight = function (chars, encounter, seed, { smart = false } = {}) {
   const state = FG.startBattle(chars, encounter, seed);
   let guard = 0;
   while (state.phase === "player" && state.actionCount <= FG.BATTLE.maxActions && guard++ < 5000) {
-    const a = FG.autoChoose(state);
+    const a = smart ? FG.smartChoose(state) : FG.autoChoose(state);
     FG.act(state, a.key, a.targetId);
   }
   return state;
 };
 
 // Plays `fights` random-team battles per encounter. Returns win rates per encounter and per character.
-FG.simulate = ({ fights = 500, only = null, seed = 12345, filterTeam = null } = {}) => {
+FG.simulate = ({ fights = 500, only = null, seed = 12345, filterTeam = null, smart = false } = {}) => {
   const rng = FG.makeRng(seed);
   const byChar = {}, encounters = [];
   for (const [id, enc] of Object.entries(FG.encounters)) {
@@ -88,7 +241,7 @@ FG.simulate = ({ fights = 500, only = null, seed = 12345, filterTeam = null } = 
     let wins = 0, actions = 0, survivors = 0;
     for (let i = 0; i < fights; i++) {
       const team = rng.shuffle(FG.characters.slice()).slice(0, 3);
-      const s = FG.autoFight(team, enc, i + 1);
+      const s = FG.autoFight(team, enc, i + 1, { smart });
       const won = s.result === "won";
       wins += won; actions += s.actionCount; survivors += s.allies.filter(a => a.alive).length;
       for (const c of team) {

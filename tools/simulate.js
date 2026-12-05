@@ -3,9 +3,10 @@
 const FG = require("./load-engine")();
 
 const fights = Number(process.argv[2]) || 2000;
-const only = process.argv[3];
-console.log(`Simulating ${fights} fights per encounter with random teams of 3\n`);
-const res = FG.simulate({ fights, only });
+const only = process.argv[3] && !process.argv[3].startsWith("--") ? process.argv[3] : undefined;
+const smart = process.argv.includes("--smart");   // lookahead player: much slower, plays rotations (buffs, turn tricks) properly
+console.log(`Simulating ${fights} fights per encounter with random teams of 3${smart ? " (lookahead player)" : ""}\n`);
+const res = FG.simulate({ fights, only, smart });
 for (const e of res.encounters) {
   console.log(`${e.name.padEnd(18)} win ${(100 * e.winRate).toFixed(1)}%   avg actions ${e.actions.toFixed(1)}   avg survivors ${e.survivors.toFixed(2)}/3`);
 }

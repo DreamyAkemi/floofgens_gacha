@@ -18,13 +18,12 @@ FG.showSetup = () => FG.show("team");   // used by the board's "Leave battle" / 
 
 const renderHome = () => {
   FG.$("screen-home").innerHTML = `
-    <h1 class="title">FloofQuest</h1>
+    <h1 class="title"><img class="title-logo" src="${FG.asset("assets/ui/logo.webp")}" alt="FloofQuest"></h1>
     <button class="btn primary mode" id="m-casual">Casual Battle<small>Pick a fight, build a team</small></button>
     <button class="btn mode" disabled>Endless Battle<small>Coming soon</small></button>
-    <button class="btn mode" disabled>Recruitment<small>Coming soon</small></button>
-    <button class="btn" id="m-chars">Characters</button>
-    <button class="btn" id="m-tutorial">Tutorials</button>
-    <div class="alpha-tag">Alpha v${FG.VERSION}: 3 characters and 2 fights to try</div>
+    <button class="btn mode" id="m-chars">Characters<small>Kits, stats and stories</small></button>
+    <button class="btn mode" id="m-tutorial">Tutorials<small>How to play</small></button>
+    <div class="alpha-tag">Alpha v${FG.VERSION}: ${FG.ALPHA.characters.length} characters and ${Object.values(FG.encounters).filter(e => e.alpha).length} fights to try</div>
     <div class="home-foot">Community fan concept. All characters belong to their respective creators. Fictional gameplay attributes.</div>`;
   FG.$("m-casual").onclick = () => FG.show("stages");
   FG.$("m-chars").onclick = () => FG.show("characters");
@@ -32,35 +31,60 @@ const renderHome = () => {
 };
 
 // What an enemy group looks like before you fight it: names, weaknesses and moves.
-const foeCard = id => {
-  const def = FG.enemies[id];
-  const moves = def.moves.filter((m, i, all) => all.findIndex(x => x.name === m.name) === i).map(m => m.name).join(" · ");
-  return `<div class="foe">
-    <img class="art" src="${def.image || FG.enemyArt(def, def.stats.hp > 2000)}" alt="">
-    <div class="nm">${FG.escapeText(def.name)}</div>
-    <div class="hp-line">${def.stats.hp} HP</div>
-    <div class="weak" title="Weak to ${def.weaknesses.join(", ")}">${def.weaknesses.map(w => `<span title="${w}">${FG.elementIcon(w)}</span>`).join("")}</div>
-    <div class="mv">${FG.escapeText(moves)}</div></div>`;
+// One enemy on the fight briefing: portrait, stats (with the fight's scale), weaknesses and every move in order.
+const foeEntry = (id, enc) => {
+  const def = FG.enemies[id], sc = enc.scale || {};
+  const hp = Math.round(def.stats.hp * (sc.hp || 1)), atk = k => Math.round(def.stats[k] * (sc.atk || 1));
+  const moveRow = m => `<div class="bf-move"><div class="bf-mv-head"><b>${FG.escapeText(m.name)}</b><span>${m.damageType ? m.damageType : "move"}${m.element ? ` · ${m.element}` : ""}${m.target === "allEnemies" ? " · all" : ""}</span></div>
+      <div class="bf-mv-desc">${FG.richText(FG.describeAbility(m, "enemy"))}${m.alone ? ` If no other enemy is standing: <b>${FG.escapeText(m.alone.name)}</b> instead.` : ""}</div></div>`;
+  const uniq = list => list.filter((m, i, all) => all.findIndex(x => x.name === m.name) === i);
+  return `<div class="bf-foe ${def.boss ? "boss" : ""}">
+    <div class="bf-foe-side">
+      <img class="art" src="${def.image || FG.enemyArt(def, def.boss || hp > 2000)}" alt="">
+      ${def.boss ? `<span class="bf-boss">Boss</span>` : ""}
+    </div>
+    <div class="bf-foe-main">
+      <div class="bf-foe-top"><span class="nm">${FG.escapeText(def.name)}</span>
+        <span class="bf-weak" title="Weak to ${def.weaknesses.join(", ")}">Weak: ${def.weaknesses.map(w => `<i title="${w}">${FG.elementIcon(w)}</i>`).join("")}</span></div>
+      <div class="bf-stats"><span>HP <b>${hp}</b></span><span>ATK <b>${atk("atk")}</b></span><span>MATK <b>${atk("matk")}</b></span><span>DEF <b>${def.stats.def}</b></span><span>MDEF <b>${def.stats.mdef}</b></span><span>SPD <b>${def.stats.spd}</b></span></div>
+      <div class="bf-moves-label">Moves, in order (they loop)</div>
+      <div class="bf-moves">${uniq(def.moves).map(moveRow).join("")}</div>
+      ${def.enrage ? `<div class="bf-moves-label rage">Below ${Math.round(def.enrage.at * 100)}% HP: enraged (faster, stronger, new cycle)</div>
+        <div class="bf-moves">${uniq(def.enrage.moves).map(moveRow).join("")}</div>` : ""}
+    </div></div>`;
 };
 
 const renderStages = () => {
   const sel = FG.setup.encounter;
   const enc = FG.encounters[sel];
+  const guide = (FG.ENCOUNTER_GUIDE || {})[sel];
   const diffTag = e => e.difficulty ? `<span class="diff ${e.difficulty.toLowerCase()}">${e.difficulty}</span>` : "";
   FG.$("screen-stages").innerHTML = `
     <div class="screen-head"><h2>Casual Battle</h2><button class="btn" id="back-stages">← Back</button></div>
     <div class="stage-grid">
-      <div class="stage-list">${Object.entries(FG.encounters).map(([id, e]) => `
+      <div class="stage-list">${Object.entries(FG.encounters).filter(([id]) => FG.isFightOpen(id)).map(([id, e]) => `
         <button class="enc ${id === sel ? "on" : ""} ${FG.isFightOpen(id) ? "" : "locked"}" data-enc="${id}" ${FG.isFightOpen(id) ? "" : "disabled"}><strong>${FG.escapeText(e.name)}</strong>${diffTag(e)}
           <span class="muted">${FG.isFightOpen(id) ? `${e.waves.length} wave${e.waves.length > 1 ? "s" : ""}` : "Coming soon"}</span></button>`).join("")}</div>
-      <div class="panel">
-        <h2 style="margin:0 0 2px;font:small-caps 800 26px var(--display)">${FG.escapeText(enc.name)} ${diffTag(enc)}</h2>
-        <p class="muted" style="margin:0 0 6px">${FG.escapeText(enc.blurb || "")} Know your enemy: hit their weakness icons for x${FG.BATTLE.weaknessEnemy} damage.</p>
-        ${enc.waves.map((w, i) => `<div class="wave-title">Wave ${i + 1}</div><div class="foes">${w.map(foeCard).join("")}</div>`).join("")}
-        <div class="setup-actions"><button class="btn primary" id="to-team">Choose your team →</button></div>
+      <div class="panel brief">
+        <div class="bf-head" ${enc.background ? `style="background-image:linear-gradient(90deg,#2a1a0ee6 0%,#2a1a0e99 55%,#2a1a0e22 100%),url('${FG.asset(enc.background)}')"` : ""}>
+          <h2>${FG.escapeText(enc.name)} ${diffTag(enc)}</h2>
+          <div class="bf-sub">${enc.waves.length} wave${enc.waves.length > 1 ? "s" : ""} · ${enc.waves.reduce((n, w) => n + w.length, 0)} enemies</div>
+          <p>${FG.escapeText(enc.blurb || "")}</p>
+          <button class="btn primary" id="to-team">Choose your team →</button>
+        </div>
+        ${guide ? `<div class="bf-cols">
+          <section class="bf-box"><h3>How to win</h3><ul class="bf-tips">${guide.tips.map(t => `<li>${FG.escapeText(t)}</li>`).join("")}</ul>
+            <p class="bf-weakline">Hitting a weakness icon deals x${FG.BATTLE.weaknessEnemy} damage.</p></section>
+          <section class="bf-box"><h3>Recommended team</h3>
+            ${guide.team.map(r => { const c = FG.characters.find(x => x.name === r.name); return c ? `<div class="bf-pick"><img src="${c.image}" alt=""><div><b>${FG.escapeText(c.name)}</b> <i class="bf-el" title="${c.element}">${FG.elementIcon(c.element)}</i><div>${FG.escapeText(r.why)}</div></div></div>` : ""; }).join("")}
+            <p class="bf-note">${FG.escapeText(FG.ENCOUNTER_GUIDE_NOTE)}</p></section>
+        </div>` : ""}
+        ${enc.waves.map((w, i) => `<div class="wave-title">Wave ${i + 1}</div><div class="bf-foes">${w.filter((id, k) => w.indexOf(id) === k).map(id => {
+          const n = w.filter(x => x === id).length; return (n > 1 ? `<div class="bf-count">×${n}</div>` : "") + foeEntry(id, enc); }).join("")}</div>`).join("")}
+        <div class="setup-actions"><button class="btn primary" id="to-team-2">Choose your team →</button></div>
       </div>
     </div>`;
   FG.$("back-stages").onclick = () => FG.show("home");
-  FG.$("to-team").onclick = () => FG.show("team");
+  FG.$("to-team").onclick = FG.$("to-team-2").onclick = () => FG.show("team");
   document.querySelectorAll("#screen-stages [data-enc]").forEach(b => b.onclick = () => { FG.setup.encounter = b.dataset.enc; renderStages(); });
 };

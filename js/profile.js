@@ -1,5 +1,5 @@
 // Character profile dialog.
-// Dev mode only: text you can click and type in; blur saves it as a dev edit (see FG.devSetText in dev-panel.js).
+// Dev mode only: text you can click and type in; blur saves it as a dev edit (see FG.devSetText in dev/dev-panel.js).
 FG.editable = (tag, text, owner, path, extra = "") => FG.devOn && owner
   ? `<${tag} class="${extra} dv-edit" contenteditable="plaintext-only" spellcheck="false" data-char="${FG.escapeText(owner)}" data-path="${path}">${FG.escapeText(text)}</${tag}>`
   : `<${tag} class="${extra}">${FG.escapeText(text)}</${tag}>`;
@@ -54,9 +54,10 @@ FG.statsHtml = (base, unit) => {
 };
 
 FG.buffsHtml = unit => {
-  if (!FG.buffList(unit).length) return '<p class="muted">No buffs or debuffs right now.</p>';
-  return FG.buffList(unit).reverse().map(b => `<div class="buff ${b.good ? "good" : "bad"}">
-    <b class="${b.good ? "bf-good" : "bf-bad"}">${FG.escapeText(b.name)}</b> ${FG.escapeText(FG.describeBuff(b))}</div>`).join("");
+  const list = FG.buffList(unit, { auras: true });
+  if (!list.length) return '<p class="muted">No buffs or debuffs right now.</p>';
+  return list.reverse().map(b => `<div class="buff ${b.good ? "good" : "bad"}">
+    <b class="${b.parts.some(p => p.aura) ? "bf-unique" : b.good ? "bf-good" : "bf-bad"}">${FG.escapeText(b.name)}</b> ${FG.escapeText(FG.describeBuff(b))}</div>`).join("");
 };
 
 // c: a character from the roster. unit (optional): that character's live battle unit.
@@ -64,11 +65,12 @@ FG.openProfile = (c, unit) => {
   const roleIcon = `<img class="role-ico" src="${FG.asset(FG.UI_ASSETS.roleIcons[c.role])}" alt="">`;
   FG.$("detail").innerHTML = `
     <div class="detail">
-      <img src="${c.image}" alt="${FG.escapeText(c.name)}">
+      <div class="detail-art"><img src="${c.image}" alt="${FG.escapeText(c.name)}">${!unit && FG.skinsOf && FG.skinsOf(c).length > 1 ? `
+        <div class="skin-pick"><div class="skin-label">Skins</div><div class="skin-row">${FG.skinsOf(c).map(sk => `
+          <button class="skin ${FG.skinOf(c) === sk.id ? "on" : ""}" data-skin="${sk.id}" title="${FG.escapeText(sk.name)}"><img src="${FG.asset(sk.image)}" alt="" onerror="this.closest('.skin').hidden=true"><span>${FG.escapeText(sk.name)}</span></button>`).join("")}</div></div>` : ""}</div>
       <div>
         <div class="eyebrow">${unit ? "IN BATTLE" : "CHARACTER PROFILE"}</div>
         <h2>${FG.escapeText(c.name)}</h2>
-        <div class="rarity-label rarity-${c.rarity}">${c.rarity}</div>
         <p>
           <span class="pill">${FG.elementBadge(c.element)} ${c.element}</span>
           <span class="pill" title="${FG.ROLES[c.role]}">${roleIcon} ${c.role}</span>
@@ -83,16 +85,24 @@ FG.openProfile = (c, unit) => {
     <h3 class="wide">Abilities</h3>
     <div class="kit-grid">${FG.kitHtml(c, unit ? unit.kit : c)}</div>
     <div class="notice">Fan-made concept • Gameplay attributes are fictional.</div>`;
-  FG.$("modal").showModal();
+  FG.$("detail").querySelectorAll("[data-skin]").forEach(b => b.onclick = () => {   // pick a portrait: the profile and the roster behind it update
+    FG.setSkin(c, b.dataset.skin);
+    FG.openProfile(c);
+    if (!FG.$("screen-characters").hidden && FG.renderCharacters) FG.renderCharacters();
+  });
+  if (!FG.$("modal").open) FG.$("modal").showModal();
 };
 
 // Info card for an enemy in battle.
 FG.openEnemyInfo = unit => {
   const def = FG.enemies[unit.defId];
-  const moves = def.moves.filter((m, i, all) => all.findIndex(x => x.name === m.name) === i).map(m => `
-    <div class="kit-ability"><div class="kit-label">${m.damageType ? m.damageType.toUpperCase() : "MOVE"} · ${m.element}</div>
+  const moveHtml = list => list.filter((m, i, all) => all.findIndex(x => x.name === m.name) === i).map(m => `
+    <div class="kit-ability"><div class="kit-label">${m.damageType ? m.damageType.toUpperCase() : "MOVE"}${m.element ? ` · ${m.element}` : ""}</div>
       <strong>${FG.escapeText(m.name)}</strong>
-      <div class="muted desc">${FG.richText(FG.describeAbility(m, "enemy"))}</div></div>`).join("");
+      <div class="muted desc">${FG.richText(FG.describeAbility(m, "enemy"))}${m.alone ? `<br>If no other enemy is standing: <b>${FG.escapeText(m.alone.name)}</b> instead. ${FG.richText(FG.describeAbility(m.alone, "enemy"))}` : ""}</div></div>`).join("");
+  const moves = moveHtml(unit.moves || def.moves);
+  const rage = def.enrage && !unit.enraged ? `<h3>Below ${Math.round(def.enrage.at * 100)}% HP: enraged</h3>
+        <p class="muted">${FG.escapeText(def.enrage.note || "It gets faster and stronger, and switches to these moves:")}</p>${moveHtml(def.enrage.moves)}` : "";
   FG.$("detail").innerHTML = `
     <div class="detail">
       <img src="${def.image || FG.enemyArt(def, unit.maxHp > 2000)}" alt="${FG.escapeText(unit.name)}">
@@ -105,8 +115,9 @@ FG.openEnemyInfo = unit => {
         ${FG.statsHtml(unit.stats, unit)}
         <h3>Buffs &amp; debuffs</h3>
         ${FG.buffsHtml(unit)}
-        <h3>Moves (in order)</h3>
+        <h3>${unit.enraged ? "Moves (enraged, in order)" : "Moves (in order)"}</h3>
         ${moves}
+        ${rage}
       </div>
     </div>`;
   FG.$("modal").showModal();

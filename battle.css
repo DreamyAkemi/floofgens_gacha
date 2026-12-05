@@ -156,15 +156,8 @@
 .summon-dot{width:30px;height:30px;border-radius:50%;border:2px solid var(--brown-dark);background:var(--paper-2);overflow:hidden}
 .summon-dot img{width:100%;height:100%;object-fit:cover}
 
-/* floating numbers */
-.fcard-float{position:absolute;inset:0;z-index:5;pointer-events:none}
-.float{position:absolute;left:0;right:0;top:36%;text-align:center;font:800 24px system-ui,sans-serif;-webkit-text-stroke:3px #000;paint-order:stroke fill;animation:floatup 1.3s ease-out forwards}
-.float.weak{color:#ffd24d;font-size:30px}
-.float.dmg{color:#ff7777}
-.float.heal{color:#7dff9b}
-.float.good,.float.bad{font-size:15px;top:46%}
-.float.good{color:#9fe6ff}.float.bad{color:#ffb0b0}
-@keyframes floatup{0%{transform:translateY(8px) scale(.7);opacity:0}15%{transform:translateY(0) scale(1.1);opacity:1}100%{transform:translateY(-46px);opacity:0}}
+/* floating text: see vfx.css */
+.fcard-float{position:absolute;inset:0;z-index:6;pointer-events:none}
 
 /* card states */
 .fcard.active{transform:translateY(-12px);box-shadow:inset 0 0 0 2px var(--paper),0 0 0 3px var(--gold),3px 8px 0 #3b261488}
@@ -231,6 +224,10 @@
    data/ui-assets.js (the JS adds a has-<name> class), otherwise the CSS look above is used.
    ===================================================================== */
 
+/* a fight's own painted battlefield (encounter.background) replaces the table */
+.table.stage-bg{background:#1d1209 var(--stage-bg) center/cover no-repeat !important;border:0;box-shadow:none}
+.table.stage-bg:before,.table.stage-bg:after{display:none}
+.table.stage-bg .hint{color:#f3dfb2;text-shadow:0 1px 3px #000}
 /* wooden table: 9-slice so the props in the corners (lantern, books, coin bag, map) keep their shape */
 .has-background .table{background:var(--asset-background) center/100% 100% no-repeat;border:0;box-shadow:none}
 .has-background .table:before,.has-background .table:after{display:none}
@@ -259,6 +256,10 @@
   clip-path:inset(0 calc(100% - var(--hp,100%)) 0 0);transition:clip-path .35s}
 .has-hpBar .enemy .hp i{background:var(--asset-hpBar) 0 0/100% 100% no-repeat;filter:hue-rotate(-105deg) saturate(1.5) brightness(1.05)}
 .has-hpBar .hp.shielded{box-shadow:none}
+/* the shield lies over the health bar in the bar's own painted shape (the same picture, tinted blue), from the left, as long as the shield is big */
+.has-hpBar .shield-fill{inset:0;width:100% !important;z-index:1;box-shadow:none;opacity:.88;transition:clip-path .35s;
+  background:var(--asset-hpBar) 0 0/100% 100% no-repeat;filter:hue-rotate(95deg) saturate(1.5) brightness(1.6);
+  clip-path:inset(0 calc(100% - var(--sh,0%)) 0 0)}
 .has-hpBar .hp span{text-shadow:0 1px 2px #000,0 0 3px #000}
 
 /* parchment labels: wave label and enemy move labels (the leafy ends keep their shape, the middle stretches) */
@@ -401,6 +402,18 @@
 /* character stacks: beads in the middle under the card, only shown for kits with a stack mechanic */
 .fcard-stacks{position:absolute;z-index:3;left:50%;top:calc(100% - 3px);transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto}
 .fcard-stacks:empty{display:none}
+/* a character's unique effect (FG.CHARGE_TYPES): its icon at the bottom centre of the card, the beads just under it */
+.fcard-unique{position:absolute;z-index:4;left:50%;top:calc(100% - 16px);transform:translateX(-50%);width:calc(var(--cw) * .26);aspect-ratio:1;pointer-events:auto}
+.fcard-unique:empty{display:none}
+.fcard-unique .uq-n{position:absolute;left:-2px;bottom:-6px;font:800 21px/1 var(--display);color:#f5c279;-webkit-text-stroke:5px #5b3a1e;paint-order:stroke fill;text-shadow:1px 2px 2px #0009}
+.fcard-unique .st.off .uq-n{color:#cfc4b4}
+.fcard-unique .uq-f{position:absolute;left:50%;top:calc(100% - 4px);transform:translateX(-50%);white-space:nowrap;font:800 17px/1 var(--display);color:#f5c279;-webkit-text-stroke:4px #5b3a1e;paint-order:stroke fill;text-shadow:1px 2px 2px #0009}
+.fcard-unique .st.off .uq-f{color:#cfc4b4}
+.fcard-unique .st{position:relative;display:block;width:100%;height:100%;cursor:help;filter:drop-shadow(1px 2px 2px #0009)}
+.fcard-unique .st img{width:100%;height:100%;display:block;object-fit:contain}
+.fcard.has-unique .fcard-stacks{top:calc(100% - 16px + var(--cw) * .26 - 4px)}
+.fcard-unique .st.off img{filter:grayscale(1) brightness(.72);opacity:.85;transition:filter .25s,opacity .25s}
+.fcard-unique .st img{transition:filter .25s,opacity .25s}
 .fcard-stacks i{width:13px;height:13px;border-radius:50%;background:#3a2412;border:2px solid #d9b97a;box-shadow:1px 2px 2px #0008}
 .fcard-stacks i.on{background:radial-gradient(circle at 35% 30%,#fff3b0,#f2c14e 55%,#c98a1a)}
 
@@ -470,6 +483,7 @@
 
 /* descriptions: buff names green, debuff names red; definition lines under a separator */
 .bf-good{color:#1f7a35;font-weight:700}
+.bf-unique{color:#7a3db3;font-weight:700}
 .bf-bad{color:#b3261e;font-weight:700}
 .desc{margin:2px 0 0}
 .desc .defs{margin-top:6px;padding-top:5px;border-top:1px solid #8a5b3299;font-size:.95em;line-height:1.35}
@@ -514,3 +528,18 @@
 .score-grade{margin-top:4px;font:900 30px/1 var(--display);padding:4px 16px;border-radius:6px;border:3px solid currentColor;transform:rotate(-4deg)}
 .score-grade.gS{color:#c0392b}.score-grade.gA{color:#c9742a}.score-grade.gB{color:#2f6b3a}.score-grade.gC{color:#3b6fb0}.score-grade.gD{color:#6b5233}
 .score-best{margin-top:6px;font-weight:800;color:#6b5233}
+
+/* relic picker on the team-select screen */
+.relic-row{display:flex;flex-wrap:wrap;gap:10px}
+.relic{display:flex;flex-direction:column;gap:3px;text-align:left;max-width:260px;min-width:170px;background:var(--paper-2);border:2px solid var(--brown-2);border-radius:3px;padding:8px 10px;color:var(--ink)}
+.relic:hover{background:var(--gold)}.relic.picked{border-color:var(--gold-2,#c9922a);background:var(--paper-3);box-shadow:inset 0 0 0 2px var(--gold,#f2c14e)}
+.relic strong{font:small-caps 700 15px var(--display)}.relic span{font-size:12.5px;line-height:1.3}
+/* FloofStudio's VFX preview (?fxstage): the real board, nothing clickable */
+body.fx-stage #battle-board{pointer-events:none}
+body.fx-stage .chat,body.fx-stage .top-btns,body.fx-stage .hint,body.fx-stage #mute-btn,body.fx-stage #options-btn,body.fx-stage #options-panel{visibility:hidden}
+
+/* Dune Tyrant: underground (out of reach until its next turn), and enraged below half HP */
+.fcard.burrowed{transform:translateY(22px) scale(.94);filter:sepia(.7) brightness(.55) saturate(.8);opacity:.6;transition:transform .45s ease-in,filter .45s,opacity .45s;pointer-events:none}
+.fcard.burrowed::after{content:"";position:absolute;left:-8%;right:-8%;bottom:-6px;height:30%;border-radius:50% 50% 0 0;background:radial-gradient(ellipse at 50% 100%,#d9b06a 0%,#b88a46 55%,transparent 75%);pointer-events:none}
+.fcard.enraged{box-shadow:0 0 0 2px #e0442e,0 0 18px 4px rgba(224,68,46,.55);animation:enrage-pulse 1.6s ease-in-out infinite}
+@keyframes enrage-pulse{50%{box-shadow:0 0 0 2px #ff6a3d,0 0 26px 8px rgba(255,90,50,.7)}}

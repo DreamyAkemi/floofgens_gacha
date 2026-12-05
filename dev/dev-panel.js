@@ -107,7 +107,7 @@
     const S = FG.board && FG.board.state();
     if (!S) return;
     if (kind === "energy") S.allies.forEach(a => { a.energy = FG.ultCost(a); });
-    if (kind === "sp") S.sp = FG.BATTLE.maxSp;
+    if (kind === "sp") S.sp = FG.maxSp(S);
     if (kind === "heal") S.allies.forEach(a => { if (a.alive) a.hp = a.maxHp; });
     if (kind === "killEnemy") S.enemies.forEach(e => { if (e.alive) e.hp = 1; });
     if (kind === "randAllies" || kind === "randEnemies") {

@@ -27,9 +27,3 @@ FG.ROLES = {
   Saboteur: "Debuffs that make enemies less dangerous",
 };
 
-// rank is only used for sorting. Rarity = how rare to pull, not how strong.
-FG.RARITIES = {
-  SSR: { rank: 3 },
-  SR:  { rank: 2 },
-  R:   { rank: 1 },
-};
