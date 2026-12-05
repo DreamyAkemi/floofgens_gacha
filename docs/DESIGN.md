@@ -162,6 +162,16 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 - Enemy AI targeting is uniform random (x1.5 weight for a weak ally); Knot being hit most often is Cover's redirect, not the AI.
 - Tests: "Knot: ..." in tests/engine.test.js.
 
+## Soloko (Thunder Tank, mafia boss gambler; shields and payouts)
+
+- Stats: HP 1650, ATK 70, MATK 40, DEF 135, MDEF 120, SPD 82: bulkier than Knot, hits softer. **All his damage scales off DEF** with low multipliers.
+- **Batter Up** (basic, +1 SP): 20% DEF Thunder Physical, Single.
+- **Gold Chain Lariat** (1 SP): 45% DEF, Single; Soloko gains DEF +30% for 3T.
+- **Chip In** (2 SP): a Shield of 60% DEF on every ally for 2T.
+- **Jackpot Roulette** (ultimate, 100 energy): 150% DEF, Single; ATK -20% for 3T on the target.
+- **The House Always Wins** (passive, `FG.PASSIVES.houseAlwaysWins`): unique effect **[Lucky Seven]** (`FG.CHARGE_TYPES.luckySeven`, max 7, number on the icon; placeholder icon until the real art). +1 when an enemy attack hits an ally who has a Shield (hook `shieldHit`, fired in `dealDamage`; an area attack counts each shielded ally), +1 per action he takes. At 7 (checked when his action or an enemy's turn ends) all stacks go on **Payday**: 80% DEF Split on all enemies, then the Chip In shield on every ally again (an `allyReaction`, so DRLa can follow it up). When an enemy hits him and he survives, 35% to give it **[Paralyzed]** 1T.
+- **[Paralyzed]** (named debuff `paralyzed`, generic: anyone can use it): SPD -10% and part `paralyze` (40%): at the start of each of the holder's turns, that chance to lose the turn (`nextTurn`, event `skip` with reason "paralyzed").
+
 ## Oarebt (Light Support, turn manipulation and damage buffer; reward character)
 
 - Stats: HP 650, ATK 45, MATK 45 (the lowest of the roster), DEF 65, MDEF 65, SPD 101 (just behind Jello at 102 and above the enemies at 100, so she acts after the damage dealers). No sustain: she buffs and moves turns.

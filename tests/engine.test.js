@@ -72,7 +72,9 @@ test("elemental damage-taken reduction only applies to that element", () => {
   assert.ok(Math.abs(fireDmg * 2 - windDmg) <= 1);
 });
 
-const team = () => [standIn(), char("Soloko"), char("Jello")];
+// a tank with the generated placeholder kit (Provoke etc.), as Soloko had before his real kit
+const placeholderTank = () => { const c = { ...char("Soloko"), name: "Tanky", basic: null, moves: [], ultimate: null, passive: null }; delete c.stats; return c; };
+const team = () => [standIn(), placeholderTank(), char("Jello")];
 
 test("battle starts with 5 skill points; basic gives +1, moves cost", () => {
   const s = start(team(), FG.encounters.meadow, 1);
@@ -1051,6 +1053,49 @@ test("relics: only enabled ones are offered; effects last the whole fight, start
     assert.strictEqual(FG.relicText({ description: "Hand written", effects: [] }), "Hand written");
     FG.startBattle([char("Jello"), char("Mlem"), char("Knotanother")], FG.encounters.alphaEasy, 4, { relic: "doesNotExist" });   // unknown id: ignored
   } finally { delete FG.relics.testRelic; }
+});
+
+const solokoGame = () => { const s = manual([char("Soloko"), char("Jello"), char("Mlem")], FG.encounters.cavern, 1); s.enemies.forEach(e => { e.hp = e.maxHp = 100000; }); s.active = 0; s.current = s.allies[0]; s.phase = "player"; return s; };
+const enemyUses = (s, enemy, move, targetIds) => { enemy.moves = [move]; enemy.moveIndex = 0; enemy.intent = { move, targetIds }; s.phase = "enemy"; s.activeEnemy = enemy; FG.stepEnemy(s); };
+
+test("Soloko: stats, DEF scaling, Chip In shields every ally from his DEF, Lariat gives DEF +30%", () => {
+  const s = solokoGame(), so = s.allies[0], knot = FG.createAlly(char("Knotanother"), 1);
+  for (const k of ["def", "mdef", "hp"]) assert.ok(so.stats[k] > knot.stats[k], `${k} above Knot`);
+  assert.ok(so.stats.atk < knot.stats.atk);
+  s.sp = 5; FG.act(s, "move1");
+  const sh = Math.round(0.6 * FG.currentStat(so, "def"));
+  assert.ok(s.allies.every(a => FG.shieldTotal(a) === sh), "every ally gets the same shield");
+  assert.strictEqual(so.stack.count, 1, "+1 Lucky Seven per action");
+});
+
+test("Soloko's [Lucky Seven]: +1 per shielded ally hit (area attacks count each), +1 per action; at 7 Payday hits all and re-shields", () => {
+  const s = solokoGame(), so = s.allies[0];
+  s.sp = 5; FG.act(s, "move1");                                         // shields up: 1 stack
+  s.rng = { next: () => 0.99 };                                         // no paralysis
+  enemyUses(s, s.enemies[0], sweep, []);                                // hits 3 shielded allies: +3
+  assert.strictEqual(so.stack.count, 4);
+  const hp = s.enemies.map(e => e.hp);
+  so.stack.count = 6;
+  enemyUses(s, s.enemies[1], smack, [s.allies[1].id]);                  // shielded Jello is hit: the 7th stack, paid out when that enemy's turn ends
+  assert.strictEqual(so.stack.count, 0, "all spent");
+  assert.ok(s.enemies.every((e, i) => e.hp < hp[i]), "Payday hit every enemy");
+  assert.ok(s.allies.every(a => FG.shieldTotal(a) > 0), "and shielded every ally");
+});
+
+test("Soloko: an enemy that hits him may get [Paralyzed] 1T (SPD -10%, 40% to lose the turn)", () => {
+  const s = solokoGame(), so = s.allies[0], foe = s.enemies[0];
+  s.rng = { next: () => 0.01 };
+  enemyUses(s, foe, smack, [so.id]);
+  const p = foe.effects.filter(e => e.buffKey === "paralyzed");
+  assert.ok(p.length && p.every(e => e.turns === 1), "Paralyzed for its next turn");
+  assert.ok(FG.currentStat(foe, "spd") < foe.stats.spd);
+  // its next turn: the 40% roll succeeds (0.01), so the turn is lost and Paralyzed ends
+  for (const u of [...s.allies, ...s.enemies]) u.dist = 10000;
+  foe.dist = 0; s.phase = "player"; s.active = 0; s.current = so;
+  const mark = s.events.length;
+  FG.act(s, "basic", s.enemies[1].id);                                  // Soloko acts, then the paralyzed foe is due
+  assert.ok(s.events.slice(mark).some(e => e.type === "skip" && e.targetId === foe.id && e.reason === "paralyzed"), "lost its turn");
+  assert.ok(!foe.effects.some(e => e.buffKey === "paralyzed"), "1T: gone after that turn");
 });
 
 let failed = 0;

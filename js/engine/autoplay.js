@@ -56,7 +56,10 @@ FG.autoChoose = function (state) {
         const missing = allies.reduce((s, a) => s + a.maxHp - a.hp, 0);
         score += Math.min(e.power / 100 * unit.stats.matk * (ability.target === "allAllies" ? allies.length : 1), missing) * 0.9;
         targetId = t.id;
-      } else if (e.type === "shield") score += 90;
+      } else if (e.type === "shield") {   // worth the extra absorb it adds (nothing for allies already shielded as much)
+        const v = FG.estimateEffect(unit, e), who = ability.target === "allAllies" ? allies : [lowest(allies)];
+        score += who.reduce((n, a) => n + Math.max(0, v - FG.shieldTotal(a)), 0) * 0.7 + 20;
+      }
       else if (e.type === "taunt") score += 120;
       else if (e.type === "cover") score += (e.all ? 150 : 110) * (allies.length > 1 ? 1 : 0.2);
       else if (e.type === "statMod") score += e.value > 0 ? 70 : 90;

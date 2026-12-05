@@ -116,6 +116,7 @@ const partText = p => ({
   freeAction: () => "This turn does not count as an action",
   doubleCounter: () => "Counters twice per hit",
   noSpCost: () => "Abilities cost no SP",
+  paralyze: () => `${p.chance}% chance to lose each turn`,
   sapOnHit: () => `${p.chance}% chance per enemy damaged to inflict ${p.stats.map(s => `${STAT_LABEL[s]} ${signed(p.value)}`).join(", ").replace(/, ([^,]*)$/, " or $1")} for ${p.duration}T (random)`,
 }[p.type]());
 

@@ -38,6 +38,8 @@ FG.CHARGE_TYPES = {
   // display "number": no beads, the count is written on the icon's bottom-left corner (for big maxes)
   pocketRats: { name: "Pocket Rats", good: true, unique: true, max: 9, display: "number", icon: "assets/unique/pocket-rats.webp",
     line: "Max 9 stacks. Gains 1 stack for every [Rats] stack that detonates. Set to 3 at the start of each wave" },
+  luckySeven: { name: "Lucky Seven", good: true, unique: true, max: 7, display: "number", icon: "assets/unique/lucky-seven.webp",
+    line: "Max 7 stacks. Gains 1 stack whenever an ally with a Shield is hit by an attack, and 1 stack per action Soloko takes. At 7 stacks, all stacks are spent on Payday" },
 };
 
 // The implanted weakness (Mlem's Zero-Day / passive): one debuff, text defined once.
@@ -67,6 +69,12 @@ FG.NAMED_BUFFS = {
   braced: {
     name: "Braced", good: true, icon: "guard",
     effects: [{ type: "damageTaken", value: -0.3 }, { type: "counterBoost", value: 0.5 }],
+  },
+  // Paralyzed: a generic debuff anyone can get (Soloko's passive gives it to enemies). Each turn the holder has a `chance`% to lose it.
+  paralyzed: {
+    name: "Paralyzed", good: false, icon: "spd",
+    description: "SPD -10% and a 40% chance to lose each turn",
+    effects: [{ type: "statMod", stat: "spd", value: -0.1 }, { type: "paralyze", chance: 40 }],
   },
   // Asleep: skips its next turn (what else sleep should do is still to be decided)
   asleep: {

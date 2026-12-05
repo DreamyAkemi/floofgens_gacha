@@ -298,6 +298,7 @@ const applyCover = (state, caster, target, effect) => {
 //   damageDealt(caster, target)  an ally just dealt damage to `target` (before it is removed if that was lethal)
 //   allyActionEnd(caster, ability, hits)  an ally's action just finished; `hits` lists the living enemies it damaged (once each). Follow-ups (DRLa) react here
 //   waveStart()            a wave of enemies just appeared (wave 1 included)
+//   shieldHit(target, attacker)  an enemy's attack is about to hit an ally who has a Shield up (Soloko)
 //   debuffApplied(caster, target)  a debuff (or implanted weakness) was just put on `target` by `caster`
 // Add a new hook point here when a kit first needs one.
 const runHooks = (state, name, ...args) => {
@@ -395,6 +396,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   if (target.isSummon && caster.side === "enemy" && ability.target === "allEnemies") mult *= B().summonAoeTaken;
   if (mult !== 1) amount = Math.max(1, Math.round(amount * mult));
   let remaining = amount;
+  if (target.side === "ally" && !target.isSummon && caster.side === "enemy" && target.effects.some(e => e.type === "shield" && e.value > 0)) runHooks(state, "shieldHit", target, caster);   // Soloko's [Lucky Seven]
   for (const e of target.effects.filter(e => e.type === "shield")) {
     const soaked = Math.min(e.value, remaining);
     e.value -= soaked;
@@ -659,9 +661,10 @@ const nextTurn = state => {
     actor.movedPending = false;
     state.time += best;
     if (!state.started) { state.started = true; state.time = 0; }   // the first turn happens at time 0
-    if (isAsleep(actor)) {   // a sleeping unit loses its turn
-      log(state, `${actor.name} is asleep`);
-      emit(state, { type: "skip", targetId: actor.id, reason: "sleep" });
+    const para = !isAsleep(actor) && actor.effects.find(e => e.type === "paralyze");
+    if (isAsleep(actor) || (para && state.rng.next() * 100 < para.chance)) {   // a sleeping unit loses its turn; a paralyzed one may ([Paralyzed])
+      log(state, `${actor.name} is ${para ? "paralyzed" : "asleep"}`);
+      emit(state, { type: "skip", targetId: actor.id, reason: para ? "paralyzed" : "sleep" });
       actor.onMovedTurn = false;
       tickEffects(state, actor);
       actor.dist = B().turnDistance;

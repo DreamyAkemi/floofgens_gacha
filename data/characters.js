@@ -475,10 +475,59 @@ FG.characters = [
     "role": "Tank",
     "weakness": "Earth",
     "lore": "",
-    "basic": null,
-    "moves": [],
-    "ultimate": null,
-    "passive": null
+    "stats": { "hp": 1650, "atk": 70, "matk": 40, "def": 135, "mdef": 120, "spd": 82 },
+    "basic": {
+      "name": "Batter Up",
+      "description": "Swings a baseball bat at one enemy, dealing (20% DEF, Single) Thunder Physical damage.",
+      "damageType": "physical",
+      "scale": "def",
+      "power": 20,
+      "element": "Thunder",
+      "target": "enemy",
+      "spGain": 1
+    },
+    "moves": [
+      {
+        "name": "Gold Chain Lariat",
+        "description": "Clotheslines one enemy, dealing (45% DEF, Single) Thunder Physical damage. Soloko gains DEF +30% for 3T.",
+        "damageType": "physical",
+        "scale": "def",
+        "power": 45,
+        "element": "Thunder",
+        "target": "enemy",
+        "cost": 1,
+        "effects": [{ "type": "statMod", "stat": "def", "value": 0.3, "duration": 3, "to": "self" }]
+      },
+      {
+        "name": "Chip In",
+        "description": "Tosses casino chips to every ally, granting each ally target a Shield worth (60% DEF) for 2T.",
+        "target": "allAllies",
+        "cost": 2,
+        "effects": [{ "type": "shield", "power": 60, "scale": "def", "duration": 2 }]
+      }
+    ],
+    "ultimate": {
+      "name": "Jackpot Roulette",
+      "description": "Spins the roulette on one enemy, dealing (150% DEF, Single) Thunder Physical damage. Inflicts ATK -20% for 3T on the target.",
+      "damageType": "physical",
+      "scale": "def",
+      "power": 150,
+      "element": "Thunder",
+      "target": "enemy",
+      "energyCost": 100,
+      "effects": [{ "type": "statMod", "stat": "atk", "value": -0.2, "duration": 3 }]
+    },
+    "passive": {
+      "name": "The House Always Wins",
+      "description": "Whenever an ally with a Shield is hit by an attack, and whenever Soloko takes an action, he gains 1 [Lucky Seven] stack. At 7 stacks he cashes them all in for Payday, dealing (80% DEF, Split) Thunder Physical damage to all enemy targets and granting each ally target a Shield worth (60% DEF) for 2T. Whenever an enemy hits Soloko, it has a 35% chance to be inflicted with [Paralyzed] for 1T.",
+      "hook": "houseAlwaysWins",
+      "charge": "luckySeven",
+      "chargeStart": 0,
+      "paralyzeChance": 35,
+      "payday": { "name": "Payday", "power": 80 },
+      "shield": { "type": "shield", "power": 60, "scale": "def", "duration": 2 },
+      "definitions": [{ "charge": "luckySeven" }, { "buff": "paralyzed", "duration": 1 }]
+    }
   },
   {
     "name": "Sparkz",

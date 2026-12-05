@@ -607,8 +607,9 @@
         chatSay({ sub: true, cls: "heal", unit, text: `Recovers <b>+${ev.amount}</b> HP` });
         await sleep(350);
       } else if (ev.type === "skip" && card) {   // a sleeping unit loses its turn
-        FG.floatText(card, "Zzz...", "bad");
-        chatSay({ sub: true, cls: "down", unit, text: "Is asleep and loses the turn" });
+        const para = ev.reason === "paralyzed";
+        FG.floatText(card, para ? "Paralyzed!" : "Zzz...", "bad");
+        chatSay({ sub: true, cls: "down", unit, text: para ? "Is paralyzed and loses the turn" : "Is asleep and loses the turn" });
         if (!unit.effects.some(x => x.type === "sleep")) { card.classList.remove("asleep"); FG.vfx.setSleeping(card, false); }
         await sleep(700);
       } else if (ev.type === "pause") {

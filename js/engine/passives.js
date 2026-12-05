@@ -97,6 +97,43 @@ FG.PASSIVES.cheerleader = {
   },
 };
 
+// Soloko: [Lucky Seven] (his own resource, FG.CHARGE_TYPES.luckySeven) fills up and pays out.
+//   +1 whenever an ally with a Shield is hit by an enemy attack (each ally an area attack hits counts), +1 per action he takes.
+//   At 7 (checked when his action or an enemy's turn ends): all stacks go, "Payday" hits every enemy (`payday`: Split, % of DEF)
+//   and every ally gets the `shield` again. When an enemy hits him and he is still standing, `paralyzeChance`% to give it [Paralyzed] 1T.
+const soloko = {
+  gain(state, owner, n) { if (owner.stack) FG.engine.setCharge(state, owner, owner.stack.count + n); },
+  payout(state, owner, p) {
+    if (!owner.stack || owner.stack.count < owner.stack.max || !owner.alive) return;
+    FG.engine.setCharge(state, owner, 0);
+    const foes = FG.engine.living(state.enemies);
+    const hit = { name: p.payday.name, damageType: "physical", element: "Thunder", power: p.payday.power, scale: "def", target: "allEnemies", aoe: "split", vfx: p.payday.vfx, payday: true };
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: hit.name, cost: 0, spGain: 0, passive: true, vfx: hit.vfx, element: "Thunder", dtype: "physical", say: "Jackpot! Payday!" });
+    FG.engine.log(state, `${owner.name}: ${hit.name}`);
+    FG.engine.allyReaction(state, owner, hit, () => {
+      if (foes.length) {
+        const hits = FG.engine.expandHits(state, owner, hit, foes);
+        FG.engine.emitAoeFx(state, owner, hit, foes, hits);
+        for (const { unit, mult } of hits) if (unit.alive) FG.engine.dealDamage(state, owner, hit, unit, { mult });
+      }
+      for (const ally of FG.engine.living(state.allies)) FG.engine.applyEffect(state, owner, ally, p.shield);
+    });
+  },
+};
+FG.PASSIVES.houseAlwaysWins = {
+  shieldHit(state, owner, target, attacker, p) { soloko.gain(state, owner, 1); },
+  unitHit(state, owner, target, attacker, amount, p) {
+    if (target !== owner || !attacker.alive || state.rng.next() * 100 >= p.paralyzeChance) return;
+    FG.engine.applyEffect(state, owner, attacker, { type: "buff", id: "paralyzed", duration: 1, skipTick: true });   // the turn it is given on does not count: it is up for the attacker's next turn
+  },
+  allyActionEnd(state, owner, caster, ability, hits, p) {
+    if (caster !== owner || ability.payday) return;
+    soloko.gain(state, owner, 1);
+    soloko.payout(state, owner, p);
+  },
+  enemyTurnEnd(state, owner, enemy, p) { soloko.payout(state, owner, p); },
+};
+
 // Knotanother: counters every attack that hits him (and does not defeat him).
 //   counterPower  % of `scale` (default ATK; Knot: DEF) as Earth Physical damage per counter (Counter DMG buffs raise it)
 //   energy        energy gained per counter, on top of the usual energy for being hit
