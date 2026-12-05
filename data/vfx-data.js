@@ -2,6 +2,7 @@
 //
 // A preset is a list of layers. Each layer says what to draw, where, and when:
 //   type    ring | flash | slash | fang | burst | sparks | cheerLines | stars | sparkles | cheer | rise | projectile | glitch
+//           wave (illustrated water crescent: dark belly, mid body, pale crest with tongues licking back; arc, whirl, thrust or aimed spear; tail breaks into droplets)
 //           blade (thin razor-sharp water cuts: arc or aimed needle, 1 to 3 claw strokes) | eyeMark (lock-on sigil)
 //           liquid (gooey blob water in three flat tones, no outlines; mode splash | wave | burst | jet)
 //           cel-shaded: swoosh (a tapered crescent trail) | crown (splash spikes) | ripple (flat ground ring) | speedlines | hitstop (freeze frames) | punch (zoom pop)
@@ -17,46 +18,38 @@
 // Presets the game still draws with code (not editable yet): cast swarm, matrix, rallyingCheer, fortress; effect rat, ratGather.
 FG.VFX = {
   impact: {
-    jab: { name: "Halberd jab (water)", layers: [
-      { type: "blade", r: 105, a0: -160, a1: -20, oy: 60, thick: 17, drops: 6, life: 0.26, color: "$color" },
-      { type: "liquid", mode: "splash", r: 26, n: 14, size: [2.4, 5], speed: [240, 520], spread: 140, oyf: 0.1, delay: 0.08, life: 0.75, color: "$color" },
-      { type: "emitter", n: 5, shape: "soft", color: "#dff6ff", size0: [16, 30], size1: 0, alpha0: 0.55, alpha1: 0, speed: [20, 80], life: [0.45, 0.8], gravity: -50, drag: 0.93, radius: 30, delay: 0.08 },
-      { type: "emitter", n: 6, over: 0.12, shape: "diamond", color: "#ffffff", size0: [5, 10], size1: 0, alpha0: 1, alpha1: 0, speed: [50, 190], life: [0.3, 0.55], drag: 0.9, radius: 40, add: true, spin: 200, delay: 0.08 },
-      { type: "ripple", ink: false, r0: 10, r1: 90, w: 9, oyf: 0.3, delay: 0.08, life: 0.5, color: "$color" },
-      { type: "hitstop", ms: 50, delay: 0.08 } ] },
+    jab: { name: "Lazy Jab (water thrust)", layers: [
+      { type: "wave", kind: "line", dir: -18, len: 250, back: 0.62, thick: 22, tongues: 5, under: 1, tlen: 1.2, drops: 5, grow: 0.32, hold: 0.22, life: 0.28, color: "$color" },
+      { type: "liquid", mode: "jet", dir: -18, spread: 50, n: 12, size: [3, 6], speed: [320, 620], ox: 18, oy: -6, delay: 0.06, life: 0.5, color: "$color" },
+      { type: "liquid", mode: "splash", r: 12, n: 10, size: [2.6, 5], speed: [200, 420], spread: 120, dir: -60, delay: 0.06, life: 0.6, color: "$color" },
+      { type: "emitter", n: 6, over: 0.1, shape: "diamond", color: "#ffffff", size0: [5, 10], size1: 0, alpha0: 1, alpha1: 0, speed: [60, 220], life: [0.25, 0.5], drag: 0.9, radius: 34, spin: 240, delay: 0.06 },
+      { type: "hitstop", ms: 50, delay: 0.06 }, { type: "shake", amp: 3, life: 0.16, delay: 0.06 } ] },
     mark: { name: "Eyes on You (water)", layers: [
-      { type: "blade", r: 165, a0: -135, a1: -48, oy: 140, thick: 13, drops: 7, life: 0.24, color: "$color" },
+      { type: "wave", r: 120, a0: -150, a1: -35, squash: 0.8, oy: 70, thick: 18, tongues: 5, under: 1, tlen: 1.1, drops: 5, grow: 0.4, hold: 0.25, life: 0.26, color: "$color" },
       { type: "eyeMark", size: 170, life: 1, delay: 0.1, color: "$color" },
-      { type: "liquid", mode: "splash", r: 26, n: 10, size: [2.4, 4.5], speed: [200, 420], spread: 140, oyf: 0.1, delay: 0.1, life: 0.75, color: "$color" },
-      { type: "emitter", n: 5, shape: "soft", color: "#dff6ff", size0: [16, 30], size1: 0, alpha0: 0.55, alpha1: 0, speed: [20, 80], life: [0.45, 0.8], gravity: -50, drag: 0.93, radius: 30, delay: 0.12 },
-      { type: "emitter", n: 14, over: 0.3, shape: "diamond", color: "#ffffff", size0: [5, 9], size1: 0, alpha0: 1, alpha1: 0, speed: [10, 50], life: [0.4, 0.7], radius: 85, gravity: -30, add: true, spin: 160, delay: 0.14 },
-      { type: "ripple", ink: false, r0: 10, r1: 120, w: 9, oyf: 0.3, delay: 0.1, life: 0.5, color: "$color" },
+      { type: "liquid", mode: "splash", r: 20, n: 10, size: [2.6, 5], speed: [200, 420], spread: 140, oyf: 0.1, delay: 0.1, life: 0.7, color: "$color" },
+      { type: "emitter", n: 12, over: 0.3, shape: "diamond", color: "#ffffff", size0: [5, 9], size1: 0, alpha0: 1, alpha1: 0, speed: [10, 50], life: [0.4, 0.7], radius: 85, gravity: -30, spin: 160, delay: 0.14 },
       { type: "hitstop", ms: 60, delay: 0.1 }, { type: "sound", name: "weakPing", delay: 0.14 } ] },
-    undertow: { name: "Undertow (water)", layers: [
-      { type: "blade", r: 100, a0: 190, a1: -30, squash: 0.72, thick: 18, claws: 2, gap: 17, drops: 6, life: 0.36, color: "$color" },
-      { type: "blade", r: 62, a0: 30, a1: 350, squash: 0.72, thick: 15, drops: 4, delay: 0.06, life: 0.34, color: "$color" },
-      { type: "blade", r: 30, a0: 200, a1: 520, squash: 0.72, thick: 12, drops: 3, delay: 0.12, life: 0.3, color: "$color" },
-      { type: "liquid", mode: "splash", r: 26, n: 22, size: [2.4, 5], speed: [260, 560], spread: 140, oyf: 0.1, delay: 0.2, life: 0.75, color: "$color" },
-      { type: "emitter", n: 8, shape: "soft", color: "#dff6ff", size0: [20, 38], size1: 0, alpha0: 0.55, alpha1: 0, speed: [20, 80], life: [0.45, 0.8], gravity: -50, drag: 0.93, radius: 50, delay: 0.2 },
-      { type: "emitter", n: 10, over: 0.12, shape: "diamond", color: "#ffffff", size0: [5, 10], size1: 0, alpha0: 1, alpha1: 0, speed: [50, 190], life: [0.3, 0.55], drag: 0.9, radius: 60, add: true, spin: 200, delay: 0.2 },
-      { type: "ripple", ink: false, r0: 10, r1: 150, w: 9, oyf: 0.3, delay: 0.18, life: 0.5, color: "$color" },
-      { type: "hitstop", ms: 70, delay: 0.2 }, { type: "punch", amp: 0.025, life: 0.26, delay: 0.2 }, { type: "shake", amp: 4, life: 0.24, delay: 0.2 } ] },
+    undertow: { name: "Undertow (whirlpool + rising crest)", layers: [
+      { type: "wave", r: 92, a0: 200, a1: -150, squash: 0.36, oyf: 0.36, thick: 24, tongues: 7, under: 2, tlen: 1.2, drops: 6, grow: 0.5, hold: 0.35, life: 0.42, color: "$color" },
+      { type: "wave", r: 58, a0: 20, a1: 370, squash: 0.36, oyf: 0.36, thick: 16, tongues: 4, under: 1, drops: 3, grow: 0.5, hold: 0.35, delay: 0.05, life: 0.38, color: "$color" },
+      { type: "wave", kind: "line", dir: -84, len: 250, back: 0.55, bend: 26, thick: 30, tongues: 6, under: 2, tlen: 1.3, drops: 8, grow: 0.3, hold: 0.25, delay: 0.16, life: 0.32, color: "$color" },
+      { type: "liquid", mode: "splash", r: 30, n: 22, size: [2.6, 6], speed: [300, 620], spread: 70, oyf: 0.3, delay: 0.18, life: 0.75, color: "$color" },
+      { type: "emitter", n: 10, over: 0.1, shape: "diamond", color: "#ffffff", size0: [5, 10], size1: 0, alpha0: 1, alpha1: 0, speed: [60, 220], life: [0.25, 0.5], drag: 0.9, radius: 60, spin: 240, delay: 0.2 },
+      { type: "hitstop", ms: 75, delay: 0.2 }, { type: "punch", amp: 0.025, life: 0.26, delay: 0.2 }, { type: "shake", amp: 5, life: 0.26, delay: 0.2 } ] },
     followUp: { name: "Needle hit (water)", layers: [
-      { type: "liquid", mode: "burst", arms: 7, n: 28, size: [3, 6], speed: [150, 300], delay: 0, life: 0.5, color: "$color" },
-      { type: "liquid", mode: "splash", r: 26, n: 16, size: [2.6, 5.5], speed: [240, 520], spread: 150, oyf: 0.1, delay: 0, life: 0.75, color: "$color" },
-      { type: "emitter", n: 6, shape: "soft", color: "#dff6ff", size0: [16, 30], size1: 0, alpha0: 0.55, alpha1: 0, speed: [20, 80], life: [0.45, 0.8], gravity: -50, drag: 0.93, radius: 26, delay: 0 },
-      { type: "emitter", n: 8, over: 0.12, shape: "diamond", color: "#ffffff", size0: [5, 10], size1: 0, alpha0: 1, alpha1: 0, speed: [50, 190], life: [0.3, 0.55], drag: 0.9, radius: 36, add: true, spin: 200, delay: 0 },
-      { type: "ripple", ink: false, r0: 10, r1: 100, w: 9, oyf: 0.3, delay: 0, life: 0.5, color: "$color" },
-      { type: "hitstop", ms: 45 } ] },
+      { type: "liquid", mode: "burst", arms: 7, n: 30, size: [3, 7], speed: [170, 340], life: 0.5, color: "$color" },
+      { type: "liquid", mode: "splash", r: 20, n: 16, size: [2.8, 6], speed: [260, 540], spread: 150, oyf: 0.05, life: 0.7, color: "$color" },
+      { type: "emitter", n: 8, over: 0.1, shape: "diamond", color: "#ffffff", size0: [5, 10], size1: 0, alpha0: 1, alpha1: 0, speed: [60, 220], life: [0.25, 0.5], drag: 0.9, radius: 36, spin: 240, delay: 0 },
+      { type: "hitstop", ms: 55 }, { type: "shake", amp: 3, life: 0.16 } ] },
     monsoon: { name: "Monsoon Reap (water)", layers: [
-      { type: "blade", at: "row", once: true, r: 330, a0: -162, a1: -18, squash: 0.5, oy: 150, thick: 34, claws: 3, gap: 26, drops: 14, grow: 0.45, life: 0.5, color: "$color" },
-      { type: "blade", at: "row", once: true, r: 300, a0: -22, a1: -160, squash: 0.5, oy: 165, thick: 22, claws: 2, gap: 24, drops: 8, grow: 0.45, delay: 0.1, life: 0.45, color: "$color" },
-      { type: "liquid", at: "row", once: true, mode: "splash", r: 250, n: 46, size: [2.6, 5.5], speed: [260, 620], spread: 150, delay: 0.14, life: 0.85, color: "$color", box: 330 },
-      { type: "emitter", at: "row", once: true, n: 16, shape: "soft", color: "#dff6ff", size0: [26, 48], size1: 0, alpha0: 0.5, alpha1: 0, speed: [20, 90], life: [0.5, 0.9], gravity: -40, drag: 0.93, radius: 230, delay: 0.14 },
-      { type: "emitter", at: "row", once: true, n: 22, over: 0.25, shape: "diamond", color: "#ffffff", size0: [6, 12], size1: 0, alpha0: 1, alpha1: 0, speed: [50, 200], life: [0.3, 0.6], drag: 0.9, radius: 240, add: true, spin: 220, delay: 0.1 },
-      { type: "ripple", at: "row", once: true, ink: false, r0: 20, r1: 330, w: 12, oyf: 0.3, delay: 0.14, life: 0.6, color: "$color" },
-      { type: "tint", color: "#ffffff", alpha: 0.28, life: 0.14, delay: 0.1 },
-      { type: "hitstop", ms: 110, delay: 0.14 }, { type: "punch", amp: 0.035, life: 0.3, delay: 0.14 }, { type: "shake", amp: 8, life: 0.4, delay: 0.14 } ] },
+      { type: "wave", at: "row", once: true, r: 290, a0: 168, a1: 8, squash: 0.62, tilt: -6, oy: -170, thick: 50, tongues: 12, under: 4, tlen: 1.5, drops: 16, life: 0.5, color: "$color" },
+      { type: "wave", at: "row", once: true, r: 250, a0: 172, a1: 20, squash: 0.62, tilt: -6, oy: -130, thick: 18, tongues: 5, under: 0, tlen: 1.2, drops: 4, delay: 0.07, life: 0.42, color: "$color" },
+      { type: "liquid", mode: "burst", arms: 6, n: 24, size: [3, 6.5], speed: [150, 320], delay: 0.14, life: 0.5, color: "$color" },
+      { type: "liquid", mode: "splash", r: 26, n: 14, size: [2.8, 6], speed: [260, 560], spread: 140, oyf: 0.1, delay: 0.14, life: 0.7, color: "$color" },
+      { type: "emitter", n: 8, over: 0.1, shape: "diamond", color: "#ffffff", size0: [5, 10], size1: 0, alpha0: 1, alpha1: 0, speed: [60, 220], life: [0.25, 0.5], drag: 0.9, radius: 50, spin: 240, delay: 0.14 },
+      { type: "tint", color: "#0a1d4d", alpha: 0.3, life: 0.12, delay: 0.12, once: true },
+      { type: "hitstop", ms: 110, delay: 0.14, once: true }, { type: "punch", amp: 0.035, life: 0.3, delay: 0.14, once: true }, { type: "shake", amp: 8, life: 0.4, delay: 0.14, once: true } ] },
     slash: { name: "Slash", layers: [
       { type: "slash", angle: [-0.9, -0.4], len: 170, w: 10, color: "$color" },
       { type: "sparks", n: 8, color: "$color" } ] },
@@ -111,13 +104,13 @@ FG.VFX = {
       { type: "burst", n: 5, speed: [30, 110], life: [0.4, 0.8], size: [8, 12], shape: "plus", color: "#fff" } ] },
   },
   cast: {
-    followUp: { name: "Water needle", ms: 210, layers: [
-      { type: "liquid", at: "caster", mode: "splash", r: 14, n: 10, size: [2.4, 4.5], speed: [200, 420], spread: 120, dir: -45, life: 0.6, color: "$color" },
-      { type: "blade", kind: "line", aim: true, thick: 26, claws: 2, gap: 15, drops: 9, grow: 0.8, hold: 0.3, life: 0.2, color: "$color" } ] },
+    followUp: { name: "Water needle", ms: 200, layers: [
+      { type: "liquid", at: "caster", mode: "splash", r: 14, n: 10, size: [2.6, 5], speed: [200, 420], spread: 120, dir: -45, life: 0.6, color: "$color" },
+      { type: "wave", kind: "line", aim: true, over: 0.08, thick: 22, tongues: 5, under: 2, tlen: 1, tw: 0.6, drops: 6, peak: 0.85, grow: 0.85, hold: 0.55, thin: 0.3, life: 0.23, color: "$color" } ] },
     monsoon: { name: "Monsoon Reap (wind-up)", ms: 560, layers: [
-      { type: "blade", at: "caster", r: 115, a0: -90, a1: 280, squash: 0.75, thick: 22, claws: 2, gap: 20, drops: 10, grow: 0.5, life: 0.55, color: "$color" },
-      { type: "liquid", at: "caster", mode: "splash", r: 70, n: 22, size: [2.4, 5], speed: [200, 460], spread: 360, dir: -90, delay: 0.1, life: 0.7, color: "$color" },
-      { type: "emitter", at: "caster", n: 14, over: 0.3, shape: "diamond", color: "#ffffff", size0: [5, 10], size1: 0, alpha0: 1, alpha1: 0, speed: [40, 150], life: [0.3, 0.6], drag: 0.9, radius: 90, add: true, spin: 200 },
+      { type: "wave", at: "caster", r: 100, a0: -100, a1: 250, squash: 0.62, thick: 30, tongues: 9, under: 2, tlen: 1.3, drops: 10, grow: 0.6, hold: 0.45, life: 0.56, color: "$color" },
+      { type: "liquid", at: "caster", mode: "splash", r: 60, n: 20, size: [2.6, 5.5], speed: [200, 460], spread: 360, dir: -90, delay: 0.12, life: 0.7, color: "$color" },
+      { type: "emitter", at: "caster", n: 12, over: 0.3, shape: "diamond", color: "#ffffff", size0: [5, 10], size1: 0, alpha0: 1, alpha1: 0, speed: [40, 150], life: [0.3, 0.6], drag: 0.9, radius: 90, spin: 200 },
       { type: "punch", amp: 0.02, life: 0.5 } ] },
     cheese: { name: "Cheese throw", ms: 440, layers: [ { type: "projectile", shape: "cheese", color: "#ffd24d", life: 0.42, arc: 90 } ] },
     can: { name: "Can throw", ms: 440, layers: [ { type: "projectile", shape: "can", color: "$color", life: 0.42, arc: 110 } ] },

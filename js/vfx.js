@@ -485,6 +485,86 @@ FG.vfx = (() => {
       shadeShape(c, dp, tones, 1.4, 1.2);
     } });
   };
+  // ---- wave: a hand-drawn water crescent, like an illustrated fighting-game effect. A body that is thin at the tail, fullest near the head and ends in a point,
+  // painted in three flat tones as separate shapes (pale crest on the inside, mid body, deep belly on the outside), with flame-like tongues licking backwards off
+  // the crest (and a few darker ones under the belly). The head sweeps along an arc or a line; tongues sprout and stretch as it passes (follow-through); the body
+  // thins like a brush running dry; the tail eats it from behind and each tongue it reaches snaps off into a droplet (dissipation). ----
+  const wave = (L, p, ctx) => {
+    const col = colorOf(L.color, ctx) || "#65cffa", D = Math.PI / 180;
+    const tones = { hi: L.color2 ? rgbOf(colorOf(L.color2, ctx)) : rgbOf(col, "#ffffff", 0.72), base: rgbOf(col, "#1d6fe0", 0.42), shadow: L.color3 ? rgbOf(L.color3) : rgbOf(col, "#0c2f8c", 0.72) };
+    const life = L.life ?? 0.4, th = numOf(L.thick ?? 30), line = L.kind === "line", sq = L.squash ?? 1, tilt = (L.tilt || 0) * D, grow = L.grow ?? 0.45, hold = L.hold ?? 0.3, peak = L.peak ?? 0.72, N = 72;
+    const flip = L.flip ? -1 : 1, ct = Math.cos(tilt), st = Math.sin(tilt), xf = (x, y) => [x * ct - y * sq * st, x * st + y * sq * ct];
+    let A = { x: -110, y: 0 }, B = { x: 110, y: 0 };
+    if (line) {
+      if (L.aim && ctx.caster && ctx.target) { A = { x: ctx.caster.cx - p.x, y: ctx.caster.cy - p.y }; const k = 1 + (L.over ?? 0.12); B = { x: A.x - A.x * k, y: A.y - A.y * k }; }
+      else { const d = numOf(L.dir ?? -30) * D, len = numOf(L.len ?? 240), back = L.back ?? 0.6; A = { x: -Math.cos(d) * len * back, y: -Math.sin(d) * len * back }; B = { x: Math.cos(d) * len * (1 - back), y: Math.sin(d) * len * (1 - back) }; }
+    }
+    const bend = numOf(L.bend ?? 0), a0 = numOf(L.a0 ?? 160) * D, a1 = numOf(L.a1 ?? 20) * D, r = numOf(L.r ?? 120);
+    const raw = u => {   // untransformed centre line, and which way the crest (the inside) is
+      if (line) { const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1, nx = dy / len * -flip, ny = -dx / len * -flip, b = bend * 4 * u * (1 - u);
+        return [A.x + dx * u + nx * b, A.y + dy * u + ny * b, nx, ny]; }
+      const a = a0 + (a1 - a0) * u; return [Math.cos(a) * r, Math.sin(a) * r, -Math.cos(a) * flip, -Math.sin(a) * flip];
+    };
+    const spine = u => {   // transformed point, tangent and crest-side normal
+      const q = raw(u), q2 = raw(Math.min(1.2, u + 0.002)), P = xf(q[0], q[1]), P2 = xf(q2[0], q2[1]), M = xf(q[0] + q[2], q[1] + q[3]);
+      let tx = P2[0] - P[0], ty = P2[1] - P[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+      let nx = -ty, ny = tx; if (nx * (M[0] - P[0]) + ny * (M[1] - P[1]) < 0) { nx = -nx; ny = -ny; }
+      return [P[0], P[1], tx, ty, nx, ny];
+    };
+    const ph = [rand(0, 6), rand(0, 6), rand(0, 6)], wob = (u, k) => 0.5 + 0.3 * Math.sin(u * 17 + ph[k]) + 0.2 * Math.sin(u * 41 + ph[(k + 1) % 3]);
+    const mkT = (n, side, lo, hi, len) => Array.from({ length: n }, (_, i) => ({ u: lo + (hi - lo) * (i + rand(0.2, 0.8)) / n, side, len: len * rand(0.7, 1.3), du: rand(0.014, 0.024) * (L.tw ?? 1), curl: rand(0.25, 0.55), gone: false, tip: null }));
+    const tongues = [...mkT(Math.round(L.tongues ?? 6), 1, 0.06, 0.9, th * (L.tlen ?? 1.1)), ...mkT(Math.round(L.under ?? 2), -1, 0.15, 0.8, th * (L.tlen ?? 1.1) * 0.55)];
+    const flung = Array.from({ length: Math.round(L.drops ?? 6) }, () => ({ u: rand(0.25, 1), side: Math.random() < 0.7 ? 1 : -1, sp: rand(90, 260), out: rand(60, 220), r: rand(2.6, 5.2) * (L.dropSize ?? 1), born: -1 }));
+    const loose = [];   // droplets in flight: x, y, vx, vy, r, t0
+    let lastT = 0;
+    add({ life: life + 0.25, delay: L.delay || 0, draw(c, o, T) {
+      const t = o.age / life, dt = Math.max(0, o.age - lastT); lastT = o.age;
+      const hd = EASES.out(Math.min(1, t / grow)), tl = Math.min(hd, EASES.in(Math.max(0, (t - hold) / (1 - hold)))), span = hd - tl, thin = 1 - (L.thin ?? 0.5) * Math.min(1, tl * 1.4);
+      c.translate(p.x, p.y);
+      const prof = v => v <= 0 || v >= 1 ? 0 : (v < peak ? Math.pow(Math.sin(Math.PI / 2 * v / peak), 1.1) : Math.pow((1 - v) / (1 - peak), 0.55));
+      const pt = (u, k) => { const q = spine(u), w = th * thin * prof(span > 1e-4 ? (u - tl) / span : 0); return [q[0] + q[4] * w * k, q[1] + q[5] * w * k, q]; };
+      const tipOf = (g, k) => { const q = spine(g.u), w = th * thin * prof((g.u - tl) / span), b = [q[0] + q[4] * w * 0.5 * g.side, q[1] + q[5] * w * 0.5 * g.side], since = Math.min(1, Math.max(0, (hd - g.u) / 0.18)), L2 = g.len * EASES.out(since) * thin * k * (0.35 + 0.65 * prof((g.u - tl) / span));
+        return { b, q, L2, x: b[0] - q[2] * L2 + q[4] * g.side * L2 * g.curl, y: b[1] - q[3] * L2 + q[5] * g.side * L2 * g.curl }; };
+      // the tongues the tail has reached snap off into droplets
+      for (const g of tongues) if (!g.gone && g.tip && g.u - g.du < tl) { g.gone = true; const q = spine(g.u); loose.push({ x: g.tip[0], y: g.tip[1], vx: -q[2] * 90 + q[4] * g.side * 70, vy: -q[3] * 90 + q[5] * g.side * 70 - 40, r: Math.max(2.4, g.len * 0.11), t0: o.age }); }
+      for (const f of flung) if (f.born < 0 && hd >= f.u && t < 1) { f.born = o.age; const q = pt(f.u, 0.5 * f.side); loose.push({ x: q[0], y: q[1], vx: q[2][2] * f.sp + q[2][4] * f.side * f.out, vy: q[2][3] * f.sp + q[2][5] * f.side * f.out, r: f.r, t0: o.age }); }
+      if (span > 0.012 && t < 1) {
+        c.globalAlpha = t > 0.85 ? Math.max(0, (1 - t) / 0.15) : 1;
+        const edge = (k, side, tk, wk) => {   // one edge from tail to head as [x, y, controlX, controlY] steps; tongues spliced in on `side`
+          const out = [], act = tongues.filter(g => g.side === side && !g.gone && g.u - g.du > tl + 0.01 && g.u + g.du < hd - 0.02).sort((a, b) => a.u - b.u);
+          let gi = 0;
+          for (let i = 0; i <= N; i++) {
+            const u = tl + span * i / N, g = act[gi];
+            if (tk && g && u >= g.u - g.du) {
+              const a = pt(g.u - g.du, k), b = pt(g.u + g.du, k), T2 = tipOf(g, tk); if (side === 1 && tk === 1) g.tip = [T2.x, T2.y];
+              const q = T2.q, s = g.side, L2 = T2.L2;
+              out.push([a[0], a[1]]);
+              out.push([T2.x, T2.y, a[0] + q[4] * s * L2 * 0.55 * wk, a[1] + q[5] * s * L2 * 0.55 * wk]);
+              out.push([b[0], b[1], T2.x + q[2] * L2 * 0.55 - q[4] * s * L2 * 0.12, T2.y + q[3] * L2 * 0.55 - q[5] * s * L2 * 0.12]);
+              while (i < N && tl + span * (i + 1) / N <= g.u + g.du) i++;
+              gi++; continue;
+            }
+            const e = pt(u, typeof k === "function" ? k(u) : k); out.push([e[0], e[1]]);
+          }
+          return out;
+        };
+        const shape = (inner, outer) => { const P = new Path2D(); P.moveTo(inner[0][0], inner[0][1]);
+          const fwd = s => { for (let i = 1; i < s.length; i++) (s[i].length > 2 ? P.quadraticCurveTo(s[i][2], s[i][3], s[i][0], s[i][1]) : P.lineTo(s[i][0], s[i][1])); };
+          fwd(inner); for (let i = outer.length - 1; i >= 0; i--) { const nxt = outer[i + 1]; if (nxt && nxt.length > 2) P.quadraticCurveTo(nxt[2], nxt[3], outer[i][0], outer[i][1]); else P.lineTo(outer[i][0], outer[i][1]); }
+          P.closePath(); return P; };
+        const crest = edge(0.5, 1, 1, 1), belly = edge(-0.5, -1, 1, 1);
+        c.fillStyle = tones.shadow; c.fill(shape(crest, belly));
+        c.fillStyle = tones.base; c.fill(shape(crest, edge(u => -0.5 + 0.5 * wob(u, 0), 0, 0, 1)));
+        c.fillStyle = tones.hi; c.fill(shape(edge(0.5, 1, 0.72, 0.8), edge(u => 0.5 - 0.46 * wob(u, 1), 0, 0, 1)));
+      }
+      // droplets: teardrops in three tones, falling
+      const dp = new Path2D(); let any = false;
+      for (const d of loose) { const a = o.age - d.t0, k = Math.pow(0.9, a * 60) ; if (a > 0.45) continue;
+        d.vx *= Math.pow(0.97, dt * 60); d.vy = d.vy * Math.pow(0.97, dt * 60) + 620 * dt; d.x += d.vx * dt; d.y += d.vy * dt;
+        const rr = d.r * (1 - a / 0.45 * 0.7); if (rr > 0.7) { dropPath(dp, d.x, d.y, rr, Math.atan2(d.vy, d.vx)); any = true; } }
+      if (any) { c.globalAlpha = 1; shadeShape(c, dp, tones, 1.6, 1.4); }
+    } });
+  };
   // ---- Eyes on You: a lock-on sigil. A ring of arcs spins in and tightens, corner brackets snap shut, and an eye opens in the middle ----
   const eyeMark = (L, p, ctx) => {
     const col = colorOf(L.color, ctx) || "#3fa9ff", base = rgbOf(col), hi = rgbOf(col, "#ffffff", 0.65), deep = rgbOf(col, "#0a2466", 0.55), navy = "#0a1d4d", S = L.size ?? 170, life = L.life ?? 1;
@@ -545,6 +625,7 @@ FG.vfx = (() => {
     liquid: (L, p, r, ctx) => liquid(L, p, ctx),
     eyeMark: (L, p, r, ctx) => eyeMark(L, p, ctx),
     blade: (L, p, r, ctx) => blade(L, p, ctx),
+    wave: (L, p, r, ctx) => wave(L, p, ctx),
     swoosh: (L, p, r, ctx) => swoosh(L, p, ctx),
     crown: (L, p, r, ctx) => crown(L, p, ctx),
     ripple: (L, p, r, ctx) => ripple(L, p, ctx),
