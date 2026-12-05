@@ -825,7 +825,9 @@ FG.vfx = (() => {
   const cutIn = (unit, abilityName) => {
     if (reduced()) return;
     const art = unit.char ? unit.char.image : "";
-    const c = make("cutin", null, { "--el": (FG.ELEMENTS[unit.element] || FG.ELEMENT_NONE).color }, `
+    const paint = paintOf(unit.element) || [], vars = { "--el": (FG.ELEMENTS[unit.element] || FG.ELEMENT_NONE).color };   // the band in the element's painted pigments
+    if (paint.length) Object.assign(vars, { "--el-main": paint[0], "--el-light": paint[1], "--el-dark": paint[2] });
+    const c = make("cutin", null, vars, `
       <div class="cutin-band"></div><img src="${art}" alt="">
       <div class="cutin-text"><small>${FG.escapeText(unit.name)}</small><strong>${FG.escapeText(abilityName)}</strong></div>`);
     later(c, 1300);

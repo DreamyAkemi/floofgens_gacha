@@ -318,20 +318,21 @@ FG.fx = (() => {
   };
 
   // ---- the battle ----
-  const recent = new Map();   // id -> time it last started, so the per-target hit calls do not replay an effect the cast already played
+  const recent = new Map();   // id -> { until, cards } of its last cast, so the per-target hit calls do not replay an effect the cast already played
   const has = id => !!(id && lib()[id]);
   // ctx.opt: the ability's overrides (scale, speed, flipX, flipY, at, intensity, palette; see FG.fxCore.withOverrides)
   const playAction = (id, ctx) => {
     let def = lib()[id]; if (!def || reduced()) return 0;
     if (ctx.opt) def = C.withOverrides(def, ctx.opt);
-    start(def, ctx); recent.set(id, performance.now());
+    start(def, ctx); recent.set(id, { until: performance.now() + (C.duration(def) + 2.5) * 1000, cards: new Set(ctx.targets || []) });   // the cast covers its own targets' hits
     const nt = C.numberTime(def); return Math.round((nt + C.holdBefore(def, nt)) * 1000);
   };
   // a hit on one card when no cast played it (counters, passives without a wind-up)
   const playHit = (id, card) => {
     if (!has(id) || reduced()) return;
-    if (performance.now() - (recent.get(id) || 0) < 1500) return;
-    start(lib()[id], { targets: [card] }); recent.set(id, performance.now());
+    const r = recent.get(id);   // the cast already played it on this card (an area attack's later targets included, however long the numbers take)
+    if (r && performance.now() < r.until && (r.cards.has(card) || !r.cards.size)) return;
+    start(lib()[id], { targets: [card] }); recent.set(id, { until: performance.now() + 400, cards: new Set() });
   };
 
   // ---- the editor preview: one instance that Studio drives ----

@@ -95,7 +95,8 @@ FG.PASSIVES.counter = {
     for (let i = 0; i < times && attacker.alive; i++) {
       FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Counter", cost: 0, spGain: 0, passive: true, counter: true, dtype: "physical", say: `${owner.name} counters!` });
       FG.engine.log(state, `${owner.name}: Counter`);
-      FG.engine.dealDamage(state, owner, { name: "Counter", damageType: "physical", element: "Earth", power, scale: p.scale, target: "enemy", vfx: "counter" }, attacker, {});
+      const counter = { name: "Counter", damageType: "physical", element: "Earth", power, scale: p.scale, target: "enemy", vfx: "counter" };
+      FG.engine.allyReaction(state, owner, counter, () => FG.engine.dealDamage(state, owner, counter, attacker, {}));   // a counter is an ally action: DRLa can follow it up
       FG.engine.gainEnergy(owner, p.energy);
     }
   },

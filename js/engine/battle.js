@@ -673,6 +673,12 @@ FG.shiftTurn = (unit, percent) => {
   unit.dist = Math.min(B().turnDistance, Math.max(0, unit.dist - B().turnDistance * percent / 100));
 };
 
+// An ally acting outside their turn (Knot's counter): its hits are tracked like an action's, then the allies react to it (DRLa's follow-up).
+const allyReaction = (state, unit, ability, fn) => {
+  if (state.actionHits) { fn(); return; }   // already inside an action: its hits count toward that one
+  state.actionHits = [];
+  try { fn(); } finally { const hits = [...new Set(state.actionHits)]; state.actionHits = null; runHooks(state, "allyActionEnd", unit, ability, hits); }
+};
 const afterAction = state => {
   if (checkOutcome(state)) return;
   nextTurn(state);
@@ -796,4 +802,4 @@ FG.turnOrder = (state, count = 10) => {
 };
 
 // Internals for FG.PASSIVES handlers (js/engine/passives.js).
-FG.engine = { setCharge, applyEffect, implantWeakness, emitAoeFx, dealDamage, expandHits, emit, log, gainEnergy, living, addStacks, takeStacks, neighbours };
+FG.engine = { allyReaction, setCharge, applyEffect, implantWeakness, emitAoeFx, dealDamage, expandHits, emit, log, gainEnergy, living, addStacks, takeStacks, neighbours };

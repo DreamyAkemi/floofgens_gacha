@@ -875,6 +875,24 @@ test("DRLa: Wait For It follows up once per ally action on the Marked enemy, cos
   assert.strictEqual(d.stack.count, c);
 });
 
+test("DRLa: Knot's counter is an ally action, so DRLa follows it up when the countered enemy is Marked", () => {
+  const s = drlaTurn(), d = s.allies[0], knot = s.allies[1];
+  d.stack.count = 3;
+  FG.act(s, "move0", "enemy0");                      // mark enemy0
+  knot.effects = []; aim(s, smack, "ally1");
+  s.phase = "enemy"; s.activeEnemy = s.enemies[0]; s.rng = rng(0.99);
+  const mark = s.events.length;
+  FG.stepEnemy(s);
+  const acts = s.events.slice(mark).filter(e => e.type === "act").map(e => e.name);
+  assert.ok(acts.includes("Counter"), "Knot countered");
+  assert.ok(acts.indexOf("Wait For It") > acts.indexOf("Counter"), "DRLa followed the counter up");
+  assert.strictEqual(d.stack.count, 2);
+  // the counter on an enemy that is not Marked: nothing
+  s.phase = "enemy"; s.activeEnemy = s.enemies[1]; aim(s, smack, "ally1");
+  FG.stepEnemy(s);
+  assert.strictEqual(d.stack.count, 2);
+});
+
 test("DRLa: no follow-up without stacks, and none when the action kills the Marked enemy", () => {
   let s = drlaTurn(), d = s.allies[0];
   d.stack.count = 0;

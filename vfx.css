@@ -162,9 +162,9 @@
 @media (prefers-reduced-motion: reduce){.float,.float::before,.v-weak{animation-duration:.01s;animation-delay:1.6s}}
 
 /* ---- painted screen moments: the ultimate cut-in, the wave banner, victory confetti (same brush swash as the floating text) ---- */
-.cutin-band{background:color-mix(in srgb,var(--el) 48%,#1c2747)!important;box-shadow:none!important;border:0!important;opacity:1!important;
+.cutin-band{background:color-mix(in srgb,var(--el-main,var(--el)) 62%,var(--el-dark,#1c2747))!important;box-shadow:none!important;border:0!important;opacity:1!important;
   -webkit-mask:var(--swash) center/100% 100% no-repeat;mask:var(--swash) center/100% 100% no-repeat;animation:bandIn .3s steps(4,end) both!important}
-.cutin-band::after{content:"";position:absolute;left:4%;right:10%;top:12%;height:26%;background:color-mix(in srgb,var(--el) 55%,#f4ecd8);
+.cutin-band::after{content:"";position:absolute;left:4%;right:10%;top:12%;height:26%;background:color-mix(in srgb,var(--el-light,var(--el)) 70%,var(--el-main,#f4ecd8));
   -webkit-mask:var(--swash) center/100% 100% no-repeat;mask:var(--swash) center/100% 100% no-repeat}
 .cutin img{filter:drop-shadow(6px 6px 0 #1c2747cc)!important}
 .cutin-text{text-shadow:0 4px 0 #1c2747!important}
