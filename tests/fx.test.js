@@ -266,15 +266,15 @@ test("painterly brush: optional, deterministic, shape-based (outline wobble, str
   assert.ok(FX.validate(d, () => true).some(p => p.includes("unknown brush")));
 });
 
-test("Undertow's painterly test version: same drawings and timing as the flat one, recoloured, brushed, not used by any ability", () => {
-  const FG = fresh(), FX = FG.fxCore, a = FG.VFX.fx.drlaUndertow, b = FG.VFX.fx.drlaUndertowPaint;
-  same(FX.validate(b, () => true), []);
-  same(b.markers, a.markers); same(b.layers.map(L => [L.id, L.start, L.dur]), a.layers.map(L => [L.id, L.start, L.dur]));
-  const shapes = L => L.shape.shapes.map(s => s.poses.map(p => p.pts));
-  for (const L of b.layers.filter(L => L.type === "shape")) same(shapes(L), shapes(a.layers.find(x => x.id === L.id)), L.id);
-  assert.ok(b.layers.filter(L => L.type === "shape").every(L => FX.brushOf(L.shape)));
-  assert.ok(b.layers.find(L => L.id === "geyser").shape.shapes.every(s => s.color !== a.layers.find(L => L.id === "geyser").shape.shapes.find(x => x.id === s.id).color));
-  assert.ok(!FG.characters.some(c => [c.basic, c.ultimate, c.passive, ...(c.moves || [])].some(x => x && x.vfx === "drlaUndertowPaint")));
+test("DRLa's kit is painted: brushwork on every drawn layer, painted stars and rings, no flat card flash", () => {
+  const FG = fresh(), FX = FG.fxCore;
+  for (const id of ["drlaJab", "drlaMark", "drlaUndertow", "drlaNeedle", "drlaMonsoon"]) {
+    const d = FG.VFX.fx[id];
+    assert.ok(d.layers.filter(L => L.type === "shape").every(L => FX.brushOf(L.shape)), `${id}: every drawn layer has a brush`);
+    assert.ok(!d.layers.some(L => L.type === "flash" && L.flash.shape !== "tint"), `${id}: stars and rings are painted drawings`);
+    assert.ok(!d.layers.some(L => L.type === "flash" && ["target", "each"].includes(L.anchor.at)), `${id}: no flat card flash`);
+  }
+  assert.ok(!FG.VFX.fx.drlaUndertowPaint, "the comparison copy is gone: Undertow itself is painted");
 });
 
 let failed = 0;

@@ -1,5 +1,6 @@
 // Draws DRLa's kit as VFX library effects (data/fx-drla.js), frame by frame like a 2D effects animator:
-// drawings on twos (12 a second, stepped) or on ones for the fastest moments, flat tones, silhouettes that never repeat.
+// drawings on twos (12 a second, stepped) or on ones for the fastest moments, three tones, silhouettes that never repeat,
+// then painted like a gouache storybook illustration (see "the gouache pass" below).
 // Run: node tools/fx-art/drla.js   (writes data/fx-drla.js; the effects stay editable in FloofStudio's VFX Studio)
 const fs = require("fs"), path = require("path");
 const K = require("./water-kit");
@@ -234,29 +235,66 @@ const monsoon = (() => {
   });
 })();
 
-// ================= painterly alternative (for comparison): the same drawings and timing, as a moving gouache illustration =================
-// Muted natural pigments (prussian blue, cerulean, sea-foam, warm paper white) instead of bright screen blues, and the layer brush:
-// wobbly loaded-brush edges, bristle bites, directional streaks in pigment-shifted tones, dry-brush split ends.
-const PAINT = { "#1f47b8": "#243f6e", "#2a5fd0": "#2c4d7f", "#3f93ea": "#3a78ad", "#69b6f4": "#5c97bf", "#cdeeff": "#d3e6df", "#f4fcff": "#f1ecdc", "#ffffff": "#f6f1e3", "#11307e": "#1d2f55" };
-const painterly = (def, name, brushes) => {
+// ================= the gouache pass: DRLa's effects as moving gouache illustrations =================
+// The same drawings and timing, painted: natural pigments (deep indigo, prussian and cerulean blues, bluish sea-foam) kept strong in
+// value so they still read over painted battlefields, and the layer brush (loaded-brush edges, bristle bites, streaks that follow
+// the form, dry-brush gaps). Impact stars and shockwave rings become painted drawings too; the flat card flash is dropped.
+const PAINT = { "#1f47b8": "#1f3566", "#2a5fd0": "#264a86", "#3f93ea": "#2f73b5", "#69b6f4": "#4f93c8", "#cdeeff": "#a9d3e6", "#f4fcff": "#e3f1f2", "#ffffff": "#eef6f3", "#11307e": "#18294d" };
+const BRUSH = { style: "gouache", size: 4.5, edge: 0.5, streaks: 0.7 };
+// an impact star, painted: a rim, a body and a pale core burst out, then the spikes tear apart into shards that fly off and thin away
+const paintStar = (F, dur) => {
+  const n = F.points || 7, R = F.radius || 54, inner = F.inner ?? 0.38, jag = F.jag ?? 0.4, seed = F.seed || 1, step = dur / 4;
+  const ang = i => (i * 360 / n + (rnd(seed, i, 1) - 0.5) * 40 * jag) * Math.PI / 180, len = i => 1 - jag * 0.5 * rnd(seed, i, 2);
+  const starPts = (r, k) => { const out = []; for (let i = 0; i < n; i++) { const a = ang(i), a2 = a + Math.PI / n; out.push([r1(Math.cos(a) * r * len(i)), r1(Math.sin(a) * r * len(i)), 1], [r1(Math.cos(a2) * r * k), r1(Math.sin(a2) * r * k), 0]); } return out; };
+  const shard = (i, r0, r1_, w) => { const a = ang(i), d = w * Math.PI / n, P = (rr, aa) => [r1(Math.cos(aa) * rr), r1(Math.sin(aa) * rr)];
+    return [[...P(r0, a - d), 0], [...P(r1_ * len(i), a), 1], [...P(r0, a + d), 0], [...P(r0 * 0.85, a), 0]]; };
+  const shards = (r0, r1_, w) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`x.k${i}`, shard(i, r0, r1_, w)]));
+  return [
+    D(0, { "x.rim": starPts(R * 0.6, inner + 0.08), "x.body": starPts(R * 0.52, inner), "x.core": ring(R * 0.2, { n: 9 }) }),
+    D(step, { "x.rim": starPts(R * 1.05, inner + 0.06), "x.body": starPts(R * 0.92, inner), "x.core": ring(R * 0.34, { n: 10 }) }),
+    D(2 * step, shards(R * 0.38, R * 1.15, 0.5), { "x.core": ring(R * 0.16, { n: 8 }) }),
+    D(3 * step, shards(R * 0.7, R * 1.3, 0.22)),
+  ];
+};
+// a shockwave ring, painted: water crests running round a circle, spreading out, then torn into slivers
+const paintRing = (F, dur) => {
+  const R = F.radius || 100, k = Math.max(3, F.points || 6), seed = F.seed || 1, th = F.thick || 10, step = dur / 4, parts = [];
+  const arcs = (r, W, frac, fingers) => merge(...Array.from({ length: 3 }, (_, i) => { const a0 = i * 120 + rnd(seed, i, 3) * 20; return crest(`o${i}`, arc({ r, a0, a1: a0 + 120 * frac, n: 18 }), { W, fingers, spikes: 1, fLen: W * 1.6, fH: W * 0.6, seed: seed + i, tip: "point" }); }));
+  parts.push(D(0, arcs(R * 0.45, th * 0.5, 0.9, 1)), D(step, arcs(R * 0.8, th * 0.6, 0.95, 2)), D(2 * step, ...Array.from({ length: 3 }, (_, i) => slivers(`o${i}`, arc({ r: R, a0: i * 120, a1: i * 120 + 110, n: 18 }), { k: Math.ceil(k / 3) + 1, W: th * 0.4, seed: seed + 10 + i }))),
+    D(3 * step, ...Array.from({ length: 3 }, (_, i) => slivers(`o${i}`, arc({ r: R * 1.12, a0: i * 120 + 10, a1: i * 120 + 100, n: 18 }), { k: Math.ceil(k / 3), W: th * 0.18, seed: seed + 20 + i, light: false }))));
+  return parts;
+};
+const paint = (def, name, brushes = {}) => {
   const d = JSON.parse(JSON.stringify(def)), re = c => (typeof c === "string" && PAINT[c.toLowerCase()]) || c;
-  d.name = name; d.tags = [...(d.tags || []), "painterly"];
+  d.name = name;
+  d.layers = d.layers.filter(L => !(L.type === "flash" && (L.flash.shape === "tint") && (L.anchor.at === "target" || L.anchor.at === "each")));
   for (const L of d.layers) {
-    if (L.shape) { for (const sh of L.shape.shapes) sh.color = re(sh.color); if (brushes[L.id]) L.shape.brush = brushes[L.id]; }
-    if (L.flash) for (const k of ["color", "color2", "color3"]) if (L.flash[k]) L.flash[k] = re(L.flash[k]);
+    if (L.type === "flash" && (L.flash.shape || "burst") !== "tint") {
+      const F = L.flash, star = (F.shape || "burst") === "burst", drawings = star ? paintStar(F, L.dur) : paintRing(F, L.dur);
+      const style = star ? k => ({ "x.rim": { role: "shadow", color: re(F.color3 || C.base), z: 1 }, "x.body": { role: "base", color: re(F.color || C.white), z: 2 }, "x.core": { role: "highlight", color: re(F.color2 || "#ffffff"), z: 3 } })[k] || { role: "base", color: re(F.color || C.white), z: 2 }
+        : waterStyle({});
+      L.type = "shape"; delete L.flash;
+      L.shape = { shapes: toShapes(drawings, style) };
+      if (!star) for (const sh of L.shape.shapes) sh.color = sh.role === "highlight" ? re(F.color || C.light) : sh.role === "shadow" ? re(F.color3 || C.shadow) : re(C.base);
+      L.shape.brush = Object.assign({}, BRUSH, { size: 3.5, seed: 9 }, brushes[L.id] || {});
+      continue;
+    }
+    if (L.shape) { for (const sh of L.shape.shapes) sh.color = re(sh.color); L.shape.brush = Object.assign({ seed: 3 }, BRUSH, brushes[L.id] || {}); }
     if (L.particles) { L.particles.colors = [].concat(L.particles.colors || []).map(re); if (L.particles.highlightColor) L.particles.highlightColor = re(L.particles.highlightColor); }
   }
   return check(d);
 };
-const undertowPaint = painterly(undertow, "DRLa: Undertow (painterly test)", {
-  swirl: { style: "gouache", size: 4.5, edge: 0.5, streaks: 0.7, seed: 3 },
-  geyser: { style: "dry", size: 5, edge: 0.55, streaks: 0.8, bites: 0.5, seed: 5 },
-  crownBack: { style: "wash", size: 6, seed: 7 },
-});
+const painted = {
+  drlaJab: paint(jab, "DRLa: Lazy Jab", { thrust: { style: "dry", size: 4.5, edge: 0.5, bites: 0.5, streaks: 0.8, seed: 2 } }),
+  drlaMark: paint(mark, "DRLa: Eyes on You", { stab: { seed: 4 }, lock: { size: 2.5, edge: 0.35, bites: 0.15, streaks: 0.5, tone: 0.4, seed: 6 } }),
+  drlaUndertow: paint(undertow, "DRLa: Undertow", { swirl: { seed: 3 }, geyser: { style: "dry", size: 5, edge: 0.55, streaks: 0.8, bites: 0.5, seed: 5 }, crownBack: { style: "wash", size: 6, seed: 7 } }),
+  drlaNeedle: paint(needle, "DRLa: Wait For It (water needle)", { needle: { size: 3.5, seed: 8 }, caster: { style: "wash", size: 5, seed: 2 } }),
+  drlaMonsoon: paint(monsoon, "DRLa: Monsoon Reap", { windup: { size: 5, seed: 11 }, wave: { size: 7, edge: 0.55, streaks: 0.75, seed: 13 }, crowns: { style: "wash", size: 6, seed: 7 } }),
+};
 
-module.exports = { jab, mark, undertow, needle, monsoon, undertowPaint };
+module.exports = { flat: { jab, mark, undertow, needle, monsoon }, painted, paint };
 if (require.main === module) {
-  const out = { drlaJab: jab, drlaMark: mark, drlaUndertow: undertow, drlaNeedle: needle, drlaMonsoon: monsoon, drlaUndertowPaint: undertowPaint };
+  const out = painted;   // the flat cel versions stay available from this script (module.exports.flat) for comparisons
   const body = Object.entries(out).map(([id, def]) => `  ${id}: ${JSON.stringify(def)},`).join("\n");
   const file = path.join(__dirname, "../../data/fx-drla.js");
   fs.writeFileSync(file, `// DRLa's attacks, drawn by tools/fx-art/drla.js (run it again after changing the drawings). Format: js/fx-core.js.\n// Edits made in FloofStudio's VFX Studio are saved to data/dev-overrides.js and win over this file.\nObject.assign(FG.VFX.fx, {\n${body}\n});\n`);

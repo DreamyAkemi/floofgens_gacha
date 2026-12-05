@@ -223,19 +223,40 @@ FG.fx = (() => {
     if (br.streaks.length) { g.clip(); for (const st of br.streaks) { g.fillStyle = C.pigment(color, st.tone * br.tone * 0.32); g.beginPath(); polyPath(g, st.pts); g.fill(); } }
     g.restore();
   };
+  const brushCache = new WeakMap();   // a held drawing's brushwork (pose -> { sig, br }); recomputed when the pose, the brush or the seed changes
+  const brushFor = (sh, i, B, lt, cmds) => {
+    const poses = sh.poses || [], n = poses.filter(p => p.t <= lt + 1e-6).length, drawing = !B.still ? n : 0, seed = (B.seed || 1) + i * 31 + drawing * 7;   // new brushwork every drawing
+    const pose = poses[Math.max(0, n - 1)], next = poses[n], held = pose && (!next || next.ease === "step") && n > 0;   // the drawing holds still until the next one
+    const sig = held ? `${JSON.stringify(B)}|${seed}|${sh.role}|${pose.pts.length}|${pose.pts.reduce((a, q) => a + q[0] * 3 + q[1], 0)}|${pose.w}` : null, hit = held && brushCache.get(pose);
+    if (hit && hit.sig === sig) return hit.br;
+    cmds = cmds || C.shapePath(sh, C.poseAt(sh, lt)); if (!cmds.length) return null;
+    const outline = C.brushOutline(C.flattenPath(cmds), B, seed, sh.role);
+    const br = { outline, streaks: C.brushStreaks(outline, B, seed), mask: C.brushMask(outline, B, seed), tone: B.tone ?? 0.5 };
+    if (held) brushCache.set(pose, { sig, br });
+    return br;
+  };
+  // paint every drawing of the library's brushed effects ahead of time, a little at a time while the page is idle, so a fight never waits on it
+  const warmBrushes = () => {
+    const jobs = [];
+    for (const def of Object.values((FG.VFX && FG.VFX.fx) || {})) for (const L of (def && def.layers) || []) {
+      const B = L.type === "shape" && C.brushOf(L.shape); if (!B) continue;
+      (L.shape.shapes || []).filter(sh => !sh.hidden).forEach((sh, i) => (sh.poses || []).forEach(p => jobs.push(() => brushFor(sh, i, B, p.t))));
+    }
+    const run = () => { const t0 = performance.now(); while (jobs.length && performance.now() - t0 < 6) { try { jobs.shift()(); } catch (e) { /* a broken drawing just paints later */ } } if (jobs.length) setTimeout(run, 30); };
+    setTimeout(run, 400);
+  };
+  if (typeof window !== "undefined") window.addEventListener("load", warmBrushes);
   const drawShape = (L, inst, lt, g) => {
     const tf = C.transformAt(L, lt), u = unitOf(inst), m = inst.mirror ? -1 : 1, list = (L.shape && L.shape.shapes) || [], B = C.brushOf(L.shape);
     const paths = list.filter(sh => !sh.hidden).map((sh, i) => {
       const color = sh.color || C.SHAPE_ROLES[sh.role || "base"].color, cmds = C.shapePath(sh, C.poseAt(sh, lt));
       if (!B || !cmds.length) return [color, cmds, null];
-      const drawing = !B.still ? (sh.poses || []).filter(p => p.t <= lt + 1e-6).length : 0, seed = (B.seed || 1) + i * 31 + drawing * 7;   // new brushwork every drawing
-      const outline = C.brushOutline(C.flattenPath(cmds), B, seed, sh.role);
-      return [color, cmds, { outline, streaks: C.brushStreaks(outline, B, seed), mask: C.brushMask(outline, B, seed), tone: B.tone ?? 0.5 }];
+      return [color, cmds, brushFor(sh, i, B, lt, cmds)];
     });
     for (const A of points(L, inst)) {
       g.save(); g.globalAlpha = tf.alpha;
       g.translate(A.cx + tf.x * u, A.cy + tf.y * u * m); g.rotate(tf.rot * m * Math.PI / 180 + aimOf(L, inst)); g.scale(tf.sx * u, tf.sy * u * m);
-      for (const [color, cmds, br] of paths) { if (!cmds.length) continue; if (br) { if (br.outline.length > 2) paintShape(g, color, br); continue; } g.fillStyle = color; tracePath(g, cmds); g.fill(); }
+      for (const [color, cmds, br] of paths) { if (!cmds.length) continue; if (br !== null && br !== undefined) { if (br.outline.length > 2) paintShape(g, color, br); continue; } g.fillStyle = color; tracePath(g, cmds); g.fill(); }
       g.restore();
     }
   };

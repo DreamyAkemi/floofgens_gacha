@@ -440,7 +440,7 @@ card outline for scale. The chips pick a shape (also its eye, order, duplicate a
 - The inspector lists the selected shape's poses with their time, ease (and width for strokes).
 - **+ New** offers templates (drawn slash, drawn splash). `tools/fx-art/water-slash.js` shows how the `waterSlash` effect was drawn in code.
 
-## 14. Painterly brushwork (optional, experimental)
+## 14. Painterly brushwork (optional)
 
 A `shape` layer can be painted like a gouache illustration instead of flat cel shapes: `shape.brush`. Off when absent.
 The look comes only from the shape of the brushwork. Nothing is blurred, faded or covered with noise:
@@ -468,5 +468,6 @@ The look comes only from the shape of the brushwork. Nothing is blurred, faded o
 | `still`, `seed` | `false`, `1` | Keep the same brushwork on every drawing; vary the brushwork. |
 
 In the Studio: select a drawn layer, section **Brush (painterly look)**. Empty fields use the style's value (shown greyed).
-Comparison: `drlaUndertowPaint` is DRLa's Undertow with the same drawings and timing, recoloured in muted pigments
-(prussian blue, cerulean, sea-foam, warm paper white) and brushed. No ability uses it yet.
+DRLa's kit uses it: `tools/fx-art/drla.js` draws each attack, then its "gouache pass" recolours it in natural pigments that keep
+strong values (deep indigo, prussian and cerulean blues, bluish sea-foam, so it still reads over painted battlefields), turns the
+impact stars and shockwave rings into painted drawings, drops the flat card flash and puts a brush on every drawn layer.
