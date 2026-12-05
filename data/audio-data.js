@@ -400,6 +400,60 @@ FG.AUDIO = {
       { "type": "noise", "len": 1.1, "vol": 0.5, "freq": 380, "q": 1, "filter": "lowpass", "lfo": 18, "lfoDepth": 240, "at": 0.03 },
       { "type": "note", "inst": "brass", "notes": [40, 47, 52, 56], "len": 0.9, "vol": 0.26, "at": 0.12 },
       { "type": "noise", "len": 0.6, "vol": 0.14, "freq": 2600, "q": 1.4, "filter": "bandpass", "lfo": 36, "lfoDepth": 1200, "at": 0.15 } ] },
+    // ---- Mlem (B minor: B D F#, MIDI 47 / 50 / 54 / 59 / 62 / 66 …): a hacker on energy drinks: square-wave blips, modem chirps,
+    //      bitcrushed glitches (fast-wobbling noise), FM "data" bells, a tin can ----
+    mlemScratchSwing: { name: "Mlem · Scratch.exe (pounce)", layers: [
+      { "type": "noise", "len": 0.12, "vol": 0.45, "freq": 5000, "q": 1.2, "filter": "bandpass", "sweep": 1600 },
+      { "type": "run", "notes": [83, 78, 74], "gap": 0.03, "len": 0.04, "vol": 0.07, "wave": "square" } ] },
+    mlemScratchHit: { name: "Mlem · Scratch.exe (claws, glitch)", vary: 0.8, layers: [
+      { "type": "noise", "len": 0.05, "vol": 0.9, "freq": 5200, "q": 0.8, "filter": "highpass" },
+      { "type": "noise", "len": 0.04, "vol": 0.45, "freq": 4200, "q": 1.4, "filter": "bandpass", "at": 0.05 },
+      { "type": "noise", "len": 0.04, "vol": 0.45, "freq": 3600, "q": 1.4, "filter": "bandpass", "at": 0.1 },
+      { "type": "note", "inst": "tom", "notes": [59], "vol": 0.9 },
+      { "type": "noise", "len": 0.18, "vol": 0.22, "freq": 2400, "q": 2, "filter": "bandpass", "lfo": 90, "lfoDepth": 2000, "at": 0.04 },
+      { "type": "run", "notes": [90, 86, 95, 83], "gap": 0.025, "len": 0.03, "vol": 0.06, "wave": "square", "at": 0.06 } ] },
+    mlemZeroDayType: { name: "Mlem · Zero-Day (typing)", layers: [
+      { "type": "noise", "len": 0.02, "vol": 0.25, "freq": 3000, "q": 2, "filter": "bandpass" }, { "type": "noise", "len": 0.02, "vol": 0.22, "freq": 3400, "q": 2, "filter": "bandpass", "at": 0.05 },
+      { "type": "noise", "len": 0.02, "vol": 0.25, "freq": 2800, "q": 2, "filter": "bandpass", "at": 0.09 }, { "type": "noise", "len": 0.02, "vol": 0.22, "freq": 3200, "q": 2, "filter": "bandpass", "at": 0.15 },
+      { "type": "run", "notes": [71, 74, 78, 83], "gap": 0.04, "len": 0.05, "vol": 0.07, "wave": "square", "at": 0.17 },
+      { "type": "tone", "f": 900, "to": 2400, "len": 0.25, "vol": 0.06, "wave": "square", "at": 0.24 } ] },
+    mlemZeroDayLock: { name: "Mlem · Zero-Day (the padlock, glitching)", layers: [
+      { "type": "note", "inst": "tom", "notes": [62], "vol": 0.3 },
+      { "type": "fm", "note": 66, "ratio": 2.7, "index": 3, "len": 0.25, "vol": 0.1 },
+      { "type": "noise", "len": 0.35, "vol": 0.16, "freq": 2000, "q": 2, "filter": "bandpass", "lfo": 70, "lfoDepth": 1600, "at": 0.15 } ] },
+    mlemZeroDayOpen: { name: "Mlem · Zero-Day (lock pops, shatters)", vary: 0.4, layers: [
+      { "type": "noise", "len": 0.04, "vol": 0.6, "freq": 4800, "q": 0.8, "filter": "highpass" },
+      { "type": "fm", "note": 71, "ratio": 3.5, "index": 4, "bright": 1, "len": 0.4, "vol": 0.2 },
+      { "type": "note", "inst": "glock", "notes": [83, 78, 74, 71, 66], "gap": 0.035, "vol": 0.11, "at": 0.03 },
+      { "type": "run", "notes": [95, 90, 86, 83, 78], "gap": 0.03, "len": 0.03, "vol": 0.06, "wave": "square", "at": 0.05 } ] },
+    mlemCanThrow: { name: "Mlem · Littering (toss)", layers: [
+      { "type": "noise", "len": 0.3, "vol": 0.3, "freq": 1400, "q": 1.2, "filter": "bandpass", "sweep": 3600, "lfo": 14, "lfoDepth": 800, "attack": 0.06 },
+      { "type": "tone", "f": 520, "to": 1300, "len": 0.25, "vol": 0.06, "wave": "triangle" } ] },
+    mlemCanBonk: { name: "Mlem · Littering (BONK, can clatters)", vary: 0.6, layers: [
+      { "type": "noise", "len": 0.04, "vol": 0.7, "freq": 5000, "q": 0.8, "filter": "highpass" },
+      { "type": "fm", "note": 78, "ratio": 2.4, "index": 6, "len": 0.3, "vol": 0.34 },
+      { "type": "note", "inst": "tom", "notes": [62], "vol": 0.95 },
+      { "type": "tone", "f": 1100, "to": 380, "len": 0.14, "vol": 0.14, "wave": "triangle" },
+      { "type": "fm", "note": 81, "ratio": 2.4, "index": 5, "len": 0.12, "vol": 0.1, "at": 0.42 },
+      { "type": "fm", "note": 83, "ratio": 2.4, "index": 5, "len": 0.1, "vol": 0.08, "at": 0.56 },
+      { "type": "fm", "note": 80, "ratio": 2.4, "index": 5, "len": 0.08, "vol": 0.06, "at": 0.65 } ] },
+    mlemMatrixRain: { name: "Mlem · Matrix Breach (code rain)", duck: 2, layers: [
+      { "type": "tone", "f": 220, "to": 110, "len": 0.5, "vol": 0.12, "wave": "square", "attack": 0.02 },
+      { "type": "note", "inst": "strings", "notes": [47, 54, 59], "len": 0.9, "vol": 0.14 },
+      { "type": "run", "notes": [71, 74, 78, 83, 86, 83, 78, 74, 78, 83, 90, 86], "gap": 0.06, "len": 0.05, "vol": 0.06, "wave": "square", "at": 0.1 },
+      { "type": "noise", "len": 0.7, "vol": 0.08, "freq": 6000, "q": 1, "filter": "highpass", "lfo": 24, "lfoDepth": 3000, "attack": 0.2, "at": 0.1 } ] },
+    mlemGlitch: { name: "Mlem · glitch", vary: 0.5, layers: [
+      { "type": "noise", "len": 0.24, "vol": 0.6, "freq": 1800, "q": 2.5, "filter": "bandpass", "lfo": 110, "lfoDepth": 1600 },
+      { "type": "run", "notes": [95, 83, 90, 78, 86], "gap": 0.03, "len": 0.03, "vol": 0.08, "wave": "square" } ] },
+    mlemMatrixHit: { name: "Mlem · Matrix Breach (cosmic ERROR burst)", duck: 1.2, layers: [
+      { "type": "noise", "len": 0.06, "vol": 0.9, "freq": 4000, "q": 0.7, "filter": "highpass" },
+      { "type": "note", "inst": "taiko", "notes": [35], "vol": 0.8 },
+      { "type": "note", "inst": "orchhit", "notes": [47, 50, 54], "vol": 0.5 },
+      { "type": "note", "inst": "crash", "vol": 0.25, "at": 0.01 },
+      { "type": "fm", "note": 59, "ratio": 3.5, "index": 4, "bright": 1, "len": 0.8, "vol": 0.22, "at": 0.01 },
+      { "type": "note", "inst": "choir", "notes": [59, 62, 66], "len": 0.9, "vol": 0.16, "at": 0.04 },
+      { "type": "tone", "f": 1600, "to": 120, "len": 0.5, "vol": 0.1, "wave": "square", "at": 0.02 },
+      { "type": "note", "inst": "glock", "notes": [83, 86, 90, 95, 98], "gap": 0.04, "vol": 0.11, "at": 0.12 } ] },
   },
   songs: {
     home: { name: "Home (title screen)", bpm: 76, barSteps: 16,

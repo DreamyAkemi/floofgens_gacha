@@ -288,7 +288,7 @@ FG.characters = [
     "stats": { "hp": 720, "atk": 80, "matk": 105, "def": 35, "mdef": 45, "spd": 112 },
     "basic": {
       "name": "Scratch.exe",
-      "vfx": "claws",
+      "vfx": "mlemScratch",
       "description": "Claws one enemy, dealing (20% ATK, Single) Cosmic Physical damage.",
       "damageType": "physical",
       "power": 20,
@@ -298,7 +298,7 @@ FG.characters = [
     "moves": [
       {
         "name": "Zero-Day",
-        "vfx": "glitchCast",
+        "vfx": "mlemZeroDay",
         "description": "Implants a random [Weakness] on one enemy, chosen from the elements your party can use (never Cosmic, never one the enemy already has). An enemy can only carry one implant: a new one replaces the old.",
         "target": "enemy",
         "cost": 2,
@@ -306,7 +306,7 @@ FG.characters = [
       },
       {
         "name": "Littering",
-        "vfx": "can",
+        "vfx": "mlemLittering",
         "description": "Hurls an empty can at one enemy, dealing (40% MATK, Single) Cosmic Magic damage. Increases the duration of all debuffs on the target by 1T.",
         "damageType": "magic",
         "power": 40,
@@ -317,7 +317,7 @@ FG.characters = [
     ],
     "ultimate": {
       "name": "Matrix Breach",
-      "vfx": "matrix",
+      "vfx": "mlemMatrix",
       "description": "Deals (150% MATK, Blast) Cosmic Magic damage to the target and adjacent targets. Inflicts [Corrupted] on every enemy hit.",
       "damageType": "magic",
       "power": 150,

@@ -130,6 +130,16 @@ lands with a POW. Cover: he bounds over as a ball of dust, lands with a stomp an
 Nobody Gets Hurt!: he pounds his fists together twice, then slams the ground; a shockwave, dust and rocks roll along the whole row.
 Sounds are in E minor: whooshes, tom and taiko thumps, cracks, rubble, a cartoon bonk with dizzy glockenspiel, low brass.
 
+## Mlem (Cosmic, hacker fennec)
+
+`data/fx-mlem.js`, drawn by `tools/fx-art/mlem.js`. A saboteur running on energy drinks: everything he does glitches. Pigments: cosmic
+violet, the white of his energy-drink can, brass for the padlock, ink, plus a flat cyan and a flat magenta used only for "RGB echoes"
+(keys starting `Xc` / `Xm` draw a shape's offset ghosts). Scratch.exe: three claw marks rip across with cyan/magenta echoes and pixel blocks
+breaking off. Zero-Day: a terminal prompt blinks at Mlem, a "</>" bracket flies over, a padlock appears on the enemy, glitches, pops open
+and shatters into pixels. Littering: a white can is lobbed over, BONKs off the enemy's head, bounces away and drips. Matrix Breach: the
+field darkens, painted 1s and 0s rain on every enemy, glitch tears slide across the cards, then a cosmic burst and a starfield of pixels.
+Sounds are in B minor: square-wave blips, modem chirps, bit-crushed glitches, FM "data" bells and a tin can.
+
 ## How to make a new kit
 
 1. Write `tools/fx-art/<character>.js` like `drla.js`: draw each ability with the kit in `tools/fx-art/water-kit.js` (crests, slivers,

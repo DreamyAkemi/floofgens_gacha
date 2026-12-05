@@ -384,6 +384,18 @@ test("Knot's kit: painted effects with their own sounds, his counter included", 
   assert.ok(FG.VFX.fx[C.moves[0].vfx].tags.includes("allies") && FG.VFX.fx[C.ultimate.vfx].tags.includes("allies"), "Cover and the ultimate are cast on his side");
 });
 
+test("Mlem's kit: painted glitch effects with their own sounds", () => {
+  const FG = fresh(), FX = FG.fxCore, sfx = FG.AUDIO.sfx, C = FG.characters.find(c => c.name === "Mlem");
+  const ids = [C.basic.vfx, ...C.moves.map(m => m.vfx), C.ultimate.vfx];
+  same(ids, ["mlemScratch", "mlemZeroDay", "mlemLittering", "mlemMatrix"]);
+  for (const id of ids) {
+    const d = FG.VFX.fx[id]; assert.ok(d, `${id} is in the library`);
+    same(FX.validate(d), [], id);
+    assert.ok(FX.ownSounds(d).cast && FX.ownSounds(d).hit, `${id}: its own cast and hit sounds`);
+    for (const m of d.markers) if (m.type === "sound") assert.ok(sfx[m.name] && m.name.startsWith("mlem"), `${id}: ${m.name}`);
+  }
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }
