@@ -10,7 +10,7 @@
 //   spGain      skill points gained (basic attacks, and Knot's ultimate)
 //   effects     [{ type, ... }]  (see data/buffs.js for buff stacking rules)  applied to every target of the ability (or to the caster with to:"self")
 //     heal         { power, scale }              scale = "matk" (default) | "atk" | "def" | "mdef"
-//     shield       { power, scale, duration }    scale defaults to "def"
+//     shield       { power, scale }              scale defaults to "def"; lasts until broken
 //     statMod      { stat, value, duration }     value is additive, e.g. 0.3 = +30%, -0.2 = -20%
 //     damageDealt  { value, duration }
 //     damageTaken  { value, duration, element? } negative = takes less (optionally only from one element)
@@ -71,7 +71,7 @@ FG.PLACEHOLDER_KITS = {
       { name: "Crushing Blow", damageType: "physical", power: 150, target: "enemy", cost: 1 },
     ],
     ultimate: { name: "Bulwark", target: "allAllies",
-      effects: [{ type: "shield", power: 150, scale: "def", duration: 2 }] },
+      effects: [{ type: "shield", power: 150, scale: "def" }] },
   },
   Saboteur: {
     basic: { name: "Jab", damageType: "physical", power: 90, target: "enemy", spGain: 1 },
@@ -198,7 +198,7 @@ FG.describeAbility = (a, side = "ally", element = null) => {
   const generic = new Map();   // generic buffs / debuffs given to the same targets read as one sentence: "Grants ATK +20% for 3T and MATK +20% for 3T to ..."
   for (const e of a.effects || []) {
     if (e.type === "heal") parts.push(`Heals ${who} for (${e.power}% ${(e.scale || "matk").toUpperCase()})`);
-    else if (e.type === "shield") parts.push(apply(e, `(Shield ${e.power}% ${(e.scale || "def").toUpperCase()}, ${e.duration}T)`, true));
+    else if (e.type === "shield") parts.push(apply(e, `(Shield ${e.power}% ${(e.scale || "def").toUpperCase()})`, true));
     else if (["statMod", "damageDealt", "damageTaken", "taunt"].includes(e.type)) {
       const good = FG.buffSpec(e).good, key = `${e.to || ""}|${good}|${e.chance}`, one = `${partText(e)} for ${e.duration}T`;
       if (generic.has(key)) { const g = generic.get(key); g.texts.push(one); parts[g.at] = apply(g.first, g.texts.join(" and "), good); }

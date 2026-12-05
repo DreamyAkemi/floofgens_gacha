@@ -346,7 +346,7 @@
     }
     for (const e of a.effects || []) {
       if (e.type === "heal") rows += `<div class="pop-row"><span>Heals</span><b>~${FG.estimateEffect(unit, e)} HP</b></div>`;
-      if (e.type === "shield") rows += `<div class="pop-row"><span>Shield</span><b>~${FG.estimateEffect(unit, e)} for ${e.duration} turn${e.duration > 1 ? "s" : ""}</b></div>`;
+      if (e.type === "shield") rows += `<div class="pop-row"><span>Shield</span><b>~${FG.estimateEffect(unit, e)} until broken</b></div>`;
     }
     const reason = entry.usable ? "" : `<div class="pop-note bad">Can't use now: ${entry.reason}.</div>`;
     return `<div class="pop-title">${FG.escapeText(a.name)}</div>

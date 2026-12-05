@@ -659,9 +659,9 @@ const applyEffect = (state, caster, target, effect) => {
     const scale = effect.scale || "def";
     const value = Math.round(effect.power / 100 * FG.currentStat(caster, scale));
     const have = target.effects.find(e => e.type === "shield");
-    if (have) { have.value = Math.max(have.value, value); have.turns = Math.max(have.turns, effect.duration); if (ownAction(state, caster, target)) have.skipTick = true; }   // one Shield at a time
-    else {   // no makeRoom: a Shield is not a buff and takes no slot
-      target.effects.push({ type: "shield", value, turns: effect.duration, buffKey: "shield", name: "Shield", good: true, icon: "shield", ...(ownAction(state, caster, target) ? { skipTick: true } : {}) });
+    if (have) have.value = Math.max(have.value, value);   // one Shield at a time
+    else {   // no makeRoom: a Shield is not a buff and takes no slot; it lasts until it is broken (no turn limit)
+      target.effects.push({ type: "shield", value, turns: Infinity, buffKey: "shield", name: "Shield", good: true, icon: "shield" });
     }
     log(state, `  ${target.name} gains a ${value} shield`);
     emit(state, { type: "effect", targetId: target.id, label: "Shield", kind: "gain", name: "Shield", good: true, shieldAfter: FG.shieldTotal(target) });

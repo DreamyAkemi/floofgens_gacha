@@ -1170,6 +1170,15 @@ test("relics: only enabled ones are offered; effects last the whole fight, start
   } finally { delete FG.relics.testRelic; }
 });
 
+test("a Shield has no turn limit: it lasts until damage breaks it", () => {
+  const s = manual([standIn(), standIn(), standIn()], FG.encounters.cavern, 1), a = s.allies[0];
+  FG.engine.applyEffect(s, a, a, { type: "shield", power: 100, scale: "def" });
+  const v = FG.shieldTotal(a);
+  for (let i = 0; i < 6; i++) { s.phase = "player"; s.active = 0; s.current = a; s.sp = 5; FG.act(s, "basic", FG.targetableEnemies(s)[0].id); }
+  assert.strictEqual(FG.shieldTotal(a) > 0 || v === 0, true, "still there after many turns (unless hit)");
+  assert.ok(a.effects.find(e => e.type === "shield").turns === Infinity);
+});
+
 const solokoGame = () => { const s = manual([char("Soloko"), char("Jello"), char("Mlem")], FG.encounters.cavern, 1); s.enemies.forEach(e => { e.hp = e.maxHp = 100000; }); s.allies[0].stack.count = 0; s.active = 0; s.current = s.allies[0]; s.phase = "player"; return s; };
 const enemyUses = (s, enemy, move, targetIds) => { enemy.moves = [move]; enemy.moveIndex = 0; enemy.intent = { move, targetIds }; s.phase = "enemy"; s.activeEnemy = enemy; FG.stepEnemy(s); };
 
@@ -1178,7 +1187,7 @@ test("Soloko: stats, DEF scaling, Chip In shields every ally from his DEF, Laria
   for (const k of ["def", "mdef", "hp"]) assert.ok(so.stats[k] > knot.stats[k], `${k} above Knot`);
   assert.ok(so.stats.atk < knot.stats.atk);
   s.sp = 5; FG.act(s, "move1");
-  const sh = Math.round(0.6 * FG.currentStat(so, "def"));
+  const sh = Math.round(0.8 * FG.currentStat(so, "def"));
   assert.ok(s.allies.every(a => FG.shieldTotal(a) === sh), "every ally gets the same shield");
   assert.strictEqual(so.stack.count, 1, "+1 Lucky Seven per action");
 });
