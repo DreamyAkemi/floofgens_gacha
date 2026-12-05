@@ -18,12 +18,12 @@ FG.showSetup = () => FG.show("team");   // used by the board's "Leave battle" / 
 
 const renderHome = () => {
   FG.$("screen-home").innerHTML = `
-    <h1 class="title">FloofQuest</h1>
+    <h1 class="title"><img class="title-logo" src="${FG.asset("assets/ui/logo.webp")}" alt="FloofQuest"></h1>
     <button class="btn primary mode" id="m-casual">Casual Battle<small>Pick a fight, build a team</small></button>
     <button class="btn mode" disabled>Endless Battle<small>Coming soon</small></button>
     <button class="btn mode" id="m-chars">Characters<small>Kits, stats and stories</small></button>
     <button class="btn mode" id="m-tutorial">Tutorials<small>How to play</small></button>
-    <div class="alpha-tag">Alpha v${FG.VERSION}: 3 characters and 2 fights to try</div>
+    <div class="alpha-tag">Alpha v${FG.VERSION}: ${FG.ALPHA.characters.length} characters and ${Object.values(FG.encounters).filter(e => e.alpha).length} fights to try</div>
     <div class="home-foot">Community fan concept. All characters belong to their respective creators. Fictional gameplay attributes.</div>`;
   FG.$("m-casual").onclick = () => FG.show("stages");
   FG.$("m-chars").onclick = () => FG.show("characters");
