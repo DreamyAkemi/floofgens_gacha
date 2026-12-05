@@ -381,10 +381,9 @@ FG.characters = [
       {
         "name": "Baton Pass",
         "vfx": "oarebtBatonPass",
-        "description": "Moves the next turn of one other ally to right after Oarebt's and grants them [Fired Up]. Oarebt's next turn is moved to right before the next enemy turn (a moved turn cannot be moved again). Costs 0 SP, but 1 SP if used again on her very next turn (using any other ability first makes it free again).",
+        "description": "Moves the next turn of one other ally to right after Oarebt's and grants them [Fired Up]. Oarebt's next turn is moved to right before the next enemy turn (a moved turn cannot be moved again).",
         "target": "ally",
         "cost": 1,
-        "costCycle": [0, 1],
         "effects": [{ "type": "batonPass", "advanceSelf": true }],
         "definitions": [{ "buff": "firedUp", "duration": 1 }]
       },
@@ -411,8 +410,11 @@ FG.characters = [
     },
     "passive": {
       "name": "Cheerleader",
-      "description": "While Oarebt is alive, the maximum SP is increased by 1. Whenever an ally with a buff applied by Oarebt deals damage, Oarebt gains 5 energy.",
+      "description": "While Oarebt is alive, the maximum SP is increased by 1. Whenever an ally with a buff applied by Oarebt deals damage, Oarebt gains 5 energy. Whenever Oarebt takes an action, she gains [Fluffy Companion] for 1T, unless it was already active. While [Fluffy Companion] is active, Oarebt's abilities cost no SP.",
       "hook": "cheerleader",
+      "aura": "fluffyCompanion",
+      "companion": "fluffyCompanion",
+      "definitions": [{ "buff": "fluffyCompanion", "duration": 1 }],
       "maxSpBonus": 1,
       "energy": 5
     }

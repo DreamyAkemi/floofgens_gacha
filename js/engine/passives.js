@@ -74,7 +74,12 @@ FG.PASSIVES.whiteEnergyDrink = {
 // Oarebt: raises the skill point cap by `maxSpBonus` while she is alive (see FG.maxSp), and charges her ultimate whenever an
 // ally carrying one of her buffs deals damage.
 //   energy  gained once per ally action
+//   companion  her unique effect: after any action she takes she gains [Fluffy Companion] for 1T, unless it was already up (no loop)
 FG.PASSIVES.cheerleader = {
+  allyActionEnd(state, owner, caster, ability, hits, p) {
+    if (caster !== owner || owner.effects.some(e => e.buffKey === p.companion)) return;
+    FG.engine.applyEffect(state, owner, owner, { type: "buff", id: p.companion, duration: 1 });
+  },
   damageDealt(state, owner, caster, target, p) {
     if (!caster.effects.some(e => e.good && e.sourceId === owner.id)) return;
     const key = `${state.actionCount}:${caster.id}`;

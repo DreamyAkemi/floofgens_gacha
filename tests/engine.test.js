@@ -781,13 +781,12 @@ test("skill points: the cap is 6, and 7 while Oarebt is alive (it drops back whe
   assert.ok(t.sp <= 6 && FG.maxSp(t) === 6, "the pool is cut to the new cap");
 });
 
-test("Oarebt: Baton Pass costs 0 SP, then 1, then 0 again; it passes the baton under [Fired Up], and her next turn slips in before the enemies", () => {
+test("Oarebt: Baton Pass passes the baton under [Fired Up], and her next turn slips in before the enemies", () => {
   const s = oarebtTurn(), oarebt = s.allies[0], mlem = s.allies[2], foe = s.enemies[0];
   assert.throws(() => FG.act(s, "move0", "ally0"), "cannot target herself");
   const sp = s.sp, count = s.actionCount;
   FG.act(s, "move0", "ally2");
-  assert.strictEqual(s.sp, sp, "first cast is free");
-  assert.strictEqual(FG.abilityCost(oarebt, oarebt.kit.moves[0]), 1, "second cast costs 1");
+  assert.strictEqual(s.sp, sp - 1, "costs 1 SP");
   assert.strictEqual(s.actionCount, count + 1, "Baton Pass itself is an action");
   assert.strictEqual(s.current, mlem, "Mlem acts next");
   const fired = mlem.effects.filter(e => e.buffKey === "firedUp");
@@ -960,14 +959,21 @@ test("DRLa: the ultimate marks only the main target, not the neighbours", () => 
   assert.strictEqual(JSON.stringify(marked), "[false,true,false]");
 });
 
-test("Oarebt: Baton Pass is free again after she uses something else in between", () => {
-  const s = oarebtTurn(), o = s.allies[0], baton = o.kit.moves[0];
-  assert.strictEqual(FG.abilityCost(o, baton), 0);
-  FG.act(s, "move0", "ally2");
-  assert.strictEqual(FG.abilityCost(o, baton), 1, "used again right away: 1 SP");
-  o.dist = 0; s.active = 0; s.current = o; s.phase = "player";
-  FG.act(s, "basic", "enemy0");                      // something else
-  assert.strictEqual(FG.abilityCost(o, baton), 0, "free again");
+test("Oarebt's [Fluffy Companion]: gained after any action unless already up, makes her next action free, no loop, no buff slot", () => {
+  const s = oarebtTurn(), o = s.allies[0], baton = o.kit.moves[0], pep = o.kit.moves[1];
+  const again = () => { o.dist = 0; s.active = 0; s.current = o; s.phase = "player"; s.sp = 4; };
+  const has = () => o.effects.some(e => e.buffKey === "fluffyCompanion");
+  assert.ok(!has()); assert.strictEqual(FG.abilityCost(o, pep), 1);
+  s.sp = 4; FG.act(s, "move1", "ally1");                                  // Pep Talk: pays 1, then gains Fluffy Companion
+  assert.strictEqual(s.sp, 3); assert.ok(has(), "gained after the action");
+  assert.ok(!FG.buffList(o).some(b => b.key === "fluffyCompanion"), "takes no buff slot");
+  again();
+  assert.strictEqual(FG.abilityCost(o, baton), 0); assert.strictEqual(FG.abilityCost(o, pep), 0);
+  FG.act(s, "move1", "ally1");                                           // free, and it was up: not gained again
+  assert.strictEqual(s.sp, 4, "free"); assert.ok(!has(), "used up, not regained");
+  again();
+  FG.act(s, "basic", "enemy0");                                          // any action gives it, a basic included
+  assert.ok(has());
 });
 
 test("wording: generic buffs read 'STAT +20% for 3T' without parentheses, several to the same targets in one sentence, and are coloured", () => {

@@ -115,6 +115,7 @@ const partText = p => ({
   skillDiscount: () => `Damaging skills cost ${p.value} SP less`,
   freeAction: () => "This turn does not count as an action",
   doubleCounter: () => "Counters twice per hit",
+  noSpCost: () => "Abilities cost no SP",
 }[p.type]());
 
 FG.partText = partText;   // also used for relic texts

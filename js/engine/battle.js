@@ -26,6 +26,7 @@ FG.maxSp = state => B().maxSp + living(state.allies).reduce((n, a) => n + ((pass
 
 // What an ability costs in SP for this unit right now: a "skillDiscount" effect (Fired Up) lowers the cost of damaging skills.
 FG.abilityCost = (unit, ability) => {
+  if (unit.effects && unit.effects.some(e => e.type === "noSpCost")) return 0;   // Oarebt's [Fluffy Companion]
   if (ability.costCycle) return ability.costCycle[((unit.casts || {})[ability.name] || 0) % ability.costCycle.length];   // e.g. [0, 1]: free, then 1 SP, then free again
   const base = ability.cost || 0;
   if (!base || !ability.damageType || !unit.kit || unit.kit.basic === ability || unit.kit.ultimate === ability) return base;

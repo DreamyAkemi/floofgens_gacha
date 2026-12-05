@@ -92,6 +92,13 @@ FG.NAMED_BUFFS = {
     description: "All allies take 50% less damage and Knotanother counters twice per hit, until Knotanother's next turn",
     effects: [{ type: "allyGuard", value: -0.5 }, { type: "doubleCounter" }],
   },
+  // Oarebt's UNIQUE EFFECT (aura: no buff slot, shown as her unique icon): her passive gives it after any action she takes, unless it
+  // was already up, so it is up every other action. While it is up her abilities cost no SP.
+  fluffyCompanion: {
+    name: "Fluffy Companion", good: true, icon: "spd", aura: true, uniqueIcon: "assets/unique/fluffy-companion.webp",
+    description: "Oarebt's abilities cost no SP. Cannot be gained again while it is active",
+    effects: [{ type: "noSpCost" }],
+  },
   // Oarebt's ultimate: on every ally; counts the holder's own turns. Weakness hits on enemies do x1.7 instead of x1.5.
   rallyingCheer: {
     name: "Rallying Cheer", good: true, icon: "spd",
