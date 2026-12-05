@@ -116,11 +116,12 @@ const partText = p => ({
   freeAction: () => "This turn does not count as an action",
   doubleCounter: () => "Counters twice per hit",
   noSpCost: () => "Abilities cost no SP",
+  sapOnHit: () => `${p.chance}% chance per enemy damaged to inflict ${p.stats.map(s => `${STAT_LABEL[s]} ${signed(p.value)}`).join(", ").replace(/, ([^,]*)$/, " or $1")} for ${p.duration}T (random)`,
 }[p.type]());
 
 FG.partText = partText;   // also used for relic texts
 
-// The definition line of a unique (named) buff or debuff: "[Overclocked] : SPD +20%, Cosmic DMG +20%, 2T"
+// The definition line of a unique (named) buff or debuff: "[Monsterized] : SPD +20%, Cosmic DMG +20%, 2T"
 FG.buffLine = (id, duration) => {
   const def = FG.NAMED_BUFFS[id];
   return `[${def.name}] : ${def.effects.map(partText).join(", ")}, ${duration}T`;

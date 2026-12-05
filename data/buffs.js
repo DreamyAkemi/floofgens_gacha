@@ -80,9 +80,12 @@ FG.NAMED_BUFFS = {
       { type: "statMod", stat: "mdef", value: -0.2 },
     ],
   },
-  overclocked: {
-    name: "Overclocked", good: true, icon: "spd",
-    effects: [{ type: "statMod", stat: "spd", value: 0.2 }, { type: "damageDealt", element: "Cosmic", value: 0.3 }],
+  // Mlem's UNIQUE EFFECT (aura: no buff slot, shown as his unique icon). sapOnHit: per enemy he damages, `chance`% to inflict one
+  // of `stats` (random) at `value` for `duration` turns (a generic debuff), see FG.PASSIVES.whiteEnergyDrink.damageDealt
+  monsterized: {
+    name: "Monsterized", good: true, icon: "spd", aura: true, uniqueIcon: "assets/unique/monsterized.webp",
+    effects: [{ type: "statMod", stat: "spd", value: 0.2 }, { type: "damageDealt", element: "Cosmic", value: 0.3 },
+      { type: "sapOnHit", chance: 70, stats: ["atk", "matk", "spd"], value: -0.1, duration: 3 }],
   },
   // Knot's ultimate: a buff on Knot only. While it is up every ally takes 50% less damage and Knot counters twice per hit.
   // It lasts until Knot's next turn (it counts the SOURCE's turns, like Cover), so the timing matters.

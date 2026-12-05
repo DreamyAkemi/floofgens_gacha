@@ -120,7 +120,7 @@ FG.updateCard = (card, unit, view) => {
     const A = !s && unit.char && unit.char.passive && unit.char.passive.aura && FG.NAMED_BUFFS[unit.char.passive.aura];
     if (uq && A) {
       const on = !down && unit.effects.find(e => e.buffKey === unit.char.passive.aura);
-      uq.innerHTML = `<span class="st unique${on ? "" : " off"}" data-tip-name="${FG.escapeText(A.name)} · ${on ? `${on.turns}T` : "inactive"}" data-tip-desc="${FG.escapeText(`${A.description}.`)}"><img src="${FG.asset(A.uniqueIcon)}" alt="${FG.escapeText(A.name)}"></span>`;
+      uq.innerHTML = `<span class="st unique${on ? "" : " off"}" data-tip-name="${FG.escapeText(A.name)} · ${on ? `${on.turns}T` : "inactive"}" data-tip-desc="${FG.escapeText(`${A.description || A.effects.map(FG.partText).join(", ")}.`)}"><img src="${FG.asset(A.uniqueIcon)}" alt="${FG.escapeText(A.name)}"></span>`;
       card.classList.add("has-unique");
     }
   }

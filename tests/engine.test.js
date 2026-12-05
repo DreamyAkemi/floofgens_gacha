@@ -310,7 +310,7 @@ test("Mlem passive: one implant at wave start; debuffing gives +20% SPD that onl
   s.sp = 5;
   FG.act(s, "move0", "enemy1");
   assert.strictEqual(FG.statMultiplier(mlem, "spd"), 1.2);
-  assert.strictEqual(FG.buffList(mlem).filter(b => b.name === "Overclocked").length, 1);
+  assert.strictEqual(FG.buffList(mlem, { auras: true }).filter(b => b.name === "Monsterized").length, 1); assert.ok(!FG.buffList(mlem).some(b => b.name === "Monsterized"), "a unique effect: no buff slot");
 });
 
 test("Can Throw makes Mlem's debuffs on the target last 1 turn longer", () => {
@@ -648,11 +648,11 @@ test("score: faster and healthier is better, and it is bounded", () => {
   assert.ok(FG.battleScore(s, { ...base, actions: 1 }).total <= 11000);
 });
 
-test("Mlem: ult 150% MATK, Overclocked is Cosmic DMG +30%, Littering extends every debuff on the target", () => {
+test("Mlem: ult 150% MATK, Monsterized is Cosmic DMG +30%, Littering extends every debuff on the target", () => {
   const mlem = char("Mlem");
   assert.strictEqual(mlem.ultimate.power, 150);
   assert.ok(mlem.ultimate.description.includes("(150% MATK, Blast)"));
-  assert.strictEqual(FG.NAMED_BUFFS.overclocked.effects.find(e => e.type === "damageDealt").value, 0.3);
+  assert.strictEqual(FG.NAMED_BUFFS.monsterized.effects.find(e => e.type === "damageDealt").value, 0.3);
   const s = start([char("Mlem"), char("Knotanother"), char("Jello")], FG.encounters.alphaEasy, 3);
   const foe = s.enemies[0];
   foe.effects.push({ type: "statMod", stat: "def", value: -0.2, turns: 2, buffKey: "x", name: "DEF Down", good: false, sourceId: "someoneElse" });
@@ -674,25 +674,41 @@ test("Knot's counter waits until an enemy's whole action has finished", () => {
   assert.ok(counter > lastHit, `counter (${counter}) comes after every hit of the sweep (${lastHit})`);
 });
 
-test("Mlem: Overclocked is gained once per action (not per enemy) and still has its full 2T afterwards", () => {
+test("Mlem: Monsterized is gained once per action (not per enemy) and still has its full 2T afterwards", () => {
   const s = start([char("Mlem"), char("Knotanother"), char("Jello")], FG.encounters.alphaEasy, 3);
   const mlem = s.allies[0];
   s.active = 0; s.phase = "player"; s.current = mlem;
   mlem.energy = FG.ultCost(mlem);
   const mark = s.events.length;
   FG.act(s, "ultimate", "enemy1");                               // Matrix Breach corrupts all three
-  const gained = s.events.slice(mark).filter(e => e.type === "effect" && e.name === "Overclocked");
-  assert.strictEqual(gained.length, 1, "one Overclocked event for the whole action");
-  assert.strictEqual(mlem.effects.find(e => e.buffKey === "overclocked").turns, 2, "2T right after gaining it");
+  const gained = s.events.slice(mark).filter(e => e.type === "effect" && e.name === "Monsterized");
+  assert.strictEqual(gained.length, 1, "one Monsterized event for the whole action");
+  assert.strictEqual(mlem.effects.find(e => e.buffKey === "monsterized").turns, 2, "2T right after gaining it");
 });
 
-test("Mlem: Overclocked gained at wave start survives his first turn", () => {
+test("Mlem: while [Monsterized] is up, each enemy he damages may get a random ATK / MATK / SPD -10% for 3T", () => {
+  const s = manual([char("Mlem"), char("DRLa"), char("Oarebt")], FG.encounters.cavern, 1), mlem = s.allies[0];
+  s.enemies.forEach(e => { e.hp = e.maxHp = 100000; e.effects = []; });
+  mlem.effects = mlem.effects.filter(e => e.buffKey !== "monsterized");
+  s.rng = rng(0.01);
+  FG.engine.dealDamage(s, mlem, { damageType: "physical", power: 10, target: "enemy" }, s.enemies[0]);
+  assert.ok(!s.enemies[0].effects.some(e => e.type === "statMod"), "nothing without Monsterized");
+  FG.engine.applyEffect(s, mlem, mlem, { type: "buff", id: "monsterized", duration: 2 });
+  FG.engine.dealDamage(s, mlem, { damageType: "physical", power: 10, target: "enemy" }, s.enemies[1]);
+  const d = s.enemies[1].effects.find(e => e.type === "statMod");
+  assert.ok(d && ["atk", "matk", "spd"].includes(d.stat) && d.value === -0.1 && d.turns === 3, "a random -10% for 3T");
+  s.rng = rng(0.99);   // the 70% roll fails
+  FG.engine.dealDamage(s, mlem, { damageType: "physical", power: 10, target: "enemy" }, s.enemies[2]);
+  assert.ok(!s.enemies[2].effects.some(e => e.type === "statMod"));
+});
+
+test("Mlem: Monsterized gained at wave start survives his first turn", () => {
   const s = start([char("Mlem"), char("Knotanother"), char("Jello")], FG.encounters.alphaEasy, 3);
   const mlem = s.allies[0];
-  assert.strictEqual(mlem.effects.find(e => e.buffKey === "overclocked").turns, 2, "gained at the start");
+  assert.strictEqual(mlem.effects.find(e => e.buffKey === "monsterized").turns, 2, "gained at the start");
   s.active = 0; s.phase = "player"; s.current = mlem;
   FG.act(s, "basic", "enemy0");                                  // his first turn
-  assert.strictEqual(mlem.effects.find(e => e.buffKey === "overclocked").turns, 2, "his first turn did not use it up");
+  assert.strictEqual(mlem.effects.find(e => e.buffKey === "monsterized").turns, 2, "his first turn did not use it up");
 });
 
 test("Self buffs keep their full duration after the action that applied them (Knot's Brawl & Brace stays 2T)", () => {

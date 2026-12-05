@@ -55,7 +55,7 @@ FG.STACK_TYPES.rats.detonate = (state, caster, enemy, name = "Rat Swarm") => {
 };
 
 // Mlem: implants weaknesses and gets faster (and hits harder with Cosmic) the more he debuffs.
-//   definitions      { implant: turns } for the free wave-start implant, { buff: "overclocked", duration } for the speed buff
+//   definitions      { implant: turns } for the free wave-start implant, { buff: "monsterized", duration } for the speed buff
 FG.PASSIVES.whiteEnergyDrink = {
   waveStart(state, owner, p) {
     const foes = FG.engine.living(state.enemies), duration = p.definitions.find(d => d.implant).implant;
@@ -64,10 +64,18 @@ FG.PASSIVES.whiteEnergyDrink = {
     const rest = foes.filter(u => u !== boss);
     if (rest.length) FG.engine.implantWeakness(state, owner, rest[Math.floor(state.rng.next() * rest.length)], duration);
   },
+  // [Monsterized]'s sapOnHit: every enemy he damages may get a random generic stat debuff
+  damageDealt(state, owner, caster, target) {
+    if (caster !== owner || target.side !== "enemy" || !target.alive || target.hp <= 0) return;
+    const sap = owner.effects.find(e => e.type === "sapOnHit");
+    if (!sap || state.rng.next() * 100 >= sap.chance) return;
+    const stat = sap.stats[Math.floor(state.rng.next() * sap.stats.length)];
+    FG.engine.applyEffect(state, owner, target, { type: "statMod", stat, value: sap.value, duration: sap.duration });
+  },
   debuffApplied(state, owner, caster, target, p) {
-    if (caster !== owner || owner._overclockedAt === state.actionCount) return;   // once per action, however many enemies were debuffed
-    owner._overclockedAt = state.actionCount;
-    FG.engine.applyEffect(state, owner, owner, { type: "buff", id: "overclocked", duration: p.definitions.find(d => d.buff === "overclocked").duration, skipTick: true });   // the turn it is gained on does not count (at wave start that is his first turn, so it covers his first three)
+    if (caster !== owner || owner._monsterizedAt === state.actionCount) return;   // once per action, however many enemies were debuffed
+    owner._monsterizedAt = state.actionCount;
+    FG.engine.applyEffect(state, owner, owner, { type: "buff", id: "monsterized", duration: p.definitions.find(d => d.buff === "monsterized").duration, skipTick: true });   // the turn it is gained on does not count (at wave start that is his first turn, so it covers his first three)
   },
 };
 
