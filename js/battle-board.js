@@ -17,7 +17,9 @@
   FG.startBoard = (chosenTeam, enc, relic = "") => {
     team = chosenTeam; encounter = enc; relicId = relic;
     FG.applyUiAssets();
-    S = FG.startBattle(team, enc, Math.floor(Math.random() * 1e6), { autoEnemies: false, relic: relicId });   // enemy turns are played one at a time (runEnemyTurns)
+    const seed = Math.floor(Math.random() * 1e6);
+    S = FG.startBattle(team, enc, seed, { autoEnemies: false, relic: relicId });   // enemy turns are played one at a time (runEnemyTurns)
+    FG.battleLog.start(S, { seed, encounter: enc, team, relic: relicId });   // for "Export log" on the result screen
     shownEnemies = S.enemies;
     pendingKey = null; busy = false;
     FG.vfx.clearTethers(true);
@@ -435,6 +437,7 @@
     pendingKey = null;
     let cursor = S.events.length;
     const before = shownEnemies;
+    FG.battleLog.record(S, key, targetId, fast);
     try { FG.act(S, key, targetId); }
     catch (err) { busy = false; console.warn(err.message); refreshAll(); return; }
     drawActions();
@@ -443,6 +446,7 @@
     cursor = S.events.length;
     await runEnemyTurns(cursor, before);
     busy = false;
+    FG.battleLog.afterAction();
     shownEnemies = S.enemies;
     if (before !== shownEnemies) buildEnemyRow();
     syncView();
@@ -708,6 +712,7 @@
       <div class="setup-actions">
         <button class="btn primary" id="again">Play again</button>
         <button class="btn" id="change">Change party</button>
+        <button class="btn" id="export-log" title="Download this fight as a JSON file (every decision, the board at each turn, the result). Send it to the developer to help balance the game.">Export log</button>
       </div></div>`;
     if (sc) {   // the score counts up
       const el = FG.$("score-num"), t0 = performance.now(), dur = fast ? 200 : 1400;
@@ -716,6 +721,7 @@
     }
     FG.$("again").onclick = () => FG.startBoard(team, encounter, relicId);
     FG.$("change").onclick = () => FG.showSetup();
+    FG.$("export-log").onclick = () => FG.battleLog.download(S, { score: sc || null });
   };
   FG.board = { state: () => S, refresh: () => { syncView(); refreshAll(); }, busy: () => busy, perform: (key, targetId) => perform(key, targetId) };   // used by the dev panel and UI checks
 })();

@@ -62,7 +62,7 @@ const renderStages = () => {
   FG.$("screen-stages").innerHTML = `
     <div class="screen-head"><h2>Casual Battle</h2><button class="btn" id="back-stages">← Back</button></div>
     <div class="stage-grid">
-      <div class="stage-list">${Object.entries(FG.encounters).map(([id, e]) => `
+      <div class="stage-list">${Object.entries(FG.encounters).filter(([id]) => FG.isFightOpen(id)).map(([id, e]) => `
         <button class="enc ${id === sel ? "on" : ""} ${FG.isFightOpen(id) ? "" : "locked"}" data-enc="${id}" ${FG.isFightOpen(id) ? "" : "disabled"}><strong>${FG.escapeText(e.name)}</strong>${diffTag(e)}
           <span class="muted">${FG.isFightOpen(id) ? `${e.waves.length} wave${e.waves.length > 1 ? "s" : ""}` : "Coming soon"}</span></button>`).join("")}</div>
       <div class="panel brief">

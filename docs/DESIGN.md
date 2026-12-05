@@ -228,3 +228,8 @@ Combat effects are moving to a library of composed, data-driven effects (`FG.VFX
 - Measure with `node tools/team-report.js [fights] [Name1,Name2,Name3] [encounterId]` (auto-play bot: see each fight above; humans should do at least as well).
 
 **Self buffs:** a buff a unit gives itself during its own action does not lose a turn at the end of that action; it starts counting down on that unit's next turn (buffs given to other allies already tick on their own next turn).
+
+## Fight logs (balancing from real play)
+- The result screen has **Export log**: a JSON file (`js/battle-log.js`) with the seed, the team, every player decision (who acted, the ability and target, which options were usable, think time, and the whole board at that moment: HP, energy, SP, buffs with turns left, stacks, enemy intents, burrowed/enraged), the final board, the result screen stats and score, and the full event stream and battle log.
+- The engine is deterministic, so `node tools/replay-log.js <file> [--steps]` replays the fight exactly and checks it ends the same way. After a balance change the same replay shows how those choices would play out now.
+- Locked fights are hidden from Casual Battle (still in the data for tests; `?dev` shows them).
