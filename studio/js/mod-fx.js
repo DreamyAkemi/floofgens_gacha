@@ -101,20 +101,43 @@ FG.Studio.modules = FG.Studio.modules || {};
       const commit = (label, merge) => app.commit(label, merge);
 
       // ---------- the preview: the game itself in a frame ----------
+      // The Studio and the game page only talk through messages (postMessage), so this works however the Studio is opened:
+      // from the site, a local server or straight from the disk (file://, where the browser forbids reaching into the frame).
       const frame = h("iframe", { class: "fx-frame", title: "Battle preview", src: `../index.html?studio&fxstage&t=${Date.now()}` });
-      const win = () => { try { const w = frame.contentWindow; return w && w.FG && w.FG.fx && w.document.querySelector(".fcard.enemy") ? w : null; } catch (e) { return null; } };
-      const cardOf = (w, key) => { const side = key.startsWith("ally") ? ".fcard.ally" : ".fcard.enemy"; return w.document.querySelectorAll(side)[Number(key.slice(-1))] || null; };
-      const push = () => {
-        const w = win(), d = cur(); if (!w) return;
-        if (!d) return w.FG.fx.preview.clear();
-        w.FG.fxImageUrl = p => S.assets.url(p);   // pictures staged here (not saved yet) show in the preview
-        const caster = cardOf(w, pv.caster), target = cardOf(w, pv.target);
-        const targets = pv.all && target ? [target, ...[...w.document.querySelectorAll(target.classList.contains("ally") ? ".fcard.ally" : ".fcard.enemy")].filter(c => c !== target)] : [target];
-        w.FG.fx.preview.load(S.copy(d), { caster, targets });
-        w.FG.fx.preview.loop = pv.loop; w.FG.fx.preview.speed = pv.speed;
+      const stage = { ready: false, time: 0, playing: false, seq: 0, sent: new Map(), started: Date.now() };
+      const send = m => { try { frame.contentWindow.postMessage(Object.assign({ fxStudio: 1, seq: ++stage.seq }, m), "*"); } catch (e) { /* the frame is gone */ } };
+      // pictures staged in the Studio (not saved yet) are sent along, once per version
+      const stagedImages = d => {
+        const out = {};
+        for (const L of d.layers || []) for (const src of [L.sprite && L.sprite.src, L.particles && L.particles.shape === "image" && L.particles.src]) {
+          const st = src && S.assets.staged.get(src);
+          if (st && st.kind === "put" && st.blob && stage.sent.get(src) !== st.blob) { out[src] = st.blob; stage.sent.set(src, st.blob); }
+        }
+        return out;
       };
-      const P = () => { const w = win(); return w ? w.FG.fx.preview : null; };
-      let readyTimer = setInterval(() => { if (!alive) return clearInterval(readyTimer); if (win()) { clearInterval(readyTimer); push(); const p = P(); if (p) p.play(); } }, 150);
+      const push = () => {
+        const d = cur(); if (!stage.ready) return;
+        if (!d) return send({ clear: true });
+        send({ images: stagedImages(d), load: d, caster: pv.caster, target: pv.target, all: pv.all, loop: pv.loop, speed: pv.speed });
+      };
+      const dur = () => (cur() ? FX.duration(cur()) : 0);
+      const proxy = {   // the preview as the rest of this module uses it; time and playing come back from the frame
+        seek(t) { stage.time = Math.max(0, Math.min(dur(), t)); send({ seek: stage.time }); },
+        play() { if (stage.time >= dur() - 1e-6) stage.time = 0; stage.playing = true; send({ play: true }); },
+        pause() { stage.playing = false; send({ pause: true }); },
+        set loop(v) { send({ loop: v }); }, set speed(v) { send({ speed: v }); },
+        get time() { return stage.time; }, get playing() { return stage.playing; },
+      };
+      const P = () => (stage.ready ? proxy : null);
+      const onMessage = e => {
+        if (e.source !== frame.contentWindow || !e.data || e.data.fxStage !== 1) return;
+        const m = e.data, first = m.ready && !stage.ready;
+        if (m.ready) stage.ready = true;
+        if (m.seq >= stage.seq) { stage.time = m.time; stage.playing = m.playing; }   // ignore reports older than the last command
+        if (first) { stage.sent.clear(); push(); proxy.seek(0); proxy.play(); }
+      };
+      addEventListener("message", onMessage);
+      frame.addEventListener("load", () => { stage.ready = false; stage.sent.clear(); stage.started = Date.now(); });
       const stepSize = () => { const L = curLayer(); return L && L.type === "sprite" && L.sprite.timing !== "fit" ? 1 / Math.max(1, L.sprite.fps || 12) : 1 / 60; };
       const transport = {
         toggle: () => { const p = P(); if (!p) return; if (p.playing) p.pause(); else p.play(); },
@@ -178,7 +201,9 @@ FG.Studio.modules = FG.Studio.modules || {};
       const playBtn = h("button", { class: "btn primary fx-play", title: "Play / pause (Space)", onclick: transport.toggle }, "▶");
       const cardOptions = () => [["ally0", "Ally 1"], ["ally1", "Ally 2"], ["ally2", "Ally 3"], ["enemy0", "Enemy A"], ["enemy1", "Enemy B"], ["enemy2", "Enemy C"]];
       const selectOf = (key, opts) => h("select", { class: "sel", onchange: e => { pv[key] = e.target.value; push(); } }, opts.map(([v, t]) => h("option", { value: v, selected: pv[key] === v }, t)));
-      const previewBox = () => h("div", { class: "fx-preview" }, h("div", { class: "fx-frame-wrap" }, frame),
+      const stageNote = h("div", { class: "fx-stage-note", hidden: true }, h("b", null, "The battle preview has not started."),
+        h("p", null, "The game page inside this window did not answer. Reload the Studio (Ctrl+R). If it keeps happening, open the game itself in another tab to see whether it loads, and tell us what the browser console (F12) says."));
+      const previewBox = () => h("div", { class: "fx-preview" }, h("div", { class: "fx-frame-wrap" }, frame, stageNote),
         h("div", { class: "fx-transport" },
           h("button", { class: "btn small", title: "Back to the start (Home)", onclick: transport.restart }, "⏮"),
           h("button", { class: "btn small", title: "One frame back (←)", onclick: () => transport.step(-1) }, "◀ |"), playBtn,
@@ -435,6 +460,8 @@ FG.Studio.modules = FG.Studio.modules || {};
       const tickUi = () => {
         if (!alive) return;
         const p = P(), d = cur();
+        stageNote.hidden = stage.ready || Date.now() - stage.started < 10000;
+        if (!p && d) clock.textContent = "loading…";
         if (p && d) { const t = p.time, dur = FX.duration(d); clock.textContent = `${t.toFixed(2)} / ${dur.toFixed(2)} s`; playBtn.textContent = p.playing ? "⏸" : "▶"; if (tl.playhead) tl.playhead.style.left = xOf(Math.min(t, tl.total)); }
         raf = requestAnimationFrame(tickUi);
       };
@@ -447,7 +474,7 @@ FG.Studio.modules = FG.Studio.modules || {};
         if (e.key === " ") { e.preventDefault(); transport.toggle(); } else if (e.key === "ArrowLeft") { e.preventDefault(); transport.step(-1); } else if (e.key === "ArrowRight") { e.preventDefault(); transport.step(1); } else if (e.key === "Home") { e.preventDefault(); transport.restart(); }
       };
       addEventListener("keydown", keys);
-      this._off = () => { alive = false; cancelAnimationFrame(raf); clearInterval(readyTimer); removeEventListener("keydown", keys); };
+      this._off = () => { alive = false; cancelAnimationFrame(raf); removeEventListener("keydown", keys); removeEventListener("message", onMessage); };
       drawAll();
     },
     unmount() { if (this._off) this._off(); },

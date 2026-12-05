@@ -288,6 +288,32 @@ FG.fx = (() => {
     if (FG.audio) FG.audio.music = () => {};   // no battle music in the editor
     document.body.classList.add("fx-stage");
     FG.startBoard(team, enc);
+    if (window.parent !== window) bridge();
+  };
+  // FloofStudio drives the preview with messages only (it may not be allowed to reach into this page, e.g. opened from the disk):
+  //   in:  { fxStudio: 1, seq, images: { path: Blob }, load: def, caster, target: "ally0".."enemy2", all, loop, speed, seek, play, pause, clear }
+  //   out: { fxStage: 1, seq, ready, time, playing } every frame
+  const bridge = () => {
+    const staged = new Map(), card = key => (key ? document.querySelectorAll(key.startsWith("ally") ? ".fcard.ally" : ".fcard.enemy")[Number(key.slice(-1))] || null : null);
+    FG.fxImageUrl = p => staged.get(p) || p;
+    let seq = 0;
+    addEventListener("message", e => {
+      const m = e.data; if (e.source !== window.parent || !m || m.fxStudio !== 1) return;
+      seq = m.seq || seq;
+      for (const [path, blob] of Object.entries(m.images || {})) { if (staged.has(path)) URL.revokeObjectURL(staged.get(path)); staged.set(path, URL.createObjectURL(blob)); }
+      if (m.load) {
+        const t = card(m.target), targets = m.all && t ? [t, ...[...document.querySelectorAll(t.classList.contains("ally") ? ".fcard.ally" : ".fcard.enemy")].filter(c => c !== t)] : [t];
+        preview.load(m.load, { caster: card(m.caster), targets });
+      }
+      if (m.clear) preview.clear();
+      if ("loop" in m) preview.loop = m.loop;
+      if ("speed" in m) preview.speed = m.speed;
+      if ("seek" in m) preview.seek(m.seek);
+      if (m.pause) preview.pause();
+      if (m.play) preview.play();
+    });
+    const report = () => { window.parent.postMessage({ fxStage: 1, seq, ready: !!document.querySelector(".fcard.enemy"), time: preview.time, playing: preview.playing }, "*"); requestAnimationFrame(report); };
+    report();
   };
 
   return { has, playAction, playHit, preview, stage, ctl, render };
