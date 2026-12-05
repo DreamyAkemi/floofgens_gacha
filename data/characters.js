@@ -337,7 +337,7 @@ FG.characters = [
     },
     "passive": {
       "name": "Fueled by Taurine",
-      "description": "At the start of each wave, implants a random [Weakness] on a random enemy. Whenever Mlem debuffs an enemy, he gains [Overclocked].",
+      "description": "At the start of each wave, implants a random [Weakness] on the boss if there is one (and it can take one), otherwise on a random enemy. Whenever Mlem debuffs an enemy, he gains [Overclocked].",
       "hook": "whiteEnergyDrink",
       "definitions": [{ "implant": 3 }, { "buff": "overclocked", "duration": 2 }]
     }

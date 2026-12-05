@@ -53,8 +53,11 @@ FG.STACK_TYPES.rats.detonate = (state, caster, enemy, name = "Rat Swarm") => {
 //   definitions      { implant: turns } for the free wave-start implant, { buff: "overclocked", duration } for the speed buff
 FG.PASSIVES.whiteEnergyDrink = {
   waveStart(state, owner, p) {
-    const foes = FG.engine.living(state.enemies);
-    if (foes.length) FG.engine.implantWeakness(state, owner, foes[Math.floor(state.rng.next() * foes.length)], p.definitions.find(d => d.implant).implant);
+    const foes = FG.engine.living(state.enemies), duration = p.definitions.find(d => d.implant).implant;
+    const boss = foes.find(u => u.boss);
+    if (boss && FG.engine.implantWeakness(state, owner, boss, duration)) return;   // the boss first, if it can take one
+    const rest = foes.filter(u => u !== boss);
+    if (rest.length) FG.engine.implantWeakness(state, owner, rest[Math.floor(state.rng.next() * rest.length)], duration);
   },
   debuffApplied(state, owner, caster, target, p) {
     if (caster !== owner || owner._overclockedAt === state.actionCount) return;   // once per action, however many enemies were debuffed

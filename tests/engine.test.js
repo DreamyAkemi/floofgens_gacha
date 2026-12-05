@@ -897,6 +897,12 @@ test("DRLa: each wave starts with Marked on a random enemy, or on the boss when 
   assert.ok(marked(s.enemies.find(e => e.boss)) && s.enemies.filter(marked).length === 1);
 });
 
+test("Mlem passive: the wave-start implant goes on the boss when there is one", () => {
+  const s = FG.startBattle([char("Mlem"), char("Jello"), standIn()], { name: "t", waves: [["voidSpawn", "voidTitan", "voidSpawn"]] }, 9, { autoEnemies: false });
+  const hasImplant = e => e.effects.some(x => x.type === "implant");
+  assert.ok(hasImplant(s.enemies.find(e => e.boss)) && s.enemies.filter(hasImplant).length === 1);
+});
+
 test("wording: generic buffs read 'STAT +20% for 3T' without parentheses, several to the same targets in one sentence, and are coloured", () => {
   const ab = { target: "ally", effects: [{ type: "statMod", stat: "atk", value: 0.2, duration: 3 }, { type: "statMod", stat: "matk", value: 0.2, duration: 3 }] };
   assert.strictEqual(FG.describeAbility(ab), "Grants ATK +20% for 3T and MATK +20% for 3T to one ally target.");
