@@ -481,6 +481,7 @@
     }
     else if (ev.type === "fx" && ev.style === "ratExplosion") { if (!(FG.fx && FG.fx.sounds("jelloRatBoom").hit)) a.play("squeak"); }   // the painted explosion squeaks on its own
     else if (ev.type === "heal") a.play("heal");
+    else if (ev.type === "effect" && ev.kind === "gain" && !ev.stackId && FG.fx && FG.fx.covers && cards[ev.targetId] && FG.fx.covers(cards[ev.targetId])) return;   // the cast's own sound already covers this buff (Oarebt's moves)
     else if (ev.type === "effect" && ev.kind === "gain") a.play(ev.stackId === "rats" ? (FG.fx && FG.fx.sounds("jelloRatPop").cast ? null : "squeak") : ev.stackId ? "stack" : ev.good ? "buff" : "debuff");
     else if (ev.type === "summon") a.play("summon");
     else if (ev.type === "down") a.play("down");
@@ -570,9 +571,10 @@
         if (ev.ult && units[ev.casterId]) { FG.vfx.cutIn(units[ev.casterId], ev.name); await sleep(1150); }
         if ((!ev.passive || ev.counter || ev.cast) && caster) {
           const foes = aheadIds.filter(id => units[id].side !== units[ev.casterId].side);
-          const onAllies = ["fortress", "batonPass", "pepTalk", "rallyingCheer"].includes(ev.vfx);   // casts aimed at the caster's own side
+          const fxTags = (FG.VFX && FG.VFX.fx && FG.VFX.fx[ev.vfx] && FG.VFX.fx[ev.vfx].tags) || [];
+          const onAllies = ["fortress", "batonPass", "pepTalk", "rallyingCheer"].includes(ev.vfx) || fxTags.includes("allies");   // casts aimed at the caster's own side
           castMs = FG.vfx.cast(ev.vfx, { caster, targets: (onAllies ? aheadIds : foes).slice(0, 5).map(id => cards[id]), color: actCtx.color, opt: ev.vfxOpt });
-          if (castMs && ["batonPass", "pepTalk"].includes(ev.vfx)) FG.audio.play("cheer");
+          if (castMs && ["batonPass", "pepTalk"].includes(ev.vfx) && !FG.fx.sounds(ev.vfx).cast) FG.audio.play("cheer");
           if (castMs && ev.vfx === "rallyingCheer") FG.audio.play("cheerBig");
           if (castMs && ev.vfx === "swarm") FG.audio.play("squeakSwarm");   // squeaks for as long as the rats run
           if (!castMs && !ev.ult && ev.dtype) {   // step toward whoever this attack is about to hit

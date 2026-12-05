@@ -324,9 +324,11 @@ FG.fx = (() => {
   const playAction = (id, ctx) => {
     let def = lib()[id]; if (!def || reduced()) return 0;
     if (ctx.opt) def = C.withOverrides(def, ctx.opt);
-    start(def, ctx); recent.set(id, { until: performance.now() + (C.duration(def) + 2.5) * 1000, cards: new Set(ctx.targets || []) });   // the cast covers its own targets' hits
+    start(def, ctx); recent.set(id, { until: performance.now() + (C.duration(def) + 2.5) * 1000, cards: new Set(ctx.targets || []), status: (def.tags || []).includes("covers-status") ? performance.now() + (C.duration(def) + 0.6) * 1000 : 0 });   // the cast covers its own targets' hits
     const nt = C.numberTime(def); return Math.round((nt + C.holdBefore(def, nt)) * 1000);
   };
+  // a cast tagged "covers-status" (a buff move with its own painted pop) still playing on this card: the generic buff / cheer pop is left out
+  const covers = card => { const now = performance.now(); for (const r of recent.values()) if (r.status > now && r.cards.has(card)) return true; return false; };
   // a hit on one card when no cast played it (counters, passives without a wind-up)
   const playHit = (id, card) => {
     if (!has(id) || reduced()) return;
@@ -393,5 +395,5 @@ FG.fx = (() => {
   };
   // which of the battle's generic sounds this effect replaces with its own (none when effects are off: the generic ones play then)
   const sounds = id => has(id) && !reduced() ? C.ownSounds(lib()[id]) : { cast: false, hit: false };
-  return { has, playAction, playHit, playOn, sounds, preview, stage, ctl, render };
+  return { has, playAction, playHit, playOn, sounds, covers, preview, stage, ctl, render };
 })();

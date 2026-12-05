@@ -361,6 +361,18 @@ test("Jello's kit: every ability plays its own painted effect with its own sound
   }
 });
 
+test("Oarebt's kit: painted effects with their own sounds; ally moves are tagged to cast on her side and cover the generic buff pop", () => {
+  const FG = fresh(), FX = FG.fxCore, sfx = FG.AUDIO.sfx, O = FG.characters.find(c => c.name === "Oarebt");
+  for (const a of [O.basic, ...O.moves, O.ultimate]) {
+    const d = FG.VFX.fx[a.vfx]; assert.ok(d && a.vfx.startsWith("oarebt"), `${a.name}: ${a.vfx} is in the library`);
+    same(FX.validate(d), [], a.vfx);
+    assert.ok(FX.ownSounds(d).cast && FX.ownSounds(d).hit, `${a.name}: its own cast and hit sounds`);
+    for (const m of d.markers) if (m.type === "sound") assert.ok(sfx[m.name] && m.name.startsWith("oarebt"), `${a.vfx}: ${m.name}`);
+    if (a.target !== "enemy") assert.ok(d.tags.includes("allies") && d.tags.includes("covers-status"), `${a.name}: tagged`);
+    if (a.damageType) assert.ok(d.markers.some(m => m.type === "hitstop"), `${a.name}: a hit-stop`);
+  }
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

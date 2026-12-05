@@ -380,7 +380,7 @@ FG.characters = [
     "stats": { "hp": 650, "atk": 45, "matk": 45, "def": 65, "mdef": 65, "spd": 101 },
     "basic": {
       "name": "Sparkle Squeak",
-      "vfx": "sparkle",
+      "vfx": "oarebtSparkle",
       "description": "Squeaks a burst of sparkles at one enemy, dealing (25% MATK, Single) Light Magic damage.",
       "damageType": "magic",
       "power": 25,
@@ -390,7 +390,7 @@ FG.characters = [
     "moves": [
       {
         "name": "Baton Pass",
-        "vfx": "batonPass",
+        "vfx": "oarebtBatonPass",
         "description": "Moves the next turn of one other ally to right after Oarebt's and grants them [Fired Up]. Oarebt's next turn is moved to right before the next enemy turn (a moved turn cannot be moved again). Costs 0 SP, but 1 SP if used again on her very next turn (using any other ability first makes it free again).",
         "target": "ally",
         "cost": 1,
@@ -400,7 +400,7 @@ FG.characters = [
       },
       {
         "name": "Pep Talk",
-        "vfx": "pepTalk",
+        "vfx": "oarebtPepTalk",
         "description": "Grants ATK +35% for 4T and MATK +35% for 4T to one ally target.",
         "target": "ally",
         "cost": 1,
@@ -412,7 +412,7 @@ FG.characters = [
     ],
     "ultimate": {
       "name": "Rallying Cheer",
-      "vfx": "rallyingCheer",
+      "vfx": "oarebtRallyingCheer",
       "description": "Grants [Rallying Cheer] to all ally targets. Regenerates 3 skill points.",
       "target": "allAllies",
       "energyCost": 80,

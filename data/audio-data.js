@@ -268,6 +268,75 @@ FG.AUDIO = {
       { "type": "tone", "f": 2100, "to": 350, "len": 0.55, "vol": 0.1, "wave": "sine", "attack": 0.01, "at": 0.2 },
       { "type": "squeakSwarm", "n": 10, "spread": 0.5, "lo": 2000, "hi": 2800, "up": 0.5, "vol": 0.2, "fade": 0.4, "at": 0.08 },
       { "type": "note", "inst": "glock", "notes": [77, 81, 84, 89, 93], "gap": 0.05, "vol": 0.13, "at": 0.32 } ] },
+    // ---- Oarebt (A major: A C# E, MIDI 57 / 61 / 64 / 69 / 73 / 76 …): squeaks, glockenspiel, chimes, snare, brass fanfares, fireworks ----
+    oarebtSqueak: { name: "Oarebt · Sparkle Squeak (squeak)", vary: 0.6, layers: [
+      { "type": "squeak", "n": 2, "f": 1750, "up": 1.35, "step": 1.12, "gap": 0.07, "vol": 0.22 },
+      { "type": "fm", "note": 88, "ratio": 3.5, "index": 2, "len": 0.25, "vol": 0.07, "at": 0.05 },
+      { "type": "noise", "len": 0.3, "vol": 0.05, "freq": 7000, "q": 1, "filter": "highpass", "attack": 0.12, "at": 0.08 } ] },
+    oarebtSparkleHit: { name: "Oarebt · Sparkle Squeak (starry pop)", vary: 0.7, layers: [
+      { "type": "noise", "len": 0.04, "vol": 0.85, "freq": 6000, "q": 0.8, "filter": "highpass" },
+      { "type": "note", "inst": "tom", "notes": [64], "vol": 0.65 },
+      { "type": "fm", "note": 81, "ratio": 3.5, "index": 3, "bright": 1, "len": 0.35, "vol": 0.28 },
+      { "type": "note", "inst": "glock", "notes": [81, 85, 88, 93], "gap": 0.035, "vol": 0.14, "at": 0.02 },
+      { "type": "noise", "len": 0.35, "vol": 0.08, "freq": 8000, "q": 1, "filter": "highpass", "at": 0.04 } ] },
+    oarebtBatonTwirl: { name: "Oarebt · Baton Pass (twirl)", layers: [
+      { "type": "noise", "len": 0.32, "vol": 0.16, "freq": 2600, "q": 2, "filter": "bandpass", "lfo": 16, "lfoDepth": 1400, "attack": 0.06 },
+      { "type": "note", "inst": "glock", "notes": [76, 81], "gap": 0.08, "vol": 0.08, "at": 0.05 } ] },
+    oarebtBatonThrow: { name: "Oarebt · Baton Pass (toss)", layers: [
+      { "type": "tone", "note": 69, "to": 1760, "len": 0.32, "vol": 0.12, "wave": "sine", "attack": 0.02 },
+      { "type": "noise", "len": 0.45, "vol": 0.14, "freq": 3200, "q": 2.4, "filter": "bandpass", "lfo": 20, "lfoDepth": 1800, "attack": 0.05 } ] },
+    oarebtBatonCatch: { name: "Oarebt · Baton Pass (catch, fired up)", vary: 0.4, layers: [
+      { "type": "noise", "len": 0.03, "vol": 0.45, "freq": 4500, "q": 1.2, "filter": "bandpass" },
+      { "type": "note", "inst": "tom", "notes": [69], "vol": 0.35 },
+      { "type": "fm", "note": 85, "ratio": 3.5, "index": 2.5, "len": 0.4, "vol": 0.15, "at": 0.01 },
+      { "type": "note", "inst": "brass", "notes": [69, 73, 76], "len": 0.12, "vol": 0.16, "at": 0.08 },
+      { "type": "note", "inst": "brass", "notes": [73, 76, 81], "len": 0.3, "vol": 0.18, "at": 0.2 },
+      { "type": "note", "inst": "glock", "notes": [81, 85, 88], "gap": 0.04, "vol": 0.1, "at": 0.22 } ] },
+    oarebtPepShout: { name: "Oarebt · Pep Talk (megaphone)", layers: [
+      { "type": "squeak", "n": 1, "f": 1500, "up": 1.5, "vol": 0.18 },
+      { "type": "note", "inst": "brass", "notes": [64, 69], "len": 0.14, "vol": 0.16, "at": 0.04 },
+      { "type": "note", "inst": "brass", "notes": [69, 73, 76], "len": 0.2, "vol": 0.18, "at": 0.16 } ] },
+    oarebtPepShake: { name: "Oarebt · Pep Talk (pom-poms shake)", layers: [
+      { "type": "note", "inst": "shaker", "vol": 1.00 },
+      { "type": "note", "inst": "shaker", "vol": 0.88, "at": 0.085 },
+      { "type": "note", "inst": "shaker", "vol": 1.00, "at": 0.17 },
+      { "type": "note", "inst": "shaker", "vol": 0.88, "at": 0.25 },
+      { "type": "note", "inst": "shaker", "vol": 1.12, "at": 0.335 },
+      { "type": "note", "inst": "snare", "vol": 0.18, "at": 0.42 } ] },
+    oarebtPepBuff: { name: "Oarebt · Pep Talk (and up!)", layers: [
+      { "type": "note", "inst": "snare", "vol": 0.3 },
+      { "type": "note", "inst": "glock", "notes": [69, 73, 76, 81, 85], "gap": 0.045, "vol": 0.14 },
+      { "type": "note", "inst": "brass", "notes": [69, 73, 76, 81], "len": 0.35, "vol": 0.2, "at": 0.05 },
+      { "type": "tone", "note": 76, "to": 1760, "len": 0.22, "vol": 0.06, "wave": "triangle", "at": 0.02 } ] },
+    oarebtCheerShout: { name: "Oarebt · Rallying Cheer (shout, drumroll)", duck: 2.2, layers: [
+      { "type": "squeak", "n": 2, "f": 1500, "up": 1.5, "step": 1.2, "gap": 0.08, "vol": 0.2 },
+      { "type": "note", "inst": "brass", "notes": [57, 64, 69], "len": 0.16, "vol": 0.2, "at": 0.04 },
+      { "type": "note", "inst": "brass", "notes": [61, 69, 73], "len": 0.16, "vol": 0.2, "at": 0.18 },
+      { "type": "note", "inst": "snare", "vol": 0.14, "at": 0.3 }, { "type": "note", "inst": "snare", "vol": 0.16, "at": 0.34 },
+      { "type": "note", "inst": "snare", "vol": 0.18, "at": 0.38 }, { "type": "note", "inst": "snare", "vol": 0.2, "at": 0.42 },
+      { "type": "note", "inst": "snare", "vol": 0.22, "at": 0.46 }, { "type": "note", "inst": "snare", "vol": 0.24, "at": 0.5 },
+      { "type": "note", "inst": "snare", "vol": 0.26, "at": 0.54 }, { "type": "note", "inst": "snare", "vol": 0.28, "at": 0.58 },
+      { "type": "note", "inst": "snare", "vol": 0.3, "at": 0.62 }, { "type": "note", "inst": "snare", "vol": 0.32, "at": 0.66 } ] },
+    oarebtFireworkUp: { name: "Oarebt · Rallying Cheer (rockets go up)", layers: [
+      { "type": "tone", "f": 600, "to": 2400, "len": 0.32, "vol": 0.09, "wave": "sine", "attack": 0.03 },
+      { "type": "noise", "len": 0.34, "vol": 0.12, "freq": 3000, "q": 1.5, "filter": "bandpass", "sweep": 7000, "lfo": 30, "lfoDepth": 900, "attack": 0.08 } ] },
+    oarebtCheerBoom: { name: "Oarebt · Rallying Cheer (fireworks, fanfare)", duck: 1.4, layers: [
+      { "type": "noise", "len": 0.06, "vol": 0.8, "freq": 4000, "q": 0.7, "filter": "highpass" },
+      { "type": "note", "inst": "taiko", "notes": [45], "vol": 0.6 },
+      { "type": "note", "inst": "orchhit", "notes": [57, 61, 64], "vol": 0.45 },
+      { "type": "note", "inst": "crash", "vol": 0.3, "at": 0.01 },
+      { "type": "note", "inst": "brass", "notes": [69, 73, 76], "len": 0.18, "vol": 0.24, "at": 0.04 },
+      { "type": "note", "inst": "brass", "notes": [73, 76, 81], "len": 0.18, "vol": 0.24, "at": 0.24 },
+      { "type": "note", "inst": "brass", "notes": [69, 76, 81, 85], "len": 0.7, "vol": 0.26, "at": 0.44 },
+      { "type": "note", "inst": "glock", "notes": [81, 85, 88, 93, 97], "gap": 0.04, "vol": 0.13, "at": 0.08 },
+      { "type": "noise", "len": 0.9, "vol": 0.13, "freq": 6500, "q": 1, "filter": "highpass", "lfo": 34, "lfoDepth": 3000, "at": 0.12 },
+      { "type": "note", "inst": "clap", "vol": 0.3, "at": 0.62 }, { "type": "note", "inst": "clap", "vol": 0.3, "at": 0.84 },
+      { "type": "note", "inst": "clap", "vol": 0.25, "at": 0.95 }, { "type": "note", "inst": "clap", "vol": 0.32, "at": 1.06 } ] },
+    oarebtFireworkPop: { name: "Oarebt · Rallying Cheer (second firework)", vary: 0.5, layers: [
+      { "type": "noise", "len": 0.05, "vol": 0.5, "freq": 3500, "q": 0.8, "filter": "highpass" },
+      { "type": "note", "inst": "tom", "notes": [57], "vol": 0.35 },
+      { "type": "noise", "len": 0.6, "vol": 0.1, "freq": 7000, "q": 1, "filter": "highpass", "lfo": 40, "lfoDepth": 3000, "at": 0.06 },
+      { "type": "fm", "note": 88, "ratio": 3.5, "index": 2, "len": 0.4, "vol": 0.08, "at": 0.08 } ] },
   },
   songs: {
     home: { name: "Home (title screen)", bpm: 76, barSteps: 16,

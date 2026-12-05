@@ -109,6 +109,17 @@ lines (3+), a second shockwave (5), a bigger boom sound and a longer hit-stop; a
 "Rats ×n!" stamp lands on the card. Sounds are in F major: slide whistles, squeaks, taiko, glockenspiel; the 5-rat boom adds an
 orchestra hit, brass and a gong.
 
+## Oarebt (Light, cheerleader mouse)
+
+`data/fx-oarebt.js`, drawn by `tools/fx-art/oarebt.js`. Her pigments: Light gold, the red of her hair (pom-poms, megaphone, baton caps),
+candy pink, cream and the black of her hoodie; a key's first letter picks the palette (`G`, `R`, `P`, `C`, `K`). Twinkles are long
+four-point stars with a short turned one behind. Sparkle Squeak: squeak marks, three twinkles zip over, a starry pop that breaks into
+four little twinkles. Baton Pass: she twirls the baton, lobs it spinning over to the ally, who catches it; red chevrons race across their
+card. Pep Talk: a megaphone shout, pom-poms shake beside the ally, then a red (ATK) and a gold (MATK) arrow spring up. Rallying Cheer: a huge
+megaphone shout, streamers, a firework over every ally, pom-poms up, confetti. Her ally moves are tagged `allies` (cast on her own side)
+and `covers-status` (their painted pop replaces the generic buff / cheer pop and sound on those cards). Sounds are in A major: squeaks,
+glockenspiel, FM chimes, shakers, a snare roll, claps, brass fanfares and firework crackle.
+
 ## How to make a new kit
 
 1. Write `tools/fx-art/<character>.js` like `drla.js`: draw each ability with the kit in `tools/fx-art/water-kit.js` (crests, slivers,

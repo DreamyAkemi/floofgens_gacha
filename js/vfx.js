@@ -724,6 +724,7 @@ FG.vfx = (() => {
   const effect = (card, ev, casterCard, color) => {
     if (reduced()) return;
     const n = ev.name || "";
+    if (!ev.stackId && FG.fx && FG.fx.covers && FG.fx.covers(card)) return;   // the cast painted its own buff pop on this card (Oarebt's moves)
     if (ev.stackId === "rats") { if (FG.fx && FG.fx.has("jelloRatPop")) FG.fx.playOn("jelloRatPop", card); else EFFECT.rat(card); }
     else if (n === "Covered") { playEffect("cover", card, color, casterCard); setCovered(card, true, casterCard && casterCard.dataset.uid); }
     else if (n === "Braced" || n === "Unyielding") playEffect("brace", card);
