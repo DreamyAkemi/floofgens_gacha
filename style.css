@@ -250,3 +250,13 @@ dialog::backdrop{background:#0b0603cc}
 .bf-mv-head span{font-size:10.5px;text-transform:uppercase;color:#6b5233;white-space:nowrap}
 .bf-mv-desc{font-size:11.5px;line-height:1.35;color:#4b3520;margin-top:2px}
 @media(max-width:900px){.bf-cols{grid-template-columns:1fr}}
+
+/* ---------- portrait skins (character profile) ---------- */
+.skin-pick{margin-top:8px}
+.skin-label{font:small-caps 800 14px var(--display);letter-spacing:1.5px;color:#8a5b32;border-bottom:1px solid #b9935e;margin-bottom:6px}
+.skin-row{display:flex;flex-wrap:wrap;gap:8px}
+.skin{width:86px;padding:4px 4px 3px;background:var(--paper-2);border:2px solid var(--brown-2);border-radius:4px;cursor:pointer;font:600 11px var(--body,sans-serif);color:var(--ink);box-shadow:1px 2px 0 #0003;transition:transform .12s}
+.skin:hover{transform:translateY(-2px)}
+.skin.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),1px 2px 0 #0003;background:#f3d77a}
+.detail .skin img{width:100%;aspect-ratio:1;object-fit:contain;display:block;background:#0001;border-radius:3px}
+.skin span{display:block;margin-top:2px;line-height:1.15}

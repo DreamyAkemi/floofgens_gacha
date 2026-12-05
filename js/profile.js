@@ -65,7 +65,9 @@ FG.openProfile = (c, unit) => {
   const roleIcon = `<img class="role-ico" src="${FG.asset(FG.UI_ASSETS.roleIcons[c.role])}" alt="">`;
   FG.$("detail").innerHTML = `
     <div class="detail">
-      <img src="${c.image}" alt="${FG.escapeText(c.name)}">
+      <div class="detail-art"><img src="${c.image}" alt="${FG.escapeText(c.name)}">${!unit && FG.skinsOf && FG.skinsOf(c).length > 1 ? `
+        <div class="skin-pick"><div class="skin-label">Skins</div><div class="skin-row">${FG.skinsOf(c).map(sk => `
+          <button class="skin ${FG.skinOf(c) === sk.id ? "on" : ""}" data-skin="${sk.id}" title="${FG.escapeText(sk.name)}"><img src="${FG.asset(sk.image)}" alt="" onerror="this.closest('.skin').hidden=true"><span>${FG.escapeText(sk.name)}</span></button>`).join("")}</div></div>` : ""}</div>
       <div>
         <div class="eyebrow">${unit ? "IN BATTLE" : "CHARACTER PROFILE"}</div>
         <h2>${FG.escapeText(c.name)}</h2>
@@ -83,7 +85,12 @@ FG.openProfile = (c, unit) => {
     <h3 class="wide">Abilities</h3>
     <div class="kit-grid">${FG.kitHtml(c, unit ? unit.kit : c)}</div>
     <div class="notice">Fan-made concept • Gameplay attributes are fictional.</div>`;
-  FG.$("modal").showModal();
+  FG.$("detail").querySelectorAll("[data-skin]").forEach(b => b.onclick = () => {   // pick a portrait: the profile and the roster behind it update
+    FG.setSkin(c, b.dataset.skin);
+    FG.openProfile(c);
+    if (!FG.$("screen-characters").hidden && FG.renderCharacters) FG.renderCharacters();
+  });
+  if (!FG.$("modal").open) FG.$("modal").showModal();
 };
 
 // Info card for an enemy in battle.
