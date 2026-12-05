@@ -328,7 +328,7 @@ FG.vfx = (() => {
     add({ life, delay: L.delay || 0, draw(c, o, t) {
       const rr = r0 + (r1 - r0) * EASES.out(t), w = Math.max(1, th * (1 - t * 0.7));
       c.translate(p.x, p.y); c.scale(1, sy); c.globalAlpha = t > 0.6 ? (1 - t) / 0.4 : 1;
-      c.beginPath(); c.arc(0, 0, rr, 0, 6.283); c.strokeStyle = T.ink; c.lineWidth = w + 7; c.stroke(); c.strokeStyle = T.col; c.lineWidth = w; c.stroke(); c.strokeStyle = T.hi; c.lineWidth = Math.max(1, w * 0.3); c.stroke();
+      c.beginPath(); c.arc(0, 0, rr, 0, 6.283); if (L.ink !== false) { c.strokeStyle = T.ink; c.lineWidth = w + 7; c.stroke(); } c.strokeStyle = T.col; c.lineWidth = w; c.stroke(); c.strokeStyle = T.hi; c.lineWidth = Math.max(1, w * 0.3); c.stroke();
     } });
   };
   // manga speed lines: thin wedges flying outward from a point, or streaming along a direction
