@@ -6,7 +6,7 @@
 //   element     omit to use the caster's own element
 //   target      relative to the caster: "enemy" | "allEnemies" | "ally" | "allAllies" | "self"
 //   cost        skill points spent (moves)
-//   costCycle   [0, 1]: the cost cycles through these values, one per use by that unit (overrides cost; `cost` still drives energy gain)
+//   costCycle   [0, 1]: the cost cycles through these values, one per use by that unit (overrides cost; `cost` still drives energy gain). Using any other ability resets the cycle
 //   spGain      skill points gained (basic attacks, and Knot's ultimate)
 //   effects     [{ type, ... }]  (see data/buffs.js for buff stacking rules)  applied to every target of the ability (or to the caster with to:"self")
 //     heal         { power, scale }              scale = "matk" (default) | "atk" | "def" | "mdef"

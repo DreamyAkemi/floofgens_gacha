@@ -127,6 +127,7 @@ FG.act = (state, key, targetId) => {
   const hits = [...new Set(state.actionHits)]; state.actionHits = null;
   runHooks(state, "allyActionEnd", unit, entry.ability, hits);
   if (entry.ability.costCycle) { unit.casts = unit.casts || {}; unit.casts[entry.ability.name] = (unit.casts[entry.ability.name] || 0) + 1; }
+  else if (unit.casts) unit.casts = {};   // using anything else starts every cost cycle over
   tickEffects(state, unit);
   unit.dist = B().turnDistance;
   unit.onMovedTurn = false;
@@ -371,6 +372,7 @@ const useAbilityNow = (state, caster, ability, targets) => {
   for (const target of effectTargets) {
     for (const effect of fx) {
       if (effect.type === "summon" || effect.to === "self" || effect.to === "allies") continue;
+      if (effect.to === "target" && target !== targets[0]) continue;   // main target only (not the neighbours of a Blast)
       applyEffect(state, caster, target, effect);
     }
   }

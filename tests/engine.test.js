@@ -903,6 +903,24 @@ test("Mlem passive: the wave-start implant goes on the boss when there is one", 
   assert.ok(hasImplant(s.enemies.find(e => e.boss)) && s.enemies.filter(hasImplant).length === 1);
 });
 
+test("DRLa: the ultimate marks only the main target, not the neighbours", () => {
+  const s = drlaTurn(), d = s.allies[0];
+  d.energy = 100;
+  FG.act(s, "ultimate", "enemy1");
+  const marked = s.enemies.map(e => e.effects.some(x => x.buffKey === "marked"));
+  assert.strictEqual(JSON.stringify(marked), "[false,true,false]");
+});
+
+test("Oarebt: Baton Pass is free again after she uses something else in between", () => {
+  const s = oarebtTurn(), o = s.allies[0], baton = o.kit.moves[0];
+  assert.strictEqual(FG.abilityCost(o, baton), 0);
+  FG.act(s, "move0", "ally2");
+  assert.strictEqual(FG.abilityCost(o, baton), 1, "used again right away: 1 SP");
+  o.dist = 0; s.active = 0; s.current = o; s.phase = "player";
+  FG.act(s, "basic", "enemy0");                      // something else
+  assert.strictEqual(FG.abilityCost(o, baton), 0, "free again");
+});
+
 test("wording: generic buffs read 'STAT +20% for 3T' without parentheses, several to the same targets in one sentence, and are coloured", () => {
   const ab = { target: "ally", effects: [{ type: "statMod", stat: "atk", value: 0.2, duration: 3 }, { type: "statMod", stat: "matk", value: 0.2, duration: 3 }] };
   assert.strictEqual(FG.describeAbility(ab), "Grants ATK +20% for 3T and MATK +20% for 3T to one ally target.");

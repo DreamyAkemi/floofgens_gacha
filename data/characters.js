@@ -80,13 +80,13 @@ FG.characters = [
     "ultimate": {
       "name": "Monsoon Reap",
       "vfx": "monsoon",
-      "description": "Sweeps the halberd around, dealing (140% ATK, Blast) Water Physical damage to the target and adjacent targets. Sets [Tidal Charge] to 3 stacks.",
+      "description": "Sweeps the halberd around, dealing (140% ATK, Blast) Water Physical damage to the target and adjacent targets. Inflicts [Marked] on the main target. Sets [Tidal Charge] to 3 stacks.",
       "damageType": "physical",
       "power": 140,
       "aoe": "blast",
       "target": "enemy",
       "energyCost": 100,
-      "effects": [{ "type": "setCharge", "id": "tidalCharge", "count": 3, "to": "self" }]
+      "effects": [{ "type": "buff", "id": "marked", "duration": 3, "to": "target" }, { "type": "setCharge", "id": "tidalCharge", "count": 3, "to": "self" }]
     },
     "passive": {
       "name": "Wait For It",
@@ -390,7 +390,7 @@ FG.characters = [
       {
         "name": "Baton Pass",
         "vfx": "batonPass",
-        "description": "Moves the next turn of one other ally to right after Oarebt's and grants them [Fired Up]. Oarebt's next turn is moved to right before the next enemy turn (a moved turn cannot be moved again). Costs 0 SP, then 1 SP the next time, then 0 SP again, and so on.",
+        "description": "Moves the next turn of one other ally to right after Oarebt's and grants them [Fired Up]. Oarebt's next turn is moved to right before the next enemy turn (a moved turn cannot be moved again). Costs 0 SP, but 1 SP if used again on her very next turn (using any other ability first makes it free again).",
         "target": "ally",
         "cost": 1,
         "costCycle": [0, 1],
