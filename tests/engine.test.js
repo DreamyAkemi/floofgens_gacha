@@ -749,12 +749,13 @@ test("skill points: the cap is 6, and 7 while Oarebt is alive (it drops back whe
   assert.ok(t.sp <= 6 && FG.maxSp(t) === 6, "the pool is cut to the new cap");
 });
 
-test("Oarebt: Baton Pass costs 1 SP, passes the baton under [Fired Up], and her next turn slips in before the enemies", () => {
+test("Oarebt: Baton Pass costs 0 SP, then 1, then 0 again; it passes the baton under [Fired Up], and her next turn slips in before the enemies", () => {
   const s = oarebtTurn(), oarebt = s.allies[0], mlem = s.allies[2], foe = s.enemies[0];
   assert.throws(() => FG.act(s, "move0", "ally0"), "cannot target herself");
   const sp = s.sp, count = s.actionCount;
   FG.act(s, "move0", "ally2");
-  assert.strictEqual(s.sp, sp - 1, "costs 1 SP");
+  assert.strictEqual(s.sp, sp, "first cast is free");
+  assert.strictEqual(FG.abilityCost(oarebt, oarebt.kit.moves[0]), 1, "second cast costs 1");
   assert.strictEqual(s.actionCount, count + 1, "Baton Pass itself is an action");
   assert.strictEqual(s.current, mlem, "Mlem acts next");
   const fired = mlem.effects.filter(e => e.buffKey === "firedUp");

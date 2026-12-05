@@ -26,6 +26,7 @@ FG.maxSp = state => B().maxSp + living(state.allies).reduce((n, a) => n + ((pass
 
 // What an ability costs in SP for this unit right now: a "skillDiscount" effect (Fired Up) lowers the cost of damaging skills.
 FG.abilityCost = (unit, ability) => {
+  if (ability.costCycle) return ability.costCycle[((unit.casts || {})[ability.name] || 0) % ability.costCycle.length];   // e.g. [0, 1]: free, then 1 SP, then free again
   const base = ability.cost || 0;
   if (!base || !ability.damageType || !unit.kit || unit.kit.basic === ability || unit.kit.ultimate === ability) return base;
   return Math.max(0, base - FG.effectSum(unit, "skillDiscount"));
@@ -125,6 +126,7 @@ FG.act = (state, key, targetId) => {
   useAbility(state, unit, entry.ability, targets);
   const hits = [...new Set(state.actionHits)]; state.actionHits = null;
   runHooks(state, "allyActionEnd", unit, entry.ability, hits);
+  if (entry.ability.costCycle) { unit.casts = unit.casts || {}; unit.casts[entry.ability.name] = (unit.casts[entry.ability.name] || 0) + 1; }
   tickEffects(state, unit);
   unit.dist = B().turnDistance;
   unit.onMovedTurn = false;

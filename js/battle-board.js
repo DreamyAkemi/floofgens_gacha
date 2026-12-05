@@ -329,7 +329,7 @@
     const a = entry.ability;
     const kind = entry.key === "basic" ? "Basic attack" : entry.key === "ultimate" ? "Ultimate" : "Skill";
     const cost = entry.key === "ultimate" ? "Needs a full gauge. Costs no skill points."
-      : a.spGain ? `Gives +${a.spGain} skill point.` : `Costs ${entry.cost} skill point${entry.cost === 1 ? "" : "s"}${entry.cost < (a.cost || 0) ? " (reduced)" : ""}.`;
+      : a.spGain ? `Gives +${a.spGain} skill point.` : `Costs ${entry.cost} skill point${entry.cost === 1 ? "" : "s"}${a.costCycle ? ` (cycles ${a.costCycle.join(" / ")} SP)` : entry.cost < (a.cost || 0) ? " (reduced)" : ""}.`;
     let rows = "";
     if (a.damageType) {
       const element = FG.abilityElement(unit, a);

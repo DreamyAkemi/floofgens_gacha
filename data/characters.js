@@ -69,9 +69,9 @@ FG.characters = [
       {
         "name": "Undertow",
         "vfx": "undertow",
-        "description": "Hooks one enemy with the halberd, dealing (60% ATK, Single) Water Physical damage. Inflicts [Soaked] on the target and gains [Riptide].",
+        "description": "Hooks one enemy with the halberd, dealing (80% ATK, Single) Water Physical damage. Inflicts [Soaked] on the target and gains [Riptide].",
         "damageType": "physical",
-        "power": 60,
+        "power": 80,
         "target": "enemy",
         "cost": 2,
         "effects": [{ "type": "buff", "id": "soaked", "duration": 3 }, { "type": "buff", "id": "riptide", "duration": 3, "to": "self" }]
@@ -90,9 +90,9 @@ FG.characters = [
     },
     "passive": {
       "name": "Wait For It",
-      "description": "Whenever an ally damages the [Marked] enemy, DRLa spends 1 [Tidal Charge] to follow up with (50% ATK, Single) Water Physical damage on it and gains 8 energy. Triggers once per ally action. DRLa starts each fight with 1 stack.",
+      "description": "Whenever an ally damages the [Marked] enemy, DRLa spends 1 [Tidal Charge] to follow up with (60% ATK, Single) Water Physical damage on it and gains 8 energy. Triggers once per ally action. DRLa starts each fight with 1 stack.",
       "hook": "waitForIt",
-      "power": 50,
+      "power": 60,
       "energy": 8,
       "charge": "tidalCharge",
       "chargeStart": 1,
@@ -390,9 +390,10 @@ FG.characters = [
       {
         "name": "Baton Pass",
         "vfx": "batonPass",
-        "description": "Moves the next turn of one other ally to right after Oarebt's and grants them [Fired Up]. Oarebt's next turn is moved to right before the next enemy turn (a moved turn cannot be moved again).",
+        "description": "Moves the next turn of one other ally to right after Oarebt's and grants them [Fired Up]. Oarebt's next turn is moved to right before the next enemy turn (a moved turn cannot be moved again). Costs 0 SP, then 1 SP the next time, then 0 SP again, and so on.",
         "target": "ally",
         "cost": 1,
+        "costCycle": [0, 1],
         "effects": [{ "type": "batonPass", "advanceSelf": true }],
         "definitions": [{ "buff": "firedUp", "duration": 1 }]
       },
