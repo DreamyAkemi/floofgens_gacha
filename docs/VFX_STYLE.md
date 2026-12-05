@@ -120,6 +120,16 @@ megaphone shout, streamers, a firework over every ally, pom-poms up, confetti. H
 and `covers-status` (their painted pop replaces the generic buff / cheer pop and sound on those cards). Sounds are in A major: squeaks,
 glockenspiel, FM chimes, shakers, a snare roll, claps, brass fanfares and firework crackle.
 
+## Knotanother (Earth, brawler tank)
+
+`data/fx-knot.js`, drawn by `tools/fx-art/knot.js`. He fights with his fists, not magic: his Earth is dust, rock chips kicked up and
+ground cracks. Pigments: his tan fur, cream hand wraps, the red of his jacket sleeves, earth brown, dust, and a hot gold for POW stars.
+Headbutt: speed lines, a BONK star, dizzy stars circling the enemy. Brawl & Brace: a jab, a jab and a big uppercut (wrapped fists rush up
+from below), rocks thrown up, cracks and dust. Counter (passive, `knotCounter`): a "!" over Knot, then a straight punch flies across and
+lands with a POW. Cover: he bounds over as a ball of dust, lands with a stomp and throws a crossed-arms X guard in front of the ally.
+Nobody Gets Hurt!: he pounds his fists together twice, then slams the ground; a shockwave, dust and rocks roll along the whole row.
+Sounds are in E minor: whooshes, tom and taiko thumps, cracks, rubble, a cartoon bonk with dizzy glockenspiel, low brass.
+
 ## How to make a new kit
 
 1. Write `tools/fx-art/<character>.js` like `drla.js`: draw each ability with the kit in `tools/fx-art/water-kit.js` (crests, slivers,

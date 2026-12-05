@@ -337,6 +337,69 @@ FG.AUDIO = {
       { "type": "note", "inst": "tom", "notes": [57], "vol": 0.35 },
       { "type": "noise", "len": 0.6, "vol": 0.1, "freq": 7000, "q": 1, "filter": "highpass", "lfo": 40, "lfoDepth": 3000, "at": 0.06 },
       { "type": "fm", "note": 88, "ratio": 3.5, "index": 2, "len": 0.4, "vol": 0.08, "at": 0.08 } ] },
+    // ---- Knotanother (E minor: E G B, MIDI 40 / 43 / 47 / 52 / 55 / 59 …): fists and earth, no magic: whooshes, taiko and tom thumps,
+    //      cracks, rubble, a cartoon "bonk", low brass ----
+    knotHeadbuttSwing: { name: "Knot · Headbutt (charge)", layers: [
+      { "type": "noise", "len": 0.22, "vol": 0.5, "freq": 900, "q": 1, "filter": "bandpass", "sweep": 2400, "attack": 0.12 },
+      { "type": "note", "inst": "tom", "notes": [45], "vol": 0.18, "at": 0.04 }, { "type": "note", "inst": "tom", "notes": [45], "vol": 0.22, "at": 0.14 } ] },
+    knotHeadbuttHit: { name: "Knot · Headbutt (BONK, dizzy)", vary: 0.6, layers: [
+      { "type": "noise", "len": 0.05, "vol": 0.8, "freq": 4500, "q": 0.8, "filter": "highpass" },
+      { "type": "note", "inst": "taiko", "notes": [43], "vol": 0.5 },
+      { "type": "tone", "f": 900, "to": 300, "len": 0.12, "vol": 0.22, "wave": "triangle" },
+      { "type": "noise", "len": 0.14, "vol": 0.35, "freq": 600, "q": 0.8, "filter": "lowpass" },
+      { "type": "note", "inst": "glock", "notes": [83, 79, 76, 79, 83, 79], "gap": 0.07, "vol": 0.08, "at": 0.14 } ] },
+    knotBrawlSwing: { name: "Knot · Brawl & Brace (steps in)", layers: [
+      { "type": "noise", "len": 0.12, "vol": 0.45, "freq": 1800, "q": 1, "filter": "bandpass", "sweep": 4200 },
+      { "type": "note", "inst": "tom", "notes": [43], "vol": 0.2, "at": 0.03 } ] },
+    knotJab: { name: "Knot · jab", vary: 0.8, layers: [
+      { "type": "noise", "len": 0.04, "vol": 0.6, "freq": 5000, "q": 0.8, "filter": "highpass" },
+      { "type": "note", "inst": "tom", "notes": [52], "vol": 0.85 },
+      { "type": "noise", "len": 0.08, "vol": 0.4, "freq": 700, "q": 0.8, "filter": "lowpass" } ] },
+    knotJab2: { name: "Knot · jab (second)", vary: 0.8, layers: [
+      { "type": "noise", "len": 0.04, "vol": 0.6, "freq": 5200, "q": 0.8, "filter": "highpass" },
+      { "type": "note", "inst": "tom", "notes": [55], "vol": 0.9 },
+      { "type": "noise", "len": 0.08, "vol": 0.4, "freq": 700, "q": 0.8, "filter": "lowpass" } ] },
+    knotUppercut: { name: "Knot · Brawl & Brace (UPPERCUT)", duck: 0.5, vary: 0.4, layers: [
+      { "type": "noise", "len": 0.06, "vol": 0.9, "freq": 4500, "q": 0.7, "filter": "highpass" },
+      { "type": "note", "inst": "taiko", "notes": [40], "vol": 0.9 },
+      { "type": "note", "inst": "timpani", "notes": [40], "vol": 0.55, "at": 0.01 },
+      { "type": "noise", "len": 0.5, "vol": 0.4, "freq": 420, "q": 1, "filter": "lowpass", "lfo": 26, "lfoDepth": 260, "at": 0.02 },
+      { "type": "note", "inst": "brass", "notes": [40, 47, 52], "len": 0.3, "vol": 0.2, "at": 0.03 },
+      { "type": "noise", "len": 0.3, "vol": 0.14, "freq": 2600, "q": 1.4, "filter": "bandpass", "lfo": 40, "lfoDepth": 1200, "at": 0.1 } ] },
+    knotCounterCall: { name: "Knot · Counter (!)", layers: [
+      { "type": "note", "inst": "brass", "notes": [52, 59], "len": 0.1, "vol": 0.2 },
+      { "type": "noise", "len": 0.16, "vol": 0.4, "freq": 1600, "q": 1, "filter": "bandpass", "sweep": 4500, "at": 0.2 } ] },
+    knotCounterHit: { name: "Knot · Counter (POW)", vary: 0.7, layers: [
+      { "type": "noise", "len": 0.05, "vol": 0.8, "freq": 4800, "q": 0.8, "filter": "highpass" },
+      { "type": "note", "inst": "taiko", "notes": [45], "vol": 0.5 },
+      { "type": "note", "inst": "tom", "notes": [52], "vol": 0.45 },
+      { "type": "noise", "len": 0.12, "vol": 0.4, "freq": 650, "q": 0.8, "filter": "lowpass" } ] },
+    knotCoverDash: { name: "Knot · Cover (bounds over)", layers: [
+      { "type": "note", "inst": "tom", "notes": [43], "vol": 0.35 },
+      { "type": "noise", "len": 0.4, "vol": 0.35, "freq": 800, "q": 1, "filter": "bandpass", "sweep": 2200, "attack": 0.15, "at": 0.04 } ] },
+    knotCoverLand: { name: "Knot · Cover (stomp, guard)", duck: 0.4, layers: [
+      { "type": "note", "inst": "taiko", "notes": [40], "vol": 0.75 },
+      { "type": "noise", "len": 0.35, "vol": 0.35, "freq": 450, "q": 1, "filter": "lowpass", "lfo": 22, "lfoDepth": 200 },
+      { "type": "noise", "len": 0.04, "vol": 0.45, "freq": 4000, "q": 0.8, "filter": "highpass", "at": 0.08 },
+      { "type": "note", "inst": "tom", "notes": [47], "vol": 0.4, "at": 0.08 },
+      { "type": "note", "inst": "brass", "notes": [40, 47, 52, 55], "len": 0.45, "vol": 0.2, "at": 0.1 } ] },
+    knotFortressCall: { name: "Knot · Nobody Gets Hurt! (wind-up)", duck: 2, layers: [
+      { "type": "note", "inst": "timpani", "notes": [40], "vol": 0.3 },
+      { "type": "note", "inst": "strings", "notes": [40, 47], "len": 0.9, "vol": 0.14 } ] },
+    knotFistBump: { name: "Knot · fists pound together", vary: 0.5, layers: [
+      { "type": "noise", "len": 0.04, "vol": 0.55, "freq": 4200, "q": 0.8, "filter": "highpass" },
+      { "type": "note", "inst": "taiko", "notes": [47], "vol": 0.55 },
+      { "type": "note", "inst": "brass", "notes": [52, 59], "len": 0.12, "vol": 0.16, "at": 0.02 } ] },
+    knotFortressSlam: { name: "Knot · Nobody Gets Hurt! (GROUND SLAM)", duck: 1.4, layers: [
+      { "type": "noise", "len": 0.07, "vol": 1, "freq": 4000, "q": 0.7, "filter": "highpass" },
+      { "type": "note", "inst": "taiko", "notes": [36], "vol": 1 },
+      { "type": "note", "inst": "timpani", "notes": [28], "vol": 0.8, "at": 0.01 },
+      { "type": "note", "inst": "orchhit", "notes": [40, 47, 52], "vol": 0.5 },
+      { "type": "note", "inst": "crash", "vol": 0.3, "at": 0.01 },
+      { "type": "note", "inst": "gong", "notes": [40], "vol": 0.25, "at": 0.02 },
+      { "type": "noise", "len": 1.1, "vol": 0.5, "freq": 380, "q": 1, "filter": "lowpass", "lfo": 18, "lfoDepth": 240, "at": 0.03 },
+      { "type": "note", "inst": "brass", "notes": [40, 47, 52, 56], "len": 0.9, "vol": 0.26, "at": 0.12 },
+      { "type": "noise", "len": 0.6, "vol": 0.14, "freq": 2600, "q": 1.4, "filter": "bandpass", "lfo": 36, "lfoDepth": 1200, "at": 0.15 } ] },
   },
   songs: {
     home: { name: "Home (title screen)", bpm: 76, barSteps: 16,

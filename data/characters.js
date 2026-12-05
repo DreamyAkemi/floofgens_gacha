@@ -222,7 +222,7 @@ FG.characters = [
     "stats": { "hp": 1500, "atk": 100, "matk": 55, "def": 115, "mdef": 95, "spd": 84 },
     "basic": {
       "name": "Headbutt",
-      "vfx": "headbutt",
+      "vfx": "knotHeadbutt",
       "description": "Headbutts one enemy, dealing (25% DEF, Single) Earth Physical damage.",
       "damageType": "physical",
       "scale": "def",
@@ -233,7 +233,7 @@ FG.characters = [
     "moves": [
       {
         "name": "Cover",
-        "vfx": "cover",
+        "vfx": "knotCover",
         "description": "Covers one ally, granting [Covered]. Only one ally can be covered at a time: covering another ally replaces the previous one. Cover does not stop area attacks.",
         "target": "ally",
         "cost": 1,
@@ -241,7 +241,7 @@ FG.characters = [
       },
       {
         "name": "Brawl & Brace",
-        "vfx": "headbutt",
+        "vfx": "knotBrawl",
         "description": "Deals (60% DEF, Single) Earth Physical damage to one enemy target. Gains [Braced].",
         "damageType": "physical",
         "scale": "def",
@@ -254,7 +254,7 @@ FG.characters = [
     ],
     "ultimate": {
       "name": "Nobody Gets Hurt!",
-      "vfx": "fortress",
+      "vfx": "knotFortress",
       "description": "Knotanother gains [Unyielding] and [Braced]. Regenerates 1 skill point.",
       "target": "self",
       "energyCost": 90,
@@ -268,6 +268,7 @@ FG.characters = [
       "name": "Counter",
       "description": "Whenever Knotanother is hit by an attack and survives, he counters, dealing (40% DEF, Single) Earth Physical damage to the enemy target that hit him. Knotanother gains 5 energy per counter. At the start of each wave, Knotanother gains [Braced].",
       "hook": "counter",
+      "vfx": "knotCounter",
       "scale": "def",
       "counterPower": 40,
       "energy": 5,

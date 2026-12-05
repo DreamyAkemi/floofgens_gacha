@@ -373,6 +373,17 @@ test("Oarebt's kit: painted effects with their own sounds; ally moves are tagged
   }
 });
 
+test("Knot's kit: painted effects with their own sounds, his counter included", () => {
+  const FG = fresh(), FX = FG.fxCore, sfx = FG.AUDIO.sfx, C = FG.characters.find(c => c.name === "Knotanother");
+  for (const id of [C.basic.vfx, ...C.moves.map(m => m.vfx), C.ultimate.vfx, C.passive.vfx]) {
+    const d = FG.VFX.fx[id]; assert.ok(d && id.startsWith("knot"), `${id} is in the library`);
+    same(FX.validate(d), [], id);
+    assert.ok(FX.ownSounds(d).cast && FX.ownSounds(d).hit, `${id}: its own cast and hit sounds`);
+    for (const m of d.markers) if (m.type === "sound") assert.ok(sfx[m.name] && m.name.startsWith("knot"), `${id}: ${m.name}`);
+  }
+  assert.ok(FG.VFX.fx[C.moves[0].vfx].tags.includes("allies") && FG.VFX.fx[C.ultimate.vfx].tags.includes("allies"), "Cover and the ultimate are cast on his side");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }
