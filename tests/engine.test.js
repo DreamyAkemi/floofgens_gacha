@@ -1179,6 +1179,22 @@ test("a Shield has no turn limit: it lasts until damage breaks it", () => {
   assert.ok(a.effects.find(e => e.type === "shield").turns === Infinity);
 });
 
+test("scoreboard support credit: shields soaked go to their giver, buffs and debuffs credit the extra damage to their source", () => {
+  const s = manual([char("Soloko"), char("DRLa"), char("Oarebt")], FG.encounters.cavern, 1), [so, dr, oa] = s.allies, foe = s.enemies[0];
+  foe.hp = foe.maxHp = 100000; dr.hp = dr.maxHp = 1000000;
+  FG.engine.applyEffect(s, so, dr, { type: "shield", power: 80, scale: "def" });
+  const sh = FG.shieldTotal(dr);
+  FG.engine.dealDamage(s, foe, { power: 100, damageType: "physical", element: foe.element }, dr, { mult: 1000 });
+  const base = FG.calcDamage(dr, { power: 100, damageType: "physical", element: dr.element }, foe).amount;
+  FG.engine.applyEffect(s, oa, dr, { type: "statMod", stat: "atk", value: 0.5, duration: 3 });
+  const boosted = FG.calcDamage(dr, { power: 100, damageType: "physical", element: dr.element }, foe).amount;
+  FG.engine.dealDamage(s, dr, { power: 100, damageType: "physical", element: dr.element }, foe);
+  const st = FG.battleStats(s), row = id => st.list.find(r => r.id === id);
+  assert.strictEqual(row(so.id).shielded, sh, "Soloko's shield soaked its whole value");
+  assert.ok(boosted > base && row(oa.id).boosted === boosted - base, `Oarebt credited ${row(oa.id).boosted}, expected ${boosted - base}`);
+  assert.strictEqual(row(dr.id).boosted, 0, "nobody is credited for their own buffs");
+});
+
 const solokoGame = () => { const s = manual([char("Soloko"), char("Jello"), char("Mlem")], FG.encounters.cavern, 1); s.enemies.forEach(e => { e.hp = e.maxHp = 100000; }); s.allies[0].stack.count = 0; s.active = 0; s.current = s.allies[0]; s.phase = "player"; return s; };
 const enemyUses = (s, enemy, move, targetIds) => { enemy.moves = [move]; enemy.moveIndex = 0; enemy.intent = { move, targetIds }; s.phase = "enemy"; s.activeEnemy = enemy; FG.stepEnemy(s); };
 

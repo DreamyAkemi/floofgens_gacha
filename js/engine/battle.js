@@ -401,15 +401,39 @@ const useAbilityNow = (state, caster, ability, targets) => {
 };
 
 // opts: mult (share of the damage), nonLethal (leave 1 HP), fromId (the summon that dealt it)
+// Support credit for the end-of-fight scoreboard: how much more this hit does because of each OTHER ally's effects
+// (their buffs on the attacker, their debuffs and implanted weaknesses on the target), worked out by recalculating
+// the hit without that ally's effects. Returns { allyId: extra damage } or null. Never changes the battle.
+const supportBoost = (state, caster, ability, target, base, mult) => {
+  const self = caster.isSummon ? caster.ownerId : caster.id;
+  const allies = new Set(state.allies.map(a => a.id));
+  const credit = e => e.sourceId && e.sourceId !== self && allies.has(e.sourceId);
+  const srcs = new Set([...caster.effects.filter(e => e.good && credit(e)), ...target.effects.filter(e => !e.good && credit(e))].map(e => e.sourceId));
+  if (!srcs.size) return null;
+  const out = {};
+  for (const id of srcs) {
+    const ce = caster.effects, te = target.effects;
+    caster.effects = ce.filter(e => !(e.good && e.sourceId === id));
+    target.effects = te.filter(e => !(!e.good && e.sourceId === id));
+    let without;
+    try { without = FG.calcDamage(caster, ability, target).amount; } finally { caster.effects = ce; target.effects = te; }
+    const extra = Math.round((base - without) * mult);
+    if (extra > 0) out[id] = extra;
+  }
+  return Object.keys(out).length ? out : null;
+};
+
 const dealDamage = (state, caster, ability, target, opts = {}) => {
   let { amount, weak, element } = FG.calcDamage(caster, ability, target);
   let mult = opts.mult ?? 1;
   if (target.isSummon && caster.side === "enemy" && ability.target === "allEnemies") mult *= B().summonAoeTaken;
+  const boost = caster.side === "ally" && target.side === "enemy" ? supportBoost(state, caster, ability, target, amount, mult) : null;
   if (mult !== 1) amount = Math.max(1, Math.round(amount * mult));
-  let remaining = amount;
+  let remaining = amount, shielded = null;
   if (target.side === "ally" && !target.isSummon && caster.side === "enemy") runHooks(state, "allyHit", target, caster);   // Soloko's [Lucky Seven]
   for (const e of target.effects.filter(e => e.type === "shield")) {
     const soaked = Math.min(e.value, remaining);
+    if (soaked > 0 && e.sourceId) (shielded = shielded || {})[e.sourceId] = (shielded[e.sourceId] || 0) + soaked;
     e.value -= soaked;
     remaining -= soaked;
   }
@@ -418,7 +442,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   target.hp = Math.max(0, target.hp - remaining);
   log(state, `  ${target.name} takes ${remaining} ${element} damage${weak ? " (weakness!)" : ""}`);
   emit(state, { type: "damage", targetId: target.id, amount: remaining, weak, element, dtype: ability.damageType, vfx: ability.vfx, hpAfter: target.hp,
-    shieldAfter: FG.shieldTotal(target), fromId: opts.fromId });
+    shieldAfter: FG.shieldTotal(target), fromId: opts.fromId, ...(boost && { boost }), ...(shielded && { shielded }) });
   if (target.side === "ally" && !target.isSummon) gainEnergy(target, B().energyOnHit);
   if (caster.side === "ally") { runHooks(state, "damageDealt", caster, target); if (state.actionHits && target.side === "enemy" && !target.isSummon) state.actionHits.push(target); }
   if (target.hp === 0) {
@@ -659,9 +683,9 @@ const applyEffect = (state, caster, target, effect) => {
     const scale = effect.scale || "def";
     const value = Math.round(effect.power / 100 * FG.currentStat(caster, scale));
     const have = target.effects.find(e => e.type === "shield");
-    if (have) have.value = Math.max(have.value, value);   // one Shield at a time
+    if (have) { if (value > have.value) { have.value = value; have.sourceId = caster.id; } }   // one Shield at a time; the bigger one (and its giver) stays
     else {   // no makeRoom: a Shield is not a buff and takes no slot; it lasts until it is broken (no turn limit)
-      target.effects.push({ type: "shield", value, turns: Infinity, buffKey: "shield", name: "Shield", good: true, icon: "shield" });
+      target.effects.push({ type: "shield", value, turns: Infinity, buffKey: "shield", name: "Shield", good: true, icon: "shield", sourceId: caster.id });
     }
     log(state, `  ${target.name} gains a ${value} shield`);
     emit(state, { type: "effect", targetId: target.id, label: "Shield", kind: "gain", name: "Shield", good: true, shieldAfter: FG.shieldTotal(target) });
