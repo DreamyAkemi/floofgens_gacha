@@ -46,9 +46,9 @@ FG.characters = [
     "basic": {
       "name": "Lazy Jab",
       "vfx": "drlaJab",
-      "description": "Jabs one enemy with the butt of the halberd, dealing (33% ATK, Single) Water Physical damage.",
+      "description": "Jabs one enemy with the butt of the halberd, dealing (45% ATK, Single) Water Physical damage.",
       "damageType": "physical",
-      "power": 33,
+      "power": 45,
       "target": "enemy",
       "spGain": 1
     },
@@ -56,9 +56,9 @@ FG.characters = [
       {
         "name": "Eyes on You",
         "vfx": "drlaMark",
-        "description": "Stabs one enemy, dealing (44% ATK, Single) Water Physical damage. Inflicts [Marked] on the target. Only one enemy can be [Marked] at a time: marking another one moves it.",
+        "description": "Stabs one enemy, dealing (110% ATK, Single) Water Physical damage. Inflicts [Marked] on the target. Only one enemy can be [Marked] at a time: marking another one moves it.",
         "damageType": "physical",
-        "power": 44,
+        "power": 110,
         "target": "enemy",
         "cost": 1,
         "effects": [{ "type": "buff", "id": "marked", "duration": 3 }]
@@ -66,9 +66,9 @@ FG.characters = [
       {
         "name": "Undertow",
         "vfx": "drlaUndertow",
-        "description": "Hooks one enemy with the halberd, dealing (88% ATK, Single) Water Physical damage. Inflicts [Soaked] on the target and gains [Riptide].",
+        "description": "Hooks one enemy with the halberd, dealing (260% ATK, Single) Water Physical damage. Inflicts [Soaked] on the target and gains [Riptide].",
         "damageType": "physical",
-        "power": 88,
+        "power": 260,
         "target": "enemy",
         "cost": 2,
         "effects": [{ "type": "buff", "id": "soaked", "duration": 3 }, { "type": "buff", "id": "riptide", "duration": 3, "to": "self" }]
@@ -77,9 +77,9 @@ FG.characters = [
     "ultimate": {
       "name": "Monsoon Reap",
       "vfx": "drlaMonsoon",
-      "description": "Sweeps the halberd around, dealing (154% ATK, Blast) Water Physical damage to the target and adjacent targets. Inflicts [Marked] on the main target. Sets [Tidal Charge] to 3 stacks.",
+      "description": "Sweeps the halberd around, dealing (320% ATK, Blast) Water Physical damage to the target and adjacent targets. Inflicts [Marked] on the main target. Sets [Tidal Charge] to 3 stacks.",
       "damageType": "physical",
-      "power": 154,
+      "power": 320,
       "aoe": "blast",
       "target": "enemy",
       "energyCost": 100,
@@ -87,10 +87,10 @@ FG.characters = [
     },
     "passive": {
       "name": "Wait For It",
-      "description": "Each wave starts with [Marked] on a random enemy, or on the boss if there is one. Whenever an ally damages the [Marked] enemy, DRLa spends 1 [Tidal Charge] to follow up with (66% ATK, Single) Water Physical damage on it and gains 8 energy. Triggers once per ally action. DRLa starts each fight with 1 stack.",
+      "description": "Each wave starts with [Marked] on a random enemy, or on the boss if there is one. Whenever an ally damages the [Marked] enemy, DRLa spends 1 [Tidal Charge] to follow up with (160% ATK, Single) Water Physical damage on it and gains 8 energy. Triggers once per ally action. DRLa starts each fight with 1 stack.",
       "hook": "waitForIt",
       "vfx": "drlaNeedle",
-      "power": 66,
+      "power": 160,
       "energy": 8,
       "charge": "tidalCharge",
       "chargeStart": 1,
@@ -187,7 +187,7 @@ FG.characters = [
     "ultimate": {
       "name": "Infestation",
       "vfx": "jelloInfestation",
-      "description": "Inflicts 2 stacks of [Rats] on every enemy, then detonates all [Rats] stacks on the field, dealing (33% MATK per [Rats] stack, Blast) Light Magic damage to each affected enemy and adjacent targets.",
+      "description": "Inflicts 2 stacks of [Rats] on every enemy, then detonates all [Rats] stacks on the field, dealing (30% MATK per [Rats] stack, Blast) Light Magic damage to each affected enemy and adjacent targets.",
       "target": "allEnemies",
       "energyCost": 100,
       "detonate": "rats",
@@ -195,10 +195,10 @@ FG.characters = [
     },
     "passive": {
       "name": "I love rats",
-      "description": "After an enemy's turn, inflicts 1 stack of [Rats] on the enemy. At the start of an enemy's turn with [Rats], all stacks detonate, dealing (33% MATK per [Rats] stack, Blast) Light Magic damage to it and adjacent targets. Each detonated stack has a 30% chance to be inflicted again. Jello gains 8 energy per detonation. If an enemy with [Rats] is defeated, its stacks pass to a random adjacent enemy target. Whenever a [Rats] stack detonates, Jello gains 1 [Pocket Rats] stack. Jello starts each wave with 5 [Pocket Rats].",
+      "description": "After an enemy's turn, inflicts 1 stack of [Rats] on the enemy. At the start of an enemy's turn with [Rats], all stacks detonate, dealing (30% MATK per [Rats] stack, Blast) Light Magic damage to it and adjacent targets. Each detonated stack has a 30% chance to be inflicted again. Jello gains 8 energy per detonation. If an enemy with [Rats] is defeated, its stacks pass to a random adjacent enemy target. Whenever a [Rats] stack detonates, Jello gains 1 [Pocket Rats] stack. Jello starts each wave with 3 [Pocket Rats].",
       "hook": "infestation",
       "charge": "pocketRats",
-      "chargeStart": 5,
+      "chargeStart": 3,
       "definitions": [{ "stack": "rats" }, { "charge": "pocketRats" }],
       "chance": 100,
       "reapplyChance": 30,

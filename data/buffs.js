@@ -24,7 +24,7 @@
 //   name, icon, max (highest count), description (shown in tooltips; {n} is the current count)
 FG.STACK_TYPES = {
   //   damagePerStack  % MATK of Light Magic damage per stack when they detonate (Blast); the one place this number lives
-  rats: { name: "Rats", icon: "rat", max: 5, good: false, damagePerStack: 33,
+  rats: { name: "Rats", icon: "rat", max: 5, good: false, damagePerStack: 30,
     line: "Max 5 stacks, detonates at the start of the target's turn, dealing ({dmg}% MATK per stack, Blast) Light Magic damage to the target and adjacent targets",
     description: "{n} {stacks}. Detonates at the start of the target's turn, dealing ({dmg}% MATK per stack, Blast) Light Magic damage to the target and adjacent targets." },
 };
@@ -37,7 +37,7 @@ FG.CHARGE_TYPES = {
     line: "Max 3 stacks. Each follow-up spends 1 stack. Only DRLa's ultimate refills it" },
   // display "number": no beads, the count is written on the icon's bottom-left corner (for big maxes)
   pocketRats: { name: "Pocket Rats", good: true, unique: true, max: 9, display: "number", icon: "assets/unique/pocket-rats.webp",
-    line: "Max 9 stacks. Gains 1 stack for every [Rats] stack that detonates. Set to 5 at the start of each wave" },
+    line: "Max 9 stacks. Gains 1 stack for every [Rats] stack that detonates. Set to 3 at the start of each wave" },
 };
 
 // The implanted weakness (Mlem's Zero-Day / passive): one debuff, text defined once.
