@@ -106,6 +106,7 @@ FG.PASSIVES.counter = {
 // no follow-up when that action defeated the Marked enemy. The charge only refills with his ultimate (setCharge effect).
 //   power   % ATK of the follow-up (Water Physical, Single)
 //   energy  energy DRLa gets per follow-up
+//   vfx     the follow-up's effect (default: the classic "followUp" preset)
 FG.PASSIVES.waitForIt = {
   waveStart(state, owner, p) {   // every wave opens with a Marked enemy: the boss if there is one, else a random enemy
     const foes = FG.engine.living(state.enemies);
@@ -117,9 +118,9 @@ FG.PASSIVES.waitForIt = {
     const marked = hits.find(u => u.alive && u.effects.some(e => e.buffKey === "marked" && e.sourceId === owner.id));
     if (!marked) return;
     FG.engine.setCharge(state, owner, owner.stack.count - 1);
-    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Wait For It", cost: 0, spGain: 0, passive: true, cast: true, vfx: "followUp", element: "Water", dtype: "physical", say: "Wait for it..." });
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Wait For It", cost: 0, spGain: 0, passive: true, cast: true, vfx: p.vfx || "followUp", element: "Water", dtype: "physical", say: "Wait for it..." });
     FG.engine.log(state, `${owner.name}: Wait For It (follow-up on ${marked.name})`);
-    FG.engine.dealDamage(state, owner, { name: "Wait For It", damageType: "physical", element: "Water", power: p.power, target: "enemy", vfx: "followUp" }, marked, {});
+    FG.engine.dealDamage(state, owner, { name: "Wait For It", damageType: "physical", element: "Water", power: p.power, target: "enemy", vfx: p.vfx || "followUp" }, marked, {});
     FG.engine.gainEnergy(owner, p.energy);
   },
 };

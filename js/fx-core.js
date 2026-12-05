@@ -8,7 +8,8 @@
 //     layers: [ layer, ... ] }                                              // drawn in order: the last one is on top
 // A layer:
 //   { id, name, type: "sprite" | "particles" | "flash" | "motion", hidden?, start, dur,   // seconds
-//     anchor: { at: "target" | "each" | "caster" | "between" | "center" | "field", ox, oy, depth: "front" | "behind" },
+//     anchor: { at: "target" | "each" | "group" | "caster" | "between" | "center" | "field", ox, oy, depth: "front" | "behind", aim },
+//                  aim: true turns a sprite or shape layer so its "up" points from the caster to the target
 //                                                                           // ox / oy: board pixels (a card is about 111 wide)
 //     transform: { scale, sx, sy, rot, alpha, flipX, flipY },                // rot in degrees
 //     keys: { x | y | scale | sx | sy | rot | alpha: [[t, value, ease?], ...] },   // t from the layer's start; ease = how it gets to that key
@@ -98,7 +99,7 @@
   FX.layerLocal = (L, t) => { const lt = t - (L.start || 0); return lt >= 0 && lt < (L.dur || 0) ? lt : null; };
 
   FX.uid = (taken = []) => { let id; do { id = `L${Math.random().toString(36).slice(2, 7)}`; } while (taken.includes(id)); return id; };
-  FX.ANCHORS = { target: "The main target", each: "Every target (once per card)", caster: "The caster", between: "Halfway between caster and target", center: "Middle of the battlefield", field: "The whole battlefield (fills it)" };
+  FX.ANCHORS = { target: "The main target", each: "Every target (once per card)", caster: "The caster", group: "Middle of all the targets (an area attack's whole group)", between: "Halfway between caster and target", center: "Middle of the battlefield", field: "The whole battlefield (fills it)" };
   FX.MARKERS = { impact: "Impact (damage lands)", number: "Damage number", sound: "Sound", end: "Animation complete" };
 
   FX.DEPTHS = { front: "In front of the cards", behind: "Behind the cards" };

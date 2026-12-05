@@ -57,6 +57,8 @@ FG.fx = (() => {
     if (at === "each") return live.map(R);
     if (at === "target") return live.length ? [R(live[0])] : caster ? [R(caster)] : [];
     if (at === "caster") return caster ? [R(caster)] : [];
+    if (at === "group") { if (!live.length) return caster ? [R(caster)] : []; const rs = live.map(R), x0 = Math.min(...rs.map(r => r.x)), y0 = Math.min(...rs.map(r => r.y)), x1 = Math.max(...rs.map(r => r.x + r.w)), y1 = Math.max(...rs.map(r => r.y + r.h));
+      return [{ x: x0, y: y0, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }]; }
     if (at === "between") { if (!caster || !live.length) return live.length ? [R(live[0])] : []; const a = R(caster), b = R(live[0]); return [{ cx: (a.cx + b.cx) / 2, cy: (a.cy + b.cy) / 2, w: a.w, h: a.h }]; }
     const f = R(fieldEl());
     return [Object.assign(f, { fill: at === "field" })];
@@ -69,6 +71,9 @@ FG.fx = (() => {
     return t ? { x: 0, y: enemy ? -1 : 1 } : { x: 0, y: enemy ? 1 : -1 };
   };
 
+  // anchor.aim: turn the layer so its "up" (the way an ally attacks) points along the caster -> target line (a thrown needle, a beam)
+  const aimOf = (L, inst) => { if (!(L.anchor && L.anchor.aim)) return 0; const l = lineOf(inst), m = inst.mirror ? -1 : 1; return Math.atan2(l.y, l.x) - Math.atan2(-m, 0); };
+
   // ---- drawing (author space: an ally attacking upward; enemies' casts are mirrored top to bottom) ----
   const drawSprite = (L, inst, lt, g) => {
     const sp = L.sprite || {}; if (!sp.src) return;
@@ -80,7 +85,7 @@ FG.fx = (() => {
       g.save();
       g.globalAlpha = tf.alpha;
       g.translate(P.cx + tf.x * u, P.cy + tf.y * u * m);
-      g.rotate(tf.rot * m * Math.PI / 180);
+      g.rotate(tf.rot * m * Math.PI / 180 + aimOf(L, inst));
       g.scale(tf.sx * k, tf.sy * k * m);
       g.drawImage(im, cell.x, cell.y, cell.w, cell.h, -(sp.originX ?? 0.5) * cell.w, -(sp.originY ?? 0.5) * cell.h, cell.w, cell.h);
       g.restore();
@@ -162,7 +167,7 @@ FG.fx = (() => {
         g.restore(); continue;
       }
       g.globalAlpha = tf.alpha;
-      g.translate(A.cx + tf.x * u, A.cy + tf.y * u * m); g.rotate(tf.rot * m * Math.PI / 180); g.scale(tf.sx * u, tf.sy * u * m);
+      g.translate(A.cx + tf.x * u, A.cy + tf.y * u * m); g.rotate(tf.rot * m * Math.PI / 180 + aimOf(L, inst)); g.scale(tf.sx * u, tf.sy * u * m);
       if (F.shape === "ring") {
         const n = Math.max(3, F.points || 9), th = st.thick;
         if (th > 0.3) for (const [col, ox, oy] of [[F.color3, 2, 3], [F.color || "#ffffff", 0, 0]]) {
@@ -214,7 +219,7 @@ FG.fx = (() => {
     const paths = list.filter(sh => !sh.hidden).map(sh => [sh.color || C.SHAPE_ROLES[sh.role || "base"].color, C.shapePath(sh, C.poseAt(sh, lt))]);
     for (const A of points(L, inst)) {
       g.save(); g.globalAlpha = tf.alpha;
-      g.translate(A.cx + tf.x * u, A.cy + tf.y * u * m); g.rotate(tf.rot * m * Math.PI / 180); g.scale(tf.sx * u, tf.sy * u * m);
+      g.translate(A.cx + tf.x * u, A.cy + tf.y * u * m); g.rotate(tf.rot * m * Math.PI / 180 + aimOf(L, inst)); g.scale(tf.sx * u, tf.sy * u * m);
       for (const [color, cmds] of paths) { if (!cmds.length) continue; g.fillStyle = color; tracePath(g, cmds); g.fill(); }
       g.restore();
     }

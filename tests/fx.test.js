@@ -218,6 +218,33 @@ test("shape validation and overrides: point counts, roles; palette recolours by 
   same(d.layers[0].shape.shapes.map(s => s.color), ["#333333", "#222222"]); near(d.layers[0].shape.shapes[0].poses[0].t, 0.2);
 });
 
+test("DRLa's kit: every ability and the follow-up use a drawn library effect that is valid and lands its hit early enough", () => {
+  const FG = fresh(), FX = FG.fxCore, d = FG.characters.find(c => c.name === "DRLa");
+  const ids = [d.basic.vfx, ...d.moves.map(m => m.vfx), d.ultimate.vfx, d.passive.vfx];
+  same(ids, ["drlaJab", "drlaMark", "drlaUndertow", "drlaMonsoon", "drlaNeedle"]);
+  for (const id of ids) {
+    const def = FG.VFX.fx[id]; assert.ok(def, id);
+    same(FX.validate(def, () => true), [], id);
+    assert.ok(def.layers.some(L => L.type === "shape"), `${id} is drawn`);
+    const n = FX.numberTime(def); assert.ok(n > 0 && n < 1, `${id} damage at ${n}s`);
+    assert.ok(FX.duration(def) <= 1.5, `${id} is not too long`);
+    for (const L of def.layers.filter(L => L.type === "shape")) for (const sh of L.shape.shapes) assert.ok(sh.poses.every(p => p.pts.length === sh.poses[0].pts.length), `${id}/${sh.id}: same point count in every drawing`);
+  }
+  assert.strictEqual(FG.VFX.fx.drlaNeedle.layers.find(L => L.id === "needle").anchor.aim, true);
+  assert.strictEqual(FG.VFX.fx.drlaMonsoon.layers.find(L => L.id === "wave").anchor.at, "group");
+  assert.ok(FX.ANCHORS.group);
+});
+
+test("Wait For It plays the passive's own effect", () => {
+  const FG = fresh(), seen = [];
+  const owner = { id: "d", name: "DRLa", stack: { count: 1 }, alive: true }, foe = { id: "e", name: "Foe", alive: true, effects: [{ buffKey: "marked", sourceId: "d" }] };
+  const E = FG.engine, keep = { emit: E.emit, setCharge: E.setCharge, log: E.log, dealDamage: E.dealDamage, gainEnergy: E.gainEnergy };
+  Object.assign(E, { emit: (s, ev) => seen.push(ev.vfx), setCharge() {}, log() {}, dealDamage: (s, o, ab) => seen.push(ab.vfx), gainEnergy() {} });
+  try { FG.PASSIVES.waitForIt.allyActionEnd({}, owner, { id: "x" }, {}, [foe], { power: 60, energy: 8, vfx: "drlaNeedle" }); }
+  finally { Object.assign(E, keep); }
+  same(seen, ["drlaNeedle", "drlaNeedle"]);
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

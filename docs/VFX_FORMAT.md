@@ -240,6 +240,7 @@ There are no field names for these yet. Do not invent them: the importer flags a
 |-----------|------------------------------|
 | `target`  | The centre of the main (first) target card. Without a target: the caster. |
 | `each`    | Every target card: the layer is drawn once per target. |
+| `group`   | The middle of the box around all the targets (an area attack's whole group: one big sweep across them). |
 | `caster`  | The centre of the caster's card. |
 | `between` | Halfway between the caster's and the main target's centres. |
 | `center`  | The centre of the battlefield. |
@@ -252,6 +253,9 @@ scaled with the screen, so one board pixel is always about 1/111 of a card's wid
 
 **Mirroring for enemies.** Allies stand at the bottom of the board and enemies at the top. Author every effect **as an ally casting upward at an enemy**.
 When an enemy is the caster, the player mirrors the effect vertically: `oy`, the `y` keys, rotation and the vertical scale are flipped. Horizontal values are not changed.
+
+**Aiming.** `anchor.aim: true` (sprite, shape and flash layers) turns the layer so that its "up" (the direction an ally attacks in author space)
+points from the caster to the main target. Draw a projectile pointing up, with +y back toward the caster (DRLa's follow-up needle does this).
 
 **Depth.** `anchor.depth`: `"front"` (default) draws in front of every card; `"behind"` draws behind the cards but on top of the battlefield background (for splashes and shadows on the ground).
 
@@ -415,7 +419,7 @@ animation is a library effect. They are stored on the ability as `vfxOpt` and ch
 |------|-------------|---------|
 | Import / export | JSON effect files (wrapped or bare), with their pictures in one step | |
 | Layer types | `sprite`, `shape` (drawn poses), `particles`, `flash`, `motion` | SVG outline import |
-| Anchors | target, each, caster, between, center, field; offsets; enemy mirroring; in front of / behind the cards | |
+| Anchors | target, each, group, caster, between, center, field; aim along the caster → target line; offsets; enemy mirroring; in front of / behind the cards | |
 | Keyframes | x, y, scale, sx, sy, rot, alpha with linear / step / in / out / inOut, edited on the timeline and in the inspector | colour, deformation and particle-setting tracks |
 | Markers | impact, number (damage timing), sound (plays), end | |
 | Blending | normal only | none planned |
