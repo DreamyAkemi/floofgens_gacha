@@ -156,22 +156,22 @@ FG.characters = [
     "basic": {
       "name": "Cheese Toss",
       "vfx": "jelloCheese",
-      "description": "Hurls cheese at one enemy, dealing (33% MATK, Single) Neutral Magic damage. 50% chance to inflict 1 stack of [Rats] on the target.",
+      "description": "Hurls cheese at one enemy, dealing (33% MATK, Single) Neutral Magic damage. 75% chance to inflict 1 stack of [Rats] on the target.",
       "damageType": "magic",
       "element": "None",
       "power": 33,
       "target": "enemy",
       "spGain": 1,
-      "effects": [{ "type": "stacks", "id": "rats", "count": 1, "chance": 50 }]
+      "effects": [{ "type": "stacks", "id": "rats", "count": 1, "chance": 75 }]
     },
     "moves": [
       {
         "name": "Call the Pack",
         "vfx": "jelloRatCall",
-        "description": "Inflicts 2 stacks of [Rats] on one enemy.",
+        "description": "Releases all of Jello's [Pocket Rats] on one enemy: each one inflicts 1 stack of [Rats]. Once the target has 5 stacks, the rest go to random enemies. Pocket Rats with nowhere to go stay stored. Needs at least 1 [Pocket Rats] stack.",
         "target": "enemy",
         "cost": 1,
-        "effects": [{ "type": "stacks", "id": "rats", "count": 2 }]
+        "effects": [{ "type": "releaseCharge", "id": "pocketRats", "stack": "rats" }]
       },
       {
         "name": "Gnaw",
@@ -195,9 +195,11 @@ FG.characters = [
     },
     "passive": {
       "name": "I love rats",
-      "description": "After an enemy's turn, inflicts 1 stack of [Rats] on the enemy. At the start of an enemy's turn with [Rats], all stacks detonate, dealing (33% MATK per [Rats] stack, Blast) Light Magic damage to it and adjacent targets. Each detonated stack has a 30% chance to be inflicted again. Jello gains 8 energy per detonation. If an enemy with [Rats] is defeated, its stacks pass to a random adjacent enemy target.",
+      "description": "After an enemy's turn, inflicts 1 stack of [Rats] on the enemy. At the start of an enemy's turn with [Rats], all stacks detonate, dealing (33% MATK per [Rats] stack, Blast) Light Magic damage to it and adjacent targets. Each detonated stack has a 30% chance to be inflicted again. Jello gains 8 energy per detonation. If an enemy with [Rats] is defeated, its stacks pass to a random adjacent enemy target. Whenever a [Rats] stack detonates, Jello gains 1 [Pocket Rats] stack. Jello starts each wave with 5 [Pocket Rats].",
       "hook": "infestation",
-      "definitions": [{ "stack": "rats" }],
+      "charge": "pocketRats",
+      "chargeStart": 5,
+      "definitions": [{ "stack": "rats" }, { "charge": "pocketRats" }],
       "chance": 100,
       "reapplyChance": 30,
       "energy": 8

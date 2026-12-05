@@ -143,6 +143,7 @@ FG.definitionLines = ability => {
     else if (e.type === "implant") out.push(FG.implantLine(e.duration));
     else if (e.type === "cover") out.push(FG.coverLine(e.duration));
     else if (e.type === "setCharge") out.push(FG.chargeLine(e.id));
+    else if (e.type === "releaseCharge") out.push(FG.chargeLine(e.id), FG.stackLine(e.stack));
   }
   for (const d of ability.definitions || []) {
     if (d.buff) out.push(FG.buffLine(d.buff, d.duration));

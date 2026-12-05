@@ -129,7 +129,7 @@ FG.TUTORIALS = [
       <h4>Stacks</h4>
       <p>Some debuffs build up as <b>stacks</b> (for example ${T.bad("[Rats]")}, shown as a counter like <b>x3</b>). They do not run out with time, they take a debuff slot, and another effect usually sets them off for damage.</p>
       <h4>Unique effects</h4>
-      <p>Every character has one ${T.unique("unique effect")} of their own, like DRLa's ${T.unique("[Tidal Charge]")}. It is not one of the buff or debuff slots, so it can never be pushed out. Its icon sits at the <b>bottom of the character's card</b> (hover it to read what it does), with beads below it when it has stacks. When it is off or at 0 stacks, the icon turns <b>grey</b>.</p>
+      <p>Every character has one ${T.unique("unique effect")} of their own, like DRLa's ${T.unique("[Tidal Charge]")} or Jello's ${T.unique("[Pocket Rats]")}. It is not one of the buff or debuff slots, so it can never be pushed out. Its icon sits at the <b>bottom of the character's card</b> (hover it to read what it does), with beads below it, or a number on its corner, when it has stacks. When it is off or at 0 stacks, the icon turns <b>grey</b>.</p>
       <h4>Shields</h4>
       <p>A shield is a blue bar on top of health. Damage hits the shield first.</p>` },
 

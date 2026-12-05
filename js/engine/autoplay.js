@@ -41,6 +41,11 @@ FG.autoChoose = function (state) {
     for (const e of ability.effects || []) {
       if (e.type === "implant") score += 200 * Math.min(2, enemies.length) / 2 + 60;
       else if (e.type === "extendDebuffs") score += 40;
+      else if (e.type === "releaseCharge") {   // every stored rat becomes a stack (as far as there is room)
+        const per = FG.calcDamage(unit, { damageType: "magic", power: FG.STACK_TYPES[e.stack].damagePerStack }, enemies[0]).amount;
+        const room = enemies.reduce((n, x) => n + FG.STACK_TYPES[e.stack].max - FG.stacksOf(x, e.stack), 0);
+        score += Math.min(unit.stack ? unit.stack.count : 0, room) * per * 0.8;
+      }
       else if (e.type === "stacks") {   // rats are worth the damage they will do later, discounted by the chance
         const per = FG.calcDamage(unit, { damageType: "magic", power: FG.STACK_TYPES.rats.damagePerStack }, enemies[0]).amount;
         score += (e.count + (e.adjacent || 0) * 2) * (e.chance === undefined ? 1 : e.chance / 100) * per * 0.8;

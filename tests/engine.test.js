@@ -170,14 +170,35 @@ test("None element never hits a weakness", () => {
   for (const e of s.enemies) assert.ok(!FG.calcDamage(s.allies[0], { damageType: "magic", element: "None", power: 100 }, e).weak);
 });
 
-test("Call the Pack: 2 rats on the target only, capped at 5, and it takes a debuff slot", () => {
-  const s = start(jelloTeam(), FG.encounters.cavern, 1);
+test("Call the Pack: releases every [Pocket Rats] as [Rats], target first up to 5, the rest on random enemies; needs Pocket Rats", () => {
+  const s = start(jelloTeam(), FG.encounters.cavern, 1), jello = s.allies[0];
+  assert.strictEqual(jello.stack.id, "pocketRats"); assert.strictEqual(jello.stack.count, 5, "starts the wave with 5");
+  FG.engine.addStacks(s, s.enemies[1], "rats", 3, "ally0");
   FG.act(s, "move0", "enemy1");
-  assert.strictEqual(s.enemies.map(e => FG.stacksOf(e, "rats")).join(), "0,2,0");
-  assert.strictEqual(FG.buffList(s.enemies[1])[0].count, 2);
-  for (let i = 0; i < 3; i++) { s.active = 0; s.phase = "player"; s.sp = 5; FG.act(s, "move0", "enemy1"); }
-  assert.strictEqual(FG.stacksOf(s.enemies[1], "rats"), 5);
-  assert.strictEqual(FG.buffList(s.enemies[1]).filter(b => !b.good).length, 1);
+  const r = s.enemies.map(e => FG.stacksOf(e, "rats"));
+  assert.strictEqual(r[1], 5, "the target fills up to 5"); assert.strictEqual(r[0] + r[2], 3, "the other 3 go to the other enemies");
+  assert.strictEqual(jello.stack.count, 0, "all spent");
+  assert.strictEqual(FG.buffList(s.enemies[1]).filter(b => !b.good).length, 1, "rats take one debuff slot");
+  s.active = 0; s.phase = "player"; s.sp = 5;
+  const a = FG.getActions(s).find(x => x.key === "move0"); assert.ok(!a.usable && /Pocket Rats/.test(a.reason));
+});
+
+test("Pocket Rats: +1 per detonated [Rats] stack (max 9), the leftovers stay stored, back to 5 every wave", () => {
+  const s = manual(jelloTeam(), FG.encounters.cavern, 1), jello = s.allies[0];
+  for (const e of s.enemies) e.hp = e.maxHp = 100000;
+  jello.stack.count = 2; s.rng = rng(0.99);
+  FG.engine.addStacks(s, s.enemies[0], "rats", 4, "ally0");
+  FG.STACK_TYPES.rats.detonate(s, jello, s.enemies[0]);
+  assert.strictEqual(jello.stack.count, 6);
+  FG.engine.addStacks(s, s.enemies[0], "rats", 5, "ally0");
+  FG.STACK_TYPES.rats.detonate(s, jello, s.enemies[0]);
+  assert.strictEqual(jello.stack.count, 9, "capped at 9");
+  for (const e of s.enemies) FG.engine.addStacks(s, e, "rats", 4, "ally0");   // room for only 3 more on the whole field
+  s.active = 0; s.phase = "player"; s.sp = 5;
+  FG.act(s, "move0", "enemy0");
+  assert.ok(s.enemies.every(e => FG.stacksOf(e, "rats") === 5)); assert.strictEqual(jello.stack.count, 6, "the 6 with nowhere to go stay stored");
+  FG.PASSIVES.infestation.waveStart(s, jello, jello.char.passive);
+  assert.strictEqual(jello.stack.count, 5);
 });
 
 test("detonation damage, energy and neighbours", () => {

@@ -80,5 +80,6 @@ FG.ASSET_MANIFEST = [
  { "path": "assets/ui/status-sleep.svg", "bytes": 274 },
  { "path": "assets/ui/status-taunt.svg", "bytes": 177 },
  { "path": "assets/ui/status-vuln.svg", "bytes": 290 },
+ { "path": "assets/unique/pocket-rats.webp", "bytes": 7330 },
  { "path": "assets/unique/tidal-charge.webp", "bytes": 7110 }
 ];

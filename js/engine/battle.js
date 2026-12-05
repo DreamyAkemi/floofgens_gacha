@@ -100,6 +100,7 @@ FG.getActions = state => {
     if (key === "ultimate" && unit.energy < FG.ultCost(unit)) reason = "Energy not full";
     else if (FG.abilityCost(unit, ability) > state.sp) reason = "Not enough skill points";
     else if (ability.byRats && !FG.summonsOf(state, unit).length) reason = "Needs a rat on the field";
+    else if ((ability.effects || []).some(e => e.type === "releaseCharge") && !(unit.stack && unit.stack.count > 0)) reason = `No ${unit.stack ? unit.stack.name : "stacks"} left`;
     else if (ability.perStack && !FG.validTargets(state, unit, ability).length) reason = "No enemy has any " + FG.STACK_TYPES[ability.perStack.id].name.toLowerCase();
     return { key, ability, cost: FG.abilityCost(unit, ability), usable: !reason, reason };
   });
@@ -547,6 +548,24 @@ const setCharge = (state, unit, count) => {
   emit(state, { type: "charge", targetId: unit.id, name: unit.stack.name, count: unit.stack.count, max: unit.stack.max });
 };
 
+// Spend all of the caster's own stacks as `stackId` stacks: on `target` up to the stack type's max, then one by one on random
+// enemies that still have room. What has nowhere to go stays stored.
+const releaseCharge = (state, caster, target, stackId) => {
+  if (!caster.stack || caster.stack.count <= 0) return;
+  const max = FG.STACK_TYPES[stackId].max;
+  let left = caster.stack.count;
+  left -= addStacks(state, target, stackId, left, caster.id);
+  const extra = new Map();
+  while (left > 0) {
+    const room = living(opposingSide(state, caster)).filter(u => FG.stacksOf(u, stackId) + (extra.get(u) || 0) < max);
+    if (!room.length) break;
+    const u = room[Math.floor(state.rng.next() * room.length)];
+    extra.set(u, (extra.get(u) || 0) + 1); left -= 1;
+  }
+  for (const [u, n] of extra) addStacks(state, u, stackId, n, caster.id);
+  setCharge(state, caster, left);
+};
+
 const applyEffect = (state, caster, target, effect) => {
   if (!target.alive) return;
   if (effect.chance !== undefined && effect.type !== "stacks" && state.rng.next() * 100 >= effect.chance) return;   // (stacks roll their own chance)
@@ -560,6 +579,8 @@ const applyEffect = (state, caster, target, effect) => {
     emit(state, { type: "effect", targetId: target.id, label: "Acts next!", kind: "gain", name: "Baton Pass", good: true });
     applyBuff(state, target, FG.buffSpec({ type: "buff", id: "firedUp" }), 1, caster);
     if (effect.advanceSelf && !caster.onMovedTurn) caster.advancePending = true;
+  } else if (effect.type === "releaseCharge") {   // Jello's Call the Pack: every stack of his own resource becomes a stack of `stack` on the target; past its max, the rest go to random enemies
+    releaseCharge(state, caster, target, effect.stack);
   } else if (effect.type === "setCharge") {   // fill the caster's own resource (DRLa's ultimate: [Tidal Charge] back to full)
     setCharge(state, target, effect.count);
   } else if (effect.type === "implant") {

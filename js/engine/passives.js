@@ -7,8 +7,12 @@
 //   reapplyChance  % per detonated stack to be inflicted again (every detonation, ultimate included)
 //   (damage per rat lives in FG.STACK_TYPES.rats.damagePerStack)
 //   energy     energy Jello gets per detonation (not per rat)
+//   charge / chargeStart  his [Pocket Rats] (FG.CHARGE_TYPES.pocketRats): +1 per detonated stack, back to chargeStart every wave
 FG.PASSIVES = {
   infestation: {
+    waveStart(state, owner, p) {   // [Pocket Rats] are back to their starting count every wave
+      if (owner.stack && owner.stack.count !== p.chargeStart) FG.engine.setCharge(state, owner, p.chargeStart);
+    },
     enemyTurnEnd(state, owner, enemy, p) {
       if (state.rng.next() * 100 < p.chance) FG.engine.addStacks(state, enemy, "rats", 1, owner.id);
     },
@@ -42,6 +46,7 @@ FG.STACK_TYPES.rats.detonate = (state, caster, enemy, name = "Rat Swarm") => {
     if (unit.alive) FG.engine.dealDamage(state, caster, hit, unit, { mult });
   }
   FG.engine.gainEnergy(caster, p.energy);
+  if (caster.stack && caster.stack.id === "pocketRats") FG.engine.setCharge(state, caster, caster.stack.count + n);   // every rat that went off comes back to Jello's pocket
   // each detonated stack has a chance to be inflicted again (Jello's passive, so every detonation gets it)
   let back = 0;
   for (let i = 0; i < n; i++) if (state.rng.next() * 100 < (p.reapplyChance || 0)) back += 1;

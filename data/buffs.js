@@ -31,10 +31,13 @@ FG.STACK_TYPES = {
 
 // UNIQUE EFFECTS: every character's own effect, an aura counted apart from the 5 buff and 5 debuff slots. It shows as its icon at the
 // bottom centre of the card (with beads under it when it has stacks), and its name is purple in the texts. DRLa's [Tidal Charge].
-//   max   most stacks (beads);   line   the definition line shown under every ability that names it;   icon   the 60x60 picture
+//   max   most stacks (beads, or a number with display: "number");   line   the definition line shown under every ability that names it;   icon   the 60x60 picture
 FG.CHARGE_TYPES = {
   tidalCharge: { name: "Tidal Charge", good: true, unique: true, max: 3, icon: "assets/unique/tidal-charge.webp",
     line: "Max 3 stacks. Each follow-up spends 1 stack. Only DRLa's ultimate refills it" },
+  // display "number": no beads, the count is written on the icon's bottom-left corner (for big maxes)
+  pocketRats: { name: "Pocket Rats", good: true, unique: true, max: 9, display: "number", icon: "assets/unique/pocket-rats.webp",
+    line: "Max 9 stacks. Gains 1 stack for every [Rats] stack that detonates. Set to 5 at the start of each wave" },
 };
 
 // The implanted weakness (Mlem's Zero-Day / passive): one debuff, text defined once.
