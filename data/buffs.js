@@ -37,9 +37,9 @@ FG.CHARGE_TYPES = {
     line: "Max 3 stacks. Each follow-up spends 1 stack. Only DRLa's ultimate refills it" },
   // display "number": no beads, the count is written on the icon's bottom-left corner (for big maxes)
   pocketRats: { name: "Pocket Rats", good: true, unique: true, max: 9, display: "number", icon: "assets/unique/pocket-rats.webp",
-    line: "Max 9 stacks. Gains 1 stack for every [Rats] stack that detonates. Set to 3 at the start of each wave" },
+    line: "Max 9 stacks. Gains 1 stack each time [Rats] detonate (however many stacks go off). Set to 3 at the start of each wave" },
   luckySeven: { name: "Lucky Seven", good: true, unique: true, max: 7, display: "fraction", icon: "assets/unique/lucky-seven.webp",
-    line: "Max 7 stacks. Gains 1 stack whenever an ally with a Shield is hit by an attack, and 1 stack per action Soloko takes. At 7 stacks, all stacks are spent on Jackpot" },
+    line: "Max 7 stacks. Gains 3 stacks at the start of each wave, 1 stack whenever an ally is hit by an attack, and 1 stack per action Soloko takes. At 7 stacks, all stacks are spent on Jackpot" },
 };
 
 // The implanted weakness (Mlem's Zero-Day / passive): one debuff, text defined once.

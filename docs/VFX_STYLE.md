@@ -145,16 +145,20 @@ Sounds are in B minor: square-wave blips, modem chirps, bit-crushed glitches, FM
 `data/fx-soloko.js`, drawn by `tools/fx-art/soloko.js`. A gambler who loves money: his Thunder is bling and static (little yellow
 crackles off the gold), not sorcery. Pigments: gold, casino red, felt green, chip white, bat wood, thunder yellow, his plum, ink.
 Batter Up: a wooden bat swings in an arc and cracks into a gold-and-yellow star. Gold Chain Lariat: a fat gold chain whirls overhead and
-clotheslines the enemy, bling twinkles after. Chip In (tagged `allies` + `covers-status`): red, green and black chips are lobbed to every
-ally, stack up and flip into a round chip shield. Roulette Spin: a tilted roulette wheel over the enemy spins fast and slows, the ball
-settles, then a fat bolt strikes from the wheel and knocks coins loose. Jackpot (his [Lucky Seven] payout, a passive cast): *snap* by his
-raised hand, a "7 7 7" slot box lights up over his card reel by reel, then gold coins pour onto every enemy, a gold tint flashes and coins
-pile up at their feet. Sounds are in G major: a wooden bat crack, a jangling chain, clay chip clacks, roulette ball ticks slowing down,
-a finger snap, slot dings, coin glock showers and a brass fanfare.
+clotheslines the enemy, bling twinkles after. Chip In (tagged `allies`): red, green and black chips are lobbed to every ally and stack up,
+then the generic blue Shield pops up on each. Roulette Spin: a tilted roulette wheel over the enemy spins fast and slows, the ball
+settles, then a fat bolt strikes from the wheel and knocks coins loose. Jackpot (his [Lucky Seven] payout, a passive cast): a hard white
+*snap* star and ring by his raised hand with a quick flash, then 56 gold coins rain over the whole enemy board (`group` anchor), each
+computed with real bounces (it lands on the cards' lower half, bounces twice, lies down and fades), drawn on 24 fps for snap; a gold
+burst on every enemy when the first coins land. Sounds are in G major: a wooden bat crack, a jangling chain, clay chip clacks, roulette ball ticks slowing down,
+a finger snap, a long cascade of coin clinks and a brass fanfare.
 
 Paralyzed is anyone's debuff, so its effect is generic (`statusParalyze` in `tools/fx-art/common.js`, `FG.FX_GENERIC.paralyze`): bold
 yellow static zigzags crackle around the card while it jitters, with its own `statusParalyze` crackle sound. It plays when the debuff
 lands and again when a paralyzed unit loses its turn.
+
+A Shield (anyone's) is also generic: `statusShield`, Knot's Brace shield drawn in blue (`PAL.azure`) that settles into the card instead of
+breaking. Shields are a state of their own, not a buff: they take no buff slot, are never pushed out, and show only on the HP bar.
 
 ## How to make a new kit
 

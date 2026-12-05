@@ -185,13 +185,14 @@ test("Call the Pack: releases every [Pocket Rats] as [Rats], target first up to 
   const a = FG.getActions(s).find(x => x.key === "move0"); assert.ok(!a.usable && /Pocket Rats/.test(a.reason));
 });
 
-test("Pocket Rats: +1 per detonated [Rats] stack (max 9), the leftovers stay stored, back to 3 every wave", () => {
+test("Pocket Rats: +1 per detonation however many [Rats] go off (max 9), the leftovers stay stored, back to 3 every wave", () => {
   const s = manual(jelloTeam(), FG.encounters.cavern, 1), jello = s.allies[0];
   for (const e of s.enemies) e.hp = e.maxHp = 100000;
   jello.stack.count = 2; s.rng = rng(0.99);
   FG.engine.addStacks(s, s.enemies[0], "rats", 4, "ally0");
   FG.STACK_TYPES.rats.detonate(s, jello, s.enemies[0]);
-  assert.strictEqual(jello.stack.count, 6);
+  assert.strictEqual(jello.stack.count, 3, "4 rats went off: still only +1");
+  jello.stack.count = 9;
   FG.engine.addStacks(s, s.enemies[0], "rats", 5, "ally0");
   FG.STACK_TYPES.rats.detonate(s, jello, s.enemies[0]);
   assert.strictEqual(jello.stack.count, 9, "capped at 9");
@@ -1055,7 +1056,7 @@ test("relics: only enabled ones are offered; effects last the whole fight, start
   } finally { delete FG.relics.testRelic; }
 });
 
-const solokoGame = () => { const s = manual([char("Soloko"), char("Jello"), char("Mlem")], FG.encounters.cavern, 1); s.enemies.forEach(e => { e.hp = e.maxHp = 100000; }); s.active = 0; s.current = s.allies[0]; s.phase = "player"; return s; };
+const solokoGame = () => { const s = manual([char("Soloko"), char("Jello"), char("Mlem")], FG.encounters.cavern, 1); s.enemies.forEach(e => { e.hp = e.maxHp = 100000; }); s.allies[0].stack.count = 0; s.active = 0; s.current = s.allies[0]; s.phase = "player"; return s; };
 const enemyUses = (s, enemy, move, targetIds) => { enemy.moves = [move]; enemy.moveIndex = 0; enemy.intent = { move, targetIds }; s.phase = "enemy"; s.activeEnemy = enemy; FG.stepEnemy(s); };
 
 test("Soloko: stats, DEF scaling, Chip In shields every ally from his DEF, Lariat gives DEF +30%", () => {
@@ -1068,11 +1069,15 @@ test("Soloko: stats, DEF scaling, Chip In shields every ally from his DEF, Laria
   assert.strictEqual(so.stack.count, 1, "+1 Lucky Seven per action");
 });
 
-test("Soloko's [Lucky Seven]: +1 per shielded ally hit (area attacks count each), +1 per action; at 7 Jackpot hits all and re-shields", () => {
+test("Soloko's [Lucky Seven]: +3 each wave, +1 per ally hit (area attacks count each), +1 per action; at 7 Jackpot hits all and re-shields", () => {
+  const fresh = manual([char("Soloko"), char("Jello"), char("Mlem")], FG.encounters.cavern, 1);
+  assert.strictEqual(fresh.allies[0].stack.count, 3, "+3 at the start of the wave");
+  assert.strictEqual(char("Soloko").ultimate.energyCost, 60);
   const s = solokoGame(), so = s.allies[0];
-  s.sp = 5; FG.act(s, "move1");                                         // shields up: 1 stack
   s.rng = { next: () => 0.99 };                                         // no paralysis
-  enemyUses(s, s.enemies[0], sweep, []);                                // hits 3 shielded allies: +3
+  enemyUses(s, s.enemies[0], sweep, []);                                // hits 3 allies, no shields needed: +3
+  assert.strictEqual(so.stack.count, 3);
+  s.phase = "player"; s.active = 0; s.current = so; s.sp = 5; FG.act(s, "move1");   // shields up: +1
   assert.strictEqual(so.stack.count, 4);
   const hp = s.enemies.map(e => e.hp);
   so.stack.count = 6;
@@ -1080,6 +1085,15 @@ test("Soloko's [Lucky Seven]: +1 per shielded ally hit (area attacks count each)
   assert.strictEqual(so.stack.count, 0, "all spent");
   assert.ok(s.enemies.every((e, i) => e.hp < hp[i]), "Jackpot hit every enemy");
   assert.ok(s.allies.every(a => FG.shieldTotal(a) > 0), "and shielded every ally");
+});
+
+test("a Shield is its own state: no buff slot, never pushed out by a new buff, not in the buff list", () => {
+  const s = solokoGame(), so = s.allies[0], jello = s.allies[1];
+  s.sp = 5; FG.act(s, "move1");                                         // Chip In: every ally shielded
+  assert.ok(FG.shieldTotal(jello) > 0 && !FG.buffList(jello).some(b => b.key === "shield"));
+  for (let i = 0; i < FG.BATTLE.maxBuffs + 1; i++) FG.engine.applyEffect(s, so, jello, { type: "statMod", stat: ["atk", "def", "spd", "matk", "mdef", "atk"][i], value: 0.05 * (i + 1), duration: 3 });
+  assert.ok(FG.shieldTotal(jello) > 0, "still shielded with every buff slot full");
+  assert.strictEqual(FG.buffList(jello).length, FG.BATTLE.maxBuffs);
 });
 
 test("Soloko: an enemy that hits him may get [Paralyzed] 1T (SPD -10%, 40% to lose the turn)", () => {

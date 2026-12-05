@@ -298,7 +298,7 @@ const applyCover = (state, caster, target, effect) => {
 //   damageDealt(caster, target)  an ally just dealt damage to `target` (before it is removed if that was lethal)
 //   allyActionEnd(caster, ability, hits)  an ally's action just finished; `hits` lists the living enemies it damaged (once each). Follow-ups (DRLa) react here
 //   waveStart()            a wave of enemies just appeared (wave 1 included)
-//   shieldHit(target, attacker)  an enemy's attack is about to hit an ally who has a Shield up (Soloko)
+//   allyHit(target, attacker)  an enemy's attack is about to hit an ally (Soloko)
 //   debuffApplied(caster, target)  a debuff (or implanted weakness) was just put on `target` by `caster`
 // Add a new hook point here when a kit first needs one.
 const runHooks = (state, name, ...args) => {
@@ -396,7 +396,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   if (target.isSummon && caster.side === "enemy" && ability.target === "allEnemies") mult *= B().summonAoeTaken;
   if (mult !== 1) amount = Math.max(1, Math.round(amount * mult));
   let remaining = amount;
-  if (target.side === "ally" && !target.isSummon && caster.side === "enemy" && target.effects.some(e => e.type === "shield" && e.value > 0)) runHooks(state, "shieldHit", target, caster);   // Soloko's [Lucky Seven]
+  if (target.side === "ally" && !target.isSummon && caster.side === "enemy") runHooks(state, "allyHit", target, caster);   // Soloko's [Lucky Seven]
   for (const e of target.effects.filter(e => e.type === "shield")) {
     const soaked = Math.min(e.value, remaining);
     e.value -= soaked;
@@ -456,10 +456,11 @@ FG.buffSpec = effect => {
 
 // A unit's active buffs and debuffs as a list, oldest first: [{ key, name, good, icon, turns, parts }].
 // A character's unique effect that is a buff (aura: Knot's [Unyielding]) takes no slot and is left out unless `auras` is set.
+// A Shield is a state of its own (shown on the HP bar): never in this list, so it takes no buff slot and is never pushed out.
 FG.buffList = (unit, { auras = false } = {}) => {
   const out = new Map();
   for (const e of unit.effects) {
-    if (e.aura && !auras) continue;
+    if (e.type === "shield" || (e.aura && !auras)) continue;
     if (!out.has(e.buffKey)) out.set(e.buffKey, { key: e.buffKey, name: e.name, good: e.good, icon: e.icon,
       description: e.description, turns: e.turns, parts: [] });
     if (e.type === "stacks") out.get(e.buffKey).count = e.count;
@@ -613,8 +614,7 @@ const applyEffect = (state, caster, target, effect) => {
     const value = Math.round(effect.power / 100 * FG.currentStat(caster, scale));
     const have = target.effects.find(e => e.type === "shield");
     if (have) { have.value = Math.max(have.value, value); have.turns = Math.max(have.turns, effect.duration); if (ownAction(state, caster, target)) have.skipTick = true; }   // one Shield at a time
-    else {
-      makeRoom(state, target, true);
+    else {   // no makeRoom: a Shield is not a buff and takes no slot
       target.effects.push({ type: "shield", value, turns: effect.duration, buffKey: "shield", name: "Shield", good: true, icon: "shield", ...(ownAction(state, caster, target) ? { skipTick: true } : {}) });
     }
     log(state, `  ${target.name} gains a ${value} shield`);

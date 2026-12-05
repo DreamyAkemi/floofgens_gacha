@@ -46,9 +46,9 @@ FG.characters = [
     "basic": {
       "name": "Lazy Jab",
       "vfx": "drlaJab",
-      "description": "Jabs one enemy with the butt of the halberd, dealing (45% ATK, Single) Water Physical damage.",
+      "description": "Jabs one enemy with the butt of the halberd, dealing (40% ATK, Single) Water Physical damage.",
       "damageType": "physical",
-      "power": 45,
+      "power": 40,
       "target": "enemy",
       "spGain": 1
     },
@@ -56,9 +56,9 @@ FG.characters = [
       {
         "name": "Eyes on You",
         "vfx": "drlaMark",
-        "description": "Stabs one enemy, dealing (110% ATK, Single) Water Physical damage. Inflicts [Marked] on the target. Only one enemy can be [Marked] at a time: marking another one moves it.",
+        "description": "Stabs one enemy, dealing (95% ATK, Single) Water Physical damage. Inflicts [Marked] on the target. Only one enemy can be [Marked] at a time: marking another one moves it.",
         "damageType": "physical",
-        "power": 110,
+        "power": 95,
         "target": "enemy",
         "cost": 1,
         "effects": [{ "type": "buff", "id": "marked", "duration": 3 }]
@@ -66,9 +66,9 @@ FG.characters = [
       {
         "name": "Undertow",
         "vfx": "drlaUndertow",
-        "description": "Hooks one enemy with the halberd, dealing (260% ATK, Single) Water Physical damage. Inflicts [Soaked] on the target and gains [Riptide].",
+        "description": "Hooks one enemy with the halberd, dealing (230% ATK, Single) Water Physical damage. Inflicts [Soaked] on the target and gains [Riptide].",
         "damageType": "physical",
-        "power": 260,
+        "power": 230,
         "target": "enemy",
         "cost": 2,
         "effects": [{ "type": "buff", "id": "soaked", "duration": 3 }, { "type": "buff", "id": "riptide", "duration": 3, "to": "self" }]
@@ -77,9 +77,9 @@ FG.characters = [
     "ultimate": {
       "name": "Monsoon Reap",
       "vfx": "drlaMonsoon",
-      "description": "Sweeps the halberd around, dealing (320% ATK, Blast) Water Physical damage to the target and adjacent targets. Inflicts [Marked] on the main target. Sets [Tidal Charge] to 3 stacks.",
+      "description": "Sweeps the halberd around, dealing (285% ATK, Blast) Water Physical damage to the target and adjacent targets. Inflicts [Marked] on the main target. Sets [Tidal Charge] to 3 stacks.",
       "damageType": "physical",
-      "power": 320,
+      "power": 285,
       "aoe": "blast",
       "target": "enemy",
       "energyCost": 100,
@@ -87,10 +87,10 @@ FG.characters = [
     },
     "passive": {
       "name": "Wait For It",
-      "description": "Each wave starts with [Marked] on a random enemy, or on the boss if there is one. Whenever an ally damages the [Marked] enemy, DRLa spends 1 [Tidal Charge] to follow up with (160% ATK, Single) Water Physical damage on it and gains 8 energy. Triggers once per ally action. DRLa starts each fight with 1 stack.",
+      "description": "Each wave starts with [Marked] on a random enemy, or on the boss if there is one. Whenever an ally damages the [Marked] enemy, DRLa spends 1 [Tidal Charge] to follow up with (140% ATK, Single) Water Physical damage on it and gains 8 energy. Triggers once per ally action. DRLa starts each fight with 1 stack.",
       "hook": "waitForIt",
       "vfx": "drlaNeedle",
-      "power": 160,
+      "power": 140,
       "energy": 8,
       "charge": "tidalCharge",
       "chargeStart": 1,
@@ -195,7 +195,7 @@ FG.characters = [
     },
     "passive": {
       "name": "I love rats",
-      "description": "After an enemy's turn, inflicts 1 stack of [Rats] on the enemy. At the start of an enemy's turn with [Rats], all stacks detonate, dealing (30% MATK per [Rats] stack, Blast) Light Magic damage to it and adjacent targets. Each detonated stack has a 30% chance to be inflicted again. Jello gains 8 energy per detonation. If an enemy with [Rats] is defeated, its stacks pass to a random adjacent enemy target. Whenever a [Rats] stack detonates, Jello gains 1 [Pocket Rats] stack. Jello starts each wave with 3 [Pocket Rats].",
+      "description": "After an enemy's turn, inflicts 1 stack of [Rats] on the enemy. At the start of an enemy's turn with [Rats], all stacks detonate, dealing (30% MATK per [Rats] stack, Blast) Light Magic damage to it and adjacent targets. Each detonated stack has a 30% chance to be inflicted again. Jello gains 8 energy per detonation. If an enemy with [Rats] is defeated, its stacks pass to a random adjacent enemy target. Each time [Rats] detonate, Jello gains 1 [Pocket Rats] stack (however many stacks went off). Jello starts each wave with 3 [Pocket Rats].",
       "hook": "infestation",
       "charge": "pocketRats",
       "chargeStart": 3,
@@ -518,15 +518,16 @@ FG.characters = [
       "power": 150,
       "element": "Thunder",
       "target": "enemy",
-      "energyCost": 100,
+      "energyCost": 60,
       "effects": [{ "type": "statMod", "stat": "atk", "value": -0.2, "duration": 3 }]
     },
     "passive": {
       "name": "The House Always Wins",
-      "description": "Whenever an ally with a Shield is hit by an attack, and whenever Soloko takes an action, he gains 1 [Lucky Seven] stack. At 7 stacks he cashes them all in for Jackpot: he snaps his fingers and gold coins rain down, dealing (80% DEF, Split) Thunder Physical damage to all enemy targets and granting each ally target a Shield worth (60% DEF) for 2T. Whenever an enemy hits Soloko, it has a 35% chance to be inflicted with [Paralyzed] for 1T.",
+      "description": "Soloko gains 3 [Lucky Seven] stacks at the start of each wave, and 1 stack whenever an ally is hit by an attack or Soloko takes an action. At 7 stacks he cashes them all in for Jackpot: he snaps his fingers and gold coins rain down, dealing (80% DEF, Split) Thunder Physical damage to all enemy targets and granting each ally target a Shield worth (60% DEF) for 2T. Whenever an enemy hits Soloko, it has a 35% chance to be inflicted with [Paralyzed] for 1T.",
       "hook": "houseAlwaysWins",
       "charge": "luckySeven",
       "chargeStart": 0,
+      "waveGain": 3,
       "paralyzeChance": 35,
       "payday": { "name": "Jackpot", "power": 80, "vfx": "solokoJackpot" },
       "shield": { "type": "shield", "power": 60, "scale": "def", "duration": 2 },

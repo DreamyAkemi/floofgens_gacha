@@ -69,6 +69,8 @@ FG.updateCard = (card, unit, view) => {
   sf.style.width = shPct; sf.style.setProperty("--sh", shPct);   // painted bars use --sh (the shield takes the bar's own shape)
   card.querySelector(".hp span").textContent = shield ? `${hp} / ${unit.maxHp}  +${shield}` : `${hp} / ${unit.maxHp}`;
   card.querySelector(".hp").classList.toggle("shielded", shield > 0);
+  const sh = unit.effects.find(e => e.type === "shield");   // a Shield is not a buff icon: hover the bar to read it
+  card.querySelector(".hp").title = shield > 0 ? `Shield: absorbs ${shield} more damage${sh && sh.turns !== Infinity ? ` (${sh.turns}T left)` : ""}` : "";
 
   if (FG.vfx) { card.dataset.uid = unit.id; const asleep = !down && unit.effects.some(e => e.type === "sleep"); card.classList.toggle("asleep", asleep); FG.vfx.setSleeping(card, asleep); const cv = !down && unit.effects.find(e => e.type === "cover"); FG.vfx.setCovered(card, !!cv, cv && cv.sourceId); }
   const gauge = card.querySelector(".ult-gauge");

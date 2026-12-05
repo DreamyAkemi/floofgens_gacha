@@ -7,7 +7,7 @@
 //   reapplyChance  % per detonated stack to be inflicted again (every detonation, ultimate included)
 //   (damage per rat lives in FG.STACK_TYPES.rats.damagePerStack)
 //   energy     energy Jello gets per detonation (not per rat)
-//   charge / chargeStart  his [Pocket Rats] (FG.CHARGE_TYPES.pocketRats): +1 per detonated stack, back to chargeStart every wave
+//   charge / chargeStart  his [Pocket Rats] (FG.CHARGE_TYPES.pocketRats): +1 per detonation (however many rats went off), back to chargeStart every wave
 FG.PASSIVES = {
   infestation: {
     waveStart(state, owner, p) {   // [Pocket Rats] are back to their starting count every wave
@@ -46,7 +46,7 @@ FG.STACK_TYPES.rats.detonate = (state, caster, enemy, name = "Rat Swarm") => {
     if (unit.alive) FG.engine.dealDamage(state, caster, hit, unit, { mult });
   }
   FG.engine.gainEnergy(caster, p.energy);
-  if (caster.stack && caster.stack.id === "pocketRats") FG.engine.setCharge(state, caster, caster.stack.count + n);   // every rat that went off comes back to Jello's pocket
+  if (caster.stack && caster.stack.id === "pocketRats") FG.engine.setCharge(state, caster, caster.stack.count + 1);   // one rat per detonation comes back to Jello's pocket
   // each detonated stack has a chance to be inflicted again (Jello's passive, so every detonation gets it)
   let back = 0;
   for (let i = 0; i < n; i++) if (state.rng.next() * 100 < (p.reapplyChance || 0)) back += 1;
@@ -98,11 +98,11 @@ FG.PASSIVES.cheerleader = {
 };
 
 // Soloko: [Lucky Seven] (his own resource, FG.CHARGE_TYPES.luckySeven) fills up and pays out.
-//   +1 whenever an ally with a Shield is hit by an enemy attack (each ally an area attack hits counts), +1 per action he takes.
+//   +1 whenever an ally is hit by an enemy attack (each ally an area attack hits counts), +1 per action he takes, +`waveGain` at each wave start.
 //   At 7 (checked when his action or an enemy's turn ends): all stacks go, "Jackpot" hits every enemy (`payday`: Split, % of DEF)
 //   and every ally gets the `shield` again. When an enemy hits him and he is still standing, `paralyzeChance`% to give it [Paralyzed] 1T.
 const soloko = {
-  gain(state, owner, n) { if (owner.stack) FG.engine.setCharge(state, owner, owner.stack.count + n); },
+  gain(state, owner, n) { if (owner.stack && n) FG.engine.setCharge(state, owner, Math.min(owner.stack.max, owner.stack.count + n)); },
   payout(state, owner, p) {
     if (!owner.stack || owner.stack.count < owner.stack.max || !owner.alive) return;
     FG.engine.setCharge(state, owner, 0);
@@ -121,7 +121,8 @@ const soloko = {
   },
 };
 FG.PASSIVES.houseAlwaysWins = {
-  shieldHit(state, owner, target, attacker, p) { soloko.gain(state, owner, 1); },
+  waveStart(state, owner, p) { soloko.gain(state, owner, p.waveGain || 0); },
+  allyHit(state, owner, target, attacker, p) { soloko.gain(state, owner, 1); },
   unitHit(state, owner, target, attacker, amount, p) {
     if (target !== owner || !attacker.alive || state.rng.next() * 100 >= p.paralyzeChance) return;
     FG.engine.applyEffect(state, owner, attacker, { type: "buff", id: "paralyzed", duration: 1, skipTick: true });   // the turn it is given on does not count: it is up for the attacker's next turn

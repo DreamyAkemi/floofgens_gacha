@@ -16,6 +16,7 @@ const PAL = {
   jade: { dark: "#123f3a", base: "#2a8270", light: "#a3d8c2", core: "#e8f3e8" },
   smoke: { dark: "#3f3730", base: "#76695c", light: "#b5a892", core: "#e4d9c6" },
   steel: { dark: "#2c3442", base: "#7d8796", light: "#d5dbe0", core: "#f3efe4" },
+  azure: { dark: "#16386e", base: "#3f86d6", light: "#a9dcff", core: "#effaff" },
 };
 // each element's paint for the default hits and "weakness" marks: [main, light, dark] (palette order of an ability's vfxOpt)
 const ELEMENT_PAINT = {
@@ -187,7 +188,7 @@ const heal = (() => {
 })();
 
 // ================= Brace: a golden shield slams onto the card, a glint runs across it, then it breaks into shards =================
-const brace = (() => {
+const braceLike = (P, name, tags, settle = false) => {   // settle: it sinks into the card and fades (a Shield stays up) instead of breaking
   const shards = (spread, s, seed) => {
     const quads = [[-1, -1], [1, -1], [-1, 1], [1, 1]], parts = {};
     quads.forEach(([qx, qy], i) => { const cx = qx * (12 + spread), cy = qy * (14 + spread) - 4;
@@ -202,16 +203,18 @@ const brace = (() => {
     D(4 * T, shield3("b", 0, -8, 30, 53, 5, 0.6)),
     D(5 * T, shield3("b", 0, -7, 31, 52, 6, 0.9)),
     D(6 * T, shield3("b", 0, -8, 30, 53, 7)),
-    D(7 * T, shards(4, 1, 10)),
-    D(8 * T, shards(14, 0.7, 20)),
-    D(9 * T, shards(24, 0.35, 30)),
+    ...(settle ? [D(7 * T, shield3("b", 0, 2, 24, 42, 8)), D(8 * T, shield3("b", 0, 12, 16, 28, 9)), D(9 * T, {})]
+      : [D(7 * T, shards(4, 1, 10)), D(8 * T, shards(14, 0.7, 20)), D(9 * T, shards(24, 0.35, 30))]),
   ];
-  return effect("Status: Brace (golden shield)", ["status", "buff", "shield", "painted"], 1.0, [
-    shapeLayer("ring", "Ground ring", 1 / 12, 0.42, { at: "target" }, groundRingAnim("r", 62, 50), PAL.gold, { style: "wash", size: 3, seed: 4 }),
-    shapeLayer("shield", "Shield (drawn)", 0, 0.85, { at: "target" }, draws, PAL.gold, { size: 3.5, seed: 9 }),
+  return effect(name, tags, 1.0, [
+    shapeLayer("ring", "Ground ring", 1 / 12, 0.42, { at: "target" }, groundRingAnim("r", 62, 50), P, { style: "wash", size: 3, seed: 4 }),
+    shapeLayer("shield", "Shield (drawn)", 0, 0.85, { at: "target" }, draws, P, { size: 3.5, seed: 9 }),
     motion("shake", "Card braces", 1 / 12, 0.2, { kind: "shake", who: "targets", amp: 3, freq: 24, seed: 3 }),
   ], [{ t: 1 / 12, type: "hitstop", ms: 40 }]);
-})();
+};
+const brace = braceLike(PAL.gold, "Status: Brace (golden shield)", ["status", "buff", "shield", "painted"]);
+// anyone's Shield (Soloko's chips, Knot's Fortress...): the same pop-up shield in blue, with a glint
+const shieldUp = braceLike(PAL.azure, "Status: Shield (blue shield)", ["status", "shield", "painted"], true);
 
 // ================= Cheer: radiating emphasis strokes and spinning stars burst out of the card =================
 const cheer = (() => {
@@ -372,8 +375,8 @@ const paralyze = (() => {
 })();
 
 const GENERIC = { buff: "statusBuff", debuff: "statusDebuff", heal: "statusHeal", brace: "statusBrace", cheer: "statusCheer", encore: "statusEncore",
-  glitch: "statusWeakness", cover: "statusCover", vanish: "statusVanish", paralyze: "statusParalyze", physical: "hitPhysical", magic: "hitMagic", weak: "hitWeak" };
-const out = { statusBuff: buff, statusDebuff: debuff, statusHeal: heal, statusBrace: brace, statusCheer: cheer, statusEncore: encore, statusWeakness: weakness, statusCover: cover, statusVanish: vanish, statusParalyze: paralyze, hitPhysical, hitMagic, hitWeak: weakHit };
+  glitch: "statusWeakness", cover: "statusCover", vanish: "statusVanish", paralyze: "statusParalyze", shield: "statusShield", physical: "hitPhysical", magic: "hitMagic", weak: "hitWeak" };
+const out = { statusBuff: buff, statusDebuff: debuff, statusHeal: heal, statusBrace: brace, statusCheer: cheer, statusEncore: encore, statusWeakness: weakness, statusCover: cover, statusVanish: vanish, statusParalyze: paralyze, statusShield: shieldUp, hitPhysical, hitMagic, hitWeak: weakHit };
 module.exports = { out, ELEMENT_PAINT, PAL, styleFor, shapeLayer, motion, particles, effect, wob, move, P2, taper, star3, starPts, puff, puff3, groundRing, groundRingAnim, cross3, chev3 };
 if (require.main === module) {
   const body = Object.entries(out).map(([id, def]) => `  ${id}: ${JSON.stringify(def)},`).join("\n");

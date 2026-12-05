@@ -1,6 +1,6 @@
 // Draws Soloko's kit as VFX library effects (data/fx-soloko.js), in the painterly cel-shaded style of docs/VFX_STYLE.md.
 // Soloko is a Thunder tank, a mafia boss who loves gambling and money: a baseball bat, a fat gold chain, casino chips, a roulette
-// wheel, and for his [Lucky Seven] payout (Jackpot) a finger snap, "7 7 7" lighting up and a shower of spinning gold coins.
+// wheel, and for his [Lucky Seven] payout (Jackpot) a finger snap and a rain of gold coins bouncing over the whole enemy board.
 // His Thunder is bling and static, not sorcery: little yellow sparks crackle off the gold.
 // Run: node tools/fx-art/soloko.js   (writes data/fx-soloko.js; the effects stay editable in FloofStudio's VFX Studio)
 const fs = require("fs"), path = require("path");
@@ -198,21 +198,18 @@ const lariat = (() => {
 const chipIn = (() => {
   const FLY = 0.42, IMP = ms(T + FLY), n = Math.round(FLY / T);
   const flight = Array.from({ length: n + 1 }, (_, f) => D(f * T, f < n ? Object.assign(chip("a", "R", -10, 0, 9, 0.55 + 0.4 * Math.abs(Math.cos(f * 1.3)), f * 40), chip("b", "N", 12, -10, 8, 0.55 + 0.4 * Math.abs(Math.sin(f * 1.1)), -f * 35), chip("c", "K", 2, 12, 8.5, 0.5 + 0.45 * Math.abs(Math.cos(f * 0.9 + 1)), f * 50)) : {}));
-  // the chips land in a little stack, then a big round chip shield flips up in front of the card
+  // the chips land in a little stack with a gold pop (the blue Shield that comes up after is the generic statusShield)
   const land = [
     D(0, chip("s0", "R", 0, 40, 14, 0.4), chip("s1", "N", 0, 30, 14, 0.4), chip("s2", "K", 0, 20, 14, 0.4), bloom("Gb", 0, 10, 8, 26, 0.42, -90, 2)),
-    D(T, chip("s0", "R", 0, 40, 14, 0.4), chip("s1", "N", 0, 30, 14, 0.4), chip("s2", "K", 0, 20, 14, 0.4), chip("big", "R", 0, -2, 22, 0.28)),
-    D(2 * T, chip("s0", "R", 0, 40, 14, 0.4), chip("big", "R", 0, -6, 28, 0.62), burstLines("Gl", 0, -6, 12, 38, 54, 2, 3)),
-    D(3 * T, chip("big", "R", 0, -6, 31, 0.92), twinkle("Gt", 24, -32, 9, 0, 1)),
-    D(4 * T, chip("big", "R", 0, -6, 31, 0.96), twinkle("Gt", 24, -32, 5, 30, 1)),
-    D(6 * T, chip("big", "R", 0, -6, 30, 0.7)),
-    D(7 * T, chip("big", "R", 0, -4, 26, 0.3)),
-    D(8 * T, {}),
+    D(T, chip("s0", "R", 0, 40, 14, 0.4), chip("s1", "N", 0, 30, 14, 0.4), chip("s2", "K", 0, 20, 14, 0.4), burstLines("Gl", 0, 18, 10, 30, 46, 2, 3)),
+    D(2 * T, chip("s0", "R", 0, 40, 14, 0.4), chip("s1", "N", 0, 30, 14, 0.4), chip("s2", "K", 0, 20, 14, 0.4), twinkle("Gt", 22, 4, 9, 0, 1)),
+    D(4 * T, chip("s0", "R", 0, 41, 13, 0.3), chip("s1", "N", 0, 32, 13, 0.3), twinkle("Gt", 22, 4, 5, 30, 1)),
+    D(5 * T, {}),
   ];
-  return effect("Soloko: Chip In (chips to every ally, chip shields)", ["soloko", "thunder", "chips", "shield", "skill", "allies", "covers-status", "painted"], 1.45, [
+  return effect("Soloko: Chip In (chips to every ally, chip shields)", ["soloko", "thunder", "chips", "shield", "skill", "allies", "painted"], 1.45, [
     motion("hop", "Soloko flicks the chips", 0, 0.2, { kind: "hop", who: "caster", amp: 6 }),
     layer("toss", "The chips arc over", T, FLY + T, { at: "each", from: "caster", lob: 90, oy: -10 }, flight, CRISP, { keys: { travel: [[0, 0], [FLY, 1]] } }),
-    layer("shield", "Chip shield", IMP, 9 * T, { at: "each" }, land, CRISP, { transform: { scale: 1, alpha: 0.85 } }),
+    layer("shield", "Chip stack", IMP, 6 * T, { at: "each" }, land, CRISP, { transform: { scale: 1, alpha: 0.85 } }),
     particles("glitter", "Gold glitter", IMP, 0.6, { at: "each", oy: -10 }, { count: 10, seed: 6, shape: "shard", colors: [PALS.G.light, PALS.G.core, PALS.G.base], dir: -90, spread: 300, speed: [80, 220], gravity: 120, drag: 1.6, life: [0.35, 0.6], size: [2, 4], spin: [-400, 400], highlight: 0.4 }),
   ], [{ t: 0.01, type: "sound", name: "solokoChipsToss" }, { t: IMP, type: "impact" }, { t: IMP, type: "sound", name: "solokoChipsShield" }]);
 })();
@@ -258,57 +255,74 @@ const roulette = (() => {
   ], [{ t: 0.01, type: "sound", name: "solokoRouletteSpin" }, { t: IMP, type: "impact" }, { t: IMP, type: "sound", name: "solokoRouletteHit" }, { t: IMP, type: "hitstop", ms: 90 }, { t: ms(IMP + 0.02), type: "number" }]);
 })();
 
-// ================= Jackpot ([Lucky Seven] payout): *snap*, "7 7 7" lights up over Soloko, then gold coins pour down on every enemy =================
+// ================= Jackpot ([Lucky Seven] payout): a sharp *snap*, then gold coins pour over the whole enemy board and bounce =================
 const jackpot = (() => {
-  const SNAP = 0.12, REEL = 0.24, RAIN = 0.62, IMP = ms(RAIN + 0.36);
-  // the snap: a sharp little star and click lines by his raised hand (top right of his card)
+  const SNAP = 0.1, RAIN = 0.3, T2 = 1 / 24;
+  // the snap by his raised hand (top right of his card): a hard white click star, a ring, spark lines, all gone in a blink
+  const HX = 50, HY = -92;
   const snap = [
-    D(0, bloom("Zs", 52, -96, 6, 12, 0.4, -90, 2), burstLines("Zc", 52, -96, 6, 14, 26, 2, 3)),
-    D(T, bloom("Zs", 52, -96, 8, 20, 0.34, -80, 3), burstLines("Zc", 52, -96, 6, 22, 38, 1.6, 4), twinkle("Gt", 70, -112, 8, 0, 2)),
-    D(2 * T, bloom("Zs", 52, -96, 6, 8, 0.45, -70, 4), twinkle("Gt", 70, -112, 5, 30, 2)),
-    D(3 * T, {}),
+    D(0, bloom("Zs", HX, HY, 4, 40, 0.16, -45, 2), burstLines("Zc", HX, HY, 10, 26, 50, 3.4, 3)),
+    D(T2, bloom("Zs", HX, HY, 4, 62, 0.14, -45, 3), bloom("Wc", HX, HY, 4, 30, 0.18, 0, 4), burstLines("Zc", HX, HY, 10, 46, 86, 3, 4)),
+    D(2 * T2, bloom("Zs", HX, HY, 4, 46, 0.16, -40, 4), bloom("Wc", HX, HY, 4, 18, 0.2, 0, 5), burstLines("Zc", HX, HY, 10, 70, 104, 2.2, 5), twinkle("Gt", HX + 34, HY - 34, 12, 0, 2)),
+    D(3 * T2, bloom("Zs", HX, HY, 4, 20, 0.22, -35, 5), burstLines("Zc", HX, HY, 10, 92, 112, 1.4, 6), twinkle("Gt", HX + 34, HY - 34, 9, 30, 2), twinkle("Gu", HX - 30, HY - 16, 10, 10, 3)),
+    D(5 * T2, twinkle("Gu", HX - 30, HY - 16, 6, 40, 3)),
+    D(7 * T2, {}),
   ];
-  // the slot reels over him: blurred symbols rolling, then three 7s slam in one after another and blink
-  const blur = (key, x, f) => ({ [`W${key}.base`]: [[x - 13, -16, 1], [x + 13, -16, 1], [x + 13, 16, 1], [x - 13, 16, 1]].map(p => [p[0], p[1] - 150, 1]), ...Object.fromEntries([0, 1, 2].map(i => [`K${key}b${i}.base`, [[x - 9, -150 - 12 + ((i * 11 + f * 7) % 30), 1], [x + 9, -150 - 12 + ((i * 11 + f * 7) % 30), 1], [x + 9, -150 - 9 + ((i * 11 + f * 7) % 30), 1], [x - 9, -150 - 9 + ((i * 11 + f * 7) % 30), 1]]])) });
-  const box = { "Kbx.dark": [[-62, -176, 1], [62, -176, 1], [62, -122, 1], [-62, -122, 1]].map(p => [p[0] + 2, p[1] + 3, 1]), "Gbx.base": [[-62, -176, 1], [62, -176, 1], [62, -122, 1], [-62, -122, 1]], "Gbx.light": [[-58, -174, 1], [58, -174, 1], [56, -170, 1], [-56, -170, 1]] };
-  const lift = parts => Object.fromEntries(Object.entries(parts).map(([k, pts]) => [k, pts.map(p => [r1(p[0] * 1.25), r1((p[1] + 149) * 1.25 - 104), ...p.slice(2)])]));
-  const reels = Array.from({ length: 13 }, (_, f) => {
-    const s = [0, 1, 2].map(i => f >= 2 + i * 2);
-    const parts = Object.assign({}, f < 11 ? box : {});
-    if (f < 11) [-38, 0, 38].forEach((x, i) => Object.assign(parts, s[i] ? seven(`s${i}`, x, -149, f === 2 + i * 2 ? 1.25 : 1, f < 8 || f % 2 === 0) : blur(`r${i}`, x, f)));
-    if (f === 7) Object.assign(parts, burstLines("Gl", 0, -149, 16, 72, 100, 2.6, 5));
-    if (f >= 7 && f < 11) Object.assign(parts, twinkle("Gt0", -70, -176, [10, 7, 9, 4][f - 7], f * 20, 1), twinkle("Gt1", 72, -128, [6, 10, 6, 3][f - 7], f * 25, 2));
-    return D(f * T, f < 12 ? lift(parts) : {});
+  // the coin rain over the whole enemy board ("group" anchor: the middle of every enemy card), computed with real bounces:
+  // each coin drops in from far above, hits the cards' lower half, bounces twice (smaller each time), lies down and fades out
+  const NC = 56, G = 3000, SPAN = 340, F = Math.round(1.15 / T2);
+  const path = Array.from({ length: NC }, (_, i) => {
+    const r = k => rnd(17, i, k), t0 = Math.pow(r(1), 1.3) * 0.38, x0 = (r(2) * 2 - 1) * SPAN, y0 = -210 - r(3) * 110, floor = 18 + r(4) * 58, vx0 = (r(5) - 0.5) * 60;
+    const fall = (-480 + Math.sqrt(480 * 480 + 2 * G * (floor - y0))) / G;   // starts already falling at 480 px/s
+    return { i, t0, x0, y0, floor, vx0, fall, vy: 480 + G * fall, side: r(6) < 0.5 ? -1 : 1, r: 9 + r(7) * 6, ph0: r(8), bx: 60 + r(9) * 90 };
   });
-  // the coin rain over each enemy: coins fall from far above in staggered waves, spinning, and pile into a golden burst
-  const NR = 10, F = 11;
+  const where = (c, t) => {   // position, spin phase and "lying flat" amount of coin c, t seconds after it starts falling
+    if (t < c.fall) return { x: c.x0 + c.vx0 * t, y: c.y0 + 480 * t + 0.5 * G * t * t, ph: c.ph0 + t * 3.2, flat: 0 };
+    let x = c.x0 + c.vx0 * c.fall, u = t - c.fall, v = c.vy * 0.42;
+    for (let b = 0; b < 2; b++) {
+      const air = 2 * v / G;
+      if (u < air) return { x: x + c.side * c.bx * (b ? 0.4 : 1) * u, y: c.floor - (v * u - 0.5 * G * u * u), ph: c.ph0 + 1 + u * (b ? 4 : 6), flat: 0 };
+      x += c.side * c.bx * (b ? 0.4 : 1) * air; u -= air; v *= 0.35;
+    }
+    return { x, y: c.floor, ph: 0.42, flat: Math.min(1, u * 8), rest: u };
+  };
+  const rainCoin = (key, x, y, r, ph, deg, alpha) => {   // a lighter coin for the rain: rim, face, glint
+    const k = Math.max(0.16, Math.abs(Math.cos(ph * Math.PI))), rr = r * (0.55 + 0.45 * alpha);
+    const out = { [`G${key}.dark`]: move(sx(ring(rr, { n: 9 }), k + 0.12), x + rr * 0.14, y + rr * 0.18, 1, deg), [`G${key}.base`]: move(sx(ring(rr, { n: 9 }), k), x, y, 1, deg) };
+    if (k > 0.45) out[`G${key}g.core`] = move(sx([[-rr * 0.6, -rr * 0.15, 1], [-rr * 0.3, -rr * 0.6, 1], [-rr * 0.15, -rr * 0.45, 1], [-rr * 0.42, -rr * 0.02, 1]], k), x, y, 1, deg);
+    else out[`G${key}g.light`] = move(sx(ring(rr * 0.6, { n: 8 }), k), x, y, 1, deg);
+    return out;
+  };
   const rain = Array.from({ length: F + 1 }, (_, f) => { const parts = {};
-    for (let i = 0; i < NR; i++) { const t0 = rnd(7, i, 1) * 0.3, t = f * T - t0; if (t < 0) continue;
-      const y = -280 + 0.5 * 2600 * t * t + 300 * t; if (y > 10) continue;
-      const x = (rnd(7, i, 2) - 0.5) * 120 + Math.sin(f * 0.6 + i) * 4;
-      Object.assign(parts, coin(`c${i}`, x, y, 8 + rnd(7, i, 3) * 4, f * 0.23 + i * 0.37, (i % 2 ? 1 : -1) * f * 12)); }
-    return D(f * T, f < F ? parts : {}); });
+    if (f < F) for (const c of path) { const t = f * T2 - c.t0; if (t < 0) continue;
+      const w = where(c, t); if (w.rest > 0.35) continue;   // lies there a moment, then goes
+      const fade = w.rest ? 1 - Math.max(0, w.rest - 0.15) / 0.2 : 1;
+      Object.assign(parts, rainCoin(`c${c.i}`, r1(w.x), r1(w.y), c.r, w.flat ? 0.5 - 0.08 * (1 - w.flat) : w.ph, (c.side * f * 14) % 360, fade)); }
+    return D(f * T2, parts); });
+  // when the coins land (the first ones reach the cards: impact), a gold flash and burst on every enemy, glitter, a clink each
+  const firstLand = Math.min(...path.map(c => c.t0 + c.fall)), IMP = ms(RAIN + firstLand + 0.04);
   const burst = [
-    D(0, bloom("Gb", 0, -4, 11, 56, 0.4, -90, 9), burstLines("Ge", 0, -4, 16, 62, 98, 3, 3), crackle("z", 0, -4, 54, 0, 11, 4, 2.6)),
-    D(T, bloom("Gb", 0, -6, 13, 76, 0.34, -80, 10), burstLines("Ge", 0, -4, 16, 84, 124, 2.2, 4), crackle("z", 0, -4, 70, 1, 11, 4, 2.6), coin("p0", -26, 44, 11, 0.2), coin("p1", 18, 46, 12, 0.1), coin("p2", -2, 38, 13, 0)),
-    D(2 * T, bloom("Gb", 0, -6, 8, 34, 0.45, -70, 11), crackle("z", 0, -4, 80, 2, 11, 3), coin("p0", -26, 44, 11, 0.2), coin("p1", 18, 46, 12, 0.1), coin("p2", -2, 38, 13, 0), twinkle("Gt", 30, -40, 10, 0, 3)),
-    D(3 * T, coin("p0", -26, 44, 11, 0.2), coin("p1", 18, 46, 12, 0.1), coin("p2", -2, 38, 13, 0), coin("p3", 34, 40, 10, 0.3), twinkle("Gt", 30, -40, 6, 30, 3), twinkle("Gu", -40, -20, 9, 10, 4)),
-    D(5 * T, coin("p0", -26, 44, 11, 0.2), coin("p1", 18, 46, 12, 0.1), coin("p2", -2, 38, 13, 0), coin("p3", 34, 40, 10, 0.3), twinkle("Gu", -40, -20, 5, 40, 4)),
-    D(7 * T, coin("p0", -26, 46, 10, 0.2), coin("p1", 18, 48, 11, 0.1), coin("p2", -2, 40, 12, 0)),
-    D(8 * T, {}),
+    D(0, bloom("Gb", 0, 0, 9, 30, 0.42, -90, 9), burstLines("Ge", 0, 0, 12, 40, 66, 2.4, 3), crackle("z", 0, 0, 44, 0, 11, 3, 2.2)),
+    D(T, bloom("Gb", 0, -2, 9, 38, 0.38, -80, 10), burstLines("Ge", 0, 0, 12, 58, 86, 1.8, 4), crackle("z", 0, 0, 56, 1, 11, 3, 2.2)),
+    D(2 * T, bloom("Gb", 0, -2, 7, 16, 0.45, -70, 11), crackle("z", 0, 0, 64, 2, 11, 3), twinkle("Gt", 30, -40, 10, 0, 3)),
+    D(3 * T, twinkle("Gt", 30, -40, 6, 30, 3), twinkle("Gu", -36, -18, 9, 10, 4)),
+    D(5 * T, twinkle("Gu", -36, -18, 5, 40, 4)),
+    D(6 * T, {}),
   ];
-  return effect("Soloko: Jackpot (snap, 777, a shower of gold on every enemy)", ["soloko", "thunder", "coins", "follow-up", "painted"], 2.0, [
-    layer("snap", "*snap*", SNAP, 4 * T, { at: "caster" }, snap, CRISP),
-    motion("snapHop", "The snap", SNAP, 0.16, { kind: "hop", who: "caster", amp: 5 }),
-    layer("reels", "7 7 7", REEL, 13 * T, { at: "caster" }, reels, CRISP),
-    { id: "tint", name: "Gold flash", type: "flash", start: ms(RAIN + 0.3), dur: 0.4, anchor: { at: "field" }, transform: { scale: 1, alpha: 0.24 }, flash: { shape: "tint", color: "#ffd75e" } },
-    layer("rain", "Coin rain", RAIN, (F + 1) * T, { at: "each" }, rain, CRISP),
-    layer("burst", "Golden burst", IMP, 8 * T, { at: "each" }, burst, { size: 3, seed: 7 }),
-    particles("glitter", "Glitter", IMP, 0.8, { at: "each", oy: -6 }, { count: 16, seed: 8, shape: "shard", colors: [PALS.G.light, PALS.G.core, PALS.G.base, PALS.Z.light], dir: -90, spread: 300, speed: [160, 420], gravity: 520, drag: 1.2, life: [0.35, 0.75], size: [2.5, 5], spin: [-600, 600], highlight: 0.5 }),
-    motion("recoil", "Buried in gold", IMP, 0.3, { kind: "sink", who: "targets", amp: 8 }),
-    motion("shake", "Camera shake", IMP, 0.3, { kind: "shake", who: "camera", amp: 6, freq: 22, seed: 4 }),
-  ], [{ t: SNAP, type: "sound", name: "solokoSnap" }, { t: REEL, type: "sound", name: "solokoSlots" }, { t: RAIN, type: "sound", name: "solokoCoinRain" },
-    { t: IMP, type: "impact" }, { t: IMP, type: "sound", name: "solokoJackpotHit" }, { t: IMP, type: "hitstop", ms: 80 }, { t: ms(IMP + 0.02), type: "number" }]);
+  return effect("Soloko: Jackpot (a finger snap, then gold coins rain and bounce over the whole enemy board)", ["soloko", "thunder", "coins", "follow-up", "painted"], ms(RAIN + 1.3), [
+    motion("snapHop", "The snap", 0.02, 0.14, { kind: "hop", who: "caster", amp: 6 }),
+    layer("snap", "*snap*", SNAP, 7 * T2, { at: "caster" }, snap, CRISP),
+    { id: "snapRing", name: "Snap ring", type: "flash", start: ms(SNAP + T2), dur: 0.2, anchor: { at: "caster", ox: HX, oy: HY }, transform: { scale: 1, alpha: 1 }, flash: { shape: "ring", color: "#fff6c8", radius: 110, thick: 9 } },
+    { id: "snapTint", name: "Snap flash", type: "flash", start: ms(SNAP + 0.02), dur: 0.12, anchor: { at: "field" }, transform: { scale: 1, alpha: 0.18 }, flash: { shape: "tint", color: "#fff2b0" } },
+    motion("snapShake", "Snap jolt", SNAP, 0.1, { kind: "shake", who: "camera", amp: 3, freq: 30, seed: 2 }),
+    layer("rain", "Coin rain (whole enemy board)", RAIN, ms((F + 1) * T2), { at: "group" }, rain, { size: 1.6, edge: 0.22, bites: 0.08, streaks: 0.25, seed: 5 }),
+    { id: "tint", name: "Gold flash", type: "flash", start: IMP, dur: 0.24, anchor: { at: "field" }, transform: { scale: 1, alpha: 0.14 }, flash: { shape: "tint", color: "#ffd75e" } },
+    layer("burst", "Golden burst", IMP, 6 * T, { at: "each" }, burst, { size: 3, seed: 7 }),
+    particles("glitter", "Glitter", IMP, 0.8, { at: "each", oy: -6 }, { count: 14, seed: 8, shape: "shard", colors: [PALS.G.light, PALS.G.core, PALS.G.base, PALS.Z.light], dir: -90, spread: 260, speed: [160, 400], gravity: 620, drag: 1.2, life: [0.35, 0.7], size: [2.5, 5], spin: [-600, 600], highlight: 0.5 }),
+    motion("recoil", "Pelted with gold", IMP, 0.3, { kind: "recoil", who: "targets", amp: 9 }),
+    motion("shake", "Camera shake", IMP, 0.28, { kind: "shake", who: "camera", amp: 6, freq: 24, seed: 4 }),
+  ], [{ t: SNAP, type: "sound", name: "solokoSnap" }, { t: RAIN, type: "sound", name: "solokoCoinRain" },
+    { t: IMP, type: "impact" }, { t: IMP, type: "sound", name: "solokoJackpotHit" }, { t: IMP, type: "hitstop", ms: 60 }, { t: ms(IMP + 0.02), type: "number" }]);
 })();
 
 const out = { solokoBat: batter, solokoLariat: lariat, solokoChips: chipIn, solokoRoulette: roulette, solokoJackpot: jackpot };
