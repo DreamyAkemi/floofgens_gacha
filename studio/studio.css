@@ -267,3 +267,49 @@ ul.plain{margin:0;padding-left:18px}
 .key-info{margin-top:4px;min-height:24px}
 .vfx-controls .clock{min-width:50px;font-variant-numeric:tabular-nums}
 .btn.on{background:var(--gold);color:#2a1a05}
+
+/* ---- VFX Studio ---- */
+.fx-studio .center.fx-center{padding:0 18px 40px}
+.fx-lib-btns{display:flex;flex-wrap:wrap;gap:4px;padding:0 10px 6px}
+.fx-preview{background:#0d0907;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.fx-frame-wrap{position:relative;width:100%;aspect-ratio:16/9;background:#1d1209}
+.fx-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.fx-transport{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;background:var(--panel);border-top:1px solid var(--line)}
+.fx-transport .stack.inline{display:flex;align-items:center;gap:6px}.fx-transport .stack.inline span{font-size:11.5px;color:var(--muted)}
+.fx-play{min-width:44px}
+.fx-clock{font:12px ui-monospace,Consolas,monospace;color:var(--gold);min-width:104px}
+.fx-tl-wrap{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:6px 0 8px;user-select:none}
+.fxt-body{position:relative}
+.fxt-row{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;min-height:28px}
+.fxt-row.on{background:#2c2015}.fxt-row.off .fxt-bar{opacity:.35}
+.fxt-name{display:flex;align-items:center;gap:4px;padding:0 8px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.fxt-lane{position:relative;height:24px;margin-right:14px;border-left:1px solid var(--line);background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#2a2016 calc(10% - 1px) 10%)}
+.fxt-ruler{height:30px;background:#120d0a;cursor:ew-resize}
+.fxt-ruler .tick{position:absolute;bottom:0;width:1px;height:6px;background:#5a4632}.fxt-ruler .tick.major{height:11px;background:#8b7a63}
+.fxt-ruler .tick span{position:absolute;bottom:12px;left:3px;font-size:10px;color:var(--muted)}
+.fxt-end{position:absolute;top:0;bottom:0;width:2px;background:#6b5338}
+.fxt-marker{position:absolute;top:0;transform:translateX(-50%);cursor:grab;z-index:2}
+.fxt-marker span{display:block;background:var(--gold);color:#2a1a07;font-size:11px;font-weight:700;border-radius:3px;padding:0 4px;line-height:15px}
+.fxt-marker.sound span{background:var(--blue)}.fxt-marker.end span{background:#8b7a63}.fxt-marker.number span{background:var(--green)}
+.fxt-marker::after{content:"";position:absolute;left:50%;top:15px;height:15px;width:1px;background:var(--gold)}
+.fxt-bar{position:absolute;top:3px;bottom:3px;background:#5b4021;border:1px solid var(--gold2);border-radius:4px;cursor:grab;overflow:hidden;font-size:11px;line-height:16px;color:#ffe9b8;padding:0 10px;white-space:nowrap}
+.fxt-row.on .fxt-bar{background:#7a5626;border-color:var(--gold)}
+.fxt-bar .grip{position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize;background:#0003}.fxt-bar .grip.l{left:0}.fxt-bar .grip.r{right:0}
+.fxt-frame{position:absolute;top:60%;bottom:0;width:1px;background:#ffe9b866;pointer-events:none}
+.fxt-ph-holder{position:absolute;top:0;bottom:0;left:150px;right:14px;pointer-events:none}
+.fxt-playhead{position:absolute;top:0;bottom:0;width:2px;background:var(--red);box-shadow:0 0 0 1px #0006}
+.fxt-empty{padding:6px 12px}
+.fx-probs .problems{margin:10px 0 0}
+.fx-layers{display:flex;flex-direction:column;gap:2px}
+.fx-layer{display:flex;align-items:center;gap:4px;padding:4px 4px;border-radius:var(--r);cursor:pointer}
+.fx-layer:hover{background:#2a2016}.fx-layer.on{background:#3a2a16;box-shadow:inset 3px 0 var(--gold)}.fx-layer.off .names{opacity:.45}
+.fx-layer .dot-ico{width:24px}
+.fx-add{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+.small-note{font-size:11.5px;margin:0 0 6px}
+.fx-frames{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}
+.fx-frame-btn{background:#120d0a;border:1px solid var(--line);border-radius:4px;padding:2px;cursor:pointer;display:flex;flex-direction:column;align-items:center}
+.fx-frame-btn:hover{border-color:var(--gold2)}.fx-frame-btn small{font-size:10px}
+.fx-marker-row{display:flex;align-items:flex-end;gap:4px}
+.checker{background:repeating-conic-gradient(#2a2016 0 25%,#1a130d 0 50%) 0 0/16px 16px;border:1px solid var(--line);border-radius:4px;display:inline-block;line-height:0}
+.fx-import-previews{display:flex;gap:10px;align-items:flex-start;margin:6px 0 10px;flex-wrap:wrap}
+.fx-import-view{max-width:100%}

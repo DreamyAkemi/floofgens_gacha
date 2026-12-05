@@ -14,7 +14,7 @@ FG.Studio = FG.Studio || {};
 
   S.vfxNames = () => {
     const known = ["cheese", "can", "swarm", "matrix", "ratCall", "bite", "headbutt", "fortress", "cover", "claws", "glitchCast", "sparkle", "rallyingCheer", "batonPass", "pepTalk",
-      ...Object.keys((FG.VFX && FG.VFX.impact) || {}), ...Object.keys((FG.VFX && FG.VFX.cast) || {})];
+      ...Object.keys((FG.VFX && FG.VFX.impact) || {}), ...Object.keys((FG.VFX && FG.VFX.cast) || {}), ...Object.keys((FG.VFX && FG.VFX.fx) || {})];
     const used = FG.characters.flatMap(c => [c.basic, c.ultimate, c.passive, ...(c.moves || [])]).filter(a => a && a.vfx).map(a => a.vfx);
     return [...new Set([...known, ...used])].sort();
   };

@@ -1,0 +1,351 @@
+// VFX Studio: the composed effects of the VFX library (FG.VFX.fx, data/fx-library.js; format in js/fx-core.js).
+//   left    the effect library: search, new, import (sprite sheet / frames / effect file), duplicate, export, delete
+//   centre  the real battle board (the game itself, ?fxstage) playing the effect with the game's own player (js/fx-player.js),
+//           transport (play, pause, restart, loop, frame step, speed) and a multi-track timeline (scrub, move / resize layers, drag markers)
+//   right   the layers (drawing order, visibility) and the inspector of the selected layer or of the effect
+// Edits go through the Studio's history (undo / redo), autosave and Save like every other tab: they are part of FG.VFX.
+FG.Studio = FG.Studio || {};
+FG.Studio.modules = FG.Studio.modules || {};
+(() => {
+  const S = FG.Studio, { h } = S, FX = FG.fxCore;
+  const sel = { id: null, layer: null, q: "" };   // survives switching tabs
+  const pv = { caster: "ally0", target: "enemy1", all: false, loop: true, speed: 1 };
+  const lib = () => FG.VFX.fx = FG.VFX.fx || {};
+  const cur = () => lib()[sel.id];
+  const curLayer = () => { const d = cur(); return d && (d.layers || []).find(L => L.id === sel.layer); };
+  const slug = (name, taken) => { let id = name.replace(/[^A-Za-z0-9]+(.)?/g, (m, c) => (c ? c.toUpperCase() : "")).replace(/^./, c => c.toLowerCase()) || "effect"; while (taken[id]) id += "2"; return id; };
+  const iconBtn = (text, title, fn, extra = "") => h("button", { class: `icon-btn ${extra}`, title, onclick: e => { e.preventDefault(); e.stopPropagation(); fn(e); } }, text);
+  const round = (v, d = 3) => Math.round(v * 10 ** d) / 10 ** d;
+  const fmt = t => `${t.toFixed(2)} s`;
+  const hasAsset = p => S.assets.list().some(e => e.path === p && S.assets.state(p) !== "deleted");
+  const download = (name, text) => { const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "application/json" })), download: name }); document.body.append(a); a.click(); a.remove(); };
+  const askFiles = (accept, multiple) => new Promise(resolve => {
+    const input = h("input", { type: "file", accept, multiple, style: { display: "none" } });
+    input.addEventListener("change", () => { resolve([...input.files]); input.remove(); });
+    input.addEventListener("cancel", () => { resolve([]); input.remove(); });
+    document.body.append(input); input.click();
+  });
+  const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("That file is not a picture this browser can open.")); im.src = src; });
+
+  // ================= sprite sheet import: chroma key, grid, frames =================
+  // files: one sheet, or several single frames (packed into a sheet). Resolves to { path, cols, rows, count, fps } or null.
+  S.importSpriteSheet = async files => {
+    if (!files || !files.length) return null;
+    let ims;
+    try { ims = await Promise.all(files.map(f => loadImg(URL.createObjectURL(f)))); } catch (e) { S.toast(e.message, "error"); return null; }
+    const packed = ims.length > 1 ? FX.packFrames(ims.map(im => ({ w: im.naturalWidth, h: im.naturalHeight }))) : null;
+    const src = h("canvas", { width: packed ? packed.W : ims[0].naturalWidth, height: packed ? packed.H : ims[0].naturalHeight });
+    const sg = src.getContext("2d", { willReadFrequently: true });
+    if (packed) ims.forEach((im, i) => sg.drawImage(im, packed.at[i].x, packed.at[i].y)); else sg.drawImage(ims[0], 0, 0);
+    const original = sg.getImageData(0, 0, src.width, src.height);
+    const corner = original.data, isMagenta = (i => corner[i] > 200 && corner[i + 1] < 70 && corner[i + 2] > 200)(0);
+    const o = { name: S.slugify(files[0].name).replace(/-?\d+$/, "") || "sheet", key: isMagenta, color: "#ff00ff", tol: 90, soft: 60,
+      cols: packed ? packed.cols : 1, rows: packed ? packed.rows : 1, count: packed ? ims.length : 1, fps: 12 };
+    const out = h("canvas", { width: src.width, height: src.height }), og = out.getContext("2d");
+    const process = () => {
+      const img = new ImageData(new Uint8ClampedArray(original.data), src.width, src.height);
+      if (o.key) { const c = o.color.replace("#", ""); FX.chromaKey(img.data, { key: [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)), tol: o.tol, soft: o.soft }); }
+      og.putImageData(img, 0, 0);
+    };
+    // previews: the whole sheet on a checkerboard with the grid, and the frames playing
+    const VW = 560, fit = Math.min(1, VW / src.width, 300 / src.height), view = h("canvas", { class: "fx-import-view", width: Math.round(src.width * fit), height: Math.round(src.height * fit) });
+    const anim = h("canvas", { class: "fx-import-anim", width: 220, height: 160 });
+    const drawView = () => {
+      const g = view.getContext("2d"); g.clearRect(0, 0, view.width, view.height); g.drawImage(out, 0, 0, view.width, view.height);
+      g.strokeStyle = "#f2c14e"; g.lineWidth = 1; const cw = view.width / o.cols, ch = view.height / o.rows;
+      for (let i = 0; i < o.cols * o.rows; i++) { g.globalAlpha = i < o.count ? 0.9 : 0.25; g.strokeRect((i % o.cols) * cw + 0.5, Math.floor(i / o.cols) * ch + 0.5, cw - 1, ch - 1); g.fillStyle = "#f2c14e"; g.fillText(String(i + 1), (i % o.cols) * cw + 4, Math.floor(i / o.cols) * ch + 12); }
+      g.globalAlpha = 1;
+    };
+    let frame = 0; const animTimer = setInterval(() => {
+      if (!document.body.contains(anim)) return clearInterval(animTimer);
+      const g = anim.getContext("2d"), n = Math.max(1, Math.min(o.count, o.cols * o.rows)), cw = out.width / o.cols, ch = out.height / o.rows, f = frame++ % n, k = Math.min(anim.width / cw, anim.height / ch);
+      g.clearRect(0, 0, anim.width, anim.height); g.drawImage(out, (f % o.cols) * cw, Math.floor(f / o.cols) * ch, cw, ch, (anim.width - cw * k) / 2, (anim.height - ch * k) / 2, cw * k, ch * k);
+    }, 1000 / 12);
+    let t = null; const redo = () => { clearTimeout(t); t = setTimeout(() => { process(); drawView(); }, 60); };
+    const ctx = { changed: () => redo(), rerender: () => {} };
+    const body = h("div", { class: "fx-import" },
+      h("p", { class: "muted" }, packed ? `${ims.length} frames packed into one sheet (${packed.cols} × ${packed.rows}).` : "A sheet is frames side by side or in a grid. Tell it how many columns and rows; frames are read left to right, top to bottom."),
+      h("div", { class: "fx-import-previews" }, h("div", { class: "checker" }, view), h("div", { class: "checker" }, anim)),
+      S.fields([{ key: "name", label: "File name (in assets/fx/)", type: "text" }, { key: "key", label: "Remove a flat background colour (chroma key)", type: "bool" },
+        { key: "color", label: "Background colour", type: "text", help: "#ff00ff = magenta", show: x => x.key }, { key: "tol", label: "Tolerance", type: "int", min: 0, max: 400, show: x => x.key, help: "How close to the colour a pixel must be to vanish" },
+        { key: "soft", label: "Soft edge", type: "int", min: 0, max: 300, show: x => x.key, help: "Width of the fade between gone and kept" }], o, ctx),
+      S.fields([{ key: "cols", label: "Columns", type: "int", min: 1 }, { key: "rows", label: "Rows", type: "int", min: 1 }, { key: "count", label: "Frames", type: "int", min: 1, help: "Fewer than columns × rows when the last row is not full" },
+        { key: "fps", label: "Frames per second", type: "int", min: 1 }], o, Object.assign({}, ctx, { changed: () => { redo(); } })));
+    process(); drawView();
+    const ok = await new Promise(res => S.modal("Import sprite sheet", body, [{ label: "Cancel", onclick: cl => { cl(); res(false); } }, { label: "Import", primary: true, onclick: cl => { cl(); res(true); } }]));
+    clearInterval(animTimer);
+    if (!ok) return null;
+    process();
+    let path = `assets/fx/${S.slugify(o.name)}.webp`, n = 2;
+    while (hasAsset(path)) path = `assets/fx/${S.slugify(o.name)}-${n++}.webp`;
+    const blob = await new Promise(res => out.toBlob(res, "image/webp", 0.95));
+    S.assets.put(path, blob, { w: out.width, h: out.height, isNew: true });
+    S.toast(`${path} is staged. Press Save to publish it with the effect.`, "info", 5000);
+    return { path, cols: Math.max(1, o.cols), rows: Math.max(1, o.rows), count: Math.max(1, Math.min(o.count, o.cols * o.rows)), fps: Math.max(1, o.fps) };
+  };
+  const spriteLayerFrom = (res, taken) => {
+    const L = FX.newLayer("sprite", taken);
+    L.name = res.path.split("/").pop().replace(/\.[a-z]+$/, "");
+    Object.assign(L.sprite, { src: res.path, cols: res.cols, rows: res.rows, count: res.count, fps: res.fps, hold: false });
+    L.dur = round(FX.naturalDur(L.sprite), 3);
+    return L;
+  };
+
+  S.modules.fx = {
+    mount(main, app) {
+      main.classList.add("three", "fx-studio");
+      const list = h("aside", { class: "list" }), center = h("section", { class: "center fx-center" }), side = h("aside", { class: "inspector" });
+      main.append(list, center, side);
+      if (!cur()) sel.id = Object.keys(lib())[0] || null;
+      let alive = true, raf = 0;
+      const commit = (label, merge) => app.commit(label, merge);
+
+      // ---------- the preview: the game itself in a frame ----------
+      const frame = h("iframe", { class: "fx-frame", title: "Battle preview", src: `../index.html?studio&fxstage&t=${Date.now()}` });
+      const win = () => { try { const w = frame.contentWindow; return w && w.FG && w.FG.fx && w.document.querySelector(".fcard.enemy") ? w : null; } catch (e) { return null; } };
+      const cardOf = (w, key) => { const side = key.startsWith("ally") ? ".fcard.ally" : ".fcard.enemy"; return w.document.querySelectorAll(side)[Number(key.slice(-1))] || null; };
+      const push = () => {
+        const w = win(), d = cur(); if (!w) return;
+        if (!d) return w.FG.fx.preview.clear();
+        w.FG.fxImageUrl = p => S.assets.url(p);   // pictures staged here (not saved yet) show in the preview
+        const caster = cardOf(w, pv.caster), target = cardOf(w, pv.target);
+        const targets = pv.all && target ? [target, ...[...w.document.querySelectorAll(target.classList.contains("ally") ? ".fcard.ally" : ".fcard.enemy")].filter(c => c !== target)] : [target];
+        w.FG.fx.preview.load(S.copy(d), { caster, targets });
+        w.FG.fx.preview.loop = pv.loop; w.FG.fx.preview.speed = pv.speed;
+      };
+      const P = () => { const w = win(); return w ? w.FG.fx.preview : null; };
+      let readyTimer = setInterval(() => { if (!alive) return clearInterval(readyTimer); if (win()) { clearInterval(readyTimer); push(); const p = P(); if (p) p.play(); } }, 150);
+      const stepSize = () => { const L = curLayer(); return L && L.type === "sprite" && L.sprite.timing !== "fit" ? 1 / Math.max(1, L.sprite.fps || 12) : 1 / 60; };
+      const transport = {
+        toggle: () => { const p = P(); if (!p) return; if (p.playing) p.pause(); else p.play(); },
+        restart: () => { const p = P(); if (!p) return; p.seek(0); p.play(); },
+        step: dir => { const p = P(); if (!p) return; p.pause(); p.seek(round(p.time + dir * stepSize(), 4)); },
+        seek: t => { const p = P(); if (!p) return; p.pause(); p.seek(t); },
+      };
+
+      // ---------- left: the library ----------
+      const drawList = () => {
+        S.clear(list);
+        const q = sel.q.trim().toLowerCase();
+        const rows = Object.entries(lib()).filter(([id, d]) => !q || id.toLowerCase().includes(q) || (d.name || "").toLowerCase().includes(q) || (d.tags || []).some(t => t.toLowerCase().includes(q)));
+        const search = h("input", { class: "text", type: "search", placeholder: "Search effects…", value: sel.q, oninput: e => { sel.q = e.target.value; drawRows(); } });
+        const body = h("div", { class: "list-body" });
+        const drawRows = () => {
+          S.clear(body);
+          const q2 = sel.q.trim().toLowerCase();
+          const shown = Object.entries(lib()).filter(([id, d]) => !q2 || id.toLowerCase().includes(q2) || (d.name || "").toLowerCase().includes(q2) || (d.tags || []).some(t => t.toLowerCase().includes(q2)));
+          body.append(h("div", { class: "group" }, `Effects (${shown.length})`),
+            ...shown.map(([id, d]) => { const probs = FX.validate(d, hasAsset).length, users = S.vfxUsers(id).length, edited = Object.keys(app.overrides.vfx || {}).some(k => k === `fx.${id}` || k.startsWith(`fx.${id}.`));
+              return h("button", { class: `row-item ${sel.id === id ? "on" : ""}`, onclick: () => { sel.id = id; sel.layer = null; drawAll(); const p = P(); if (p) { p.seek(0); p.play(); } } },
+                h("span", { class: "dot-ico" }, "✷"), h("span", { class: "names" }, h("b", null, d.name || id), h("small", null, `${(d.layers || []).length} layer${(d.layers || []).length === 1 ? "" : "s"} · ${FX.duration(d).toFixed(2)} s${users ? ` · used by ${users}` : ""}`)),
+                probs ? h("span", { class: "mark bad", title: "Problems" }, "!") : null, edited ? h("span", { class: "mark edit", title: "Changed from the data files" }, "●") : null); }),
+            ...(shown.length ? [] : [h("p", { class: "muted" }, "No effect matches.")]));
+        };
+        drawRows();
+        list.append(search, h("div", { class: "fx-lib-btns" },
+          h("button", { class: "btn small", onclick: newEffect }, "+ New"),
+          h("button", { class: "btn small", title: "Make an effect from a sprite sheet (or from several frame images)", onclick: importSheetEffect }, "Import sheet…"),
+          h("button", { class: "btn small", title: "An effect file exported from this editor (.fx.json)", onclick: importFile }, "Import file…")), body);
+        void rows;
+      };
+      const addEffect = (def, label) => { const id = slug(def.name || "effect", lib()); lib()[id] = def; sel.id = id; sel.layer = (def.layers[0] || {}).id || null; commit(label); drawAll(); push(); const p = P(); if (p) { p.seek(0); p.play(); } return id; };
+      const newEffect = async () => { const name = await S.prompt("New effect", "Name", ""); if (!name || !name.trim()) return; addEffect(FX.blank(name.trim()), `New effect ${name.trim()}`); };
+      const importSheetEffect = async () => {
+        const files = await askFiles("image/png,image/webp,image/*", true); const res = await S.importSpriteSheet(files); if (!res) return;
+        const d = FX.blank(res.path.split("/").pop().replace(/\.[a-z]+$/, "").replace(/-/g, " ")); const L = spriteLayerFrom(res, []);
+        d.layers.push(L); d.markers = [{ t: round(L.dur * 0.35, 2), type: "impact" }, { t: L.dur, type: "end" }];
+        addEffect(d, `Import ${res.path}`);
+      };
+      const importFile = async () => {
+        const [file] = await askFiles(".json,application/json", false); if (!file) return;
+        let data; try { data = JSON.parse(await file.text()); } catch (e) { return S.toast("That file is not valid JSON.", "error"); }
+        const def = data && data.format === "floofgens-fx" ? data.effect : data;
+        if (!def || !Array.isArray(def.layers)) return S.toast("That file is not an effect exported from the VFX Studio.", "error");
+        const probs = FX.validate(def, hasAsset);
+        addEffect(FX.migrate(def), `Import ${def.name || file.name}`);
+        if (probs.length) S.toast(`Imported, with ${probs.length} problem${probs.length === 1 ? "" : "s"} (see the list under the timeline).`, "info", 5000);
+      };
+      const duplicate = async () => { const d = cur(); const name = await S.prompt("Duplicate", "Name of the copy", `${d.name} copy`); if (!name) return; addEffect(Object.assign(S.copy(d), { name }), `Duplicate ${d.name}`); };
+      const exportFx = () => { const d = cur(); download(`${sel.id}.fx.json`, JSON.stringify({ format: "floofgens-fx", v: FG.FX_VERSION, id: sel.id, effect: d }, null, 1)); };
+      const remove = async () => {
+        const d = cur(), users = S.vfxUsers(sel.id);
+        if (!await S.confirm("Delete", `Delete “${d.name}”?${users.length ? ` ${users.length} abilit${users.length === 1 ? "y uses" : "ies use"} it and will fall back to the default look.` : ""} You can undo it until you close the page.`, "Delete", true)) return;
+        delete lib()[sel.id]; commit(`Delete ${d.name}`); sel.id = Object.keys(lib())[0] || null; sel.layer = null; drawAll(); push();
+      };
+
+      // ---------- centre: preview, transport, timeline ----------
+      const clock = h("span", { class: "fx-clock" }, "0.00 s");
+      const playBtn = h("button", { class: "btn primary fx-play", title: "Play / pause (Space)", onclick: transport.toggle }, "▶");
+      const cardOptions = () => [["ally0", "Ally 1"], ["ally1", "Ally 2"], ["ally2", "Ally 3"], ["enemy0", "Enemy A"], ["enemy1", "Enemy B"], ["enemy2", "Enemy C"]];
+      const selectOf = (key, opts) => h("select", { class: "sel", onchange: e => { pv[key] = e.target.value; push(); } }, opts.map(([v, t]) => h("option", { value: v, selected: pv[key] === v }, t)));
+      const previewBox = () => h("div", { class: "fx-preview" }, h("div", { class: "fx-frame-wrap" }, frame),
+        h("div", { class: "fx-transport" },
+          h("button", { class: "btn small", title: "Back to the start (Home)", onclick: transport.restart }, "⏮"),
+          h("button", { class: "btn small", title: "One frame back (←)", onclick: () => transport.step(-1) }, "◀ |"), playBtn,
+          h("button", { class: "btn small", title: "One frame on (→)", onclick: () => transport.step(1) }, "| ▶"), clock,
+          h("label", { class: "chk-row" }, h("input", { type: "checkbox", checked: pv.loop, onchange: e => { pv.loop = e.target.checked; const p = P(); if (p) p.loop = pv.loop; } }), " Loop"),
+          h("div", { class: "seg small", title: "Preview speed" }, [[0.1, "0.1×"], [0.25, "0.25×"], [0.5, "0.5×"], [1, "1×"]].map(([v, t]) => h("button", { class: pv.speed === v ? "on" : "", onclick: e => { pv.speed = v; const p = P(); if (p) p.speed = v; e.target.parentNode.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === e.target)); } }, t))),
+          h("span", { class: "grow" }),
+          h("label", { class: "stack inline" }, h("span", null, "Caster"), selectOf("caster", cardOptions())),
+          h("label", { class: "stack inline" }, h("span", null, "Target"), selectOf("target", cardOptions())),
+          h("label", { class: "chk-row", title: "Play it as an area attack: every card on the target's side is a target" }, h("input", { type: "checkbox", checked: pv.all, onchange: e => { pv.all = e.target.checked; push(); } }), " Whole row")));
+
+      // the timeline: ruler (scrub, markers), one lane per layer (move / resize), playhead
+      const tl = { el: h("div", { class: "fxt" }), total: 1 };
+      const xOf = t => `${(t / tl.total) * 100}%`;
+      const tAt = (lane, e) => { const r = lane.getBoundingClientRect(); return Math.max(0, Math.min(tl.total, (e.clientX - r.left) / r.width * tl.total)); };
+      const snap = (t, e) => (e && e.shiftKey ? round(t, 3) : Math.round(t * 100) / 100);
+      const drawTimeline = () => {
+        const d = cur(); S.clear(tl.el); if (!d) return;
+        const dur = FX.duration(d); tl.total = Math.max(0.6, Math.ceil(dur * 1.25 * 4) / 4);
+        const ruler = h("div", { class: "fxt-lane fxt-ruler", title: "Drag to scrub. Double-click to add a marker." });
+        for (let i = 0, step = tl.total > 2 ? 0.25 : 0.1; i * step <= tl.total + 1e-9; i++) { const t = i * step, major = Math.abs(t * 2 - Math.round(t * 2)) < 1e-6 || tl.total <= 1.2; ruler.append(h("i", { class: `tick ${major ? "major" : ""}`, style: { left: xOf(t) } }, major ? h("span", null, `${round(t, 2)}`) : null)); }
+        ruler.append(h("div", { class: "fxt-end", style: { left: xOf(dur) }, title: `Ends at ${fmt(dur)}` }));
+        (d.markers || []).forEach((m, i) => {
+          const flag = h("div", { class: `fxt-marker ${m.type}`, style: { left: xOf(m.t) }, title: `${FX.MARKERS[m.type] || m.type} at ${fmt(m.t)} (drag; right-click removes)` }, h("span", null, m.type === "impact" ? "✸" : m.type === "sound" ? "♪" : m.type === "number" ? "#" : "⚑"));
+          flag.addEventListener("pointerdown", e => { e.stopPropagation(); flag.setPointerCapture(e.pointerId); const mv = ev => { m.t = snap(tAt(ruler, ev), ev); flag.style.left = xOf(m.t); push(); }; const up = () => { flag.removeEventListener("pointermove", mv); flag.removeEventListener("pointerup", up); m.t = round(m.t, 3); d.markers.sort((a, b) => a.t - b.t); commit(`${d.name}: move ${m.type} marker`); drawCenterParts(); }; flag.addEventListener("pointermove", mv); flag.addEventListener("pointerup", up); });
+          flag.addEventListener("contextmenu", e => { e.preventDefault(); d.markers.splice(i, 1); commit(`${d.name}: remove marker`); drawCenterParts(); });
+          ruler.append(flag);
+        });
+        ruler.addEventListener("pointerdown", e => { ruler.setPointerCapture(e.pointerId); transport.seek(tAt(ruler, e)); const mv = ev => transport.seek(tAt(ruler, ev)); const up = () => { ruler.removeEventListener("pointermove", mv); ruler.removeEventListener("pointerup", up); }; ruler.addEventListener("pointermove", mv); ruler.addEventListener("pointerup", up); });
+        ruler.addEventListener("dblclick", e => { d.markers = d.markers || []; d.markers.push({ t: snap(tAt(ruler, e), e), type: "impact" }); d.markers.sort((a, b) => a.t - b.t); commit(`${d.name}: add marker`); drawCenterParts(); });
+        const head = h("div", { class: "fxt-row fxt-head" }, h("div", { class: "fxt-name" }, h("b", null, "Time"), h("small", { class: "muted" }, " s")), ruler);
+        const rows = d.layers.slice().reverse().map(L => {
+          const bar = h("div", { class: `fxt-bar ${L.type}`, style: { left: xOf(L.start || 0), width: xOf(L.dur || 0) } }, h("i", { class: "grip l" }), h("span", null, L.name || L.type), h("i", { class: "grip r" }));
+          if (L.type === "sprite" && L.sprite) { const n = FX.frameList(L.sprite).length; for (let f = 1; f < n; f++) { const ft = FX.frameTime(L.sprite, f, L.dur); if (ft < L.dur) bar.append(h("i", { class: "fxt-frame", style: { left: `${ft / L.dur * 100}%` } })); } }
+          const lane = h("div", { class: "fxt-lane" }, bar);
+          bar.addEventListener("pointerdown", e => {
+            e.stopPropagation(); sel.layer = L.id; drawSide(); markRows();
+            const mode = e.target.classList.contains("l") ? "l" : e.target.classList.contains("r") ? "r" : "move", t0 = tAt(lane, e), s0 = L.start || 0, d0 = L.dur || 0;
+            bar.setPointerCapture(e.pointerId);
+            const mv = ev => { const dt = tAt(lane, ev) - t0;
+              if (mode === "move") L.start = Math.max(0, snap(s0 + dt, ev));
+              else if (mode === "r") L.dur = Math.max(0.02, snap(d0 + dt, ev));
+              else { const ns = Math.max(0, Math.min(s0 + d0 - 0.02, snap(s0 + dt, ev))); L.dur = round(s0 + d0 - ns, 3); L.start = ns; }
+              bar.style.left = xOf(L.start); bar.style.width = xOf(L.dur); push(); };
+            const up = () => { bar.removeEventListener("pointermove", mv); bar.removeEventListener("pointerup", up); L.start = round(L.start, 3); L.dur = round(L.dur, 3); commit(`${L.name}: timing`); drawCenterParts(); drawSide(); };
+            bar.addEventListener("pointermove", mv); bar.addEventListener("pointerup", up);
+          });
+          const eye = iconBtn(L.hidden ? "◌" : "◉", L.hidden ? "Hidden: show it" : "Hide it (preview and game)", () => { L.hidden = !L.hidden || undefined; if (!L.hidden) delete L.hidden; commit(`${L.name}: ${L.hidden ? "hide" : "show"}`); drawAll(); });
+          const row = h("div", { class: `fxt-row ${L.hidden ? "off" : ""}`, "data-id": L.id }, h("div", { class: "fxt-name", onclick: () => { sel.layer = L.id; drawSide(); markRows(); } }, eye, h("span", null, L.name || L.type)), lane);
+          return row;
+        });
+        const playhead = h("div", { class: "fxt-playhead" });
+        const lanes = h("div", { class: "fxt-body" }, head, ...rows, h("div", { class: "fxt-ph-holder" }, playhead));
+        tl.playhead = playhead;
+        tl.el.append(lanes, ...(d.layers.length ? [] : [h("p", { class: "muted fxt-empty" }, "No layers yet: add one on the right (or import a sprite sheet).")]));
+        markRows();
+      };
+      const markRows = () => tl.el.querySelectorAll(".fxt-row[data-id]").forEach(r => r.classList.toggle("on", r.dataset.id === sel.layer));
+      const probsBox = h("div", { class: "fx-probs" });
+      const drawProbs = () => { S.clear(probsBox); const d = cur(); if (!d) return; const p = FX.validate(d, hasAsset); if (p.length) probsBox.append(h("ul", { class: "problems" }, p.map(x => h("li", null, x)))); };
+      const drawCenterParts = () => { drawTimeline(); drawProbs(); drawList(); };
+      // the preview is built once: putting an iframe back into the page would reload the game
+      const headBox = h("div"), emptyNote = h("p", { class: "empty-note" }, "No effect yet. Make one on the left, or import a sprite sheet.");
+      let previewEl = null;
+      const drawCenter = () => {
+        if (!previewEl) { previewEl = previewBox(); center.append(headBox, emptyNote, previewEl, h("div", { class: "fx-tl-wrap" }, tl.el), probsBox); }
+        const d = cur();
+        S.clear(headBox); emptyNote.hidden = !!d; previewEl.hidden = !d; tl.el.parentNode.hidden = !d;
+        if (!d) { drawProbs(); return; }
+        headBox.append(h("header", { class: "ed-head" }, h("div", null, h("h2", null, d.name), h("small", { class: "muted" }, `fx: ${sel.id} · format v${d.v || 1}`)), h("span", { class: "grow" }),
+          h("button", { class: "btn small", onclick: duplicate }, "Duplicate"), h("button", { class: "btn small", onclick: exportFx, title: "Download this effect as a file (.fx.json); its pictures stay in assets/fx/" }, "Export"), h("button", { class: "btn small danger", onclick: remove }, "Delete")));
+        drawTimeline(); drawProbs();
+      };
+
+      // ---------- right: layers and the inspector ----------
+      const fctx = (label, rerender) => ({ where: label, changed: (l, m) => { commit(l, m); }, rerender: rerender || (() => drawSide()) });
+      const frameStrip = L => {
+        const sp = L.sprite, strip = h("div", { class: "fx-frames" });
+        if (!sp.src) return strip;
+        loadImg(S.assets.url(sp.src)).then(im => {
+          FX.frameList(sp).forEach((f, pos) => {
+            const c = FX.cellRect(sp, f, im.naturalWidth, im.naturalHeight), k = Math.min(64 / c.w, 44 / c.h), cv = h("canvas", { width: 64, height: 44, title: `Frame ${f + 1} (jump to it)` });
+            cv.getContext("2d").drawImage(im, c.x, c.y, c.w, c.h, (64 - c.w * k) / 2, (44 - c.h * k) / 2, c.w * k, c.h * k);
+            strip.append(h("button", { class: "fx-frame-btn", onclick: () => transport.seek((L.start || 0) + FX.frameTime(sp, pos, L.dur) + 1e-4) }, cv, h("small", null, String(f + 1))));
+          });
+        }).catch(() => strip.append(h("p", { class: "muted" }, "The picture could not be loaded.")));
+        return strip;
+      };
+      const layerInspector = (d, L) => {
+        const c = fctx(L.name, () => { drawSide(); drawCenterParts(); });
+        L.anchor = L.anchor || { at: "target" }; L.transform = L.transform || {};
+        const parts = [
+          S.section("Layer", S.fields([{ key: "name", label: "Name", type: "text" }, { key: "start", label: "Starts at", type: "number", unit: "s", min: 0, step: 0.01 }, { key: "dur", label: "Lasts", type: "number", unit: "s", min: 0.01, step: 0.01 }], L, c), { id: "fx|layer" }),
+          S.section("Placement", S.fields([{ key: "at", label: "Anchored to", type: "select", options: Object.entries(FX.ANCHORS).map(([value, label]) => ({ value, label })) },
+            { key: "ox", label: "Offset X", type: "number", unit: "px", step: 1, optional: true, help: "Board pixels: a card is about 111 wide. When an enemy casts, up and down swap." }, { key: "oy", label: "Offset Y", type: "number", unit: "px", step: 1, optional: true }], L.anchor, c), { id: "fx|place" }),
+          S.section("Transform", S.fields([{ key: "scale", label: "Scale", type: "number", step: 0.05, optional: true }, { key: "sx", label: "Stretch X", type: "number", step: 0.05, optional: true }, { key: "sy", label: "Stretch Y", type: "number", step: 0.05, optional: true },
+            { key: "rot", label: "Rotation", type: "number", unit: "°", step: 1, optional: true }, { key: "alpha", label: "Opacity", type: "number", min: 0, max: 1, step: 0.05, optional: true },
+            { key: "flipX", label: "Mirror left-right", type: "bool", optional: true }, { key: "flipY", label: "Mirror up-down", type: "bool", optional: true }], L.transform, c), { id: "fx|tf" }),
+        ];
+        if (L.type === "sprite") {
+          const sp = L.sprite = L.sprite || {};
+          parts.push(S.section("Sprite sheet", h("div", null, S.fields([{ key: "src", label: "Picture", type: "asset", folder: "fx" },
+            { key: "cols", label: "Columns", type: "int", min: 1 }, { key: "rows", label: "Rows", type: "int", min: 1 }, { key: "count", label: "Frames", type: "int", min: 1, optional: true },
+            { key: "order", label: "Frame order", type: "numlist", optional: true, placeholder: "e.g. 0, 1, 2, 2, 3", help: "Frame numbers from 0, in the order to show them (repeat one to hold it). Empty = all in order." },
+            { key: "timing", label: "Timing", type: "select", options: [{ value: "fps", label: "Frames per second" }, { value: "fit", label: "Spread over the layer's length" }] },
+            { key: "fps", label: "Frames per second", type: "number", min: 1, step: 1, show: x => x.timing !== "fit" },
+            { key: "loop", label: "Loop the frames", type: "bool", optional: true, show: x => x.timing !== "fit" }, { key: "hold", label: "Hold the last frame", type: "bool", show: x => x.timing !== "fit" && !x.loop },
+            { key: "originX", label: "Pivot X", type: "number", min: 0, max: 1, step: 0.05, help: "0 = left edge, 0.5 = middle, 1 = right edge (what it rotates and scales around)" }, { key: "originY", label: "Pivot Y", type: "number", min: 0, max: 1, step: 0.05 }], sp, c),
+            h("div", { class: "fld-label" }, "Frames (click one to jump to it)"), frameStrip(L),
+            h("button", { class: "btn small", title: "Set the layer's length to exactly its frames at this speed", onclick: () => { L.dur = round(FX.naturalDur(sp), 3); commit(`${L.name}: fit length to frames`); drawSide(); drawCenterParts(); } }, "Fit length to frames")), { id: "fx|sprite" }));
+        }
+        return parts;
+      };
+      const effectInspector = d => {
+        const c = fctx(d.name, () => { drawSide(); drawCenterParts(); });
+        d.markers = d.markers || [];
+        const markerRows = d.markers.map((m, i) => h("div", { class: "fx-marker-row" }, S.fields([{ key: "type", label: "Marker", type: "select", options: Object.entries(FX.MARKERS).map(([value, label]) => ({ value, label })) },
+          { key: "t", label: "At", type: "number", unit: "s", min: 0, step: 0.01 }, { key: "name", label: "Sound", type: "select", options: () => FG.audio ? FG.audio.sfx : [], optional: true, show: x => x.type === "sound" }], m, c),
+          iconBtn("✕", "Remove this marker", () => { d.markers.splice(i, 1); commit(`${d.name}: remove marker`); drawSide(); drawCenterParts(); }, "danger")));
+        const tags = { tags: (d.tags || []).join(", ") };
+        return [S.section("Effect", h("div", null, S.fields([{ key: "name", label: "Name", type: "text" }], d, c),
+          S.fields([{ key: "tags", label: "Tags", type: "text", optional: true, help: "Words to find it by, separated by commas" }], tags, Object.assign({}, c, { changed: (l, m) => { d.tags = (tags.tags || "").split(",").map(x => x.trim()).filter(Boolean); commit(l, m); } }))), { id: "fx|eff" }),
+          S.section("Event markers", h("div", null, h("p", { class: "muted" }, "Impact = when the hit lands: the battle waits this long before damage shows. Effects never change damage. You can also drag markers on the timeline, double-click it to add one, and right-click to remove."),
+            ...markerRows, h("button", { class: "btn small", onclick: () => { d.markers.push({ t: round(P() ? P().time : 0, 2), type: "impact" }); d.markers.sort((a, b) => a.t - b.t); commit(`${d.name}: add marker`); drawSide(); drawCenterParts(); } }, "+ Marker at the playhead")), { id: "fx|markers" }),
+          S.section("Used by", (() => { const users = S.vfxUsers(sel.id); return users.length ? h("ul", { class: "plain" }, users.map(u => h("li", null, u))) : h("p", { class: "muted" }, `No ability uses it yet. Pick “${sel.id}” in an ability's Animation field (Data tab).`); })(), { id: "fx|users" })];
+      };
+      const drawSide = () => {
+        const top = side.scrollTop; S.clear(side);
+        const d = cur(); if (!d) return;
+        const layersPanel = h("div", { class: "fx-layers" },
+          h("div", { class: `fx-layer fx-effect-row ${sel.layer ? "" : "on"}`, onclick: () => { sel.layer = null; drawSide(); markRows(); } }, h("span", { class: "dot-ico" }, "✷"), h("b", null, "Effect settings"), h("small", { class: "muted" }, " markers, name")),
+          ...d.layers.slice().reverse().map(L => { const i = d.layers.indexOf(L);
+            return h("div", { class: `fx-layer ${sel.layer === L.id ? "on" : ""} ${L.hidden ? "off" : ""}`, onclick: () => { sel.layer = L.id; drawSide(); markRows(); } },
+              iconBtn(L.hidden ? "◌" : "◉", L.hidden ? "Show" : "Hide", () => { if (L.hidden) delete L.hidden; else L.hidden = true; commit(`${L.name}: ${L.hidden ? "hide" : "show"}`); drawAll(); }),
+              h("span", { class: "names" }, h("b", null, L.name || L.type), h("small", null, `${L.type} · ${(L.anchor || {}).at || "target"}`)),
+              iconBtn("↑", "Draw above the next layer", () => { if (i < d.layers.length - 1) { [d.layers[i], d.layers[i + 1]] = [d.layers[i + 1], d.layers[i]]; commit(`${d.name}: reorder layers`); drawAll(); } }),
+              iconBtn("↓", "Draw below", () => { if (i > 0) { [d.layers[i], d.layers[i - 1]] = [d.layers[i - 1], d.layers[i]]; commit(`${d.name}: reorder layers`); drawAll(); } }),
+              iconBtn("⧉", "Duplicate", () => { const c2 = Object.assign(S.copy(L), { id: FX.uid(d.layers.map(x => x.id)), name: `${L.name} copy` }); d.layers.splice(i + 1, 0, c2); sel.layer = c2.id; commit(`${d.name}: duplicate layer`); drawAll(); }),
+              iconBtn("✕", "Delete this layer", () => { d.layers.splice(i, 1); if (sel.layer === L.id) sel.layer = null; commit(`${d.name}: delete layer`); drawAll(); }, "danger")); }));
+        const add = h("div", { class: "fx-add" },
+          h("button", { class: "btn small", onclick: async () => { const res = await S.importSpriteSheet(await askFiles("image/png,image/webp,image/*", true)); if (!res) return; const L = spriteLayerFrom(res, d.layers.map(x => x.id)); d.layers.push(L); sel.layer = L.id; commit(`${d.name}: add ${L.name}`); drawAll(); } }, "+ Sprite sheet from a file…"),
+          h("button", { class: "btn small", onclick: () => { const L = FX.newLayer("sprite", d.layers.map(x => x.id)); d.layers.push(L); sel.layer = L.id; commit(`${d.name}: add layer`); drawAll(); } }, "+ Empty sprite layer"));
+        const L = curLayer();
+        side.append(h("h3", null, "Layers"), h("p", { class: "muted small-note" }, "Top of the list is drawn on top."), layersPanel, add, h("h3", null, L ? `Layer: ${L.name}` : "Effect"), ...(L ? layerInspector(d, L) : effectInspector(d)));
+        side.scrollTop = top;
+      };
+      const drawAll = () => { drawList(); drawCenter(); drawSide(); };
+
+      // ---------- keeping everything in step ----------
+      const tickUi = () => {
+        if (!alive) return;
+        const p = P(), d = cur();
+        if (p && d) { const t = p.time, dur = FX.duration(d); clock.textContent = `${t.toFixed(2)} / ${dur.toFixed(2)} s`; playBtn.textContent = p.playing ? "⏸" : "▶"; if (tl.playhead) tl.playhead.style.left = xOf(Math.min(t, tl.total)); }
+        raf = requestAnimationFrame(tickUi);
+      };
+      raf = requestAnimationFrame(tickUi);
+      app.on("change", () => { if (!document.body.contains(center)) return; push(); drawTimeline(); drawProbs(); drawList(); }, "module");
+      app.on("restore", () => { if (!document.body.contains(center)) return; if (!cur()) sel.id = Object.keys(lib())[0] || null; if (!curLayer()) sel.layer = null; drawAll(); push(); }, "module");
+      app.on("assets", () => { if (!document.body.contains(center)) return; push(); }, "module");
+      const keys = e => {
+        if (!document.body.contains(center) || /input|select|textarea/i.test(e.target.tagName) || e.ctrlKey || e.metaKey) return;
+        if (e.key === " ") { e.preventDefault(); transport.toggle(); } else if (e.key === "ArrowLeft") { e.preventDefault(); transport.step(-1); } else if (e.key === "ArrowRight") { e.preventDefault(); transport.step(1); } else if (e.key === "Home") { e.preventDefault(); transport.restart(); }
+      };
+      addEventListener("keydown", keys);
+      this._off = () => { alive = false; cancelAnimationFrame(raf); clearInterval(readyTimer); removeEventListener("keydown", keys); };
+      drawAll();
+    },
+    unmount() { if (this._off) this._off(); },
+  };
+})();

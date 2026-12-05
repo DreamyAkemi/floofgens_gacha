@@ -30,7 +30,7 @@ FG.Studio = FG.Studio || {};
       }
     };
     walk(FG.UI_ASSETS, []);
-    for (const [kind, group] of Object.entries(FG.VFX || {})) for (const [id, pr] of Object.entries(group)) (pr.layers || []).forEach((L, i) => { if (L.img === path) out.push({ kind: "vfx", label: `Animation ${pr.name || id}, layer ${i + 1}` }); });
+    for (const [kind, group] of Object.entries(FG.VFX || {})) for (const [id, pr] of Object.entries(group)) (pr.layers || []).forEach((L, i) => { if (L.img === path || (L.sprite && L.sprite.src === path)) out.push({ kind: "vfx", label: `${kind === "fx" ? "VFX effect" : "Animation"} ${pr.name || id}, layer ${i + 1}` }); });
     return out;
   };
   // Files the game code names directly (so they must not be deleted from here).

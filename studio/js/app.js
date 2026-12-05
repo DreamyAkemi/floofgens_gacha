@@ -127,7 +127,8 @@ FG.Studio = FG.Studio || {};
     { id: "lab", title: "Balance Lab", icon: "⚖", tip: "Simulate fights to compare changes", soon: !S.modules.lab },
     { id: "assets", title: "Assets", icon: "▣", tip: "Portraits, icons and UI art", soon: !S.modules.assets },
     { id: "encounters", title: "Encounters", icon: "⚔", tip: "Waves, enemies and relics", soon: !S.modules.encounters },
-    { id: "vfx", title: "Effects", icon: "✦", tip: "Animations", soon: !S.modules.vfx },
+    { id: "fx", title: "VFX Studio", icon: "✷", tip: "Compose combat effects: sprite sheets, layers, timeline, live battle preview", soon: !S.modules.fx },
+    { id: "vfx", title: "Classic effects", icon: "✦", tip: "The older code-drawn animation presets", soon: !S.modules.vfx },
     { id: "audio", title: "Audio", icon: "♪", tip: "Sounds and music", soon: !S.modules.audio },
   ];
 

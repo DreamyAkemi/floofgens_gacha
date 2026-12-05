@@ -520,3 +520,6 @@
 .relic{display:flex;flex-direction:column;gap:3px;text-align:left;max-width:260px;min-width:170px;background:var(--paper-2);border:2px solid var(--brown-2);border-radius:3px;padding:8px 10px;color:var(--ink)}
 .relic:hover{background:var(--gold)}.relic.picked{border-color:var(--gold-2,#c9922a);background:var(--paper-3);box-shadow:inset 0 0 0 2px var(--gold,#f2c14e)}
 .relic strong{font:small-caps 700 15px var(--display)}.relic span{font-size:12.5px;line-height:1.3}
+/* FloofStudio's VFX preview (?fxstage): the real board, nothing clickable */
+body.fx-stage #battle-board{pointer-events:none}
+body.fx-stage .chat,body.fx-stage .top-btns,body.fx-stage .hint,body.fx-stage #mute-btn{visibility:hidden}

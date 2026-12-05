@@ -689,7 +689,9 @@ FG.vfx = (() => {
   // ================= public effects =================
   const impact = (card, { vfx, dtype, color = "#ffd96a", weak = false, amount = 0 }) => {
     if (reduced()) return;
-    const r = R(card), pr = preset("impact", vfx) || preset("impact", dtype === "physical" ? "slash" : "zap");
+    const lib = FG.fx && FG.fx.has(vfx);
+    if (lib) FG.fx.playHit(vfx, card);   // the cast already played it, unless this hit came without one
+    const r = R(card), pr = lib ? null : preset("impact", vfx) || preset("impact", dtype === "physical" ? "slash" : "zap");
     if (pr) playLayers(pr.layers, { target: r, row: rowRect(card), color, targetCard: card });
     const host = card.querySelector(".fcard-float");
     card.classList.remove("flash"); void card.offsetWidth; card.classList.add("flash");
@@ -704,6 +706,7 @@ FG.vfx = (() => {
     const x0 = Math.min(...rs.map(r => r.x)), y0 = Math.min(...rs.map(r => r.y)), x1 = Math.max(...rs.map(r => r.x + r.w)), y1 = Math.max(...rs.map(r => r.y + r.h)); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }; };
   const castFor = (name, ctx) => {
     if (reduced() || !ctx.targets.length) return 0;
+    if (FG.fx && FG.fx.has(name)) return FG.fx.playAction(name, ctx);   // a VFX library effect (data/fx-library.js): waits until its impact marker
     const pr = preset("cast", name);
     if (pr) { playLayers(pr.layers, { caster: R(ctx.caster), target: R(ctx.targets[0]), row: rowRect(ctx.targets[0]), color: ctx.color, casterCard: ctx.caster, targetCard: ctx.targets[0] }); return pr.ms || 0; }
     return CAST[name] ? CAST[name](ctx) : 0;
