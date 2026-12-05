@@ -32,7 +32,7 @@ const jab = (() => {
   ];
   return check({
     v: 1, name: "DRLa: Lazy Jab", tags: ["water", "drawn", "drla"],
-    markers: [{ t: 0.02, type: "sound", name: "swingPhys" }, { t: 0.17, type: "impact" }, { t: 0.2, type: "number" }, { t: 0.6, type: "end" }],
+    markers: [{ t: 0.02, type: "sound", name: "drlaJabSwing" }, { t: 0.17, type: "impact" }, { t: 0.17, type: "sound", name: "drlaJabHit" }, { t: 0.17, type: "hitstop", ms: 50 }, { t: 0.2, type: "number" }, { t: 0.6, type: "end" }],
     layers: [
       motion("lunge", "Caster lunge", 0, 0.3, { kind: "lunge", who: "caster", amp: 16 }),
       shapeLayer("thrust", "Water thrust (drawn)", 0, 0.5, { at: "target", ox: 0, oy: 6 }, {}, draws),
@@ -89,7 +89,7 @@ const mark = (() => {
   for (let i = 0; i < 4; i++) over[`b.${i}`] = { role: "line", color: C.white, z: 12, width: 6, taperStart: 0.15, taperEnd: 0.15, smooth: 0.4 };
   return check({
     v: 1, name: "DRLa: Eyes on You", tags: ["water", "drawn", "drla", "mark"],
-    markers: [{ t: 0.02, type: "sound", name: "swingPhys" }, { t: 0.12, type: "impact" }, { t: 0.14, type: "number" }, { t: 0.42, type: "sound", name: "weakPing" }, { t: 1.2, type: "end" }],
+    markers: [{ t: 0.02, type: "sound", name: "drlaMarkStab" }, { t: 0.12, type: "impact" }, { t: 0.12, type: "sound", name: "drlaMarkLock" }, { t: 0.12, type: "hitstop", ms: 40 }, { t: 0.14, type: "number" }, { t: 1.2, type: "end" }],
     layers: [
       motion("lunge", "Caster lunge", 0, 0.26, { kind: "lunge", who: "caster", amp: 14 }),
       shapeLayer("stab", "Stab (drawn)", 0, 5 * T2, { at: "target", oy: -6 }, { rot: -8 }, stab),
@@ -128,7 +128,7 @@ const undertow = (() => {
   ];
   return check({
     v: 1, name: "DRLa: Undertow", tags: ["water", "drawn", "drla"],
-    markers: [{ t: 0.02, type: "sound", name: "swingPhys" }, { t: 0.36, type: "impact" }, { t: 0.4, type: "number" }, { t: 0.95, type: "end" }],
+    markers: [{ t: 0.02, type: "sound", name: "drlaUndertowSwirl" }, { t: 0.36, type: "impact" }, { t: 0.36, type: "sound", name: "drlaUndertowGeyser" }, { t: 0.36, type: "hitstop", ms: 70 }, { t: 0.4, type: "number" }, { t: 0.95, type: "end" }],
     layers: [
       motion("lunge", "Caster lunge", 0, 0.32, { kind: "lunge", who: "caster", amp: 20 }),
       shapeLayer("swirl", "Whirlpool (drawn)", 0, 6 * T2, { at: "target" }, {}, swirl),
@@ -165,7 +165,7 @@ const needle = (() => {
   ];
   return check({
     v: 1, name: "DRLa: Wait For It (water needle)", tags: ["water", "drawn", "drla", "follow-up"],
-    markers: [{ t: 0.125, type: "impact" }, { t: 0.14, type: "number" }, { t: 0.55, type: "end" }],
+    markers: [{ t: 0.01, type: "sound", name: "drlaNeedleZip" }, { t: 0.125, type: "impact" }, { t: 0.125, type: "sound", name: "drlaNeedleHit" }, { t: 0.125, type: "hitstop", ms: 40 }, { t: 0.14, type: "number" }, { t: 0.55, type: "end" }],
     layers: [
       shapeLayer("caster", "Flick at DRLa", 0, 0.3, { at: "caster", oy: -40 }, { scale: 0.55 },
         [D(0, { "c.base": crown(20, 40, { seed: 2 }) }), D(T2, { "c.base": crown(40, 56, { seed: 3 }) }), D(2 * T2, { "c.base": crown(22, 66, { seed: 4 }) }), D(3 * T2, {})]),
@@ -214,7 +214,8 @@ const monsoon = (() => {
   const IMPACT = 0.5 + 3 * T2;
   return check({
     v: 1, name: "DRLa: Monsoon Reap", tags: ["water", "drawn", "drla", "ultimate"],
-    markers: [{ t: 0.02, type: "sound", name: "chargeMagic" }, { t: 0.5, type: "sound", name: "swingPhys" }, { t: r1(IMPACT * 100) / 100, type: "impact" }, { t: r1((IMPACT + 0.04) * 100) / 100, type: "number" }, { t: 1.4, type: "end" }],
+    markers: [{ t: 0.02, type: "sound", name: "drlaMonsoonCharge" }, { t: 0.42, type: "sound", name: "drlaMonsoonSky" }, { t: 0.5, type: "sound", name: "drlaMonsoonWave" },
+      { t: r1(IMPACT * 100) / 100, type: "impact" }, { t: r1(IMPACT * 100) / 100, type: "sound", name: "drlaMonsoonImpact" }, { t: r1(IMPACT * 100) / 100, type: "hitstop", ms: 90 }, { t: r1((IMPACT + 0.04) * 100) / 100, type: "number" }, { t: 1.4, type: "end" }],
     layers: [
       shapeLayer("windup", "Wind-up around DRLa (drawn)", 0, 8 * T2, { at: "caster" }, {}, windup),
       particles("rise", "Rising drops", 0.05, 0.55, { at: "caster" }, { emit: "stream", rate: 30, emitFor: 0.4, seed: 13, shape: "drop", colors: [C.base, C.mid, C.light], dir: -90, spread: 30, speed: [80, 200], gravity: -200, drag: 0.5, life: [0.3, 0.5], size: [2.5, 4.5], rx: 70, ry: 60 }),

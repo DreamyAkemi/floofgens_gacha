@@ -468,15 +468,16 @@
   };
   const sfxFor = ev => {
     const a = FG.audio;
+    const own = FG.fx && FG.fx.sounds ? FG.fx.sounds(ev.vfx) : { cast: false, hit: false };   // an effect with its own sounds replaces the generic swing / hit
     if (ev.type === "act") {
-      if (ev.passive) return;
+      if (ev.passive || own.cast) return;
       if (ev.ult) a.play("ult");
       else a.play(ev.dtype === "physical" ? "swingPhys" : ev.dtype === "magic" ? "chargeMagic" : "cast");
     }
     else if (ev.type === "damage") {
       if (ev.vfx === "ratExplosion") return;   // the explosion already played its boom when it went off
       if (!ev.amount) a.play("block");
-      else { a.play(ev.dtype === "physical" ? "hitPhys" : ev.dtype === "magic" ? "hitMagic" : "hit"); if (ev.weak) a.play("weakPing"); }
+      else { if (!own.hit) a.play(ev.dtype === "physical" ? "hitPhys" : ev.dtype === "magic" ? "hitMagic" : "hit"); if (ev.weak) a.play("weakPing"); }
     }
     else if (ev.type === "fx" && ev.style === "ratExplosion") a.play("squeak");
     else if (ev.type === "heal") a.play("heal");

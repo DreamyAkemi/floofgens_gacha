@@ -6,8 +6,15 @@
 //   noise    { len, vol, freq?, q?, filter?, sweep?, at? }       filtered noise (hits, hats, blasts). filter = bandpass | highpass | lowpass;
 //                                                                 sweep = slide the filter to this Hz
 //   run      { notes:[MIDI...], gap, len?, vol, wave?, at? }     a quick run of notes, `gap` seconds apart
+//   note     { inst, note | notes:[MIDI...], gap?, len?, vol, at? }  a music instrument (timpani, strings, brass, bell, pluck, crash …, or your own):
+//                                                                 notes together (a chord), or `gap` seconds apart (a strum / glissando)
+//   fm       { f | note, ratio?, index?, bright?, to?, len, vol, attack?, at? }  an FM bell: metallic at first, then pure (chimes, magic, "tink")
+//   bubbles  { n, spread, lo, hi, rise?, len?, vol, fade?, at? }  `n` little water bloops scattered over `spread` seconds (pitches lo..hi Hz)
+//   noise also takes attack (swell in: whooshes) and lfo / lfoDepth (a wobbling filter: gurgles, rumbles)
 //   play     { name, at? }                                       starts another sound (with `at`: after that many seconds)
 //   squeak / squeakSwarm  { }                                    Jello's rats (made by code, not editable yet)
+//
+// A sound can also have: vary (random pitch, ± semitones, every play) and duck (the music steps back for that many seconds: big hits).
 //
 // songs: looping music. The song is built from steps (a step = a sixteenth note; barSteps steps per bar, bpm = quarter notes per minute):
 //   chords    [[root MIDI note, 1 if minor]] per bar: the harmony; the song's length is the number of bars
@@ -110,7 +117,73 @@ FG.AUDIO = {
       { "type": "run", "notes": [67,72,76,79,84], "gap": 0.13, "len": 0.32, "vol": 0.35, "wave": "square" },
       { "type": "run", "notes": [60,64,67,72,76], "gap": 0.13, "len": 0.5, "vol": 0.25, "wave": "triangle" } ] },
     defeat: { name: "Defeat", layers: [
-      { "type": "run", "notes": [69,65,62,57,50], "gap": 0.22, "len": 0.5, "vol": 0.35, "wave": "sawtooth" } ] }
+      { "type": "run", "notes": [69,65,62,57,50], "gap": 0.22, "len": 0.5, "vol": 0.35, "wave": "sawtooth" } ] },
+    // ---- DRLa (water). Retro-RPG style: instruments, bells and bloops, never recordings. Key of D minor (D F A C) so the kit sounds like one voice.
+    // Every hit is built the same way: a crack (short bright noise), a body (taiko / timpani: the weight), the element's texture (splash, bubbles), a tail.
+    drlaJabSwing: { name: "DRLa · Jab (flick)", vary: 1, layers: [
+      { "type": "noise", "len": 0.11, "vol": 0.9, "freq": 2400, "q": 1.4, "filter": "bandpass", "sweep": 7000, "attack": 0.05 },
+      { "type": "tone", "f": 520, "len": 0.08, "vol": 0.12, "wave": "sine", "to": 1500 } ] },
+    drlaJabHit: { name: "DRLa · Jab (hit)", vary: 0.8, layers: [
+      { "type": "noise", "len": 0.04, "vol": 0.7, "freq": 4500, "q": 0.8, "filter": "highpass" },
+      { "type": "note", "inst": "taiko", "notes": [45], "vol": 0.55 },
+      { "type": "noise", "len": 0.2, "vol": 0.4, "freq": 1900, "q": 0.9, "filter": "bandpass", "sweep": 500 },
+      { "type": "bubbles", "n": 4, "spread": 0.16, "lo": 700, "hi": 1300, "vol": 0.16, "at": 0.03 },
+      { "type": "note", "inst": "glock", "notes": [86], "len": 0.3, "vol": 0.12, "at": 0.01 } ] },
+    drlaMarkStab: { name: "DRLa · Mark (thrust)", vary: 0.6, layers: [
+      { "type": "noise", "len": 0.09, "vol": 0.9, "freq": 3000, "q": 1.6, "filter": "bandpass", "sweep": 8000, "attack": 0.05 },
+      { "type": "fm", "f": 1200, "to": 2600, "ratio": 3.5, "index": 1.5, "len": 0.09, "vol": 0.1 } ] },
+    drlaMarkLock: { name: "DRLa · Mark (hit, lock-on, the eye opens)", layers: [
+      { "type": "noise", "len": 0.04, "vol": 0.6, "freq": 4200, "q": 0.8, "filter": "highpass" },
+      { "type": "note", "inst": "tom", "notes": [52], "vol": 0.5 },
+      { "type": "noise", "len": 0.14, "vol": 0.3, "freq": 1600, "q": 1, "filter": "bandpass", "sweep": 600 },
+      { "type": "run", "notes": [81, 84, 86, 89], "gap": 0.055, "len": 0.035, "vol": 0.08, "wave": "square", "at": 0.08 },
+      { "type": "fm", "note": 50, "ratio": 1.41, "index": 2.5, "bright": 0.5, "len": 1.1, "vol": 0.26, "at": 0.27 },
+      { "type": "note", "inst": "glock", "notes": [74, 77, 81, 86], "gap": 0.025, "len": 0.6, "vol": 0.2, "at": 0.27 },
+      { "type": "note", "inst": "strings", "notes": [62, 65, 69], "len": 0.55, "vol": 0.16, "at": 0.27 } ] },
+    drlaUndertowSwirl: { name: "DRLa · Undertow (the swirl)", layers: [
+      { "type": "noise", "len": 0.4, "vol": 0.45, "freq": 380, "q": 1.4, "filter": "bandpass", "sweep": 1500, "attack": 0.25, "lfo": 11, "lfoDepth": 220 },
+      { "type": "note", "inst": "harp", "notes": [62, 65, 69, 72, 74, 77, 81], "gap": 0.04, "len": 0.4, "vol": 0.17 },
+      { "type": "bubbles", "n": 8, "spread": 0.32, "lo": 400, "hi": 1100, "vol": 0.13, "fade": 0 },
+      { "type": "note", "inst": "timpani", "notes": [38, 38, 38, 38], "gap": 0.07, "vol": 0.16, "at": 0.08 } ] },
+    drlaUndertowGeyser: { name: "DRLa · Undertow (the geyser)", vary: 0.4, duck: 0.6, layers: [
+      { "type": "noise", "len": 0.05, "vol": 0.65, "freq": 4000, "q": 0.8, "filter": "highpass" },
+      { "type": "note", "inst": "taiko", "notes": [40], "vol": 0.7 },
+      { "type": "note", "inst": "timpani", "notes": [38], "vol": 0.6 },
+      { "type": "noise", "len": 0.55, "vol": 0.55, "freq": 1300, "q": 0.7, "filter": "bandpass", "sweep": 300 },
+      { "type": "note", "inst": "brass", "notes": [50, 57, 62], "len": 0.28, "vol": 0.24, "at": 0.01 },
+      { "type": "noise", "len": 0.45, "vol": 0.09, "freq": 6000, "q": 0.8, "filter": "highpass", "attack": 0.05, "at": 0.08 },
+      { "type": "bubbles", "n": 10, "spread": 0.5, "lo": 450, "hi": 1300, "vol": 0.16, "at": 0.1 } ] },
+    drlaNeedleZip: { name: "DRLa · Wait For It (the needle flies)", vary: 1, layers: [
+      { "type": "fm", "f": 2200, "to": 3900, "ratio": 7.1, "index": 1.2, "len": 0.11, "vol": 0.11 },
+      { "type": "noise", "len": 0.11, "vol": 0.6, "freq": 5000, "q": 2, "filter": "bandpass", "sweep": 9000, "attack": 0.08 } ] },
+    drlaNeedleHit: { name: "DRLa · Wait For It (the needle hits)", vary: 0.8, layers: [
+      { "type": "noise", "len": 0.03, "vol": 0.6, "freq": 6000, "q": 0.8, "filter": "highpass" },
+      { "type": "note", "inst": "glock", "notes": [93], "len": 0.4, "vol": 0.3 },
+      { "type": "note", "inst": "tom", "notes": [55], "vol": 0.6 },
+      { "type": "noise", "len": 0.12, "vol": 0.25, "freq": 2200, "q": 1, "filter": "bandpass", "sweep": 700 },
+      { "type": "bubbles", "n": 3, "spread": 0.12, "lo": 900, "hi": 1600, "vol": 0.13, "at": 0.03 } ] },
+    drlaMonsoonCharge: { name: "DRLa · Monsoon (the wind-up)", layers: [
+      { "type": "note", "inst": "harp", "notes": [50, 53, 57, 62, 65, 69, 74, 77, 81], "gap": 0.045, "len": 0.5, "vol": 0.15 },
+      { "type": "note", "inst": "strings", "notes": [50, 57, 62, 65], "len": 0.62, "vol": 0.18 },
+      { "type": "note", "inst": "choir", "notes": [62, 69], "len": 0.55, "vol": 0.12, "at": 0.08 },
+      { "type": "noise", "len": 0.72, "vol": 0.35, "freq": 160, "q": 0.8, "filter": "lowpass", "attack": 0.55, "lfo": 5, "lfoDepth": 70 },
+      { "type": "note", "inst": "timpani", "notes": [38, 38, 38, 38, 38, 38], "gap": 0.06, "vol": 0.22, "at": 0.34 } ] },
+    drlaMonsoonSky: { name: "DRLa · Monsoon (the sky darkens)", layers: [
+      { "type": "note", "inst": "gong", "notes": [38], "len": 1.2, "vol": 0.32 },
+      { "type": "noise", "len": 0.75, "vol": 0.3, "freq": 300, "q": 0.9, "filter": "lowpass", "lfo": 7, "lfoDepth": 150 } ] },
+    drlaMonsoonWave: { name: "DRLa · Monsoon (the wave rises)", layers: [
+      { "type": "noise", "len": 0.26, "vol": 0.95, "freq": 350, "q": 1.2, "filter": "bandpass", "sweep": 2600, "attack": 0.22 },
+      { "type": "note", "inst": "brass", "notes": [57, 62], "gap": 0.12, "len": 0.14, "vol": 0.2 } ] },
+    drlaMonsoonImpact: { name: "DRLa · Monsoon (the wave crashes)", duck: 1.2, layers: [
+      { "type": "noise", "len": 0.06, "vol": 0.7, "freq": 3800, "q": 0.8, "filter": "highpass" },
+      { "type": "note", "inst": "orchhit", "notes": [50], "vol": 0.5 },
+      { "type": "note", "inst": "taiko", "notes": [36], "vol": 0.75 },
+      { "type": "note", "inst": "timpani", "notes": [38], "vol": 0.6, "at": 0.01 },
+      { "type": "note", "inst": "crash", "vol": 0.3 },
+      { "type": "noise", "len": 0.85, "vol": 0.6, "freq": 900, "q": 0.7, "filter": "bandpass", "sweep": 220 },
+      { "type": "note", "inst": "brass", "notes": [62, 65, 69], "len": 0.5, "vol": 0.22, "at": 0.02 },
+      { "type": "bubbles", "n": 14, "spread": 0.7, "lo": 400, "hi": 1300, "vol": 0.15, "at": 0.12 },
+      { "type": "noise", "len": 1.2, "vol": 0.12, "freq": 5500, "q": 0.8, "filter": "highpass", "attack": 0.15, "lfo": 3, "lfoDepth": 1500, "at": 0.15 } ] },
   },
   songs: {
     home: { name: "Home (title screen)", bpm: 76, barSteps: 16,

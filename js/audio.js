@@ -19,14 +19,7 @@
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
-    master = ctx.createGain(); master.gain.value = muted ? 0 : VOL.master;
-    const comp = ctx.createDynamicsCompressor();   // acts as a limiter: loud moments must never clip or crackle
-    comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 14; comp.attack.value = 0.003; comp.release.value = 0.15;
-    const soft = ctx.createWaveShaper();   // a last soft clipper: peaks round off instead of hard-clipping into crackle
-    const curve = new Float32Array(1024);
-    for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh((i / 511.5 - 1) * 1.2) * 0.92;
-    soft.curve = curve; out = soft;
-    master.connect(comp); comp.connect(soft); soft.connect(ctx.destination);
+    ({ master, out } = buildMaster(ctx)); master.gain.value = muted ? 0 : VOL.master;
     sfxBus = ctx.createGain(); sfxBus.gain.value = VOL.sfx; sfxBus.connect(master);
     musicBus = ctx.createGain(); musicBus.gain.value = VOL.music; musicBus.connect(master);
     ({ echoIn, echoDelay } = buildEcho(ctx, musicBus));
@@ -37,6 +30,18 @@
     return ctx;
   };
 
+  // master gain -> limiter -> soft clipper -> speakers
+  const buildMaster = c => {
+    const m = c.createGain(); m.gain.value = VOL.master;
+    const comp = c.createDynamicsCompressor();   // acts as a limiter: loud moments must never clip or crackle
+    comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 14; comp.attack.value = 0.003; comp.release.value = 0.15;
+    const soft = c.createWaveShaper();   // a last soft clipper: peaks round off instead of hard-clipping into crackle
+    const curve = new Float32Array(1024);
+    for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh((i / 511.5 - 1) * 1.2) * 0.92;
+    soft.curve = curve;
+    m.connect(comp); comp.connect(soft); soft.connect(c.destination);
+    return { master: m, out: soft };
+  };
   // a soft echo that instruments can send to: delay -> dark feedback loop -> back into the music bus
   const buildEcho = (c, bus) => {
     const input = c.createGain(), delay = c.createDelay(1.5), fb = c.createGain(), lp = c.createBiquadFilter(), back = c.createGain();
@@ -139,7 +144,7 @@
   };
   const dur = (len, min, max, k = 1.2) => Math.max(min, Math.min(len * k, max));
   // per-instrument loudness trims (measured with renderNote), so a banjo, a harp and a tuba are equally loud at the same volume
-  const LV = { piano: 2.3, softpiano: 2.6, harp: 3.1, harpsichord: 1.75, kalimba: 2.5, organ: 1.05, fiddle: 1.8, accordion: 1.4, harmonica: 1.7, whistle: 1.3, recorder: 1.3, ocarina: 1.15, panflute: 1.25, clarinet: 1.13, oboe: 1.6, bagpipes: 1.55, horn: 1.4, trumpet: 1.18, tuba: 0.74, mandolin: 0.92 };
+  const LV = { taiko: 1.9, gong: 3.3, glock: 2.5, choir: 6.5, orchhit: 1.45, piano: 2.3, softpiano: 2.6, harp: 3.1, harpsichord: 1.75, kalimba: 2.5, organ: 1.05, fiddle: 1.8, accordion: 1.4, harmonica: 1.7, whistle: 1.3, recorder: 1.3, ocarina: 1.15, panflute: 1.25, clarinet: 1.13, oboe: 1.6, bagpipes: 1.55, horn: 1.4, trumpet: 1.18, tuba: 0.74, mandolin: 0.92 };
   const folk = {
     banjo(f, t, len, v) { const d = dur(len, 0.4, 1.1); filtered(musicBus, [osc("sawtooth", f), osc("square", f * 2, 4)], t, d, v * 0.55, f * 16, f * 2.5, 0.002, 0.0001); noise(musicBus, t, 0.03, v * 0.22, 3500, 1.2); },
     guitar(f, t, len, v) { const d = dur(len, 0.7, 2.2, 1.6); filtered(musicBus, [osc("sawtooth", f), osc("triangle", f * 2, 3)], t, d, v * 0.6, f * 7, f * 1.8, 0.004, 0.0001); noise(musicBus, t, 0.025, v * 0.12, 2200, 0.8); },
@@ -161,6 +166,32 @@
     horn(f, t, len, v) { filtered(musicBus, [osc("sawtooth", f), osc("sawtooth", f, 3)], t, len, v * 0.55, f * 2.6, f * 4.5, Math.min(0.09, len * 0.4), 0.95); },
     trumpet(f, t, len, v) { filtered(musicBus, [osc("sawtooth", f), osc("square", f, 4)], t, len, v * 0.45, f * 3, f * 9, Math.min(0.03, len * 0.3), 0.95); },
     tuba(f, t, len, v) { filtered(musicBus, [osc("sawtooth", f), osc("sine", f)], t, len, v * 0.7, f * 2.2, null, Math.min(0.05, len * 0.3), 0.95); },
+    // cinematic / battle instruments (also good in songs): low note = bigger
+    taiko(f, t, len, v) {   // a huge drum: a deep thud that drops in pitch, a skin slap and a short boom underneath
+      tone(musicBus, f * 1.6, t, 0.5, v * 0.9, "sine", f * 0.7, 0.002); tone(musicBus, f, t, 0.75, v * 0.8, "sine", f * 0.55, 0.002);
+      noise(musicBus, t, 0.06, v * 0.45, 900, 0.7, "lowpass"); noise(musicBus, t, 0.025, v * 0.22, 2500, 1);
+    },
+    gong(f, t, len, v) {   // a long metallic shimmer: inharmonic partials that bloom and fade slowly
+      const ring = dur(len, 1.6, 4, 2);
+      [[1, 1], [1.48, 0.55], [2.13, 0.4], [2.69, 0.3], [3.31, 0.22], [4.2, 0.12]].forEach(([k, a], i) => tone(musicBus, f * k, t, ring * (1 - i * 0.1), v * a * 0.35, "sine", f * k * 0.995, 0.02 + i * 0.01));
+      noise(musicBus, t, ring * 0.6, v * 0.06, f * 6, 2);
+    },
+    glock(f, t, len, v) {   // glockenspiel / celesta: a hard bright "ting"
+      tone(musicBus, f, t, dur(len, 0.7, 1.5), v * 0.8, "sine", null, 0.001); tone(musicBus, f * 2.76, t, 0.25, v * 0.35, "sine", null, 0.001); tone(musicBus, f * 5.4, t, 0.08, v * 0.2, "sine", null, 0.001);
+    },
+    choir(f, t, len, v) {   // "aah": detuned saws through two vowel formants, swelling in
+      const src = [osc("sawtooth", f, -8), osc("sawtooth", f, 8), osc("sawtooth", f * 2, 3)], g = ctx.createGain(), sum = ctx.createGain(); sum.gain.value = 1;
+      src.forEach(o => o.connect(sum));
+      const a = Math.min(0.25, len * 0.45);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.5, t + a); g.gain.setValueAtTime(v * 0.5, t + Math.max(a, len * 0.8)); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.3);
+      for (const [fq, q] of [[750, 6], [1150, 7], [2600, 9]]) { const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = fq; bp.Q.value = q; sum.connect(bp); bp.connect(g); }
+      g.connect(musicBus); toEcho(g, 0.2); src.forEach(o => { o.start(t); o.stop(t + len + 0.4); });
+    },
+    orchhit(f, t, len, v) {   // orchestra hit: brass + strings + timpani all at once, short and huge
+      const d = dur(len, 0.25, 0.6, 1);
+      filtered(musicBus, [osc("sawtooth", f, -6), osc("sawtooth", f, 6), osc("sawtooth", f * 1.5), osc("sawtooth", f * 2, 4)], t, d, v * 0.5, f * 10, f * 2, 0.004, 0.0001);
+      tone(musicBus, f / 2, t, 0.5, v * 0.6, "sine", f * 0.35, 0.002); noise(musicBus, t, 0.08, v * 0.25, 1500, 0.6);
+    },
     // extra percussion for drum tracks
     tambourine(t, v = 0.2) { noise(musicBus, t, 0.14, v, 7500, 1, "highpass"); noise(musicBus, t + 0.02, 0.1, v * 0.6, 9000, 2, "bandpass"); },
     clap(t, v = 0.3) { for (const d of [0, 0.012, 0.026]) noise(musicBus, t + d, 0.09, v, 1500, 1.2); },
@@ -248,18 +279,70 @@
       o.connect(g); g.connect(sfxBus); o.start(t + at); o.stop(t + at + 0.12); lfo.start(t + at); lfo.stop(t + at + 0.12);
     } };
   const sfxList = () => (FG.AUDIO && FG.AUDIO.sfx) || {};
+  // ---- richer building blocks for sound effects (retro RPG style: instruments, FM bells, bloops, wobbling noise) ----
+  let pk = 1;   // this play's pitch factor (a sound's `vary` nudges every play a little, so repeated hits never sound identical)
+  let instBus = null;   // music instruments played as sound effects go through here into the sound-effect bus
+  const busFor = () => { if (!instBus || instBus.context !== ctx) { instBus = ctx.createGain(); instBus.gain.value = 0.45; instBus.connect(sfxBus); } return instBus; };
+  // a music instrument (timpani, strings, brass, bell, harp …) as a sound effect: notes together, or one after another with `gap` (a strum)
+  const instNote = (L, t0) => {
+    const id = L.inst || "bell", notes = [].concat(L.notes || L.note || 60), t = t0 + (L.at || 0), shift = 12 * Math.log2(pk), saved = musicBus;
+    musicBus = busFor();
+    try {
+      notes.forEach((m, i) => {
+        const tt = t + i * (L.gap || 0), mm = m + shift, v = L.vol ?? 0.3, len = L.len ?? 0.4;
+        if (id === "drums") playDrum(Math.round(mm), tt, v);
+        else if (id === "timpani" || id === "tom") I[id](tt, hz(mm), v);
+        else if (["kick", "snare", "crash", "shaker", "hat", "tambourine", "clap", "cowbell"].includes(id)) I[id](tt, v);
+        else { const f = instOf(id); if (f) f(hz(mm), tt, len, v); }
+      });
+    } finally { musicBus = saved; }
+  };
+  // FM: a sine whose pitch is wobbled by another sine; the wobble dies away fast, so it starts bright and metallic and ends pure (bells, chimes, magic)
+  const fm = (L, t0) => {
+    const t = t0 + (L.at || 0), f = (L.note !== undefined ? hz(L.note) : L.f || 880) * pk, len = L.len || 0.4, ratio = L.ratio ?? 2.0, index = L.index ?? 3;
+    const car = osc(L.wave || "sine", f), mod = osc("sine", Math.min(18000, f * ratio)), depth = ctx.createGain(), g = ctx.createGain();
+    depth.gain.setValueAtTime(f * index, t); depth.gain.exponentialRampToValueAtTime(Math.max(1, f * index * 0.02), t + len * (L.bright ?? 0.35));
+    mod.connect(depth); depth.connect(car.frequency);
+    if (L.to) { car.frequency.setValueAtTime(f, t); car.frequency.exponentialRampToValueAtTime(L.to * pk, t + len); mod.frequency.setValueAtTime(f * ratio, t); mod.frequency.exponentialRampToValueAtTime(Math.min(18000, L.to * pk * ratio), t + len); }
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(L.vol ?? 0.3, t + (L.attack ?? 0.003)); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    car.connect(g); g.connect(sfxBus); car.start(t); mod.start(t); car.stop(t + len + 0.05); mod.stop(t + len + 0.05);
+  };
+  // bubbles: little "bloop" drops (a sine that jumps up in pitch as it dies), scattered over `spread` seconds: the retro sound of water
+  const bubbles = (L, t0) => {
+    const n = L.n ?? 5, spread = L.spread ?? 0.3, lo = L.lo ?? 500, hi = L.hi ?? 1400, rise = L.rise ?? 1.9, len = L.len ?? 0.07, fade = L.fade ?? 0.5;
+    for (let i = 0; i < n; i++) {
+      const u = n > 1 ? i / (n - 1) : 0, t = t0 + (L.at || 0) + spread * (Math.pow(Math.random(), 0.8) * 0.85 + u * 0.15), f = (lo + (hi - lo) * Math.random()) * pk;
+      tone(sfxBus, f, t, len * (0.7 + Math.random() * 0.6), (L.vol ?? 0.2) * (1 - fade * u) * (0.7 + Math.random() * 0.3), "sine", f * rise, 0.002);
+    }
+  };
+  // noise that can swell in (attack) and whose filter can wobble (lfo / lfoDepth): whooshes, gurgles, rumbles, rain
+  const noiseLayer = (L, t0) => {
+    const t = t0 + (L.at || 0), len = L.len || 0.1, vol = L.vol ?? 0.3;
+    if (!L.attack && !L.lfo) return noise(sfxBus, t, len, vol, (L.freq ?? 2000) * pk, L.q ?? 0.8, L.filter || "bandpass", L.sweep ? L.sweep * pk : null);
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = L.filter || "bandpass"; f.frequency.setValueAtTime((L.freq ?? 2000) * pk, t); f.Q.value = L.q ?? 0.8;
+    if (L.sweep) f.frequency.exponentialRampToValueAtTime(L.sweep * pk, t + len);
+    let lfo = null; if (L.lfo) { lfo = osc("sine", L.lfo); const d = ctx.createGain(); d.gain.value = L.lfoDepth ?? (L.freq ?? 2000) * 0.4; lfo.connect(d); d.connect(f.frequency); lfo.start(t); lfo.stop(t + len + 0.05); }
+    const g = ctx.createGain(), a = Math.min(L.attack || 0.003, len * 0.9);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t, Math.random() * 0.5); s.stop(t + len + 0.05);
+  };
+  // the music steps back for a moment (big hits), then comes back
+  const duck = (secs, t) => { if (!secs || !musicBus) return; const gn = musicBus.gain, base = VOL.music; gn.cancelScheduledValues(t); gn.setValueAtTime(gn.value, t); gn.linearRampToValueAtTime(base * 0.2, t + 0.03); gn.setValueAtTime(base * 0.2, t + secs); gn.linearRampToValueAtTime(base, t + secs + 0.45); };
   const LAYER = {
-    tone: (L, t0) => tone(sfxBus, L.note !== undefined ? hz(L.note) : L.f, t0 + (L.at || 0), L.len, L.vol, L.wave || "square", L.to || null, L.attack ?? 0.005),
-    noise: (L, t0) => noise(sfxBus, t0 + (L.at || 0), L.len, L.vol, L.freq ?? 2000, L.q ?? 0.8, L.filter || "bandpass", L.sweep || null),
-    run: (L, t0) => (L.notes || []).forEach((m, i) => tone(sfxBus, hz(m), t0 + (L.at || 0) + i * L.gap, L.len ?? 0.16, L.vol, L.wave || "triangle")),
+    tone: (L, t0) => tone(sfxBus, (L.note !== undefined ? hz(L.note) : L.f) * pk, t0 + (L.at || 0), L.len, L.vol, L.wave || "square", L.to ? L.to * pk : null, L.attack ?? 0.005),
+    noise: noiseLayer,
+    run: (L, t0) => (L.notes || []).forEach((m, i) => tone(sfxBus, hz(m) * pk, t0 + (L.at || 0) + i * L.gap, L.len ?? 0.16, L.vol, L.wave || "triangle")),
+    note: instNote, fm, bubbles,
     play: L => { if (L.at === undefined) playSfx(L.name); else setTimeout(() => playSfx(L.name), L.at * 1000); },
     squeak, squeakSwarm,
   };
-  const playSfx = name => {
+  const playSfx = (name, t0 = ctx.currentTime) => {
     const snd = sfxList()[name];
     if (!snd) return;
-    const t0 = ctx.currentTime;
-    for (const L of snd.layers || []) if (LAYER[L.type]) LAYER[L.type](L, t0);
+    const keep = pk; pk = snd.vary ? Math.pow(2, (Math.random() * 2 - 1) * snd.vary / 12) : 1;
+    try { for (const L of snd.layers || []) if (LAYER[L.type]) LAYER[L.type](L, t0); if (snd.duck) duck(snd.duck, t0); }
+    finally { pk = keep; }
   };
 
   const A = FG.audio = {
@@ -302,6 +385,19 @@
         if (id === "drums") playDrum(midi, 0.02, vol); else { const f = instOf(id); if (f) f(hz(midi), 0.02, len, vol); }
         const buf = await oc.startRendering(); return buf.getChannelData(0);
       } finally { [ctx, musicBus, echoIn, echoDelay, noiseBuf] = saved; }
+    },
+    // renders one sound effect into samples (FloofStudio's loudness check, the tests, exporting a preview); never touches the live sound
+    // `name` can also be a list of [name, seconds] (an effect's whole soundtrack); live: true goes through the game's limiter, as heard in a fight
+    async renderSfx(name, secs = 2.5, rate = 44100, live = false) {
+      const saved = [ctx, musicBus, sfxBus, echoIn, echoDelay, noiseBuf, instBus], oc = new OfflineAudioContext(1, Math.floor(rate * secs), rate);
+      try {
+        ctx = oc; const dest = live ? buildMaster(oc).master : oc.destination;
+        sfxBus = oc.createGain(); sfxBus.gain.value = VOL.sfx; sfxBus.connect(dest); musicBus = oc.createGain(); musicBus.gain.value = VOL.music; musicBus.connect(dest);
+        ({ echoIn, echoDelay } = buildEcho(oc, musicBus)); instBus = null;
+        noiseBuf = oc.createBuffer(1, rate, rate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        for (const [n, at] of Array.isArray(name) ? name : [[name, 0]]) playSfx(n, 0.01 + at);
+        const buf = await oc.startRendering(); return buf.getChannelData(0);
+      } finally { [ctx, musicBus, sfxBus, echoIn, echoDelay, noiseBuf, instBus] = saved; }
     },
     studioOn() { muted = false; start(); if (master) master.gain.value = VOL.master; },   // FloofStudio: previews are always audible (not saved as a setting)
     stopMusic() { A.music(null); wanted = null; },

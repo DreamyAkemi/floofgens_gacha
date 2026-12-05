@@ -277,6 +277,33 @@ test("DRLa's kit is painted: brushwork on every drawn layer, painted stars and r
   assert.ok(!FG.VFX.fx.drlaUndertowPaint, "the comparison copy is gone: Undertow itself is painted");
 });
 
+test("hit-stop and own sounds: freezes count toward the damage number; an effect with its own swing / hit sounds replaces the generic ones", () => {
+  const FG = fresh(), FX = FG.fxCore;
+  const def = { markers: [{ t: 0.02, type: "sound", name: "a" }, { t: 0.3, type: "impact" }, { t: 0.3, type: "hitstop", ms: 80 }, { t: 0.34, type: "number" }, { t: 0.5, type: "hitstop" }] };
+  near(FX.holdBefore(def, 0.3), 0); near(FX.holdBefore(def, 0.34), 0.08); near(FX.holdBefore(def, 1), 0.15);
+  same(FX.ownSounds(def), { cast: true, hit: false });
+  def.markers.push({ t: 0.3, type: "sound", name: "b" });
+  same(FX.ownSounds(def), { cast: true, hit: true });
+  same(FX.ownSounds({ markers: [{ t: 0.3, type: "impact" }] }), { cast: false, hit: false });
+  same(FX.validate(def).filter(x => /marker/.test(x)), []);
+});
+
+test("DRLa's kit has its own sounds: a swing and a hit on every ability, a hit-stop on the impact, all built from instruments", () => {
+  const FG = fresh(), FX = FG.fxCore, sfx = FG.AUDIO.sfx;
+  const LAYERS = ["tone", "noise", "run", "play", "squeak", "squeakSwarm", "note", "fm", "bubbles"];
+  for (const id of ["drlaJab", "drlaMark", "drlaUndertow", "drlaNeedle", "drlaMonsoon"]) {
+    const d = FG.VFX.fx[id], names = d.markers.filter(m => m.type === "sound").map(m => m.name);
+    same(FX.ownSounds(d), { cast: true, hit: true }, id);
+    assert.ok(d.markers.some(m => m.type === "hitstop" && Math.abs(m.t - FX.impactTime(d)) < 1e-6), `${id}: a hit-stop on the impact`);
+    for (const n of names) {
+      assert.ok(sfx[n], `${id}: sound ${n} exists`);
+      assert.ok(n.startsWith("drla"), `${id}: ${n} is DRLa's own sound, not a generic one`);
+      for (const L of sfx[n].layers) assert.ok(LAYERS.includes(L.type), `${n}: layer ${L.type}`);
+    }
+  }
+  assert.ok(Object.values(sfx).filter((s, i) => Object.keys(sfx)[i].startsWith("drla")).some(s => s.layers.some(L => L.type === "note")), "uses instruments");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

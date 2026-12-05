@@ -301,7 +301,8 @@ Shape deformation is done with the `shape` layer's poses (section 3).
 | `type`   | What it does today |
 |----------|--------------------|
 | `impact` | **The moment the hit lands** (line up flashes, shakes and recoils with it). Without a `number` marker, the battle also shows the damage at this time. If there are several, the earliest one is used and a warning is shown. With none, the impact time is 0. |
-| `sound`  | Plays the game sound effect named in `name` at time `t`, in battle and while playing in the editor (not while scrubbing). Names: `click, select, cast, swingPhys, hitPhys, chargeMagic, hitMagic, hit, weakPing, block, heal, buff, debuff, squeak, squeakSwarm, cheer, cheerBig, boom, ult, down, summon, wave, victory, defeat`. |
+| `sound`  | Plays the game sound effect named in `name` at time `t`, in battle and while playing in the editor (not while scrubbing). Names: `click, select, cast, swingPhys, hitPhys, chargeMagic, hitMagic, hit, weakPing, block, heal, buff, debuff, squeak, squeakSwarm, cheer, cheerBig, boom, ult, down, summon, wave, victory, defeat`, plus every sound made in FloofStudio's Audio tab (e.g. DRLa's `drlaJabHit`). **An effect with its own sounds replaces the battle's generic ones**: a sound marker before the `impact` replaces the swing / charge / ultimate sound, one at or after it replaces the per-target hit sound (the weakness ping still plays). With effects turned off, the generic sounds play. |
+| `hitstop` | **Hit-stop**: the effect, and the cards it shakes or moves, freeze for `ms` milliseconds (default 70), the "crunch" that sells a heavy hit. Put it on the impact: 40 to 50 ms for jabs, 70 for skills, 90 for ultimates. The battle adds the frozen time before the `number` marker to its wait. |
 | `number` | **When the battle shows the damage**: the floating number, HP change and hit sounds. The battle waits this long after the effect starts. Without one, it uses `impact`. |
 | `end`    | Saved and shown on the timeline. It counts towards the effect's length, so it can keep the effect "open" after the last layer ends. |
 
@@ -421,7 +422,7 @@ animation is a library effect. They are stored on the ability as `vfxOpt` and ch
 | Layer types | `sprite`, `shape` (drawn poses), `particles`, `flash`, `motion` | SVG outline import |
 | Anchors | target, each, group, caster, between, center, field; aim along the caster → target line; offsets; enemy mirroring; in front of / behind the cards | |
 | Keyframes | x, y, scale, sx, sy, rot, alpha with linear / step / in / out / inOut, edited on the timeline and in the inspector | colour, deformation and particle-setting tracks |
-| Markers | impact, number (damage timing), sound (plays), end | |
+| Markers | impact, number (damage timing), sound (plays; replaces the generic sounds), hitstop (freeze), end | |
 | Blending | normal only | none planned |
 | Per-ability options | scale, speed, intensity, mirror, anchor, palette (`vfxOpt`); preview "As used by" an ability | |
 | Editor | library, templates, live battle preview, timeline, keyframes, drawing pad with onion skin, shape presets, copy / paste layers | |

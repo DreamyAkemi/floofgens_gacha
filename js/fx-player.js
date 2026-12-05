@@ -276,7 +276,7 @@ FG.fx = (() => {
   };
 
   // markers between t0 (excluded) and t1 (included): sounds play; the rest are for the battle and the editor
-  const fire = (inst, t0, t1) => { for (const m of inst.def.markers || []) if (m.t > t0 && m.t <= t1) { if (m.type === "sound" && m.name && FG.audio && !inst.silent) FG.audio.play(m.name); if (inst.onMarker) inst.onMarker(m); } };
+  const fire = (inst, t0, t1) => { for (const m of inst.def.markers || []) if (m.t > t0 && m.t <= t1) { if (m.type === "sound" && m.name && FG.audio && !inst.silent) FG.audio.play(m.name); if (m.type === "hitstop") inst.hold = (m.ms ?? 70) / 1000; if (inst.onMarker) inst.onMarker(m); } };
 
   const tick = now => {
     const dt = Math.min(0.05, (now - lastT) / 1000) * ctl.speed; lastT = now;
@@ -284,7 +284,8 @@ FG.fx = (() => {
     const gb = backSurface(), motion = new Map();
     for (let i = insts.length - 1; i >= 0; i--) {
       const o = insts[i], dur = C.duration(o.def);
-      if (!o.paused) {
+      if (o.hold > 0) o.hold -= dt;   // hit-stop: frozen on this drawing
+      else if (!o.paused) {
         const t0 = o.t; o.t += dt * (o.speed || 1);
         fire(o, t0, Math.min(o.t, dur));
         if (o.t >= dur) { if (o.loop) { o.t = 0; fire(o, -1, 0); } else if (o.keep) { o.t = dur; o.paused = true; } else { insts.splice(i, 1); if (o.onEnd) o.onEnd(); continue; } }
@@ -311,7 +312,7 @@ FG.fx = (() => {
     let def = lib()[id]; if (!def || reduced()) return 0;
     if (ctx.opt) def = C.withOverrides(def, ctx.opt);
     start(def, ctx); recent.set(id, performance.now());
-    return Math.round(C.numberTime(def) * 1000);
+    const nt = C.numberTime(def); return Math.round((nt + C.holdBefore(def, nt)) * 1000);
   };
   // a hit on one card when no cast played it (counters, passives without a wind-up)
   const playHit = (id, card) => {
@@ -370,5 +371,7 @@ FG.fx = (() => {
     report();
   };
 
-  return { has, playAction, playHit, preview, stage, ctl, render };
+  // which of the battle's generic sounds this effect replaces with its own (none when effects are off: the generic ones play then)
+  const sounds = id => has(id) && !reduced() ? C.ownSounds(lib()[id]) : { cast: false, hit: false };
+  return { has, playAction, playHit, sounds, preview, stage, ctl, render };
 })();

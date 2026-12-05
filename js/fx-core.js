@@ -97,12 +97,16 @@
   FX.duration = def => Math.max(0.05, ...(def.layers || []).map(L => (L.start || 0) + (L.dur || 0)), ...(def.markers || []).map(m => m.t || 0));
   FX.impactTime = def => { const m = (def.markers || []).filter(x => x.type === "impact").map(x => x.t); return m.length ? Math.min(...m) : 0; };
   // when the battle shows the damage: the first "number" marker, or the impact
+  // hit-stop markers freeze the effect (and the cards it moves) for `ms` milliseconds: the "crunch" of a heavy hit. Real time spent frozen before t:
+  FX.holdBefore = (def, t) => (def.markers || []).filter(x => x.type === "hitstop" && x.t < t).reduce((a, x) => a + (x.ms ?? 70) / 1000, 0);
+  // does the effect bring its own sounds? cast: a sound before the impact (the swing); hit: one at or after it (the hit). The battle then skips its generic ones.
+  FX.ownSounds = def => { const imp = FX.impactTime(def), s = (def.markers || []).filter(x => x.type === "sound" && x.name); return { cast: s.some(x => x.t < imp - 0.001), hit: s.some(x => x.t >= imp - 0.001) }; };
   FX.numberTime = def => { const m = (def.markers || []).filter(x => x.type === "number").map(x => x.t); return m.length ? Math.min(...m) : FX.impactTime(def); };
   FX.layerLocal = (L, t) => { const lt = t - (L.start || 0); return lt >= 0 && lt < (L.dur || 0) ? lt : null; };
 
   FX.uid = (taken = []) => { let id; do { id = `L${Math.random().toString(36).slice(2, 7)}`; } while (taken.includes(id)); return id; };
   FX.ANCHORS = { target: "The main target", each: "Every target (once per card)", caster: "The caster", group: "Middle of all the targets (an area attack's whole group)", between: "Halfway between caster and target", center: "Middle of the battlefield", field: "The whole battlefield (fills it)" };
-  FX.MARKERS = { impact: "Impact (damage lands)", number: "Damage number", sound: "Sound", end: "Animation complete" };
+  FX.MARKERS = { impact: "Impact (damage lands)", number: "Damage number", sound: "Sound", hitstop: "Hit-stop (freeze)", end: "Animation complete" };
 
   FX.DEPTHS = { front: "In front of the cards", behind: "Behind the cards" };
   FX.newLayer = (type, taken = []) => {

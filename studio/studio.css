@@ -290,7 +290,7 @@ ul.plain{margin:0;padding-left:18px}
 .fxt-end{position:absolute;top:0;bottom:0;width:2px;background:#6b5338}
 .fxt-marker{position:absolute;top:0;transform:translateX(-50%);cursor:grab;z-index:2}
 .fxt-marker span{display:block;background:var(--gold);color:#2a1a07;font-size:11px;font-weight:700;border-radius:3px;padding:0 4px;line-height:15px}
-.fxt-marker.sound span{background:var(--blue)}.fxt-marker.end span{background:#8b7a63}.fxt-marker.number span{background:var(--green)}
+.fxt-marker.hitstop span{background:#c0563f;color:#fff}.fxt-marker.sound span{background:var(--blue)}.fxt-marker.end span{background:#8b7a63}.fxt-marker.number span{background:var(--green)}
 .fxt-marker::after{content:"";position:absolute;left:50%;top:15px;height:15px;width:1px;background:var(--gold)}
 .fxt-bar{position:absolute;top:3px;bottom:3px;background:#5b4021;border:1px solid var(--gold2);border-radius:4px;cursor:grab;overflow:hidden;font-size:11px;line-height:16px;color:#ffe9b8;padding:0 10px;white-space:nowrap}
 .fxt-row.on .fxt-bar{background:#7a5626;border-color:var(--gold)}

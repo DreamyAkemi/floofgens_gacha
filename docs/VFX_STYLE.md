@@ -46,6 +46,31 @@ Water palette (DRLa) as a reference for value range:
 | Foam / core | `#e3f1f2`, `#eef6f3` |
 | Ink (eye, outlines) | `#18294d` |
 
+## Sound (every kit gets its own)
+
+The sounds match the paintings the way old RPG sounds did (Golden Sun, Mario RPG, Final Fantasy, Tales of): made from instruments
+and synth, never recordings. They don't have to be realistic, just "make sense": water bloops, a bell for a magic mark, a taiko for
+weight. Sounds live in `data/audio-data.js` (`sfx`, named `<character><Ability><Part>`), are tuned in FloofStudio's Audio tab, and
+play from `sound` markers in the effect, which replace the battle's generic swing and hit sounds.
+
+- **Two sounds per ability:** the cast (swing, thrust, wind-up) at the start, and the hit on the `impact` marker. Big moves can add more
+  on their beats (Monsoon: charge, the sky darkens, the wave rises, the crash).
+- **Build every hit from the same parts:** a *crack* (a very short bright noise, `highpass` around 4 to 6 kHz), a *body* (taiko,
+  timpani or tom: the weight; lower = heavier), the element's *texture* (water: a falling `bandpass` splash plus `bubbles`), and a
+  *tail* (spray, rain, ringing bells). Leave the body out of light moves and add an orchestra hit, brass and a crash to ultimates.
+- **One key per character,** so the kit sounds like one voice: DRLa is D minor (D F A C, MIDI 50 / 53 / 57 / 62 / 65 / 69 …).
+  Chords, harp glissandos and brass stabs use those notes.
+- **Weight scales with the move:** basic < skill < ultimate in length, low end and loudness. Ultimates `duck` the music
+  (about 1 s) and skills with a big impact a little (0.5 s). Repeated hits get `vary` (0.5 to 1 semitone) so they never sound identical.
+- **Hit-stop on every impact:** 40 to 50 ms for basics and quick follow-ups, 70 for skills, 90 for ultimates.
+- **Wind-ups stay quieter than their hit,** so the impact stands out (Monsoon's charge is about half its crash).
+- **Loudness:** check it in FloofStudio, or with `FG.audio.renderSfx(name)` (its loudest 100 ms against `hitPhys`): a basic hit
+  about as loud as `hitPhys`, a skill a bit louder, an ultimate about twice. Swings and whooshes stay soft (like `swingPhys`).
+
+Building blocks (see the top of `data/audio-data.js`): `note` plays any music instrument (taiko, timpani, gong, orchestra hit, choir,
+glockenspiel, brass, strings, harp …) as a single note, a chord, or a run with `gap`; `fm` makes bells and metallic "tinks";
+`bubbles` makes water bloops; `noise` makes cracks, splashes, whooshes (`attack`) and gurgles or rumbles (`lfo`).
+
 ## How to make a new kit
 
 1. Write `tools/fx-art/<character>.js` like `drla.js`: draw each ability with the kit in `tools/fx-art/water-kit.js` (crests, slivers,
@@ -54,3 +79,5 @@ Water palette (DRLa) as a reference for value range:
 2. Point the abilities' `vfx` (and a passive's `vfx` for follow-ups) at the new ids.
 3. Check every effect over a painted battlefield background, not just the default board, and in a real fight.
 4. Fine-tune in FloofStudio's VFX Studio (Draw pad, Brush section).
+5. Give it its own sounds (the Sound section above): add them to `data/audio-data.js`, put `sound` and `hitstop` markers in the
+   generator, and listen to the whole effect in the VFX Studio with sound on.

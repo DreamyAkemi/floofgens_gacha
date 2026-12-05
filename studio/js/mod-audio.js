@@ -124,19 +124,23 @@ FG.Studio.modules = FG.Studio.modules || {};
       };
 
       // ---- sound effect editor ----
+      const layerTitle = L => { const d = S.SFX_LAYERS[L.type]; return !d ? L.type : d.title ? d.title(L) : d.label; };
       const sfxMap = p => {
         const spans = (p.layers || []).map(L => { const d = S.SFX_LAYERS[L.type]; return d ? d.span(L) : [0, 0]; });
         const total = Math.max(0.5, ...spans.map(s => s[1]));
-        const rows = (p.layers || []).map((L, i) => h("div", { class: "tl-row" }, h("span", { class: "tl-name" }, `${i + 1} ${(S.SFX_LAYERS[L.type] || {}).label || L.type}`),
+        const rows = (p.layers || []).map((L, i) => h("div", { class: "tl-row" }, h("span", { class: "tl-name" }, `${i + 1} ${layerTitle(L)}`),
           h("div", { class: "tl-track" }, h("div", { class: `tl-bar ${L.type}`, style: { left: `${spans[i][0] / total * 100}%`, width: `${Math.max(1, (spans[i][1] - spans[i][0]) / total * 100)}%` },
             title: `${spans[i][0].toFixed(2)} s → ${spans[i][1].toFixed(2)} s${L.vol !== undefined ? ` · loudness ${L.vol}` : ""}` }))));
         return h("div", { class: "timeline" }, h("div", { class: "tl-scale muted" }, "0 s", h("span", { class: "grow" }), `${total.toFixed(2)} s`), rows);
       };
       const sfxEditor = (p, c) => {
         const wrap = h("div", { class: "editor" }), layers = p.layers = p.layers || [];
+        wrap.append(S.section("Whole sound", S.fields([
+          { key: "vary", label: "Random pitch", type: "number", unit: "semitones", optional: true, min: 0, max: 6, step: 0.1, help: "Every play is nudged up or down a little, so repeated hits never sound identical (0.5 to 1.5)" },
+          { key: "duck", label: "Music steps back", type: "number", unit: "s", optional: true, min: 0, max: 3, step: 0.05, help: "For big hits: the music dips for this long, then comes back" }], p, c), { id: "snd|whole", open: !!(p.vary || p.duck) }));
         layers.forEach((L, i) => {
           const def = S.SFX_LAYERS[L.type];
-          wrap.append(S.section(`${i + 1}. ${def ? def.label : L.type}`, def ? (def.fields.length ? S.fields(def.fields, L, c) : h("p", { class: "muted" }, "Made by code in js/audio.js; nothing to set here.")) : h("p", { class: "muted" }, `Unknown layer type "${L.type}". Edit it in the raw JSON below.`),
+          wrap.append(S.section(`${i + 1}. ${layerTitle(L)}`, def ? (def.fields.length ? S.fields(def.fields, L, c) : h("p", { class: "muted" }, "Made by code in js/audio.js; nothing to set here.")) : h("p", { class: "muted" }, `Unknown layer type "${L.type}". Edit it in the raw JSON below.`),
             { id: `snd|${sel.id}|${i}|${L.type}`, open: layers.length <= 4, actions: [
               iconBtn("↑", "Earlier", () => { if (swap(layers, i, i - 1)) { c.changed(`${p.name}: reorder layers`); drawCenter(true); } }),
               iconBtn("↓", "Later", () => { if (swap(layers, i, i + 1)) { c.changed(`${p.name}: reorder layers`); drawCenter(true); } }),
@@ -315,7 +319,7 @@ FG.Studio.modules = FG.Studio.modules || {};
           h("button", { class: "btn primary", onclick: play }, isSong ? (playing() ? "■ Stop" : "▶ Play") : "▶ Play"),
           isSong ? [h("button", { class: "btn small", onclick: duplicate }, "Duplicate"), h("button", { class: "btn small danger", onclick: remove }, "Delete")] : null),
           isSong ? h("p", { class: "muted" }, `${SONG_USE[sel.id] ? `The game plays this on ${SONG_USE[sel.id]}. ` : "Give a fight this song with its Music field (Encounters tab). "}While it plays, changes are heard right away, so you can tune it by ear.`)
-            : h("div", null, h("p", { class: "muted" }, "A sound is a few layers that start together: tones (notes), noise (hits and hiss) and runs of notes. The game picks the sound by its name, so the list is fixed; change how each one sounds."),
+            : h("div", null, h("p", { class: "muted" }, "A sound is a few layers that start together: tones (notes), noise (hits, hiss, whooshes), runs of notes, instruments from the music (timpani, taiko, brass, harp, gong …), FM bells and bubbles. The game picks the sound by its name, so the list is fixed; change how each one sounds."),
               h("label", { class: "chk-row" }, h("input", { type: "checkbox", checked: pv.replay, onchange: e => { pv.replay = e.target.checked; } }), " Play again when I change something"),
               S.section("Sound map", h("div", { class: "tl-holder" }, sfxMap(p)), { id: "snd|map" })),
           isSong ? songEditor(p, c) : sfxEditor(p, c));
