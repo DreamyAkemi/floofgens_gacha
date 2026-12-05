@@ -117,6 +117,7 @@ const partText = p => ({
   doubleCounter: () => "Counters twice per hit",
   noSpCost: () => "Abilities cost no SP",
   paralyze: () => `${p.chance}% chance to lose each turn`,
+  venom: () => `When it runs out, bursts for (${p.power}% MATK) ${p.element || "Earth"} Magic damage from the one who stung (a Shield absorbs it; it fades if they are defeated)`,
   sapOnHit: () => `${p.chance}% chance per enemy damaged to inflict ${p.stats.map(s => `${STAT_LABEL[s]} ${signed(p.value)}`).join(", ").replace(/, ([^,]*)$/, " or $1")} for ${p.duration}T (random)`,
 }[p.type]());
 
@@ -188,6 +189,7 @@ FG.describeAbility = (a, side = "ally", element = null) => {
   };
   const apply0 = (e, text, good) => {
     if (e.to === "allies") return `Grants ${text} to all ally targets`;
+    if (e.to === "boss") return `Grants ${text} to its boss (or itself)`;
     const toSelf = e.to === "self" || a.target === "self";
     if (toSelf) return `Gains ${text}`;
     if (good) return `Grants ${text} to ${who}`;
@@ -203,6 +205,8 @@ FG.describeAbility = (a, side = "ally", element = null) => {
       else { generic.set(key, { first: e, texts: [one], at: parts.length }); parts.push(apply(e, one, good)); }
     } else if (e.type === "buff") parts.push(apply(e, `[${FG.NAMED_BUFFS[e.id].name}]`, FG.NAMED_BUFFS[e.id].good !== false));
     else if (e.type === "cover") parts.push(apply(e, `[${FG.COVER.name}]`, true));
+    else if (e.type === "venom") parts.push(apply(e, `[Venom] for ${e.duration}T`, false) + ` ([Venom] : ${partText(e)})`);
+    else if (e.type === "burrow") parts.push("Burrows underground: it cannot be targeted or hit until its next turn");
     else if (e.type === "setCharge") parts.push(`Sets [${FG.CHARGE_TYPES[e.id].name}] to ${e.count} stacks`);
     else if (e.type === "stacks") {
       const n = `${e.count} stack${e.count > 1 ? "s" : ""} of [${FG.STACK_TYPES[e.id].name}]`;

@@ -419,9 +419,11 @@
 
   // Enemies take their turns one by one, the board updating in between.
   const runEnemyTurns = async (cursor, before) => {
-    while (S.phase === "enemy") {
+    const mine = S;   // a battle left (or restarted) mid-turn stops here instead of stepping the new one
+    while (S === mine && S.phase === "enemy") {
       refreshAll();
       await sleep(250);
+      if (S !== mine) return;
       FG.stepEnemy(S);
       await replay(S.events.slice(cursor), before);
       cursor = S.events.length;
@@ -613,6 +615,17 @@
         chatSay({ sub: true, cls: "down", unit, text: para ? "Is paralyzed and loses the turn" : "Is asleep and loses the turn" });
         if (!unit.effects.some(x => x.type === "sleep")) { card.classList.remove("asleep"); FG.vfx.setSleeping(card, false); }
         await sleep(700);
+      } else if (ev.type === "burrow" && card) {   // the Dune Tyrant goes underground (out of reach) or comes back up
+        card.classList.toggle("burrowed", ev.hidden);
+        if (!ev.hidden) { FG.floatText(card, "Surfaces!", "bad"); chatSay({ sub: true, cls: "bad", unit, text: "Bursts out of the sand" }); }
+        FG.audio.play(ev.hidden ? "debuff" : "boom");
+        await sleep(ev.hidden ? 450 : 300);
+      } else if (ev.type === "enrage" && card) {   // a boss below half HP changes its pattern
+        card.classList.add("enraged");
+        FG.floatText(card, "Enraged!", "bad"); jolt(card, true); FG.audio.play("boom");
+        FG.vfx.banner("Enraged!", `${ev.name}: faster, stronger, new attack pattern`);
+        chatSay({ system: ev.say || `${ev.name} is enraged!` });
+        await sleep(900);
       } else if (ev.type === "pause") {
         await sleep(ev.ms);
       } else if (ev.type === "charge" && card) {   // a character's own resource changed (DRLa's [Tidal Charge])
@@ -704,5 +717,5 @@
     FG.$("again").onclick = () => FG.startBoard(team, encounter, relicId);
     FG.$("change").onclick = () => FG.showSetup();
   };
-  FG.board = { state: () => S, refresh: () => { syncView(); refreshAll(); } };   // used by the dev panel
+  FG.board = { state: () => S, refresh: () => { syncView(); refreshAll(); }, busy: () => busy, perform: (key, targetId) => perform(key, targetId) };   // used by the dev panel and UI checks
 })();

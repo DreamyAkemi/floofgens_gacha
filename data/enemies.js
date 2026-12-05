@@ -87,6 +87,57 @@ FG.enemies = {
   },
 };
 
+// ---- Sunscorched Dunes (Medium): every desert enemy is weak to Water and Light ----
+// Wave 1: two Dust Scorpions. Their sting leaves [Venom]: no damage now, a burst when it runs out (a Shield soaks it), gone if the scorpion falls.
+FG.enemies.dustScorpion = {
+  name: "Dust Scorpion", weaknesses: ["Water", "Light"],
+  stats: { hp: 750, atk: 120, matk: 140, def: 45, mdef: 40, spd: 108 },
+  moves: [
+    { name: "Pincer", damageType: "physical", power: 80, element: "Earth", target: "enemy" },
+    { name: "Venom Sting", damageType: "magic", power: 35, element: "Earth", target: "enemy", effects: [{ type: "venom", power: 120, duration: 2 }] },
+  ],
+};
+// Wave 2, left: the Sand Scarab hardens its boss with a Shield (Carapace). Kill it first or burst through the shield.
+FG.enemies.sandScarab = {
+  name: "Sand Scarab", weaknesses: ["Water", "Light"],
+  stats: { hp: 1300, atk: 105, matk: 110, def: 120, mdef: 60, spd: 90 },
+  moves: [
+    { name: "Horn Charge", damageType: "physical", power: 85, element: "Earth", target: "enemy" },
+    { name: "Carapace", target: "self", effects: [{ type: "shield", power: 300, scale: "def", duration: 3, to: "boss" }] },
+    { name: "Sand Spray", damageType: "magic", power: 45, element: "Earth", target: "allEnemies" },
+  ],
+};
+// Wave 2, middle (boss): the Dune Tyrant. Burrow (announced a turn ahead) puts it underground until its next turn, when it erupts on the
+// ally its intent names. If nobody is left to hide behind it slams instead. Below half HP it is enraged: faster, harder, a new cycle.
+FG.enemies.duneTyrant = {
+  name: "Dune Tyrant", boss: true, weaknesses: ["Water", "Light"],
+  stats: { hp: 3400, atk: 150, matk: 125, def: 85, mdef: 75, spd: 92 },
+  moves: [
+    { name: "Crushing Bite", damageType: "physical", power: 100, element: "Earth", target: "enemy" },
+    { name: "Tail Sweep", damageType: "physical", power: 50, element: "Earth", target: "allEnemies" },
+    { name: "Burrow", target: "self", effects: [{ type: "burrow" }], alone: { name: "Sand Slam", damageType: "physical", power: 90, element: "Earth", target: "enemy" } },
+    { name: "Eruption", damageType: "physical", power: 190, element: "Earth", target: "enemy" },
+  ],
+  enrage: { at: 0.5, say: "The Dune Tyrant is enraged!",
+    effects: [{ type: "statMod", stat: "spd", value: 0.2 }, { type: "damageDealt", value: 0.15 }],
+    moves: [
+      { name: "Sandstorm", damageType: "magic", power: 60, element: "Earth", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.15, duration: 2 }] },
+      { name: "Crushing Bite", damageType: "physical", power: 110, element: "Earth", target: "enemy" },
+      { name: "Burrow", target: "self", effects: [{ type: "burrow" }], alone: { name: "Sand Slam", damageType: "physical", power: 100, element: "Earth", target: "enemy" } },
+      { name: "Eruption", damageType: "physical", power: 210, element: "Earth", target: "enemy" },
+    ] },
+};
+// Wave 2, right: the Mirage Cobra. Heat Haze (announced) halves the damage it takes until its next turn: hit something else then.
+FG.enemies.mirageCobra = {
+  name: "Mirage Cobra", weaknesses: ["Water", "Light"],
+  stats: { hp: 1100, atk: 90, matk: 190, def: 55, mdef: 80, spd: 112 },
+  moves: [
+    { name: "Searing Fang", damageType: "magic", power: 95, element: "Fire", target: "enemy" },
+    { name: "Heat Haze", target: "self", effects: [{ type: "damageTaken", value: -0.5, duration: 1, to: "self" }] },
+    { name: "Venom Spit", damageType: "magic", power: 45, element: "Fire", target: "enemy", effects: [{ type: "venom", power: 100, duration: 2, element: "Fire" }] },
+  ],
+};
+
 // Same monster with a different weakness, so Mlem's implant has something to do in the boss fight (left Void Spawn).
 // Left Void Spawn of wave 2: can put an ally to sleep.
 FG.enemies.voidSpawnTide = { ...FG.enemies.voidSpawn, weaknesses: ["Water", "Fire"], stats: { ...FG.enemies.voidSpawn.stats, hp: 1000 },
@@ -108,8 +159,9 @@ FG.enemies.voidSpawnGuard = { ...FG.enemies.voidSpawn, stats: { ...FG.enemies.vo
 // `alpha: true` marks the fights playable in the v0.1 alpha (see data/alpha.js).
 FG.encounters = {
   // Alpha test fights (v0.1)
-  alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 28, background: "assets/stages/forest.webp", blurb: "Three monsters in one wave: one that puts you to sleep, one that hits hard and one that rallies the others. A good first fight.", waves: [["mossling", "galeWisp", "boltBeetle"]] },
-  alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Medium", par: 60, background: "assets/stages/cavern.webp", blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
+  alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 28, scale: { hp: 1.35, atk: 1.35 }, background: "assets/stages/forest.webp", blurb: "Three monsters in one wave: one that puts you to sleep, one that hits hard and one that rallies the others. A good first fight.", waves: [["mossling", "galeWisp", "boltBeetle"]] },
+  alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Medium", par: 60, scale: { hp: 1.25, atk: 1.2 }, background: "assets/stages/cavern.webp", blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
+  desert: { name: "Sunscorched Dunes", alpha: true, difficulty: "Medium", par: 60, scale: { hp: 0.95, atk: 0.95 }, background: "assets/stages/desert.webp", blurb: "Two waves in the sand. Dust Scorpions leave Venom that bursts later (a Shield soaks it, and it fades if the scorpion falls). Then the Dune Tyrant: it burrows out of reach and erupts on whoever it names, its Sand Scarab shields it, and below half HP it gets angry. Everything here is weak to Water and Light.", waves: [["dustScorpion", "dustScorpion"], ["sandScarab", "duneTyrant", "mirageCobra"]] },
   meadow:  { name: "Meadow Skirmish", waves: [["mossling", "galeWisp"]] },
   cavern:  { name: "Crystal Cavern",  waves: [["emberImp", "stoneGolem", "boltBeetle"], ["shadeWraith", "mossling", "galeWisp"]] },
   titan:   { name: "Void Titan (old)", waves: [["voidTitan"]] },

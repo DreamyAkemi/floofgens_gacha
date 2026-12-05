@@ -512,15 +512,18 @@ test("every character's basic attack gives +1 SP", () => {
 test("alpha: the playable characters and both fights exist and are laid out as designed", () => {
   for (const n of FG.ALPHA.characters) assert.ok(char(n), n);
   const alpha = Object.entries(FG.encounters).filter(([, e]) => e.alpha).map(([id]) => id);
-  assert.deepStrictEqual(alpha, ["alphaEasy", "alphaHard"]);
-  const easy = FG.encounters.alphaEasy, hard = FG.encounters.alphaHard;
+  assert.deepStrictEqual(alpha, ["alphaEasy", "alphaHard", "desert"]);
+  const easy = FG.encounters.alphaEasy, hard = FG.encounters.alphaHard, desert = FG.encounters.desert;
   assert.strictEqual(easy.waves.length, 1);
   assert.strictEqual(easy.waves[0].length, 3);
   assert.strictEqual(hard.waves.length, 2);
   assert.strictEqual(hard.waves[0].length, 2);
   assert.strictEqual(hard.waves[1].indexOf("voidTitan"), 1, "boss in the middle");
   assert.strictEqual(hard.waves[1].length, 3);
-  for (const e of [easy, hard]) for (const w of e.waves) for (const id of w) assert.ok(FG.enemies[id], id);
+  assert.strictEqual(desert.waves.map(w => w.length).join(), "2,3");
+  assert.strictEqual(desert.waves[1].indexOf("duneTyrant"), 1, "boss in the middle");
+  for (const w of desert.waves) for (const id of w) assert.strictEqual(FG.enemies[id].weaknesses.join(), "Water,Light", id);
+  for (const e of [easy, hard, desert]) for (const w of e.waves) for (const id of w) assert.ok(FG.enemies[id], id);
 });
 
 test("Void Titan: Gather Void exposes it and boosts its next hit; Void Nova is the big AoE; Pulse weakens", () => {
@@ -530,6 +533,117 @@ test("Void Titan: Gather Void exposes it and boosts its next hit; Void Nova is t
   assert.strictEqual(nova.target, "allEnemies");
   assert.ok(nova.power > pulse.power * 2);
   assert.ok(pulse.effects.some(e => e.stat === "def" && e.value < 0));
+});
+
+// ---- Sunscorched Dunes ----
+const desertBattle = (wave = 0) => {
+  const s = manual([standIn(), standIn(), standIn()], FG.encounters.desert, 1);
+  if (wave) {   // jump to wave 2 by hand
+    s.enemies = FG.encounters.desert.waves[1].map((id, i) => FG.createEnemy(id, i, 1));
+    FG.resetTimeline(s); FG.planIntents(s);
+  }
+  return s;
+};
+const enemyAct = (s, foe, move, target) => {   // make `foe` use `move` on `target` now
+  foe.moves = [move]; foe.moveIndex = 0;
+  foe.intent = { move, targetIds: target ? [target.id] : [] };
+  s.phase = "enemy"; s.activeEnemy = foe; FG.stepEnemy(s);
+};
+const sting = () => FG.enemies.dustScorpion.moves.find(m => m.name === "Venom Sting");
+
+test("[Venom]: no hit when stung; it bursts from the stinger when it runs out, a Shield soaks it, and it fades if the stinger falls", () => {
+  let s = desertBattle(); const a = s.allies[0], sc = s.enemies[0];
+  enemyAct(s, sc, sting(), a);
+  const v = a.effects.find(e => e.type === "venom");
+  assert.ok(v && !v.good && v.sourceId === sc.id, "venom is a debuff from the scorpion");
+  let hp = a.hp;
+  v.turns = 1; v.skipTick = false;   // runs out at the end of this ally's next turn
+  s.phase = "player"; s.active = 0; s.sp = 5;
+  FG.act(s, "basic", sc.id);   // the ally's own turn ends: the venom runs out
+  assert.ok(a.hp < hp, "it burst");
+  assert.ok(!a.effects.some(e => e.type === "venom"));
+  // a Shield soaks the burst
+  s = desertBattle(); const b = s.allies[0], sc2 = s.enemies[0];
+  enemyAct(s, sc2, sting(), b);
+  Object.assign(b.effects.find(e => e.type === "venom"), { turns: 1, skipTick: false });
+  b.effects.push({ type: "shield", value: 99999, turns: 5, buffKey: "shield", name: "Shield", good: true });
+  hp = b.hp; s.phase = "player"; s.active = 0; s.sp = 5;
+  FG.act(s, "basic", sc2.id);
+  assert.strictEqual(b.hp, hp, "the shield took it");
+  // the stinger falls: the venom is gone
+  s = desertBattle(); const c = s.allies[0], sc3 = s.enemies[0];
+  enemyAct(s, sc3, sting(), c);
+  FG.engine.dealDamage(s, c, { name: "x", damageType: "physical", power: 100, target: "enemy" }, sc3, { mult: 1000 });
+  assert.ok(!sc3.alive);
+  assert.ok(!c.effects.some(e => e.type === "venom"), "venom faded");
+});
+
+test("Dune Tyrant: Burrow hides it until its next turn (no targeting, no area hits), then it erupts on the named ally", () => {
+  const s = desertBattle(1); const tyrant = s.enemies[1], a = s.allies[0];
+  assert.ok(tyrant.boss && tyrant.name === "Dune Tyrant");
+  const burrow = FG.enemies.duneTyrant.moves.find(m => m.name === "Burrow"), eruption = FG.enemies.duneTyrant.moves.find(m => m.name === "Eruption");
+  tyrant.moves = [burrow, eruption]; tyrant.moveIndex = 0;
+  tyrant.intent = { move: burrow, targetIds: [tyrant.id] };
+  s.phase = "enemy"; s.activeEnemy = tyrant; FG.stepEnemy(s);
+  assert.ok(FG.isHidden(tyrant));
+  assert.strictEqual(tyrant.intent.move.name, "Eruption", "the next move is announced");
+  assert.ok(!FG.targetableEnemies(s).includes(tyrant));
+  const hp = tyrant.hp;
+  a.kit.basic = { name: "Wave", damageType: "physical", power: 100, target: "allEnemies" };   // an area attack misses it
+  s.phase = "player"; s.active = 0; s.current = a;
+  const others = s.enemies.filter(u => u !== tyrant).map(u => u.hp);
+  FG.act(s, "basic");
+  assert.ok(s.enemies.filter(u => u !== tyrant).every((u, i) => u.hp < others[i]), "the others were hit");
+  assert.strictEqual(tyrant.hp, hp, "not the burrowed one");
+  const named = s.allies.find(x => x.id === tyrant.intent.targetIds[0]); const before = named.hp;
+  s.phase = "enemy"; s.activeEnemy = tyrant; FG.stepEnemy(s);
+  assert.ok(!FG.isHidden(tyrant), "it surfaced to act");
+  assert.ok(named.hp < before, "Eruption hit the named ally");
+  assert.strictEqual(tyrant.hp, hp, "nothing reached it while underground");
+});
+
+test("Dune Tyrant: alone, it slams instead of burrowing; if only hidden enemies are left they surface", () => {
+  const s = desertBattle(1); const [scarab, tyrant, cobra] = s.enemies;
+  scarab.alive = false; scarab.hp = 0; cobra.alive = false; cobra.hp = 0;
+  tyrant.moveIndex = FG.enemies.duneTyrant.moves.findIndex(m => m.name === "Burrow");
+  FG.planIntents(s);
+  assert.strictEqual(tyrant.intent.move.name, "Sand Slam");
+  // hidden with one friend left: the friend falls, the Tyrant comes up
+  const s2 = desertBattle(1); const [sc2, ty2, co2] = s2.enemies;
+  co2.alive = false; co2.hp = 0;
+  FG.engine.applyEffect(s2, ty2, ty2, { type: "burrow" });
+  assert.ok(FG.isHidden(ty2));
+  FG.engine.dealDamage(s2, s2.allies[0], { name: "x", damageType: "physical", power: 100, target: "enemy" }, sc2, { mult: 1000 });
+  assert.ok(!sc2.alive && !FG.isHidden(ty2), "nothing left to hide behind: it surfaced");
+});
+
+test("Dune Tyrant: below half HP it is enraged once (new cycle, faster, harder)", () => {
+  const s = desertBattle(1); const tyrant = s.enemies[1];
+  const spd = FG.currentStat(tyrant, "spd");
+  tyrant.hp = Math.ceil(tyrant.maxHp * 0.5) + 5;
+  FG.engine.dealDamage(s, s.allies[0], { name: "x", damageType: "physical", power: 100, target: "enemy" }, tyrant, {});
+  assert.ok(tyrant.enraged);
+  assert.strictEqual(tyrant.moves[0].name, "Sandstorm");
+  assert.ok(FG.currentStat(tyrant, "spd") > spd);
+  assert.ok(s.events.some(e => e.type === "enrage"));
+  const n = s.events.filter(e => e.type === "enrage").length;
+  FG.engine.dealDamage(s, s.allies[0], { name: "x", damageType: "physical", power: 10, target: "enemy" }, tyrant, {});
+  assert.strictEqual(s.events.filter(e => e.type === "enrage").length, n, "only once");
+});
+
+test("Sand Scarab: Carapace shields the boss (itself when the boss is gone); Mirage Cobra's Heat Haze halves damage to itself", () => {
+  const s = desertBattle(1); const [scarab, tyrant, cobra] = s.enemies;
+  const carapace = FG.enemies.sandScarab.moves.find(m => m.name === "Carapace");
+  enemyAct(s, scarab, carapace);
+  assert.ok(FG.shieldTotal(tyrant) > 0 && !FG.shieldTotal(scarab));
+  tyrant.alive = false; tyrant.hp = 0;
+  enemyAct(s, scarab, carapace);
+  assert.ok(FG.shieldTotal(scarab) > 0);
+  const haze = FG.enemies.mirageCobra.moves.find(m => m.name === "Heat Haze");
+  const hit = { damageType: "physical", power: 100, target: "enemy" };
+  const plain = FG.calcDamage(s.allies[0], hit, cobra).amount;
+  enemyAct(s, cobra, haze);
+  assert.ok(Math.abs(FG.calcDamage(s.allies[0], hit, cobra).amount - plain / 2) <= 1);
 });
 
 test("an announced target is not frozen to the protector: when the cover ends, the enemy hits who it picked", () => {

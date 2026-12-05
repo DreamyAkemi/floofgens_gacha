@@ -14,6 +14,7 @@ FG.PASSIVES = {
       if (owner.stack && owner.stack.count !== p.chargeStart) FG.engine.setCharge(state, owner, p.chargeStart);
     },
     enemyTurnEnd(state, owner, enemy, p) {
+      if (FG.isHidden(enemy)) return;   // it just burrowed: out of reach
       if (state.rng.next() * 100 < p.chance) FG.engine.addStacks(state, enemy, "rats", 1, owner.id);
     },
     enemyTurnStart(state, owner, enemy) {
@@ -106,7 +107,7 @@ const soloko = {
   payout(state, owner, p) {
     if (!owner.stack || owner.stack.count < owner.stack.max || !owner.alive) return;
     FG.engine.setCharge(state, owner, 0);
-    const foes = FG.engine.living(state.enemies);
+    const foes = FG.engine.reachable(state.enemies);   // (a burrowed enemy is out of reach)
     const hit = { name: p.payday.name, damageType: "physical", element: "Thunder", power: p.payday.power, scale: "def", target: "allEnemies", aoe: "split", vfx: p.payday.vfx, payday: true };
     FG.engine.emit(state, { type: "act", casterId: owner.id, name: hit.name, cost: 0, spGain: 0, passive: true, cast: true, vfx: hit.vfx, element: "Thunder", dtype: "physical", say: "*snap* Jackpot!" });
     FG.engine.log(state, `${owner.name}: ${hit.name}`);

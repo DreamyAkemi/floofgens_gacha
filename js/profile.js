@@ -89,10 +89,13 @@ FG.openProfile = (c, unit) => {
 // Info card for an enemy in battle.
 FG.openEnemyInfo = unit => {
   const def = FG.enemies[unit.defId];
-  const moves = def.moves.filter((m, i, all) => all.findIndex(x => x.name === m.name) === i).map(m => `
-    <div class="kit-ability"><div class="kit-label">${m.damageType ? m.damageType.toUpperCase() : "MOVE"} · ${m.element}</div>
+  const moveHtml = list => list.filter((m, i, all) => all.findIndex(x => x.name === m.name) === i).map(m => `
+    <div class="kit-ability"><div class="kit-label">${m.damageType ? m.damageType.toUpperCase() : "MOVE"}${m.element ? ` · ${m.element}` : ""}</div>
       <strong>${FG.escapeText(m.name)}</strong>
-      <div class="muted desc">${FG.richText(FG.describeAbility(m, "enemy"))}</div></div>`).join("");
+      <div class="muted desc">${FG.richText(FG.describeAbility(m, "enemy"))}${m.alone ? `<br>If no other enemy is standing: <b>${FG.escapeText(m.alone.name)}</b> instead. ${FG.richText(FG.describeAbility(m.alone, "enemy"))}` : ""}</div></div>`).join("");
+  const moves = moveHtml(unit.moves || def.moves);
+  const rage = def.enrage && !unit.enraged ? `<h3>Below ${Math.round(def.enrage.at * 100)}% HP: enraged</h3>
+        <p class="muted">${FG.escapeText(def.enrage.note || "It gets faster and stronger, and switches to these moves:")}</p>${moveHtml(def.enrage.moves)}` : "";
   FG.$("detail").innerHTML = `
     <div class="detail">
       <img src="${def.image || FG.enemyArt(def, unit.maxHp > 2000)}" alt="${FG.escapeText(unit.name)}">
@@ -105,8 +108,9 @@ FG.openEnemyInfo = unit => {
         ${FG.statsHtml(unit.stats, unit)}
         <h3>Buffs &amp; debuffs</h3>
         ${FG.buffsHtml(unit)}
-        <h3>Moves (in order)</h3>
+        <h3>${unit.enraged ? "Moves (enraged, in order)" : "Moves (in order)"}</h3>
         ${moves}
+        ${rage}
       </div>
     </div>`;
   FG.$("modal").showModal();

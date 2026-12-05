@@ -42,13 +42,17 @@ FG.energyGain = (key, ability) =>
 const gainEnergy = (unit, n) => { unit.energy = cap(unit.energy + n, FG.ultCost(unit)); };
 
 // Ids are `enemy<slot>` in wave 1 and `enemy<slot>w<wave>` after, so a new wave never reuses an id.
-FG.createEnemy = (id, slot, wave = 0) => {
+// scale: an encounter's { hp, atk } multipliers (atk covers MATK too), so a fight can be tuned without changing monsters other fights share
+FG.createEnemy = (id, slot, wave = 0, scale = null) => {
   const def = FG.enemies[id];
+  const stats = Object.assign({}, def.stats);
+  if (scale) { stats.hp = Math.round(stats.hp * (scale.hp || 1)); for (const k of ["atk", "matk"]) stats[k] = Math.round(stats[k] * (scale.atk || 1)); }
   return {
     id: wave === 0 ? `enemy${slot}` : `enemy${slot}w${wave}`, side: "enemy", name: def.name, slot, defId: id,
     weaknesses: def.weaknesses.slice(), role: "Enemy", boss: !!def.boss,
-    stats: Object.assign({}, def.stats), hp: def.stats.hp, maxHp: def.stats.hp,
+    stats, hp: stats.hp, maxHp: stats.hp,
     alive: true, energy: 0, effects: [], dist: B().turnDistance, moves: def.moves, moveIndex: 0, intent: null,
+    ...(def.enrage ? { enrage: def.enrage } : {}),
   };
 };
 
@@ -74,7 +78,7 @@ FG.startBattle = (characters, encounter, seed = 1, opts = {}) => {
 };
 
 const spawnWave = state => {
-  state.enemies = state.encounter.waves[state.waveIndex].map((id, i) => FG.createEnemy(id, i, state.waveIndex));
+  state.enemies = state.encounter.waves[state.waveIndex].map((id, i) => FG.createEnemy(id, i, state.waveIndex, state.encounter.scale));
   log(state, `Wave ${state.waveIndex + 1}: ${state.enemies.map(e => e.name).join(", ")}`);
   emit(state, { type: "wave", index: state.waveIndex });
   planIntents(state);
@@ -138,12 +142,16 @@ FG.act = (state, key, targetId) => {
   runAutoEnemies(state);
 };
 
+// A burrowed enemy ([Burrowed], the Dune Tyrant's Burrow) is underground until its next turn: nothing of the party can reach it.
+FG.isHidden = u => u.effects.some(e => e.type === "burrowed");
+const reachable = list => list.filter(u => u.alive && !FG.isHidden(u));
+FG.targetableEnemies = state => reachable(state.enemies);
 const sideOf = (state, unit) => unit.side === "ally" ? state.allies : state.enemies;
 const opposingSide = (state, unit) => unit.side === "ally" ? state.enemies : state.allies;
 
 // Who can be chosen for this ability (the UI highlights these). Abilities that feed on stacks need a target with some.
 FG.validTargets = (state, caster, ability) => {
-  let pool = ability.target === "enemy" ? living(state.enemies) : ability.target === "ally" ? living(state.allies) : [];
+  let pool = ability.target === "enemy" ? reachable(state.enemies) : ability.target === "ally" ? living(state.allies) : [];
   if ((ability.effects || []).some(e => (e.type === "cover" && !e.all) || e.type === "batonPass")) pool = pool.filter(u => u !== caster);   // you cannot cover or pass the baton to yourself
   return ability.perStack ? pool.filter(u => FG.stacksOf(u, ability.perStack.id)) : pool;
 };
@@ -152,7 +160,7 @@ FG.validTargets = (state, caster, ability) => {
 const resolveTargets = (state, caster, ability, targetId) => {
   switch (ability.target) {
     case "self": return [caster];
-    case "allEnemies": return living(opposingSide(state, caster));
+    case "allEnemies": return caster.side === "ally" ? reachable(state.enemies) : living(state.allies);
     case "allAllies": return living(sideOf(state, caster));
     case "ally": return FG.validTargets(state, caster, ability).filter(u => u.id === targetId);
     case "enemy": return FG.validTargets(state, caster, ability).filter(u => u.id === targetId);
@@ -193,7 +201,7 @@ const killSummon = (state, s, cause) => {
   const owner = state.allies.find(a => a.id === s.ownerId);
   const px = owner && owner.alive && passiveOf(owner) && passiveOf(owner).ratExplosion;
   if (!px) return;
-  const foes = living(state.enemies);
+  const foes = reachable(state.enemies);
   if (foes.length) {
     const foe = foes[Math.floor(state.rng.next() * foes.length)];
     dealDamage(state, owner, { damageType: "magic", power: px.power, target: "enemy" }, foe, { fromId: s.id });
@@ -211,9 +219,9 @@ const killSummon = (state, s, cause) => {
 const summonStrikes = (state, owner, strike, primary) => {
   const boost = Math.max(0, 1 + FG.effectSum(owner, "summonBoost"));
   for (const s of FG.summonsOf(state, owner)) {
-    const foes = living(state.enemies);
+    const foes = reachable(state.enemies);
     if (!foes.length) break;
-    if (!primary || !primary.alive) primary = foes[Math.floor(state.rng.next() * foes.length)];
+    if (!primary || !primary.alive || FG.isHidden(primary)) primary = foes[Math.floor(state.rng.next() * foes.length)];
     const targets = strike.target === "allEnemies" ? foes : [primary];
     emit(state, { type: "summonAct", id: s.id, hostId: s.hostId, targetId: primary.id });
     const ability = { damageType: "magic", power: strike.power, element: strike.element, target: strike.target,
@@ -260,7 +268,7 @@ const takeStacks = (unit, id) => {
 const neighbours = (state, unit) => {
   const row = living(state.enemies);
   const i = row.indexOf(unit);
-  return [row[i - 1], row[i + 1]].filter(Boolean);
+  return [row[i - 1], row[i + 1]].filter(u => u && !FG.isHidden(u));   // (a burrowed one is out of reach)
 };
 
 // ---- cover (Knot): single-target attacks on a covered ally hit its protector instead ----
@@ -317,11 +325,10 @@ const runHooks = (state, name, ...args) => {
 const expandHits = (state, caster, ability, targets) => {
   if (ability.aoe === "split") return targets.map(unit => ({ unit, mult: 1 / targets.length }));
   if (ability.aoe === "blast" && targets.length === 1 && ability.power) {
-    const row = living(opposingSide(state, caster));
-    const i = row.indexOf(targets[0]);
+    const row = living(opposingSide(state, caster)), i = row.indexOf(targets[0]);   // (a burrowed neighbour is skipped, not stepped over)
     const share = (ability.adjacentPower ?? ability.power * B().blastAdjacent) / ability.power;
     return [{ unit: targets[0], mult: 1 },
-      ...[row[i - 1], row[i + 1]].filter(Boolean).map(unit => ({ unit, mult: share }))];
+      ...[row[i - 1], row[i + 1]].filter(u => u && !FG.isHidden(u)).map(unit => ({ unit, mult: share }))];
   }
   return targets.map(unit => ({ unit, mult: 1 }));
 };
@@ -367,23 +374,27 @@ const useAbilityNow = (state, caster, ability, targets) => {
         if (ability.damageType && ability.power) dealDamage(state, caster, ability, caster.side === "enemy" && ability.target !== "allEnemies" ? FG.coverRedirect(state, [unit])[0] : unit, { mult });
       }
     }
-    if (ability.ratFollow && living(state.enemies).length) {
+    if (ability.ratFollow && reachable(state.enemies).length) {
       summonStrikes(state, caster, { power: ability.ratFollow, target: "enemy" }, targets[0]);
     }
   }
   if (caster.side === "enemy" && ability.target !== "allEnemies") effectTargets = [...new Set(effectTargets.map(u => FG.coverRedirect(state, [u])[0]))];   // single-target debuffs go to the protector too
   for (const target of effectTargets) {
     for (const effect of fx) {
-      if (effect.type === "summon" || effect.to === "self" || effect.to === "allies") continue;
+      if (effect.type === "summon" || effect.to === "self" || effect.to === "allies" || effect.to === "boss") continue;
       if (effect.to === "target" && target !== targets[0]) continue;   // main target only (not the neighbours of a Blast)
       applyEffect(state, caster, target, effect);
     }
   }
   for (const effect of fx.filter(e => e.to === "self" && e.type !== "summon")) applyEffect(state, caster, caster, effect);
   for (const effect of fx.filter(e => e.to === "allies")) for (const ally of living(sideOf(state, caster))) applyEffect(state, caster, ally, effect);
+  for (const effect of fx.filter(e => e.to === "boss")) {   // the Sand Scarab's Carapace: on its side's boss (or itself if there is none left)
+    const boss = living(sideOf(state, caster)).find(u => u.boss) || caster;
+    applyEffect(state, caster, boss, effect);
+  }
   if (ability.detonate) {   // set the stacks off now (the stack type's detonate decides whether some come back)
     emit(state, { type: "pause", ms: 600 });   // lets the screen show the new stacks before they go off
-    for (const unit of living(opposingSide(state, caster))) {
+    for (const unit of reachable(opposingSide(state, caster))) {
       if (FG.stacksOf(unit, ability.detonate)) FG.STACK_TYPES[ability.detonate].detonate(state, caster, unit, ability.name);
     }
   }
@@ -418,15 +429,42 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
     target.effects = [];
     log(state, `  ${target.name} is down`);
     emit(state, { type: "down", targetId: target.id });
+    for (const u of state.allies.concat(state.enemies)) if (u.effects.some(e => e.type === "venom" && e.sourceId === target.id)) {   // its [Venom] dies with it
+      u.effects = u.effects.filter(e => !(e.type === "venom" && e.sourceId === target.id));
+      emit(state, { type: "effect", targetId: u.id, label: "Venom fades", kind: "dispel", name: "Venom", good: false });
+    }
+    if (target.side === "enemy") {
+      if (living(state.enemies).length && !reachable(state.enemies).length) for (const u of living(state.enemies)) surface(state, u);   // never leave the party with nothing to hit
+      for (const u of living(state.enemies)) if (u.intent && u.intent.move !== moveFor(state, u)) planIntent(state, u);   // an announced Burrow with nobody left to hide behind becomes its `alone` move
+    }
     if (target.side === "ally") {
       for (const s of FG.summonsOf(state, target)) killSummon(state, s, "host");
       // a defeated protector's covers end
       for (const a of state.allies) a.effects = a.effects.filter(e => !(e.type === "cover" && e.sourceId === target.id));
     }
+  } else if (target.side === "enemy" && target.enrage && !target.enraged && target.hp <= target.maxHp * target.enrage.at) {
+    enrage(state, target);
   } else if (target.side === "ally" && !target.isSummon && caster.side === "enemy") {
     if (state.queuedHits) state.queuedHits.push([target, caster, remaining]);   // an enemy action finishes before any reaction (Knot's counter) happens
     else runHooks(state, "unitHit", target, caster, remaining);
   }
+};
+
+// A boss with `enrage: { at, moves, effects, say }` (data/enemies.js) changes at that share of its HP: new move cycle (from its start),
+// its `effects` on itself for the rest of the fight, a banner on screen. Its announced move is re-planned from the new cycle.
+const enrage = (state, enemy) => {
+  const E = enemy.enrage;
+  enemy.enraged = true; enemy.moves = E.moves; enemy.moveIndex = 0;
+  log(state, `${enemy.name} is enraged!`);
+  emit(state, { type: "enrage", targetId: enemy.id, name: enemy.name, say: E.say || `${enemy.name} is enraged!` });
+  for (const effect of E.effects || []) applyEffect(state, enemy, enemy, { ...effect, duration: Infinity });
+  planIntent(state, enemy);
+};
+const surface = (state, u) => {
+  if (!FG.isHidden(u)) return;
+  u.effects = u.effects.filter(e => e.type !== "burrowed");
+  log(state, `  ${u.name} surfaces`);
+  emit(state, { type: "burrow", targetId: u.id, hidden: false });
 };
 
 // ---- buffs and debuffs (rules in data/buffs.js) ----
@@ -563,7 +601,7 @@ const releaseCharge = (state, caster, target, stackId) => {
   left -= addStacks(state, target, stackId, left, caster.id);
   const extra = new Map();
   while (left > 0) {
-    const room = living(opposingSide(state, caster)).filter(u => FG.stacksOf(u, stackId) + (extra.get(u) || 0) < max);
+    const room = reachable(opposingSide(state, caster)).filter(u => FG.stacksOf(u, stackId) + (extra.get(u) || 0) < max);
     if (!room.length) break;
     const u = room[Math.floor(state.rng.next() * room.length)];
     extra.set(u, (extra.get(u) || 0) + 1); left -= 1;
@@ -577,6 +615,14 @@ const applyEffect = (state, caster, target, effect) => {
   if (effect.chance !== undefined && effect.type !== "stacks" && state.rng.next() * 100 >= effect.chance) return;   // (stacks roll their own chance)
   if (effect.type === "cover") {
     applyCover(state, caster, target, effect);
+  } else if (effect.type === "venom") {   // a delayed hit: when it runs out (duration, the holder's turns) it bursts for `power`% of the stinger's MATK
+    applyBuff(state, target, { key: "venom", name: "Venom", good: false, icon: "venom", description: FG.partText({ type: "venom", power: effect.power, element: effect.element }),
+      parts: [{ type: "venom", power: effect.power, element: effect.element || "Earth" }] }, effect.duration, caster);
+  } else if (effect.type === "burrow") {   // underground until its next turn (it surfaces when that turn starts): not targetable, not hit by area attacks
+    target.effects.push({ type: "burrowed", turns: Infinity, buffKey: "burrowed", name: "Burrowed", good: true, icon: "burrow", description: "Underground: cannot be targeted or hit until its next turn" });
+    log(state, `  ${target.name} burrows underground`);
+    emit(state, { type: "effect", targetId: target.id, label: "Burrowed", kind: "gain", name: "Burrowed", good: true });
+    emit(state, { type: "burrow", targetId: target.id, hidden: true });
   } else if (effect.type === "batonPass") {   // the target acts right after the caster, under [Fired Up]; the caster's own next turn slips in before the next enemy
     if (target === caster) return;
     target.dist = 0;
@@ -629,7 +675,9 @@ const applyEffect = (state, caster, target, effect) => {
 // lose a turn in the action that applied them (so "1T" lasts until the source's next turn).
 const tickEffects = (state, unit) => {
   for (const e of unit.effects) if (e.tickOn !== "source") { if (e.skipTick) e.skipTick = false; else e.turns -= 1; }   // skipTick: gained during this very action
+  const bursts = unit.effects.filter(e => e.type === "venom" && e.turns <= 0);
   unit.effects = unit.effects.filter(e => e.turns > 0);
+  for (const v of bursts) venomBurst(state, unit, v);
   for (const other of state.allies.concat(state.enemies)) {
     for (const e of other.effects) {
       if (e.tickOn !== "source" || e.sourceId !== unit.id) continue;
@@ -637,6 +685,15 @@ const tickEffects = (state, unit) => {
     }
     other.effects = other.effects.filter(e => e.turns > 0);
   }
+};
+
+// [Venom] runs out: one hit from whoever stung (it is gone if they were defeated). A Shield soaks it like any attack.
+const venomBurst = (state, unit, v) => {
+  const src = state.enemies.concat(state.allies).find(u => u.id === v.sourceId);
+  if (!unit.alive || !src || !src.alive) return;
+  log(state, `${unit.name}: Venom bursts`);
+  emit(state, { type: "effect", targetId: unit.id, label: "Venom bursts!", kind: "burst", name: "Venom", good: false });
+  dealDamage(state, src, { name: "Venom", damageType: "magic", element: v.element || "Earth", power: v.power, target: "enemy", vfx: "venomBurst" }, unit, {});
 };
 
 // ---- turn flow ----
@@ -738,9 +795,10 @@ const runAutoEnemies = state => { while (state.autoEnemies && state.phase === "e
 FG.stepEnemy = state => {
   if (state.phase !== "enemy") throw new Error("Not the enemy phase");
   const enemy = state.activeEnemy;
+  surface(state, enemy);   // a burrowed enemy comes up to act (its Eruption), before anything at turn start can reach it
   runHooks(state, "enemyTurnStart", enemy);
   if (!enemy.alive) { afterAction(state); return; }   // knocked out before it could act
-  const move = enemy.moves[enemy.moveIndex % enemy.moves.length];
+  const move = moveFor(state, enemy);
   enemy.moveIndex += 1;
   const targets = chooseEnemyTargets(state, enemy, move);
   state.actionCount += 1;
@@ -784,9 +842,15 @@ const pickEnemyTargets = (state, enemy, move, redirect = true) => {
   return redirect ? FG.coverRedirect(state, [pool[pool.length - 1]]) : [pool[pool.length - 1]];
 };
 
+// The enemy's next move in its cycle. A move with `alone` (Burrow) is swapped for that move when no other enemy is standing,
+// so the party is never left with nothing to hit.
+const moveFor = (state, enemy) => {
+  const move = enemy.moves[enemy.moveIndex % enemy.moves.length];
+  return move.alone && living(state.enemies).length < 2 ? move.alone : move;
+};
 // Decide (and show) what every living enemy will do next.
 const planIntent = (state, enemy) => {
-  const move = enemy.moves[enemy.moveIndex % enemy.moves.length];
+  const move = moveFor(state, enemy);
   const targets = pickEnemyTargets(state, enemy, move, false);
   enemy.intent = { move, targetIds: targets.map(t => t.id) };
 };
@@ -829,4 +893,4 @@ FG.turnOrder = (state, count = 10) => {
 };
 
 // Internals for FG.PASSIVES handlers (js/engine/passives.js).
-FG.engine = { allyReaction, setCharge, applyEffect, implantWeakness, emitAoeFx, dealDamage, expandHits, emit, log, gainEnergy, living, addStacks, takeStacks, neighbours };
+FG.engine = { reachable, allyReaction, setCharge, applyEffect, implantWeakness, emitAoeFx, dealDamage, expandHits, emit, log, gainEnergy, living, addStacks, takeStacks, neighbours };

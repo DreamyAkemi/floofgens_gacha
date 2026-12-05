@@ -4,7 +4,7 @@
 // A simple stand-in for a human: picks the highest-scoring usable ability.
 FG.autoChoose = function (state) {
   const unit = state.allies[state.active];
-  const enemies = state.enemies.filter(e => e.alive);
+  const enemies = FG.targetableEnemies(state);
   const allies = state.allies.filter(a => a.alive);
   const lowest = list => list.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
   let best = null;

@@ -537,3 +537,9 @@
 /* FloofStudio's VFX preview (?fxstage): the real board, nothing clickable */
 body.fx-stage #battle-board{pointer-events:none}
 body.fx-stage .chat,body.fx-stage .top-btns,body.fx-stage .hint,body.fx-stage #mute-btn,body.fx-stage #options-btn,body.fx-stage #options-panel{visibility:hidden}
+
+/* Dune Tyrant: underground (out of reach until its next turn), and enraged below half HP */
+.fcard.burrowed{transform:translateY(22px) scale(.94);filter:sepia(.7) brightness(.55) saturate(.8);opacity:.6;transition:transform .45s ease-in,filter .45s,opacity .45s;pointer-events:none}
+.fcard.burrowed::after{content:"";position:absolute;left:-8%;right:-8%;bottom:-6px;height:30%;border-radius:50% 50% 0 0;background:radial-gradient(ellipse at 50% 100%,#d9b06a 0%,#b88a46 55%,transparent 75%);pointer-events:none}
+.fcard.enraged{box-shadow:0 0 0 2px #e0442e,0 0 18px 4px rgba(224,68,46,.55);animation:enrage-pulse 1.6s ease-in-out infinite}
+@keyframes enrage-pulse{50%{box-shadow:0 0 0 2px #ff6a3d,0 0 26px 8px rgba(255,90,50,.7)}}
