@@ -65,7 +65,8 @@ FG.updateCard = (card, unit, view) => {
   const down = view.down[unit.id] ?? !unit.alive;
   card.classList.toggle("down", down);
   card.querySelector(".hp i").style.setProperty("--hp", `${100 * hp / unit.maxHp}%`);
-  card.querySelector(".shield-fill").style.width = `${Math.min(100, 100 * shield / unit.maxHp)}%`;
+  const sf = card.querySelector(".shield-fill"), shPct = `${Math.min(100, 100 * shield / unit.maxHp)}%`;
+  sf.style.width = shPct; sf.style.setProperty("--sh", shPct);   // painted bars use --sh (the shield takes the bar's own shape)
   card.querySelector(".hp span").textContent = shield ? `${hp} / ${unit.maxHp}  +${shield}` : `${hp} / ${unit.maxHp}`;
   card.querySelector(".hp").classList.toggle("shielded", shield > 0);
 

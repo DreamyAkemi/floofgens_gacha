@@ -256,6 +256,10 @@
   clip-path:inset(0 calc(100% - var(--hp,100%)) 0 0);transition:clip-path .35s}
 .has-hpBar .enemy .hp i{background:var(--asset-hpBar) 0 0/100% 100% no-repeat;filter:hue-rotate(-105deg) saturate(1.5) brightness(1.05)}
 .has-hpBar .hp.shielded{box-shadow:none}
+/* the shield lies over the health bar in the bar's own painted shape (the same picture, tinted blue), from the left, as long as the shield is big */
+.has-hpBar .shield-fill{inset:0;width:100% !important;z-index:1;box-shadow:none;opacity:.88;transition:clip-path .35s;
+  background:var(--asset-hpBar) 0 0/100% 100% no-repeat;filter:hue-rotate(95deg) saturate(1.5) brightness(1.6);
+  clip-path:inset(0 calc(100% - var(--sh,0%)) 0 0)}
 .has-hpBar .hp span{text-shadow:0 1px 2px #000,0 0 3px #000}
 
 /* parchment labels: wave label and enemy move labels (the leafy ends keep their shape, the middle stretches) */
