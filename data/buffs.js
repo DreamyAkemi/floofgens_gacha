@@ -70,7 +70,8 @@ FG.NAMED_BUFFS = {
     name: "Braced", good: true, icon: "guard",
     effects: [{ type: "damageTaken", value: -0.3 }, { type: "counterBoost", value: 0.5 }],
   },
-  // Paralyzed: a generic debuff anyone can get (Soloko's passive gives it to enemies). Each turn the holder has a `chance`% to lose it.
+  // Paralyzed: a generic debuff, not tied to any character: any ability or passive (ally or enemy) can give it with { type: "buff", id: "paralyzed" }.
+  // At the start of each of the holder's turns, `chance`% to lose that turn (see nextTurn in js/engine/battle.js).
   paralyzed: {
     name: "Paralyzed", good: false, icon: "spd",
     description: "SPD -10% and a 40% chance to lose each turn",

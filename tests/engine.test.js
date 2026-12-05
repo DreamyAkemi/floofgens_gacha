@@ -1098,6 +1098,19 @@ test("Soloko: an enemy that hits him may get [Paralyzed] 1T (SPD -10%, 40% to lo
   assert.ok(!foe.effects.some(e => e.buffKey === "paralyzed"), "1T: gone after that turn");
 });
 
+test("[Paralyzed] is generic: an enemy move can give it to an ally, who may then lose a turn", () => {
+  const s = manual([char("Mlem"), char("Jello"), char("DRLa")], FG.encounters.cavern, 1), mlem = s.allies[0], foe = s.enemies[0];
+  const zap = { name: "Zap", damageType: "magic", power: 10, target: "enemy", effects: [{ type: "buff", id: "paralyzed", duration: 2 }] };
+  s.rng = { next: () => 0.01 };
+  enemyUses(s, foe, zap, [mlem.id]);
+  assert.ok(mlem.effects.some(e => e.buffKey === "paralyzed"));
+  for (const u of [...s.allies, ...s.enemies]) u.dist = 10000;
+  mlem.dist = 0; s.phase = "enemy"; s.activeEnemy = foe; foe.moves = [{ name: "Wait", target: "self", effects: [] }]; foe.moveIndex = 0; foe.intent = null;
+  const mark = s.events.length;
+  FG.stepEnemy(s);
+  assert.ok(s.events.slice(mark).some(e => e.type === "skip" && e.targetId === mlem.id && e.reason === "paralyzed"), "Mlem lost his turn");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }
