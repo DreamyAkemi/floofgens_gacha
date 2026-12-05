@@ -119,7 +119,7 @@ dialog::backdrop{background:#0b0603cc}
 .detail img.role-ico{width:26px;height:26px;display:inline-block}
 
 .kit-ability .desc{margin:0}
-.buff b.bf-good{color:#1f7a35}.buff b.bf-bad{color:#b3261e}
+.bf-unique{color:#7a3db3;font-weight:700}.buff b.bf-good{color:#1f7a35}.buff b.bf-bad{color:#b3261e}
 
 /* ---------- alpha: locked content ---------- */
 .alpha-tag{margin-top:6px;padding:3px 12px;border:1px solid #c9962a;border-radius:10px;background:#0006;color:#f2c14e;font-size:12px;letter-spacing:.5px}

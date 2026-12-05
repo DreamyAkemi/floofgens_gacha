@@ -29,10 +29,11 @@ FG.STACK_TYPES = {
     description: "{n} {stacks}. Detonates at the start of the target's turn, dealing ({dmg}% MATK per stack, Blast) Light Magic damage to the target and adjacent targets." },
 };
 
-// A character's own resource, shown as beads at the bottom of the card (unit.stack). DRLa's [Tidal Charge].
-//   max   most stacks;   line   the definition line shown under every ability that names it
+// UNIQUE EFFECTS: every character's own effect, an aura counted apart from the 5 buff and 5 debuff slots. It shows as its icon at the
+// bottom centre of the card (with beads under it when it has stacks), and its name is purple in the texts. DRLa's [Tidal Charge].
+//   max   most stacks (beads);   line   the definition line shown under every ability that names it;   icon   the 60x60 picture
 FG.CHARGE_TYPES = {
-  tidalCharge: { name: "Tidal Charge", good: true, max: 3,
+  tidalCharge: { name: "Tidal Charge", good: true, unique: true, max: 3, icon: "assets/unique/tidal-charge.webp",
     line: "Max 3 stacks. Each follow-up spends 1 stack. Only DRLa's ultimate refills it" },
 };
 

@@ -378,7 +378,7 @@
   // ---- hover info: abilities, enemy intents and buff/debuff icons (right-click on a card still opens its profile) ----
   const hoverHtml = el => {
     const ability = el.closest(".ability"), intent = el.closest(".intent"), st = el.closest(".st[data-tip-name]");
-    if (st) return `<div class="pop-title">${st.dataset.tipName}</div><div class="desc">${st.dataset.tipDesc}</div>`;
+    if (st) return `<div class="pop-title${st.classList.contains("unique") ? " bf-unique" : ""}">${st.dataset.tipName}</div><div class="desc">${st.dataset.tipDesc}</div>`;
     if (ability && S && S.phase === "player") { const entry = FG.getActions(S).find(a => a.key === ability.dataset.key); if (entry) return abilityInfo(S.allies[S.active], entry); }
     if (intent) { const enemy = shownEnemies.find(en => cards[en.id].parentElement.contains(intent)); if (enemy && enemy.alive && enemy.intent && S.enemies.includes(enemy)) return intentInfo(enemy); }
     return "";
@@ -610,7 +610,7 @@
       } else if (ev.type === "charge" && card) {   // a character's own resource changed (DRLa's [Tidal Charge])
         view.charge[ev.targetId] = ev.count;
         FG.updateCard(card, unit, view);
-        if (!ev.silent) { FG.floatText(card, `${ev.name} ${ev.count}/${ev.max}`, "good"); await sleep(250); }
+        if (!ev.silent) { const T = Object.values(FG.CHARGE_TYPES).find(c => c.name === ev.name); FG.floatText(card, `${ev.name} ${ev.count}/${ev.max}`, T && T.unique ? "unique" : "good"); await sleep(250); }
       } else if (ev.type === "stacks" && card) {
         (view.stacks[ev.targetId] = view.stacks[ev.targetId] || {})[ev.stackId] = ev.stackCount;
         FG.updateCard(card, unit, view);

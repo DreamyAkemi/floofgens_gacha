@@ -17,7 +17,7 @@ FG.createAlly = (c, slot) => {
     element: c.element, weakness: c.weakness, role: c.role,
     stats, hp: stats.hp, maxHp: stats.hp, alive: true, energy: 0, effects: [], dist: B().turnDistance,
     kit: FG.getKit(c), moveIndex: 0,
-    ...(c.passive && c.passive.charge ? { stack: { id: c.passive.charge, name: FG.CHARGE_TYPES[c.passive.charge].name, count: Math.min(c.passive.chargeStart || 0, FG.CHARGE_TYPES[c.passive.charge].max), max: FG.CHARGE_TYPES[c.passive.charge].max } } : {}),   // a character's own resource (DRLa's [Tidal Charge]), shown as beads on the card
+    ...(c.passive && c.passive.charge ? { stack: { id: c.passive.charge, name: FG.CHARGE_TYPES[c.passive.charge].name, icon: FG.CHARGE_TYPES[c.passive.charge].icon, count: Math.min(c.passive.chargeStart || 0, FG.CHARGE_TYPES[c.passive.charge].max), max: FG.CHARGE_TYPES[c.passive.charge].max } } : {}),   // a character's own resource (DRLa's [Tidal Charge]), shown as beads on the card
   };
 };
 

@@ -43,7 +43,7 @@ FG.cardExtras = unit => {
   }
   return `<div class="role-badge" title="${unit.role}"><img src="${FG.asset(FG.UI_ASSETS.roleIcons[unit.role])}" alt="${unit.role}"></div>
     <div class="ult-gauge" title="Ultimate: fills as you act and get hit"><div class="ult-core"><img src="assets/icons/ultimate.svg" alt="Ultimate"></div></div>
-    <div class="fcard-stacks"></div>
+    <div class="fcard-unique"></div><div class="fcard-stacks"></div>
     ${bars}<div class="fcard-summons"></div>`;
 };
 
@@ -111,6 +111,10 @@ FG.updateCard = (card, unit, view) => {
     const count = s ? (view.charge && view.charge[unit.id] !== undefined ? view.charge[unit.id] : s.count) : 0;   // the replay shows the count as of the event being played
     stacks.innerHTML = s ? Array.from({ length: s.max }, (_, i) => `<i class="${i < count ? "on" : ""}"></i>`).join("") : "";
     stacks.title = s ? `${s.name}: ${count}/${s.max}` : "";
+    // the unique effect's icon sits above the beads (hover: what it does)
+    const uq = card.querySelector(".fcard-unique"), T = s && FG.CHARGE_TYPES[s.id];
+    if (uq) uq.innerHTML = s && s.icon ? `<span class="st unique" data-tip-name="${FG.escapeText(s.name)} · ${count}/${s.max}" data-tip-desc="${FG.escapeText(`Unique effect (not one of the buff slots). ${T ? T.line : ""}.`)}"><img src="${FG.asset(s.icon)}" alt="${FG.escapeText(s.name)}"></span>` : "";
+    card.classList.toggle("has-unique", !!(s && s.icon));
   }
 };
 
@@ -128,7 +132,7 @@ FG.playFx = (card, kind, color, { delay = 0, small = false } = {}) => {
 // kind: dmg | weak | heal | good | bad. Numbers and labels have their own lanes; a new one moves past the ones still showing.
 FG.floatText = (card, text, kind) => {
   const host = card && card.querySelector(".fcard-float"); if (!host) return;
-  const label = kind === "good" || kind === "bad", lane = label ? ".float.good,.float.bad" : ".float.dmg,.float.weak,.float.heal";
+  const label = kind === "good" || kind === "bad" || kind === "unique", lane = label ? ".float.good,.float.bad,.float.unique" : ".float.dmg,.float.weak,.float.heal";
   const n = host.querySelectorAll(lane).length;
   const span = document.createElement("span");
   span.className = `float ${kind}${text === "Blocked" ? " blocked" : ""}`;

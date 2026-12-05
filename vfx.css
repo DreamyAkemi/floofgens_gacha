@@ -140,11 +140,12 @@
 .float.weak{--pig:#b8781c;--ink-fill:#fff1c2;--ink:#3d1d06;top:26%}
 .float.weak b{font-size:40px}
 .float.heal{--pig:#2f7a3e;--ink:#11301a}
-.float.good,.float.bad{top:56%;translate:-50% calc(var(--n,0) * 21px);animation-name:labelPop}
-.float.good::before,.float.bad::before{inset:-6px -16px -5px -16px}
-.float.good b,.float.bad b{font:small-caps 800 15px/1 var(--display);letter-spacing:.8px;-webkit-text-stroke:3.5px var(--ink);text-shadow:0 2px 0 var(--ink)}
+.float.good,.float.bad,.float.unique{top:56%;translate:-50% calc(var(--n,0) * 21px);animation-name:labelPop}
+.float.good::before,.float.bad::before,.float.unique::before{inset:-6px -16px -5px -16px}
+.float.good b,.float.bad b,.float.unique b{font:small-caps 800 15px/1 var(--display);letter-spacing:.8px;-webkit-text-stroke:3.5px var(--ink);text-shadow:0 2px 0 var(--ink)}
 .float.good{--pig:#2a6b70;--ink:#0f2a2d}
 .float.bad{--pig:#6e2440;--ink:#2a0c18}
+.float.unique{--pig:#6a35a0;--ink:#220c38}   /* a character's unique effect (purple, like its name in the texts) */
 /* Jello's rat explosion: a big gold stamp that slams on above the card ("Rats ×5!") */
 .float.combo{--pig:#c98a1c;--ink-fill:#fff4cc;--ink:#3b1a07;top:4%;translate:-50% 0;rotate:-7deg;animation-name:comboStamp}
 .float.combo b{font-size:34px;letter-spacing:1px}
