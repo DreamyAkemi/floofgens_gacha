@@ -51,7 +51,14 @@ FG.fx = (() => {
   const R = el => { const r = el.getBoundingClientRect(), o = moved.get(el) || { x: 0, y: 0 }; return { x: r.left - o.x, y: r.top - o.y, w: r.width, h: r.height, cx: r.left - o.x + r.width / 2, cy: r.top - o.y + r.height / 2 }; };
   const fieldEl = () => document.querySelector("#stage-box .table") || document.querySelector("#stage-box") || document.body;
   const unitOf = inst => { const el = inst.ctx.targets[0] || inst.ctx.caster || document.querySelector(".fcard"); return el ? R(el).w / 111.4 : 1; };   // board pixels -> screen pixels
-  const points = (L, inst) => {
+  // anchor.from "caster": the layer rides the caster -> anchor line (its travel track: 0 at the caster, 1 at the anchor), lifted by anchor.lob px
+  const points = (L, inst, lt) => {
+    const P = anchorPoints(L, inst), A = L.anchor || {};
+    if (A.from !== "caster" || !inst.ctx.caster || lt === undefined) return P;
+    const c = R(inst.ctx.caster), k = C.transformAt(L, lt).travel, lift = Math.sin(Math.PI * Math.max(0, Math.min(1, k))) * (A.lob || 0) * unitOf(inst);
+    return P.map(p => Object.assign({}, p, { cx: c.cx + (p.cx - c.cx) * k, cy: c.cy + (p.cy - c.cy) * k - lift }));
+  };
+  const anchorPoints = (L, inst) => {
     const { caster, targets } = inst.ctx, at = (L.anchor && L.anchor.at) || "target";
     const live = targets.filter(el => el.isConnected);
     if (at === "each") return live.map(R);
@@ -72,7 +79,13 @@ FG.fx = (() => {
   };
 
   // anchor.aim: turn the layer so its "up" (the way an ally attacks) points along the caster -> target line (a thrown needle, a beam)
-  const aimOf = (L, inst) => { if (!(L.anchor && L.anchor.aim)) return 0; const l = lineOf(inst), m = inst.mirror ? -1 : 1; return Math.atan2(l.y, l.x) - Math.atan2(-m, 0); };
+  // (a layer that travels from the caster aims each copy along its own caster -> point line, so rats running to every target face their own)
+  const aimOf = (L, inst, A) => {
+    if (!(L.anchor && L.anchor.aim)) return 0;
+    let l = lineOf(inst), m = inst.mirror ? -1 : 1;
+    if (A && L.anchor.from === "caster" && inst.ctx.caster) { const c = R(inst.ctx.caster), dx = A.cx - c.cx, dy = A.cy - c.cy, n = Math.hypot(dx, dy); if (n > 2) l = { x: dx / n, y: dy / n }; }
+    return Math.atan2(l.y, l.x) - Math.atan2(-m, 0);
+  };
 
   // ---- drawing (author space: an ally attacking upward; enemies' casts are mirrored top to bottom) ----
   const drawSprite = (L, inst, lt, g) => {
@@ -80,12 +93,12 @@ FG.fx = (() => {
     const im = image(sp.src); if (!im) return;
     const frame = C.frameAt(sp, lt, L.dur); if (frame < 0) return;
     const cell = C.cellRect(sp, frame, im.naturalWidth, im.naturalHeight), tf = C.transformAt(L, lt), u = unitOf(inst), m = inst.mirror ? -1 : 1;
-    for (const P of points(L, inst)) {
+    for (const P of points(L, inst, lt)) {
       const k = P.fill ? P.w / cell.w : u;
       g.save();
       g.globalAlpha = tf.alpha;
       g.translate(P.cx + tf.x * u, P.cy + tf.y * u * m);
-      g.rotate(tf.rot * m * Math.PI / 180 + aimOf(L, inst));
+      g.rotate(tf.rot * m * Math.PI / 180 + aimOf(L, inst, P));
       g.scale(tf.sx * k, tf.sy * k * m);
       g.drawImage(im, cell.x, cell.y, cell.w, cell.h, -(sp.originX ?? 0.5) * cell.w, -(sp.originY ?? 0.5) * cell.h, cell.w, cell.h);
       g.restore();
@@ -128,7 +141,7 @@ FG.fx = (() => {
     const emitterAt = t => { const e = C.transformAt(L, t); return { x: e.x, y: e.y, rot: e.rot, scale: Math.abs(e.sx) }; };
     const line = lineOf(inst), aim = Math.atan2(line.y * m, line.x) * 180 / Math.PI;   // the line in author space
     const parts = C.particlesAt(P, lt, L.dur, emitterAt, aim), draw = SHAPES[P.shape || "drop"] || SHAPES.dot, hl = P.highlight || 0;
-    for (const A of points(L, inst)) {
+    for (const A of points(L, inst, lt)) {
       g.save(); g.translate(A.cx, A.cy); g.scale(u, u * m);
       for (const p of parts) {
         g.save(); g.globalAlpha = tf.alpha * p.alpha; g.translate(p.x, p.y);
@@ -159,7 +172,7 @@ FG.fx = (() => {
   };
   const drawFlash = (L, inst, lt, g) => {
     const F = L.flash || {}, tf = C.transformAt(L, lt), uu = lt / Math.max(1e-6, L.dur), st = C.flashAt(F, uu), u = unitOf(inst), m = inst.mirror ? -1 : 1, seed = F.seed ?? 1;
-    for (const A of points(L, inst)) {
+    for (const A of points(L, inst, lt)) {
       g.save();
       if ((F.shape || "burst") === "tint") {   // the area itself: the whole battlefield, or the card
         g.globalAlpha = tf.alpha * st.alpha; g.fillStyle = F.color || "#ffffff";
@@ -167,7 +180,7 @@ FG.fx = (() => {
         g.restore(); continue;
       }
       g.globalAlpha = tf.alpha;
-      g.translate(A.cx + tf.x * u, A.cy + tf.y * u * m); g.rotate(tf.rot * m * Math.PI / 180 + aimOf(L, inst)); g.scale(tf.sx * u, tf.sy * u * m);
+      g.translate(A.cx + tf.x * u, A.cy + tf.y * u * m); g.rotate(tf.rot * m * Math.PI / 180 + aimOf(L, inst, A)); g.scale(tf.sx * u, tf.sy * u * m);
       if (F.shape === "ring") {
         const n = Math.max(3, F.points || 9), th = st.thick;
         if (th > 0.3) for (const [col, ox, oy] of [[F.color3, 2, 3], [F.color || "#ffffff", 0, 0]]) {
@@ -253,9 +266,9 @@ FG.fx = (() => {
       if (!B || !cmds.length) return [color, cmds, null];
       return [color, cmds, brushFor(sh, i, B, lt, cmds)];
     });
-    for (const A of points(L, inst)) {
+    for (const A of points(L, inst, lt)) {
       g.save(); g.globalAlpha = tf.alpha;
-      g.translate(A.cx + tf.x * u, A.cy + tf.y * u * m); g.rotate(tf.rot * m * Math.PI / 180 + aimOf(L, inst)); g.scale(tf.sx * u, tf.sy * u * m);
+      g.translate(A.cx + tf.x * u, A.cy + tf.y * u * m); g.rotate(tf.rot * m * Math.PI / 180 + aimOf(L, inst, A)); g.scale(tf.sx * u, tf.sy * u * m);
       for (const [color, cmds, br] of paths) { if (!cmds.length) continue; if (br !== null && br !== undefined) { if (br.outline.length > 2) paintShape(g, color, br); continue; } g.fillStyle = color; tracePath(g, cmds); g.fill(); }
       g.restore();
     }
@@ -276,7 +289,7 @@ FG.fx = (() => {
   };
 
   // markers between t0 (excluded) and t1 (included): sounds play; the rest are for the battle and the editor
-  const fire = (inst, t0, t1) => { for (const m of inst.def.markers || []) if (m.t > t0 && m.t <= t1) { if (m.type === "sound" && m.name && FG.audio && !inst.silent) FG.audio.play(m.name); if (m.type === "hitstop") inst.hold = (m.ms ?? 70) / 1000; if (inst.onMarker) inst.onMarker(m); } };
+  const fire = (inst, t0, t1) => { for (const m of inst.def.markers || []) if (m.t > t0 && m.t <= t1) { if (m.type === "sound" && m.name && FG.audio && !inst.silent) FG.audio.play(m.name, inst.pitch ? { pitch: inst.pitch } : undefined); if (m.type === "hitstop") inst.hold = (m.ms ?? 70) / 1000; if (inst.onMarker) inst.onMarker(m); } };
 
   const tick = now => {
     const dt = Math.min(0.05, (now - lastT) / 1000) * ctl.speed; lastT = now;
@@ -375,7 +388,7 @@ FG.fx = (() => {
   const playOn = (id, cards, opt) => {
     let def = lib()[id]; cards = [].concat(cards).filter(Boolean); if (!def || !cards.length || reduced()) return 0;
     if (opt) def = C.withOverrides(def, opt);
-    start(def, { targets: cards, caster: opt && opt.caster }); return Math.round(C.numberTime(def) * 1000);
+    start(def, { targets: cards, caster: opt && opt.caster }, opt && opt.pitch ? { pitch: opt.pitch } : {}); return Math.round(C.numberTime(def) * 1000);
   };
   // which of the battle's generic sounds this effect replaces with its own (none when effects are off: the generic ones play then)
   const sounds = id => has(id) && !reduced() ? C.ownSounds(lib()[id]) : { cast: false, hit: false };

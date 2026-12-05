@@ -327,7 +327,7 @@ const expandHits = (state, caster, ability, targets) => {
 const emitAoeFx = (state, caster, ability, targets, hits) => {
   const kind = ability.aoe === "split" ? "split" : ability.aoe === "blast" ? "blast"
     : (ability.target === "allEnemies" || ability.target === "allAllies") && targets.length > 1 ? "full" : null;
-  if (kind) emit(state, { type: "fx", kind, element: FG.abilityElement(caster, ability), primaryId: targets[0].id, style: ability.vfx, ids: [...new Set(hits.map(h => h.unit.id))] });
+  if (kind) emit(state, { type: "fx", kind, element: FG.abilityElement(caster, ability), primaryId: targets[0].id, style: ability.vfx, ids: [...new Set(hits.map(h => h.unit.id))], ...(ability.stacks ? { count: ability.stacks } : {}) });
 };
 
 const useAbility = (state, caster, ability, targets) => {

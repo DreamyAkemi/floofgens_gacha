@@ -276,8 +276,15 @@ FG.Studio = FG.Studio || {};
       span: L => [L.at || 0, (L.at || 0) + Math.max(0, (L.notes || []).length - 1) * (L.gap || 0.1) + (L.len || 0.16)] },
     play: { label: "Play another sound", make: () => ({ type: "play", name: "click" }),
       fields: [{ key: "name", label: "Sound", type: "select", options: () => Object.keys(FG.AUDIO.sfx) }, Object.assign({}, at, { help: "Empty: right away" })], span: L => [L.at || 0, (L.at || 0) + 0.15] },
-    squeak: { label: "Rat squeak (code)", make: () => ({ type: "squeak" }), fields: [], span: () => [0, 0.2] },
-    squeakSwarm: { label: "Rat swarm (code)", make: () => ({ type: "squeakSwarm" }), fields: [], span: () => [0, 2] },
+    squeak: { label: "Rat squeak", make: () => ({ type: "squeak", n: 2, f: 1500, up: 1.67, vol: 0.3 }),
+      fields: [n("n", "Chirps", { optional: true, min: 1, max: 12, help: "Default 2" }), n("f", "Starts at", { unit: "Hz", optional: true, help: "Default 1500" }),
+        n("up", "Each chirp slides", { optional: true, min: 0.2, help: "End ÷ start pitch: 1.67 rises (default), below 1 falls (a scared “eek”)" }), n("step", "Next chirp pitch", { optional: true, min: 0.3, help: "× per chirp (default 1.2: climbing)" }),
+        n("gap", "Gap between chirps", { unit: "s", optional: true, min: 0.01 }), n("len", "Each lasts", { unit: "s", optional: true, min: 0.02 }), n("wob", "Trill speed", { unit: "Hz", optional: true, min: 0 }), n("vol", "Loudness", { optional: true, min: 0, max: 1.5 }), at],
+      span: L => [L.at || 0, (L.at || 0) + ((L.n ?? 2) - 1) * (L.gap ?? 0.1) + (L.len ?? 0.09)] },
+    squeakSwarm: { label: "Rat swarm (many squeaks)", make: () => ({ type: "squeakSwarm", n: 26, spread: 1.9, vol: 0.2 }),
+      fields: [n("n", "How many", { optional: true, min: 1, max: 80 }), n("spread", "Spread over", { unit: "s", optional: true, min: 0.05 }), n("lo", "Lowest", { unit: "Hz", optional: true }), n("hi", "Highest", { unit: "Hz", optional: true }),
+        n("up", "Each slides", { optional: true, min: 0.2, help: "End ÷ start pitch (default 1.5 to 2.1)" }), n("vol", "Loudness", { optional: true, min: 0, max: 1.5 }), n("fade", "Later ones quieter", { optional: true, min: 0, max: 1 }), at],
+      span: L => [L.at || 0, (L.at || 0) + (L.spread ?? 1.9) + 0.1] },
   };
   S.INSTRUMENTS = [
     { id: "piano", label: "Piano", pitched: true },

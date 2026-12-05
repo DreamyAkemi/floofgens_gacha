@@ -325,6 +325,42 @@ test("hop and sink motions move cards up / down and come back", () => {
   for (const kind of ["hop", "sink"]) near(FX.motionAt({ kind, amp: 8 }, 0.4, 0.4).y, 0, 1e-6);
 });
 
+test("a count picks the layers and markers that fit it (Jello's rat explosion: more rats, bigger extras, one boom sound per tier)", () => {
+  const FG = fresh(), FX = FG.fxCore, d = FG.VFX.fx.jelloRatBoom;
+  assert.ok(d, "jelloRatBoom is in the library");
+  const rats = c => FX.withOverrides(d, { count: c }).layers.filter(L => /^rat\d$/.test(L.id)).length;
+  same([1, 2, 3, 4, 5].map(rats), [1, 2, 3, 4, 5]);
+  const booms = c => FX.withOverrides(d, { count: c }).markers.filter(m => m.type === "sound" && /Boom/.test(m.name)).map(m => m.name);
+  same([1, 2, 3, 4, 5].map(booms), [["jelloRatBoom"], ["jelloRatBoom"], ["jelloRatBoomBig"], ["jelloRatBoomBig"], ["jelloRatBoomHuge"]]);
+  const holds = c => FX.withOverrides(d, { count: c }).markers.filter(m => m.type === "hitstop").map(m => m.ms);
+  same([1, 3, 5].map(holds), [[50], [70], [90]]);
+  assert.ok(!FX.withOverrides(d, { count: 2 }).layers.some(L => L.id === "lines") && FX.withOverrides(d, { count: 3 }).layers.some(L => L.id === "lines"), "BOOM lines from 3 rats");
+  same(FX.withOverrides(d, {}).layers.length, d.layers.length, "without a count everything plays (the Studio preview)");
+});
+
+test("travelling layers: anchor.from caster with a travel track; validate() rejects another `from`", () => {
+  const FG = fresh(), FX = FG.fxCore;
+  const L = { id: "a", type: "shape", start: 0, dur: 1, anchor: { at: "target", from: "caster", lob: 40 }, keys: { travel: [[0, 0], [1, 1]] }, shape: { shapes: [] } };
+  near(FX.transformAt(L, 0).travel, 0); near(FX.transformAt(L, 0.5).travel, 0.5); near(FX.transformAt({ transform: {} }, 0).travel, 1);
+  same(FX.validate({ v: 1, name: "x", markers: [], layers: [L] }).filter(x => /from/.test(x)), []);
+  assert.ok(FX.validate({ v: 1, name: "x", markers: [], layers: [Object.assign({}, L, { anchor: { at: "target", from: "target" } })] }).some(x => /from/.test(x)));
+});
+
+test("Jello's kit: every ability plays its own painted effect with its own sounds; the rat effects exist", () => {
+  const FG = fresh(), FX = FG.fxCore, sfx = FG.AUDIO.sfx, J = FG.characters.find(c => c.name === "Jello");
+  const abilities = [J.basic, ...J.moves, J.ultimate];
+  for (const a of abilities) {
+    const d = FG.VFX.fx[a.vfx]; assert.ok(d, `${a.name}: ${a.vfx} is in the library`);
+    assert.ok(FX.ownSounds(d).cast, `${a.name}: its own cast sound`);
+    if (a.damageType) { assert.ok(FX.ownSounds(d).hit, `${a.name}: its own hit sound`); assert.ok(d.markers.some(m => m.type === "hitstop"), `${a.name}: a hit-stop`); }
+  }
+  for (const id of ["jelloRatPop", "jelloRatBoom", "jelloRatSplash"]) assert.ok(FG.VFX.fx[id], id);
+  for (const [id, d] of Object.entries(FG.VFX.fx)) if (id.startsWith("jello")) {
+    same(FX.validate(d), [], id);
+    for (const m of d.markers) if (m.type === "sound") assert.ok(sfx[m.name] && m.name.startsWith("jello"), `${id}: ${m.name}`);
+  }
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

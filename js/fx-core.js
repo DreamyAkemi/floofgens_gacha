@@ -10,9 +10,11 @@
 //   { id, name, type: "sprite" | "particles" | "flash" | "motion", hidden?, start, dur,   // seconds
 //     anchor: { at: "target" | "each" | "group" | "caster" | "between" | "center" | "field", ox, oy, depth: "front" | "behind", aim },
 //                  aim: true turns a sprite or shape layer so its "up" points from the caster to the target
+//                  from: "caster" puts the layer on the caster -> anchor line at its "travel" track (0 = caster, 1 = anchor), lob px high
 //                                                                           // ox / oy: board pixels (a card is about 111 wide)
 //     transform: { scale, sx, sy, rot, alpha, flipX, flipY },                // rot in degrees
-//     keys: { x | y | scale | sx | sy | rot | alpha: [[t, value, ease?], ...] },   // t from the layer's start; ease = how it gets to that key
+//     keys: { x | y | scale | sx | sy | rot | alpha | travel: [[t, value, ease?], ...] },   // t from the layer's start; ease = how it gets to that key
+//     minCount?, maxCount?   (layers and markers: only played when the effect is played for a count in that range, e.g. Jello's rats)
 //     sprite:    { src, cols, rows, count, order?, timing: "fps" | "fit", fps, loop, hold, originX, originY },
 //     particles: { emit: "burst" | "stream", count, rate, emitFor, seed, shape, src, cols, rows, colors, highlight, highlightColor,
 //                  dir, spread, aim, speed, gravity, drag, life, size, sizeCurve, spin, stretch, rx, ry, fade },
@@ -55,6 +57,7 @@
     x: { label: "Position X", unit: "px", def: 0 }, y: { label: "Position Y", unit: "px", def: 0 },
     scale: { label: "Scale", unit: "×", def: 1 }, sx: { label: "Scale X", unit: "×", def: 1 }, sy: { label: "Scale Y", unit: "×", def: 1 },
     rot: { label: "Rotation", unit: "°", def: 0 }, alpha: { label: "Opacity", unit: "", def: 1 },
+    travel: { label: "Travel (from → anchor)", unit: "", def: 1 },
   };
 
   // The transform of a layer at its local time lt (seconds since it started): base values times / plus the keyed ones.
@@ -64,7 +67,7 @@
     return {
       x: (L.anchor && L.anchor.ox || 0) + s("x"), y: (L.anchor && L.anchor.oy || 0) + s("y"),
       sx: scale * (T.sx ?? 1) * s("sx") * (T.flipX ? -1 : 1), sy: scale * (T.sy ?? 1) * s("sy") * (T.flipY ? -1 : 1),
-      rot: (T.rot || 0) + s("rot"), alpha: clamp((T.alpha ?? 1) * s("alpha"), 0, 1),
+      rot: (T.rot || 0) + s("rot"), alpha: clamp((T.alpha ?? 1) * s("alpha"), 0, 1), travel: s("travel"),
     };
   };
 
@@ -145,6 +148,7 @@
         else if (hasAsset && !hasAsset(sp.src)) out.push(`${n}: the file ${sp.src} does not exist.`);
         if ((sp.order || []).some(f => !(f >= 0 && f < (sp.cols || 1) * (sp.rows || 1)))) out.push(`${n}: the frame order names a frame the sheet does not have.`);
       }
+      if (L.anchor && L.anchor.from && L.anchor.from !== "caster") out.push(`${n}: “from” can only be "caster".`);
       if (L.anchor && L.anchor.depth && !FX.DEPTHS[L.anchor.depth]) out.push(`${n}: unknown depth “${L.anchor.depth}”.`);
       if (L.type === "particles") {
         const P = L.particles || {};
@@ -186,6 +190,10 @@
   //   palette: [main, light, dark] colours for particles and flashes (sprite sheets keep their own colours)
   FX.withOverrides = (def, o = {}) => {
     const d = copy(def), sp = o.speed > 0 ? o.speed : 1, k = o.intensity ?? 1, pal = [].concat(o.palette || []).filter(Boolean);
+    if (o.count !== undefined) {   // a count (Jello's rats): layers and markers with minCount / maxCount outside it are left out
+      const fits = x => !((x.minCount !== undefined && o.count < x.minCount) || (x.maxCount !== undefined && o.count > x.maxCount));
+      d.layers = (d.layers || []).filter(fits); d.markers = (d.markers || []).filter(fits);
+    }
     const tone = i => pal[Math.min(i, pal.length - 1)];
     const range = (v, f) => (Array.isArray(v) ? v.map(x => x * f) : v * f);
     for (const L of d.layers || []) {

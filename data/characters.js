@@ -163,7 +163,7 @@ FG.characters = [
     "stats": { "hp": 780, "atk": 55, "matk": 130, "def": 40, "mdef": 65, "spd": 102 },
     "basic": {
       "name": "Cheese Toss",
-      "vfx": "cheese",
+      "vfx": "jelloCheese",
       "description": "Hurls cheese at one enemy, dealing (33% MATK, Single) Neutral Magic damage. 50% chance to inflict 1 stack of [Rats] on the target.",
       "damageType": "magic",
       "element": "None",
@@ -175,7 +175,7 @@ FG.characters = [
     "moves": [
       {
         "name": "Call the Pack",
-        "vfx": "ratCall",
+        "vfx": "jelloRatCall",
         "description": "Inflicts 2 stacks of [Rats] on one enemy.",
         "target": "enemy",
         "cost": 1,
@@ -183,7 +183,7 @@ FG.characters = [
       },
       {
         "name": "Gnaw",
-        "vfx": "bite",
+        "vfx": "jelloGnaw",
         "description": "Deals (55% MATK per [Rats] stack, Single) Light Magic damage to one enemy, then inflicts 1 stack of [Rats] on it. The stacks are not consumed. Can only target an enemy with [Rats].",
         "damageType": "magic",
         "target": "enemy",
@@ -194,7 +194,7 @@ FG.characters = [
     ],
     "ultimate": {
       "name": "Infestation",
-      "vfx": "swarm",
+      "vfx": "jelloInfestation",
       "description": "Inflicts 2 stacks of [Rats] on every enemy, then detonates all [Rats] stacks on the field, dealing (33% MATK per [Rats] stack, Blast) Light Magic damage to each affected enemy and adjacent targets.",
       "target": "allEnemies",
       "energyCost": 100,

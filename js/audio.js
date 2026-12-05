@@ -262,21 +262,22 @@
   };
 
   // ---- sound effects (data/audio-data.js: FG.AUDIO.sfx; edited in FloofStudio) ----
-  // Jello's rats are made by code (a wobbling squeak); everything else is a list of tone / noise / run / play layers.
-  const squeak = () => { const t = ctx.currentTime;
-    const chirp = (at, a, b, v) => { const o = osc("sine", a), lfo = osc("sine", 38), d = ctx.createGain(); d.gain.value = 90; lfo.connect(d); d.connect(o.frequency);
-      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t + at); g.gain.linearRampToValueAtTime(v, t + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.09);
-      o.frequency.setValueAtTime(a, t + at); o.frequency.exponentialRampToValueAtTime(b, t + at + 0.08); o.connect(g); g.connect(sfxBus);
-      o.start(t + at); o.stop(t + at + 0.12); lfo.start(t + at); lfo.stop(t + at + 0.12); };
-    chirp(0, 1500, 2500, 0.3); chirp(0.1, 1800, 3000, 0.26); };
-  // Infestation: a whole swarm squeaking for about two seconds, loud at first and fading out
-  const squeakSwarm = () => { const t = ctx.currentTime;
-    for (let i = 0; i < 26; i++) {
-      const at = Math.pow(Math.random(), 0.8) * 1.9, f0 = 1200 + Math.random() * 900, v = 0.2 * (1 - at / 2.6) * (0.6 + Math.random() * 0.4);
-      const o = osc("sine", f0), lfo = osc("sine", 30 + Math.random() * 20), d = ctx.createGain(); d.gain.value = 90; lfo.connect(d); d.connect(o.frequency);
-      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t + at); g.gain.linearRampToValueAtTime(v, t + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.09);
-      o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f0 * (1.5 + Math.random() * 0.6), t + at + 0.08);
-      o.connect(g); g.connect(sfxBus); o.start(t + at); o.stop(t + at + 0.12); lfo.start(t + at); lfo.stop(t + at + 0.12);
+  // Jello's rats: a squeak is a sine chirp with a fast wobble (a rodent's trill). Layer fields (data/audio-data.js):
+  //   squeak:      n chirps, f start Hz, up (end / start; below 1 falls: a scared "eek"), step (each chirp's pitch × this), gap s, len s, vol, wob Hz
+  //   squeakSwarm: n squeaks scattered over `spread` s (more at the start), lo..hi Hz, vol, fade (0..1, how much quieter the last ones are)
+  const chirp = (t, a, b, v, len = 0.09, wob = 38) => { const o = osc("sine", a), lfo = osc("sine", wob), d = ctx.createGain(); d.gain.value = a * 0.06; lfo.connect(d); d.connect(o.frequency);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + len * 0.9); o.connect(g); g.connect(sfxBus);
+    o.start(t); o.stop(t + len + 0.03); lfo.start(t); lfo.stop(t + len + 0.03); };
+  const squeak = (L = {}, t0 = ctx.currentTime) => {
+    const n = L.n ?? 2, f = (L.f ?? 1500) * pk, up = L.up ?? 1.67, step = L.step ?? 1.2, gap = L.gap ?? 0.1, v = L.vol ?? 0.3, t = t0 + (L.at || 0);
+    for (let i = 0; i < n; i++) { const a = f * Math.pow(step, i); chirp(t + i * gap, a, a * up, v * (1 - 0.13 * i), L.len ?? 0.09, L.wob ?? 38); }
+  };
+  const squeakSwarm = (L = {}, t0 = ctx.currentTime) => {
+    const n = L.n ?? 26, spread = L.spread ?? 1.9, lo = L.lo ?? 1200, hi = L.hi ?? 2100, fade = L.fade ?? 0.73, t = t0 + (L.at || 0);
+    for (let i = 0; i < n; i++) {
+      const at = Math.pow(Math.random(), 0.8) * spread, f0 = (lo + Math.random() * (hi - lo)) * pk, v = (L.vol ?? 0.2) * (1 - fade * at / spread) * (0.6 + Math.random() * 0.4);
+      chirp(t + at, f0, f0 * (L.up ?? 1.5 + Math.random() * 0.6), v, L.len ?? 0.09, 30 + Math.random() * 20);
     } };
   const sfxList = () => (FG.AUDIO && FG.AUDIO.sfx) || {};
   // ---- richer building blocks for sound effects (retro RPG style: instruments, FM bells, bloops, wobbling noise) ----
@@ -334,25 +335,27 @@
     noise: noiseLayer,
     run: (L, t0) => (L.notes || []).forEach((m, i) => tone(sfxBus, hz(m) * pk, t0 + (L.at || 0) + i * L.gap, L.len ?? 0.16, L.vol, L.wave || "triangle")),
     note: instNote, fm, bubbles,
-    play: L => { if (L.at === undefined) playSfx(L.name); else setTimeout(() => playSfx(L.name), L.at * 1000); },
+    play: (L, t0) => playSfx(L.name, t0 + (L.at || 0), 12 * Math.log2(pk)),   // scheduled on the audio clock (exact, and right in offline renders)
     squeak, squeakSwarm,
   };
-  const playSfx = (name, t0 = ctx.currentTime) => {
+  // pitch: semitones up for this play (Jello's chained rat explosions climb)
+  const playSfx = (name, t0 = ctx.currentTime, pitch = 0) => {
     const snd = sfxList()[name];
     if (!snd) return;
-    const keep = pk; pk = snd.vary ? Math.pow(2, (Math.random() * 2 - 1) * snd.vary / 12) : 1;
+    const keep = pk; pk = (snd.vary ? Math.pow(2, (Math.random() * 2 - 1) * snd.vary / 12) : 1) * Math.pow(2, (pitch || 0) / 12);
     try { for (const L of snd.layers || []) if (LAYER[L.type]) LAYER[L.type](L, t0); if (snd.duck) duck(snd.duck, t0); }
     finally { pk = keep; }
   };
 
   const A = FG.audio = {
     unlock: start,
-    play(name) {
+    // opt.pitch: semitones up (a combo that climbs)
+    play(name, opt) {
       if (muted || !start() || !sfxList()[name]) return;
       const now = performance.now();
       if (now - (last[name] || 0) < 60) return;   // an area attack must not stack the same sound ten times
       last[name] = now;
-      try { playSfx(name); } catch (e) { /* a sound must never break the game */ }
+      try { playSfx(name, undefined, opt && opt.pitch); } catch (e) { /* a sound must never break the game */ }
     },
     music(name) {
       wanted = name;

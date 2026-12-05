@@ -257,6 +257,11 @@ When an enemy is the caster, the player mirrors the effect vertically: `oy`, the
 **Aiming.** `anchor.aim: true` (sprite, shape and flash layers) turns the layer so that its "up" (the direction an ally attacks in author space)
 points from the caster to the main target. Draw a projectile pointing up, with +y back toward the caster (DRLa's follow-up needle does this).
 
+**Travelling.** `anchor.from: "caster"` puts the layer on the line from the caster to its anchor point. Its `travel` key track says where:
+0 at the caster, 1 at the anchor (the default without keys). `anchor.lob` lifts it in an arc that many board px at the middle of the way. With
+`at: "each"` there is one copy per target, each on its own line, and `aim` turns each copy toward its own target (Jello's thrown
+cheese, his rats running to every enemy). Draw the travelling thing around 0, 0 and key `travel` from 0 to 1 over the layer's span.
+
 **Depth.** `anchor.depth`: `"front"` (default) draws in front of every card; `"behind"` draws behind the cards but on top of the battlefield background (for splashes and shadows on the ground).
 
 ## 5. Keyframes and interpolation: Implemented in the format and the player
@@ -302,11 +307,17 @@ Shape deformation is done with the `shape` layer's poses (section 3).
 |----------|--------------------|
 | `impact` | **The moment the hit lands** (line up flashes, shakes and recoils with it). Without a `number` marker, the battle also shows the damage at this time. If there are several, the earliest one is used and a warning is shown. With none, the impact time is 0. |
 | `sound`  | Plays the game sound effect named in `name` at time `t`, in battle and while playing in the editor (not while scrubbing). Names: `click, select, cast, swingPhys, hitPhys, chargeMagic, hitMagic, hit, weakPing, block, heal, buff, debuff, squeak, squeakSwarm, cheer, cheerBig, boom, ult, down, summon, wave, victory, defeat`, plus every sound made in FloofStudio's Audio tab (e.g. DRLa's `drlaJabHit`). **An effect with its own sounds replaces the battle's generic ones**: a sound marker before the `impact` replaces the swing / charge / ultimate sound, one at or after it replaces the per-target hit sound (the weakness ping still plays). With effects turned off, the generic sounds play. |
+| (any marker) | `minCount` / `maxCount`: only kept when the effect is played for a count in that range (see "Counts" below). |
 | `hitstop` | **Hit-stop**: the effect, and the cards it shakes or moves, freeze for `ms` milliseconds (default 70), the "crunch" that sells a heavy hit. Put it on the impact: 40 to 50 ms for jabs, 70 for skills, 90 for ultimates. The battle adds the frozen time before the `number` marker to its wait. |
 | `number` | **When the battle shows the damage**: the floating number, HP change and hit sounds. The battle waits this long after the effect starts. Without one, it uses `impact`. |
 | `end`    | Saved and shown on the timeline. It counts towards the effect's length, so it can keep the effect "open" after the last layer ends. |
 
 **Effects never change combat results.** The battle reads only the `number` (or `impact`) time from an effect.
+
+**Counts.** An effect can be played for a number, `FX.withOverrides(def, { count })` (the battle passes the number of Jello's rats that
+explode). Layers and markers with `minCount` / `maxCount` outside that number are left out: one effect holds every version (more rats,
+BOOM lines from 3 rats, one boom sound per size). Without a count (the Studio preview) everything plays. The battle can also raise the
+pitch of an effect's sounds: `FG.fx.playOn(id, cards, { pitch })` (semitones; chained explosions climb).
 
 ## 7. Blending modes
 

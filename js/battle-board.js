@@ -479,9 +479,9 @@
       if (!ev.amount) a.play("block");
       else { if (!own.hit) a.play(ev.dtype === "physical" ? "hitPhys" : ev.dtype === "magic" ? "hitMagic" : "hit"); if (ev.weak) a.play("weakPing"); }
     }
-    else if (ev.type === "fx" && ev.style === "ratExplosion") a.play("squeak");
+    else if (ev.type === "fx" && ev.style === "ratExplosion") { if (!(FG.fx && FG.fx.sounds("jelloRatBoom").hit)) a.play("squeak"); }   // the painted explosion squeaks on its own
     else if (ev.type === "heal") a.play("heal");
-    else if (ev.type === "effect" && ev.kind === "gain") a.play(ev.stackId === "rats" ? "squeak" : ev.stackId ? "stack" : ev.good ? "buff" : "debuff");
+    else if (ev.type === "effect" && ev.kind === "gain") a.play(ev.stackId === "rats" ? (FG.fx && FG.fx.sounds("jelloRatPop").cast ? null : "squeak") : ev.stackId ? "stack" : ev.good ? "buff" : "debuff");
     else if (ev.type === "summon") a.play("summon");
     else if (ev.type === "down") a.play("down");
     else if (ev.type === "wave" && ev.index > 0) a.play("wave");
@@ -497,6 +497,7 @@
   const replay = async (events, before) => {
     const units = unitsById();
     let dashed = null;   // the attacker that has stepped forward
+    let ratChain = 0;   // rat explosions in a row (the ultimate sets off one per enemy): each one sounds a little higher
     let actCtx = { caster: null, color: "#fff" };   // the action being played, for effects that need the caster
     for (let ix = 0; ix < events.length; ix++) {
       const ev = events[ix], prev = events[ix - 1];
@@ -531,10 +532,18 @@
         chatSay({ sub: true, cls: "dmg", unit: { isSummon: true, name: rat.name }, text: `Loses <b>−${ev.amount}</b> HP` });
         await sleep(350);
       } else if (ev.type === "fx") {
-        if (ev.style === "ratExplosion") {   // the rats show up on the target first, then the explosion goes off and the damage numbers follow at once
-          await sleep(FG.vfx.ratsAppear(cards[ev.primaryId]));
-          FG.audio.play("boom"); shake();
-          ev.ids.forEach(id => cards[id] && FG.vfx.explode(cards[id], id === ev.primaryId ? 1 : 0.6));
+        if (ev.style === "ratExplosion") {   // the rats pile onto the target, the pile goes BOOM, the damage numbers follow at once
+          const main = cards[ev.primaryId], n = ev.count || 1, others = ev.ids.filter(id => id !== ev.primaryId).map(id => cards[id]).filter(Boolean);
+          ratChain += 1;
+          if (FG.fx && FG.fx.has("jelloRatBoom") && main) {   // the painted explosion (data/fx-jello.js): more rats, a bigger blast; a chain climbs in pitch
+            const ms = FG.fx.playOn("jelloRatBoom", main, { count: n, scale: 0.8 + 0.08 * Math.min(n, 5), pitch: Math.min(10, (ratChain - 1) * 2) });
+            setTimeout(() => { if (others.length) FG.fx.playOn("jelloRatSplash", others); FG.floatText(main, `Rats ×${n}!`, "combo"); }, Math.max(0, ms - 20));
+            await sleep(ms);
+          } else {
+            await sleep(FG.vfx.ratsAppear(main));
+            FG.audio.play("boom"); shake();
+            ev.ids.forEach(id => cards[id] && FG.vfx.explode(cards[id], id === ev.primaryId ? 1 : 0.6));
+          }
         } else {
           const color = (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color;
           const painted = FG.FX_GENERIC && FG.fx && FG.fx.has(FG.FX_GENERIC.magic);   // the painted default hits replace the old card sweeps
@@ -544,6 +553,7 @@
           else await sleep(80);
         }
       } else if (ev.type === "act") {
+        if (!ev.passive) ratChain = 0;   // a new action: Jello's chain of rat explosions starts over
         if (ix > 0) await settle();   // the previous action's effects must finish before this one starts
         const enemyActs = ev.casterId.startsWith("enemy");
         setRibbonSide(enemyActs);

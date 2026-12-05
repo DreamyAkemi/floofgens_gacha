@@ -724,7 +724,7 @@ FG.vfx = (() => {
   const effect = (card, ev, casterCard, color) => {
     if (reduced()) return;
     const n = ev.name || "";
-    if (ev.stackId === "rats") EFFECT.rat(card);
+    if (ev.stackId === "rats") { if (FG.fx && FG.fx.has("jelloRatPop")) FG.fx.playOn("jelloRatPop", card); else EFFECT.rat(card); }
     else if (n === "Covered") { playEffect("cover", card, color, casterCard); setCovered(card, true, casterCard && casterCard.dataset.uid); }
     else if (n === "Braced" || n === "Unyielding") playEffect("brace", card);
     else if (n === "Rallying Cheer" || n === "Baton Pass" || n === "Fired Up") playEffect("cheer", card);

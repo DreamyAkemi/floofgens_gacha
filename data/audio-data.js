@@ -12,7 +12,8 @@
 //   bubbles  { n, spread, lo, hi, rise?, len?, vol, fade?, at? }  `n` little water bloops scattered over `spread` seconds (pitches lo..hi Hz)
 //   noise also takes attack (swell in: whooshes) and lfo / lfoDepth (a wobbling filter: gurgles, rumbles)
 //   play     { name, at? }                                       starts another sound (with `at`: after that many seconds)
-//   squeak / squeakSwarm  { }                                    Jello's rats (made by code, not editable yet)
+//   squeak   { n?, f?, up?, step?, gap?, len?, wob?, vol?, at? } Jello's rat: n trilled chirps from f Hz, each sliding × up (below 1: a falling "eek")
+//   squeakSwarm { n?, spread?, lo?, hi?, up?, vol?, fade?, at? }  a crowd of squeaks scattered over `spread` seconds
 //
 // A sound can also have: vary (random pitch, ± semitones, every play) and duck (the music steps back for that many seconds: big hits).
 //
@@ -184,6 +185,89 @@ FG.AUDIO = {
       { "type": "note", "inst": "brass", "notes": [62, 65, 69], "len": 0.5, "vol": 0.22, "at": 0.02 },
       { "type": "bubbles", "n": 14, "spread": 0.7, "lo": 400, "hi": 1300, "vol": 0.15, "at": 0.12 },
       { "type": "noise", "len": 1.2, "vol": 0.12, "freq": 5500, "q": 0.8, "filter": "highpass", "attack": 0.15, "lfo": 3, "lfoDepth": 1500, "at": 0.15 } ] },
+    // ---- Jello: F major (F A C; MIDI 41 / 53 / 65 / 69 / 72 / 77 …), bouncy and cartoony: slide whistles, squeaks, taiko, glockenspiel ----
+    jelloCheeseThrow: { name: "Jello · Cheese Toss (throw)", vary: 0.6, layers: [
+      { "type": "noise", "len": 0.22, "vol": 0.16, "freq": 1200, "q": 1.2, "filter": "bandpass", "sweep": 3200, "attack": 0.1 },
+      { "type": "tone", "f": 520, "to": 1150, "len": 0.2, "vol": 0.12, "wave": "sine", "attack": 0.02 },
+      { "type": "squeak", "n": 1, "f": 1700, "up": 1.5, "vol": 0.12, "at": 0.03 } ] },
+    jelloCheeseHit: { name: "Jello · Cheese Toss (splat)", vary: 0.8, layers: [
+      { "type": "noise", "len": 0.05, "vol": 0.75, "freq": 5000, "q": 0.7, "filter": "highpass" },
+      { "type": "note", "inst": "tom", "notes": [53], "vol": 1 },
+      { "type": "noise", "len": 0.24, "vol": 0.8, "freq": 900, "q": 1.4, "filter": "bandpass", "sweep": 260, "lfo": 38, "lfoDepth": 300 },
+      { "type": "bubbles", "n": 4, "spread": 0.15, "lo": 240, "hi": 520, "rise": 1.6, "vol": 0.2, "at": 0.02 },
+      { "type": "note", "inst": "glock", "notes": [77, 81], "gap": 0.05, "vol": 0.12, "at": 0.06 } ] },
+    jelloRatAdd: { name: "Jello · a rat joins (Rats stack)", vary: 1, layers: [
+      { "type": "noise", "len": 0.02, "vol": 0.14, "freq": 4200, "q": 2, "filter": "bandpass" },
+      { "type": "noise", "len": 0.02, "vol": 0.14, "freq": 3800, "q": 2, "filter": "bandpass", "at": 0.06 },
+      { "type": "noise", "len": 0.02, "vol": 0.14, "freq": 4400, "q": 2, "filter": "bandpass", "at": 0.12 },
+      { "type": "squeak", "n": 2, "f": 1600, "vol": 0.24, "at": 0.25 },
+      { "type": "note", "inst": "glock", "notes": [84], "vol": 0.08, "at": 0.25 } ] },
+    jelloRatCall: { name: "Jello · Call the Pack (whistle, the rats come running)", layers: [
+      { "type": "tone", "note": 77, "to": 1046, "len": 0.14, "vol": 0.16, "wave": "sine", "attack": 0.01 },
+      { "type": "run", "notes": [84, 81, 89], "gap": 0.11, "len": 0.14, "vol": 0.16, "wave": "sine", "at": 0.16 },
+      { "type": "note", "inst": "pluck", "notes": [65, 69, 72], "gap": 0.05, "vol": 0.18, "at": 0.12 },
+      { "type": "squeakSwarm", "n": 9, "spread": 0.55, "lo": 1400, "hi": 2300, "vol": 0.17, "fade": 0.3, "at": 0.3 },
+      { "type": "noise", "len": 0.6, "vol": 0.1, "freq": 3500, "q": 2.5, "filter": "bandpass", "lfo": 22, "lfoDepth": 1600, "attack": 0.1, "at": 0.25 } ] },
+    jelloGnawCast: { name: "Jello · Gnaw (wind-up)", layers: [
+      { "type": "squeak", "n": 3, "f": 1500, "step": 1.12, "gap": 0.06, "vol": 0.18 },
+      { "type": "noise", "len": 0.14, "vol": 0.1, "freq": 2500, "q": 1, "filter": "bandpass", "sweep": 5000, "attack": 0.08 } ] },
+    jelloGnawChomp: { name: "Jello · Gnaw (first chomp)", vary: 0.7, layers: [
+      { "type": "noise", "len": 0.07, "vol": 0.36, "freq": 1800, "q": 1.6, "filter": "bandpass", "lfo": 70, "lfoDepth": 900 },
+      { "type": "note", "inst": "tom", "notes": [60], "vol": 0.4 } ] },
+    jelloGnawHit: { name: "Jello · Gnaw (CHOMP)", duck: 0.4, vary: 0.5, layers: [
+      { "type": "noise", "len": 0.04, "vol": 0.55, "freq": 5200, "q": 0.7, "filter": "highpass" },
+      { "type": "noise", "len": 0.16, "vol": 0.55, "freq": 1500, "q": 1.4, "filter": "bandpass", "sweep": 700, "lfo": 64, "lfoDepth": 900 },
+      { "type": "note", "inst": "taiko", "notes": [41], "vol": 0.7 },
+      { "type": "fm", "note": 89, "ratio": 3.5, "index": 4, "len": 0.25, "vol": 0.12, "at": 0.03 },
+      { "type": "fm", "note": 93, "ratio": 3.5, "index": 4, "len": 0.2, "vol": 0.09, "at": 0.08 },
+      { "type": "squeak", "n": 1, "f": 1900, "up": 1.4, "vol": 0.2, "at": 0.12 } ] },
+    jelloInfestation: { name: "Jello · Infestation (the stampede)", duck: 1.6, layers: [
+      { "type": "note", "inst": "brass", "notes": [65, 69, 72, 77], "gap": 0.09, "len": 0.3, "vol": 0.24 },
+      { "type": "tone", "note": 89, "to": 2093, "len": 0.25, "vol": 0.13, "wave": "sine", "attack": 0.02, "at": 0.05 },
+      { "type": "note", "inst": "timpani", "notes": [41, 41, 41, 41, 41, 41, 41, 41, 41, 41, 41, 41], "gap": 0.06, "vol": 0.3, "at": 0.3 },
+      { "type": "noise", "len": 1.0, "vol": 0.35, "freq": 220, "q": 0.7, "filter": "lowpass", "attack": 0.35, "lfo": 11, "lfoDepth": 120, "at": 0.3 },
+      { "type": "squeakSwarm", "n": 42, "spread": 1.3, "lo": 1300, "hi": 2500, "vol": 0.2, "fade": 0.5, "at": 0.3 },
+      { "type": "noise", "len": 0.9, "vol": 0.12, "freq": 3800, "q": 2.5, "filter": "bandpass", "lfo": 25, "lfoDepth": 1800, "attack": 0.2, "at": 0.35 },
+      { "type": "note", "inst": "crash", "vol": 0.3, "at": 1.1 },
+      { "type": "note", "inst": "brass", "notes": [65, 69, 72], "len": 0.5, "vol": 0.22, "at": 1.1 } ] },
+    jelloRatGather: { name: "Jello · rats pile on (before the explosion)", layers: [
+      { "type": "noise", "len": 0.02, "vol": 0.14, "freq": 4200, "q": 2, "filter": "bandpass" },
+      { "type": "noise", "len": 0.02, "vol": 0.13, "freq": 3600, "q": 2, "filter": "bandpass", "at": 0.05 },
+      { "type": "noise", "len": 0.02, "vol": 0.14, "freq": 4600, "q": 2, "filter": "bandpass", "at": 0.1 },
+      { "type": "noise", "len": 0.02, "vol": 0.13, "freq": 3900, "q": 2, "filter": "bandpass", "at": 0.15 },
+      { "type": "squeakSwarm", "n": 7, "spread": 0.4, "lo": 1500, "hi": 2300, "vol": 0.16, "fade": 0.2 } ] },
+    jelloRatFuse: { name: "Jello · the rat pile swells (fuse)", layers: [
+      { "type": "tone", "f": 420, "to": 1700, "len": 0.25, "vol": 0.13, "wave": "sine", "attack": 0.03 },
+      { "type": "noise", "len": 0.25, "vol": 0.12, "freq": 6500, "q": 0.8, "filter": "highpass", "attack": 0.2, "lfo": 30, "lfoDepth": 2500 },
+      { "type": "squeak", "n": 3, "f": 2000, "step": 1.15, "gap": 0.07, "len": 0.06, "vol": 0.15 } ] },
+    jelloRatBoom: { name: "Jello · rat explosion (1-2 rats)", vary: 0.4, duck: 0.4, layers: [
+      { "type": "play", "name": "boom" },
+      { "type": "note", "inst": "taiko", "notes": [41], "vol": 0.6 },
+      { "type": "tone", "f": 1500, "to": 320, "len": 0.5, "vol": 0.12, "wave": "sine", "attack": 0.01, "at": 0.06 },
+      { "type": "squeak", "n": 2, "f": 2400, "up": 0.55, "step": 0.9, "gap": 0.12, "len": 0.14, "vol": 0.2, "at": 0.08 },
+      { "type": "note", "inst": "glock", "notes": [77, 81, 84], "gap": 0.07, "vol": 0.1, "at": 0.3 } ] },
+    jelloRatBoomBig: { name: "Jello · rat explosion (3-4 rats)", vary: 0.4, duck: 0.7, layers: [
+      { "type": "play", "name": "boom" },
+      { "type": "note", "inst": "taiko", "notes": [41], "vol": 0.8 },
+      { "type": "note", "inst": "timpani", "notes": [29], "vol": 0.6, "at": 0.01 },
+      { "type": "note", "inst": "crash", "vol": 0.28 },
+      { "type": "tone", "f": 1700, "to": 300, "len": 0.55, "vol": 0.13, "wave": "sine", "attack": 0.01, "at": 0.05 },
+      { "type": "tone", "f": 1300, "to": 260, "len": 0.6, "vol": 0.1, "wave": "sine", "attack": 0.01, "at": 0.14 },
+      { "type": "squeak", "n": 4, "f": 2500, "up": 0.5, "step": 0.88, "gap": 0.09, "len": 0.14, "vol": 0.22, "at": 0.08 },
+      { "type": "note", "inst": "glock", "notes": [77, 81, 84, 89], "gap": 0.06, "vol": 0.12, "at": 0.3 } ] },
+    jelloRatBoomHuge: { name: "Jello · rat explosion (5 rats)", vary: 0.3, duck: 1.2, layers: [
+      { "type": "play", "name": "boom" },
+      { "type": "note", "inst": "orchhit", "notes": [53, 57, 60], "vol": 0.55 },
+      { "type": "note", "inst": "taiko", "notes": [36], "vol": 0.85 },
+      { "type": "note", "inst": "timpani", "notes": [29], "vol": 0.7, "at": 0.01 },
+      { "type": "note", "inst": "crash", "vol": 0.35 },
+      { "type": "note", "inst": "gong", "notes": [41], "vol": 0.25, "at": 0.02 },
+      { "type": "note", "inst": "brass", "notes": [65, 69, 72, 77], "len": 0.6, "vol": 0.22, "at": 0.03 },
+      { "type": "tone", "f": 1800, "to": 280, "len": 0.6, "vol": 0.13, "wave": "sine", "attack": 0.01, "at": 0.05 },
+      { "type": "tone", "f": 1400, "to": 240, "len": 0.65, "vol": 0.11, "wave": "sine", "attack": 0.01, "at": 0.12 },
+      { "type": "tone", "f": 2100, "to": 350, "len": 0.55, "vol": 0.1, "wave": "sine", "attack": 0.01, "at": 0.2 },
+      { "type": "squeakSwarm", "n": 10, "spread": 0.5, "lo": 2000, "hi": 2800, "up": 0.5, "vol": 0.2, "fade": 0.4, "at": 0.08 },
+      { "type": "note", "inst": "glock", "notes": [77, 81, 84, 89, 93], "gap": 0.05, "vol": 0.13, "at": 0.32 } ] },
   },
   songs: {
     home: { name: "Home (title screen)", bpm: 76, barSteps: 16,

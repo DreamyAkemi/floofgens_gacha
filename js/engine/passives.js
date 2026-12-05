@@ -33,7 +33,7 @@ FG.STACK_TYPES.rats.detonate = (state, caster, enemy, name = "Rat Swarm") => {
   const n = FG.engine.takeStacks(enemy, "rats");
   if (!n) return 0;
   FG.engine.emit(state, { type: "stacks", targetId: enemy.id, stackId: "rats", stackCount: 0 });
-  const hit = { name, damageType: "magic", element: "Light", power: FG.STACK_TYPES.rats.damagePerStack * n, target: "enemy", aoe: "blast", vfx: "ratExplosion" };
+  const hit = { name, damageType: "magic", element: "Light", power: FG.STACK_TYPES.rats.damagePerStack * n, target: "enemy", aoe: "blast", vfx: "ratExplosion", stacks: n };
   FG.engine.emit(state, { type: "act", casterId: caster.id, name: `${name} x${n}`, cost: 0, spGain: 0, passive: true, say: `Rats explode! (x${n})` });
   FG.engine.log(state, `${caster.name}: ${name} x${n}`);
   const hits = FG.engine.expandHits(state, caster, hit, [enemy]);

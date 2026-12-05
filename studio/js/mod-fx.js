@@ -502,7 +502,10 @@ FG.Studio.modules = FG.Studio.modules || {};
         if (L.type !== "motion") parts.push(
           S.section("Placement", S.fields([{ key: "at", label: "Anchored to", type: "select", options: Object.entries(FX.ANCHORS).map(([value, label]) => ({ value, label })) },
             { key: "ox", label: "Offset X", type: "number", unit: "px", step: 1, optional: true, help: "Board pixels: a card is about 111 wide. When an enemy casts, up and down swap." }, { key: "oy", label: "Offset Y", type: "number", unit: "px", step: 1, optional: true },
-            { key: "depth", label: "Depth", type: "select", options: Object.entries(FX.DEPTHS).map(([value, label]) => ({ value, label })), optional: true, blank: "In front of the cards" }], L.anchor, c), { id: "fx|place" }),
+            { key: "depth", label: "Depth", type: "select", options: Object.entries(FX.DEPTHS).map(([value, label]) => ({ value, label })), optional: true, blank: "In front of the cards" },
+            { key: "aim", label: "Turn toward the target", type: "bool", optional: true, help: "Its “up” points from the caster to the target (draw projectiles pointing up)." },
+            { key: "from", label: "Travel from", type: "select", options: [{ value: "caster", label: "The caster" }], optional: true, blank: "(stays at the anchor)", help: "Rides the caster → anchor line: key the Travel track from 0 (caster) to 1 (anchor)." },
+            { key: "lob", label: "Lob height", type: "number", unit: "px", step: 5, optional: true, show: a => a.from === "caster", help: "How high it arcs on the way" }], L.anchor, c), { id: "fx|place" }),
           S.section("Transform", S.fields([{ key: "scale", label: "Scale", type: "number", step: 0.05, optional: true }, { key: "sx", label: "Stretch X", type: "number", step: 0.05, optional: true }, { key: "sy", label: "Stretch Y", type: "number", step: 0.05, optional: true },
             { key: "rot", label: "Rotation", type: "number", unit: "°", step: 1, optional: true }, { key: "alpha", label: "Opacity", type: "number", min: 0, max: 1, step: 0.05, optional: true },
             { key: "flipX", label: "Mirror left-right", type: "bool", optional: true }, { key: "flipY", label: "Mirror up-down", type: "bool", optional: true }], L.transform, c), { id: "fx|tf" }));

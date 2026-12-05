@@ -353,7 +353,7 @@ const weakHit = (() => {
 const GENERIC = { buff: "statusBuff", debuff: "statusDebuff", heal: "statusHeal", brace: "statusBrace", cheer: "statusCheer", encore: "statusEncore",
   glitch: "statusWeakness", cover: "statusCover", vanish: "statusVanish", physical: "hitPhysical", magic: "hitMagic", weak: "hitWeak" };
 const out = { statusBuff: buff, statusDebuff: debuff, statusHeal: heal, statusBrace: brace, statusCheer: cheer, statusEncore: encore, statusWeakness: weakness, statusCover: cover, statusVanish: vanish, hitPhysical, hitMagic, hitWeak: weakHit };
-module.exports = { out, ELEMENT_PAINT, PAL };
+module.exports = { out, ELEMENT_PAINT, PAL, styleFor, shapeLayer, motion, particles, effect, wob, move, P2, taper, star3, starPts, puff, puff3, groundRing, groundRingAnim, cross3, chev3 };
 if (require.main === module) {
   const body = Object.entries(out).map(([id, def]) => `  ${id}: ${JSON.stringify(def)},`).join("\n");
   const file = path.join(__dirname, "../../data/fx-common.js");

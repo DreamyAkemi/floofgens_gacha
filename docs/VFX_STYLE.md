@@ -98,6 +98,17 @@ Building blocks (see the top of `data/audio-data.js`): `note` plays any music in
 glockenspiel, brass, strings, harp …) as a single note, a chord, or a run with `gap`; `fm` makes bells and metallic "tinks";
 `bubbles` makes water bloops; `noise` makes cracks, splashes, whooshes (`attack`) and gurgles or rumbles (`lfo`).
 
+## Jello (Light, rats)
+
+`data/fx-jello.js`, drawn by `tools/fx-art/jello.js`. Rats are drawn from the side (piling on, flung away) and from above (running across
+the field, `anchor.from: "caster"` with `aim`), in a warm brown with pink ears, tails and feet and ink eyes; ragdolls get X eyes.
+The rat explosion is the kit's payoff and is played for the number of rats (`jelloRatBoom`, played with `count`): the rats pile onto
+the enemy, the pile swells and trembles with a glow behind it, then a golden starburst, a fire cloud with a redder underside, a smoke
+mushroom, a shockwave, every rat flung out spinning until it goes "poof", cheese crumbs and sparks. More rats: a bigger blast, BOOM
+lines (3+), a second shockwave (5), a bigger boom sound and a longer hit-stop; a chain of explosions climbs in pitch, and a gold
+"Rats ×n!" stamp lands on the card. Sounds are in F major: slide whistles, squeaks, taiko, glockenspiel; the 5-rat boom adds an
+orchestra hit, brass and a gong.
+
 ## How to make a new kit
 
 1. Write `tools/fx-art/<character>.js` like `drla.js`: draw each ability with the kit in `tools/fx-art/water-kit.js` (crests, slivers,

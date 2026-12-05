@@ -145,6 +145,10 @@
 .float.good b,.float.bad b{font:small-caps 800 15px/1 var(--display);letter-spacing:.8px;-webkit-text-stroke:3.5px var(--ink);text-shadow:0 2px 0 var(--ink)}
 .float.good{--pig:#2a6b70;--ink:#0f2a2d}
 .float.bad{--pig:#6e2440;--ink:#2a0c18}
+/* Jello's rat explosion: a big gold stamp that slams on above the card ("Rats ×5!") */
+.float.combo{--pig:#c98a1c;--ink-fill:#fff4cc;--ink:#3b1a07;top:4%;translate:-50% 0;rotate:-7deg;animation-name:comboStamp}
+.float.combo b{font-size:34px;letter-spacing:1px}
+@keyframes comboStamp{0%{transform:scale(2.4);opacity:0}5%{transform:scale(.85);opacity:1}10%{transform:scale(1.12)}15%{transform:scale(1)}75%{transform:translateY(-8px);opacity:1}100%{transform:translateY(-22px);opacity:0}}
 /* a pop on twos (held drawings), then it rises and goes */
 @keyframes floatPop{0%{transform:scale(.3);opacity:0}6%{transform:scale(1.35);opacity:1}12%{transform:scale(.92)}18%{transform:scale(1.04)}24%{transform:scale(1)}
   72%{transform:translateY(-20px);opacity:1}100%{transform:translateY(-40px);opacity:0}}
