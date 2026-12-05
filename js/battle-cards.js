@@ -109,12 +109,12 @@ FG.updateCard = (card, unit, view) => {
   if (stacks) {
     const s = down ? null : unit.stack;
     const count = s ? (view.charge && view.charge[unit.id] !== undefined ? view.charge[unit.id] : s.count) : 0;   // the replay shows the count as of the event being played
-    const T = s && FG.CHARGE_TYPES[s.id], asNumber = T && T.display === "number";   // a big max is a number on the icon, not beads
-    stacks.innerHTML = s && !asNumber ? Array.from({ length: s.max }, (_, i) => `<i class="${i < count ? "on" : ""}"></i>`).join("") : "";
+    const T = s && FG.CHARGE_TYPES[s.id], asNumber = T && T.display === "number", asFraction = T && T.display === "fraction";   // a big max is a number, not beads
+    stacks.innerHTML = s && !asNumber && !asFraction ? Array.from({ length: s.max }, (_, i) => `<i class="${i < count ? "on" : ""}"></i>`).join("") : "";
     stacks.title = s ? `${s.name}: ${count}/${s.max}` : "";
     // the unique effect's icon sits above the beads (hover: what it does)
     const uq = card.querySelector(".fcard-unique");
-    if (uq) uq.innerHTML = s && s.icon ? `<span class="st unique${count > 0 ? "" : " off"}" data-tip-name="${FG.escapeText(s.name)} · ${count}/${s.max}" data-tip-desc="${FG.escapeText(`${T ? T.line : ""}.`)}"><img src="${FG.asset(s.icon)}" alt="${FG.escapeText(s.name)}">${asNumber ? `<b class="uq-n">${count}</b>` : ""}</span>` : "";
+    if (uq) uq.innerHTML = s && s.icon ? `<span class="st unique${count > 0 ? "" : " off"}" data-tip-name="${FG.escapeText(s.name)} · ${count}/${s.max}" data-tip-desc="${FG.escapeText(`${T ? T.line : ""}.`)}"><img src="${FG.asset(s.icon)}" alt="${FG.escapeText(s.name)}">${asNumber ? `<b class="uq-n">${count}</b>` : asFraction ? `<b class="uq-f">${count}/${s.max}</b>` : ""}</span>` : "";
     card.classList.toggle("has-unique", !!(s && s.icon));
     // a unique effect that is a buff (Knot's [Unyielding], passive `aura`): lit while the buff is up, grey otherwise
     const A = !s && unit.char && unit.char.passive && unit.char.passive.aura && FG.NAMED_BUFFS[unit.char.passive.aura];
