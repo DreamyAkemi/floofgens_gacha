@@ -348,58 +348,165 @@ FG.vfx = (() => {
       }
     } });
   };
-  // ---- liquid: gooey metaball water. Many soft blobs are added up, cut at one level (so they merge and pinch off like real liquid), and shaded flat in
-  // three tones by which side faces the light: no outlines, organic edges, a hand-animated cartoon-water look. Drawn on a small off-screen canvas each frame. ----
-  let blobSprite = null;
-  const getBlobSprite = () => { if (blobSprite) return blobSprite; const b = document.createElement("canvas"); b.width = b.height = 64; const g = b.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return (blobSprite = b); };
-  const rgbOf = (col, to, k = 0) => { const a = hex3(col), b = to ? hex3(to) : a; return [0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i]) * k)); };
+  // ---- liquid: gooey metaball water drawn as smooth VECTOR shapes. Soft blobs are added into a coarse field, the surface is traced with marching squares into
+  // closed curves (crisp at any size, no pixels), filled flat, and shaded in three tones by sliding the shape toward the light: the sliver of the shape the slid copy
+  // does not cover is the lit rim, the other side is the shadow rim. No outlines. Droplets are separate teardrops shaded the same way. ----
+  const rgbOf = (col, to, k = 0) => { const a = hex3(col), b = to ? hex3(to) : a; return `rgb(${[0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i]) * k)).join(",")})`; };
+  const CASES = [[], [["L", "B"]], [["B", "R"]], [["L", "R"]], [["T", "R"]], null, [["T", "B"]], [["T", "L"]], [["T", "L"]], [["T", "B"]], null, [["T", "R"]], [["L", "R"]], [["R", "B"]], [["L", "B"]], []];
+  // marching squares on `f` (nx by ny values, spacing cs): returns a Path2D of smooth closed loops where the field crosses `thr`
+  const contourPath = (f, nx, ny, cs, ox, oy, thr) => {
+    const pts = new Map(), segs = [], link = new Map();
+    const edge = (kind, i, j) => {   // "H": between vertex (i,j) and (i+1,j); "V": between (i,j) and (i,j+1)
+      const id = (j * nx + i) * 2 + (kind === "V" ? 1 : 0);
+      if (!pts.has(id)) { const a = f[j * nx + i], b = kind === "H" ? f[j * nx + i + 1] : f[(j + 1) * nx + i], t = (thr - a) / ((b - a) || 1e-6);
+        pts.set(id, kind === "H" ? [ox + (i + t) * cs, oy + j * cs] : [ox + i * cs, oy + (j + t) * cs]); }
+      return id;
+    };
+    for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const tl = f[j * nx + i] >= thr, tr = f[j * nx + i + 1] >= thr, br = f[(j + 1) * nx + i + 1] >= thr, bl = f[(j + 1) * nx + i] >= thr;
+      const k = (tl ? 8 : 0) | (tr ? 4 : 0) | (br ? 2 : 0) | (bl ? 1 : 0); if (k === 0 || k === 15) continue;
+      let list = CASES[k];
+      if (!list) { const c = (f[j * nx + i] + f[j * nx + i + 1] + f[(j + 1) * nx + i + 1] + f[(j + 1) * nx + i]) / 4 >= thr;
+        list = k === 5 ? (c ? [["T", "L"], ["R", "B"]] : [["T", "R"], ["L", "B"]]) : (c ? [["T", "R"], ["L", "B"]] : [["T", "L"], ["R", "B"]]); }
+      const eid = n => (n === "T" ? edge("H", i, j) : n === "B" ? edge("H", i, j + 1) : n === "L" ? edge("V", i, j) : edge("V", i + 1, j));
+      for (const [a, b] of list) { const A = eid(a), B = eid(b), si = segs.length; segs.push([A, B, false]); (link.get(A) || link.set(A, []).get(A)).push(si); (link.get(B) || link.set(B, []).get(B)).push(si); }
+    }
+    const path = new Path2D();
+    for (let s0 = 0; s0 < segs.length; s0++) {
+      if (segs[s0][2]) continue;
+      const loop = []; let cur = s0, at = segs[s0][0];
+      for (let guard = 0; guard < 5000; guard++) {
+        const sg = segs[cur]; if (sg[2]) break; sg[2] = true; loop.push(pts.get(at)); const next = sg[0] === at ? sg[1] : sg[0]; at = next;
+        const nxt = (link.get(at) || []).find(q => !segs[q][2]); if (nxt === undefined) { loop.push(pts.get(at)); break; } cur = nxt;
+      }
+      if (loop.length < 4) continue;
+      const m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = loop.length;   // rounded corners: curve through the midpoints of the traced loop
+      const st = m(loop[n - 1], loop[0]); path.moveTo(st[0], st[1]);
+      for (let q = 0; q < n; q++) { const e = m(loop[q], loop[(q + 1) % n]); path.quadraticCurveTo(loop[q][0], loop[q][1], e[0], e[1]); }
+      path.closePath();
+    }
+    return path;
+  };
+  // flat three-tone shading of a shape that may have holes and islands (even-odd), light from the upper left
+  const shadeShape = (c, S, tones, dl, ds) => {
+    const slide = (dx, dy) => new DOMMatrix([1, 0, 0, 1, dx, dy]);
+    c.fillStyle = tones.shadow; c.fill(S, "evenodd");
+    c.save(); c.clip(S, "evenodd");
+    const moved = new Path2D(); moved.addPath(S, slide(-ds, -ds * 0.8)); c.fillStyle = tones.base; c.fill(moved, "evenodd");   // base everywhere except the lower-right rim
+    const rim = new Path2D(); rim.addPath(S); rim.addPath(S, slide(dl, dl * 0.8)); c.fillStyle = tones.hi; c.fill(rim, "evenodd");   // the part the slid copy leaves bare: the upper-left rim
+    c.restore();
+  };
+  const dropPath = (path, x, y, r, ang) => {   // a teardrop: round head toward `ang`, pointed tail behind
+    const ca = Math.cos(ang), sa = Math.sin(ang), P = (u, v) => [x + ca * u - sa * v, y + sa * u + ca * v];
+    const tail = P(-r * 2.6, 0), a = P(0, -r), b = P(0, r), q1 = P(-r * 0.8, -r * 1.05), q2 = P(-r * 0.8, r * 1.05);
+    path.moveTo(tail[0], tail[1]); path.quadraticCurveTo(q1[0], q1[1], a[0], a[1]); path.arc(x, y, r, ang - Math.PI / 2, ang + Math.PI / 2); path.quadraticCurveTo(q2[0], q2[1], tail[0], tail[1]); path.closePath();
+  };
   const liquid = (L, p, ctx) => {
-    const col = colorOf(L.color, ctx) || "#3fa9ff", C0 = rgbOf(col), CH = rgbOf(L.color2 ? colorOf(L.color2, ctx) : col, "#ffffff", L.color2 ? 0 : 0.6), CS = rgbOf(col, L.color3 || "#0a2466", 0.5);
-    const BOX = L.box ?? 230, SC = 0.62, size = Math.ceil(BOX * 2 * SC), life = L.life ?? 0.7, mode = L.mode || "splash", sq = L.squash ?? 1, THR = 0.5, KS = Math.max(2, Math.round((L.shade ?? 7) * SC * 2));
-    const fc = document.createElement("canvas"), oc = document.createElement("canvas"); fc.width = fc.height = oc.width = oc.height = size;
-    const fx = fc.getContext("2d", { willReadFrequently: true }), ox = oc.getContext("2d"), out = ox.createImageData(size, size), sprite = getBlobSprite();
-    const blobs = [], R = (a, b) => rand(a, b), sz = L.size || [6, 14], D = Math.PI / 180;
-    const mk = (x, y, vx, vy, r0, o = {}) => blobs.push({ x, y: y * sq, vx, vy: vy * sq, r0, r1: o.r1 ?? r0 * 0.15, life: o.life ?? R(0.35, 0.65), delay: o.delay || 0, g: o.g ?? (L.g ?? 700), drag: o.drag ?? 0.94, hist: [], age: 0, trail: o.trail ?? (L.trail ?? 4) });
+    const col = colorOf(L.color, ctx) || "#3fa9ff";
+    const tones = { base: rgbOf(col), hi: L.color2 ? rgbOf(colorOf(L.color2, ctx)) : rgbOf(col, "#ffffff", 0.62), shadow: rgbOf(col, L.color3 || "#0a2466", 0.45) };
+    const life = L.life ?? 0.7, mode = L.mode || "splash", sq = L.squash ?? 1, THR = 0.4, D = Math.PI / 180, R = (a, b) => rand(a, b), sz = L.size || [6, 14];
+    const blobs = [], shadeW = L.shade ?? 6;
+    let BOX = L.box ?? 230;
+    const mk = (x, y, vx, vy, r0, o = {}) => blobs.push({ x, y: y * sq, vx, vy: vy * sq, r0, r1: o.r1 ?? r0 * 0.15, life: o.life ?? R(0.35, 0.65), delay: o.delay || 0, g: o.g ?? (L.g ?? 700), drag: o.drag ?? 0.94, hist: [], age: 0, trail: o.trail ?? (L.trail ?? 4), drop: !!o.drop });
     const build = () => {
-      const n = Math.round(L.n ?? 24);
-      if (mode === "splash") {   // a fountain: blobs thrown up and out from a base, big and low in the middle, thin and fast at the edges, shedding droplets
+      const n = Math.round(L.n ?? 24), rough = L.rough ?? 0.18;
+      if (mode === "splash") {   // a fountain: blobs thrown up and out from a base, big and low in the middle, thin and fast at the edges
         const r = L.r ?? 30, over = L.over ?? 0.1, spread = (L.spread ?? 110) * D, dir = (L.dir ?? -90) * D;
-        for (let i = 0; i < n; i++) { const f = i / Math.max(1, n - 1), a = dir + (R(0, 1) - 0.5) * spread, edge = Math.abs(a - dir) / (spread / 2 || 1), sp = R(...(L.speed || [220, 460])) * (1 - edge * 0.25);
-          mk(R(-r, r), R(-6, 6), Math.cos(a) * sp, Math.sin(a) * sp, R(sz[0], sz[1]) * (1.1 - edge * 0.45), { delay: over * f, life: R(0.4, 0.75) }); }
-      } else if (mode === "wave") {   // a sweeping crest: blobs laid along an arc one after another, thick in the middle, ragged on the outside, flinging droplets off the tip
-        const r = L.r ?? 100, a0 = (L.a0 ?? -150) * D, a1 = (L.a1 ?? -30) * D, th = L.thick ?? 30, sweep = L.sweep ?? life * 0.35;
-        for (let i = 0; i < n; i++) { const u = i / Math.max(1, n - 1), a = a0 + (a1 - a0) * u, taper = Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.92 + 0.04)), 0.75), nx = Math.cos(a), ny = Math.sin(a), tx = -ny * Math.sign(a1 - a0), ty = nx * Math.sign(a1 - a0), o = R(-0.5, 0.5) * th * 0.7;
-          mk((r + o) * nx, (r + o) * ny, tx * R(30, 120) + nx * R(-10, 50), ty * R(30, 120) + ny * R(-10, 50), Math.max(3, th / 2 * taper * R(0.7, 1.1)), { delay: u * sweep, life: R(0.28, 0.5), g: 120, drag: 0.9 });
-          if (i % 3 === 0 && taper > 0.4) mk(r * nx, r * ny, tx * R(220, 420) + nx * R(40, 160), ty * R(220, 420) + ny * R(40, 160), R(2.5, 5.5), { delay: u * sweep, life: R(0.3, 0.55), g: 500, drag: 0.96, trail: 6 }); }
+        for (let i = 0; i < n; i++) { const f = i / Math.max(1, n - 1), a = dir + (R(0, 1) - 0.5) * spread, edge = Math.abs(a - dir) / (spread / 2 || 1), sp = R(...(L.speed || [220, 460])) * (1 - edge * 0.25), rr = R(sz[0], sz[1]) * (1.1 - edge * 0.45);
+          mk(R(-r, r), R(-6, 6), Math.cos(a) * sp, Math.sin(a) * sp, rr, { delay: over * f, life: R(0.4, 0.75), drop: rr < 4.5 }); }
+      } else if (mode === "wave") {   // a sweeping crest: blobs packed along an arc one after another, thick in the middle, pointed at both ends
+        const r = L.r ?? 100, a0 = (L.a0 ?? -150) * D, a1 = (L.a1 ?? -30) * D, th = L.thick ?? 30, sweep = L.sweep ?? life * 0.35, dirn = Math.sign(a1 - a0) || 1, steps = Math.max(n, Math.round(Math.abs(a1 - a0) * r / (th * 0.28)));
+        for (let i = 0; i < steps; i++) { const u = i / (steps - 1), a = a0 + (a1 - a0) * u, taper = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, u))), 0.7), nx = Math.cos(a), ny = Math.sin(a), tx = -ny * dirn, ty = nx * dirn, o = R(-rough, rough) * th * 0.5;
+          mk((r + o) * nx, (r + o) * ny, tx * 30 + nx * R(-4, 14), ty * 30 + ny * R(-4, 14), Math.max(1.8, th / 2 * taper * R(0.92, 1.05)), { delay: u * sweep, life: R(0.3, 0.42) + u * 0.04, g: 40, drag: 0.9, r1: th / 2 * taper * 0.35 });
+          if (i % 7 === 0 && taper > 0.3) mk(r * nx, r * ny, tx * R(240, 440) + nx * R(60, 200), ty * R(240, 440) + ny * R(60, 200), R(2.4, 4.2), { delay: u * sweep, life: R(0.3, 0.5), g: 480, drag: 0.96, trail: 0, drop: true }); }
       } else if (mode === "burst") {   // a splat: streaky arms flying out in all directions, big blobs near the middle, thin droplets at the ends
-        const arms = Math.max(3, Math.round(L.arms ?? 6)), per = Math.max(2, Math.round(n / arms)), a00 = R(0, 6.28);
-        for (let k = 0; k < arms; k++) { const a = a00 + (k / arms) * 6.283 + R(-0.2, 0.2);
-          for (let j = 0; j < per; j++) { const f = j / (per - 1 || 1), sp = (L.speed ? R(...L.speed) : R(120, 260)) * (0.35 + f * 1.1);
-            mk(Math.cos(a) * 8, Math.sin(a) * 8, Math.cos(a) * sp, Math.sin(a) * sp, Math.max(2.5, R(sz[0], sz[1]) * (1 - f * 0.75)), { life: R(0.3, 0.5) + f * 0.12, delay: f * 0.04, drag: 0.9, g: L.g ?? 200, trail: 5 }); } }
+        const arms = Math.max(3, Math.round(L.arms ?? 6)), per = Math.max(3, Math.round(n / arms)), a00 = R(0, 6.28);
+        for (let k = 0; k < arms; k++) { const a = a00 + (k / arms) * 6.283 + R(-0.15, 0.15);
+          for (let j = 0; j < per; j++) { const f = j / (per - 1 || 1), sp = (L.speed ? R(...L.speed) : R(120, 260)) * (0.3 + f * 1.1), rr = Math.max(2.4, R(sz[0], sz[1]) * (1 - f * 0.75));
+            mk(Math.cos(a) * 8, Math.sin(a) * 8, Math.cos(a) * sp, Math.sin(a) * sp, rr, { life: R(0.3, 0.5) + f * 0.12, delay: f * 0.04, drag: 0.9, g: L.g ?? 200, trail: 5, drop: rr < 4.2 && j === per - 1 }); } }
       } else if (mode === "jet") {   // a stream shooting along a direction
         const dir = (L.dir ?? -45) * D, spread = (L.spread ?? 14) * D, over = L.over ?? 0.18;
         for (let i = 0; i < n; i++) { const f = i / Math.max(1, n - 1), a = dir + (R(0, 1) - 0.5) * spread, sp = R(...(L.speed || [500, 900]));
           mk(0, 0, Math.cos(a) * sp, Math.sin(a) * sp, R(sz[0], sz[1]) * (1 - f * 0.4), { delay: over * f, life: R(0.25, 0.45), g: L.g ?? 300, drag: 0.97, trail: 7 }); }
+      } else if (mode === "lance") {   // a spear of water thrown from the caster to the target: a fat head leaving a tapering tail, with a pointed tip and a few flung droplets
+        const A = ctx.caster && ctx.target ? { x: ctx.caster.cx - p.x, y: ctx.caster.cy - p.y } : { x: -260, y: 170 }, hr = L.head ?? 13, flight = L.flight ?? 0.16, tail = L.tail ?? 0.2;
+        const dx = -A.x, dy = -A.y, dist = Math.hypot(dx, dy) || 1, ux = dx / dist, uy = dy / dist, N = Math.max(10, Math.ceil(dist / (hr * 0.5)));
+        BOX = Math.max(BOX, dist + 90);
+        for (let i = 0; i < N; i++) { const u = i / (N - 1), f = u * u * 0.35 + u * 0.65, x = A.x + dx * f, y = A.y + dy * f, d = flight * u;
+          mk(x, y / sq, 0, 0, hr * R(0.95, 1.05), { delay: d, life: tail, g: 0, drag: 1, r1: hr * 0.08 });
+          mk(x + ux * hr * 1.25, (y + uy * hr * 1.25) / sq, 0, 0, hr * 0.62, { delay: d, life: tail * 0.55, g: 0, drag: 1, r1: hr * 0.1 });   // the pointed tip
+          if (i % 5 === 2) mk(x - uy * hr * 0.4, (y + ux * hr * 0.4) / sq, -uy * R(40, 140) * (i % 2 ? 1 : -1) + ux * 60, ux * R(40, 140) * (i % 2 ? 1 : -1) + uy * 60, R(2.2, 3.6), { delay: d, life: R(0.2, 0.35), g: 200, drag: 0.95, trail: 0, drop: true }); }
       }
     };
+    let pathBody = null, pathDrops = null, size = 0;
     add({ life, delay: L.delay || 0, start() { build(); },
-      upd(o, dt) { for (const b of blobs) { if (o.age < b.delay) continue; b.age += dt; const k = Math.pow(b.drag, dt * 60); b.vx *= k; b.vy = b.vy * k + b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.hist.push(b.x, b.y); if (b.hist.length > b.trail * 2) b.hist.splice(0, 2); } },
+      upd(o, dt) { for (const b of blobs) { if (o.age < b.delay) continue; b.age += dt; const k = Math.pow(b.drag, dt * 60); b.vx *= k; b.vy = b.vy * k + b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.trail) { b.hist.push(b.x, b.y); if (b.hist.length > b.trail * 2) b.hist.splice(0, 2); } } },
       draw(c, o, t) {
-        fx.setTransform(1, 0, 0, 1, 0, 0); fx.clearRect(0, 0, size, size); fx.globalCompositeOperation = "lighter"; const h = size / 2;
-        for (const b of blobs) { if (o.age < b.delay || b.age >= b.life) continue; const tb = Math.pow(b.age / b.life, 0.8), r = (b.r0 + (b.r1 - b.r0) * tb) * SC * 2;
-          fx.drawImage(sprite, h + b.x * SC - r, h + b.y * SC - r, r * 2, r * 2);
-          for (let q = 0; q < b.hist.length - 2; q += 2) { const f = 1 - q / b.hist.length, rr = r * (0.35 + 0.55 * f); fx.drawImage(sprite, h + b.hist[q] * SC - rr, h + b.hist[q + 1] * SC - rr, rr * 2, rr * 2); } }
-        const src = fx.getImageData(0, 0, size, size).data, dst = out.data, at = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? 0 : src[(y * size + x) * 4 + 3] / 255);
-        for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-          const f = src[(y * size + x) * 4 + 3] / 255, i = (y * size + x) * 4;
-          if (f < THR - 0.03) { dst[i + 3] = 0; continue; }
-          const lit = at(x - KS, y - KS) < THR, shade = at(x + KS, y + KS) < THR, C = lit ? CH : shade ? CS : C0;
-          dst[i] = C[0]; dst[i + 1] = C[1]; dst[i + 2] = C[2]; dst[i + 3] = Math.max(0, Math.min(1, (f - (THR - 0.03)) / 0.06)) * 255;
-        }
-        ox.putImageData(out, 0, 0);
-        c.globalAlpha = t > 0.8 ? Math.max(0, (1 - t) / 0.2) : 1; c.imageSmoothingEnabled = true; c.drawImage(oc, p.x - BOX, p.y - BOX, BOX * 2, BOX * 2);
+        const cs = L.cell ?? Math.max(3, BOX / 80), nx = Math.ceil((BOX * 2) / cs) + 1, ny = nx, f = new Float32Array(nx * ny), drops = new Path2D();
+        const splat = (x, y, r) => { const Rr = r * 1.65, R2 = Rr * Rr, gx0 = Math.max(0, Math.floor((x - Rr + BOX) / cs)), gx1 = Math.min(nx - 1, Math.ceil((x + Rr + BOX) / cs)), gy0 = Math.max(0, Math.floor((y - Rr + BOX) / cs)), gy1 = Math.min(ny - 1, Math.ceil((y + Rr + BOX) / cs));
+          for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) { const ddx = gx * cs - BOX - x, ddy = gy * cs - BOX - y, d2 = ddx * ddx + ddy * ddy; if (d2 < R2) { const w = 1 - d2 / R2; f[gy * nx + gx] += w * w; } } };
+        for (const b of blobs) { if (o.age < b.delay || b.age >= b.life) continue; const tb = Math.pow(b.age / b.life, 0.8), r = b.r0 + (b.r1 - b.r0) * tb;
+          if (b.drop) { if (r > 0.8) dropPath(drops, b.x, b.y, r, Math.atan2(b.vy, b.vx)); continue; }
+          splat(b.x, b.y, r); for (let q = 0; q < b.hist.length - 2; q += 2) splat(b.hist[q], b.hist[q + 1], r * (0.4 + 0.5 * (1 - q / b.hist.length))); }
+        c.translate(p.x, p.y); c.globalAlpha = t > 0.8 ? Math.max(0, (1 - t) / 0.2) : 1;
+        shadeShape(c, contourPath(f, nx, ny, cs, -BOX, -BOX, THR), tones, shadeW, shadeW * 0.8);
+        shadeShape(c, drops, tones, 1.6, 1.4);
       } });
+  };
+  // ---- blade: thin, razor-sharp water cuts (not magic: a halberd slicing). A crescent along an arc, or a needle thrown from the caster to the target, drawn as a pointed
+  // sliver that is thicker toward its head, in 1 to 3 parallel claw strokes, flat three-tone shading, plus a few flung droplets. ----
+  const blade = (L, p, ctx) => {
+    const col = colorOf(L.color, ctx) || "#3fa9ff", tones = { base: rgbOf(col), hi: L.color2 ? rgbOf(colorOf(L.color2, ctx)) : rgbOf(col, "#ffffff", 0.7), shadow: rgbOf(col, L.color3 || "#0a2466", 0.45) };
+    const life = L.life ?? 0.3, th = L.thick ?? 12, claws = Math.max(1, Math.round(L.claws ?? 1)), gap = L.gap ?? th * 1.5, sq = L.squash ?? 1, tilt = (L.tilt || 0) * Math.PI / 180, D = Math.PI / 180, N = 44, line = L.kind === "line";
+    let A = { x: 0, y: 0 }, B = { x: 0, y: 0 };
+    if (line) { if (L.aim && ctx.caster && ctx.target) { A = { x: ctx.caster.cx - p.x, y: ctx.caster.cy - p.y }; } else { const d = (L.dir ?? -45) * D, len = L.len ?? 220; A = { x: -Math.cos(d) * len / 2, y: -Math.sin(d) * len / 2 }; B = { x: Math.cos(d) * len / 2, y: Math.sin(d) * len / 2 }; } }
+    const drops = Array.from({ length: Math.round(L.drops ?? 5) }, () => ({ u: rand(0.35, 0.95), v: rand(-1, 1), sp: rand(120, 300), r: rand(1.8, 3.2), d: rand(0, 0.06) }));
+    const center = (u, off) => {   // a point on the stroke's centre line at progress u, shifted sideways by off; and its direction
+      if (line) { const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len; return [A.x + dx * u + nx * off, A.y + dy * u + ny * off, dx / len, dy / len, nx, ny]; }
+      const r = (L.r ?? 100) + off, a = ((L.a0 ?? -150) + ((L.a1 ?? -30) - (L.a0 ?? -150)) * u) * D, sgn = Math.sign((L.a1 ?? -30) - (L.a0 ?? -150)) || 1, cx = Math.cos(a), cy = Math.sin(a);
+      return [cx * r, cy * r, -cy * sgn, cx * sgn, cx, cy];
+    };
+    add({ life, delay: L.delay || 0, draw(c, o, t) {
+      const head = EASES.out(Math.min(1, t / (L.grow ?? 0.5))), tail = EASES.in(Math.max(0, (t - (L.hold ?? 0.15)) / (1 - (L.hold ?? 0.15))));
+      if (head - tail < 0.015) return;
+      c.translate(p.x, p.y); if (!line) { c.rotate(tilt); c.scale(1, sq); }
+      c.globalAlpha = t > 0.75 ? Math.max(0, (1 - t) / 0.25) : 1;
+      const S = new Path2D();
+      for (let k = 0; k < claws; k++) {
+        const off = (k - (claws - 1) / 2) * gap, w0 = th * (claws > 1 ? (k === (claws - 1) / 2 ? 1 : 0.7) : 1), outer = [], inner = [];
+        for (let i = 0; i <= N; i++) { const v = i / N, u = tail + (head - tail) * v, hw = w0 / 2 * Math.pow(Math.sin(Math.PI * v), 0.85) * (0.5 + 0.5 * Math.pow(v, 0.8)), q = center(u, off);
+          outer.push([q[0] + q[4] * hw, q[1] + q[5] * hw]); inner.push([q[0] - q[4] * hw, q[1] - q[5] * hw]); }
+        outer.forEach((q, i) => (i ? S.lineTo(q[0], q[1]) : S.moveTo(q[0], q[1]))); for (let i = N; i >= 0; i--) S.lineTo(inner[i][0], inner[i][1]); S.closePath();
+      }
+      shadeShape(c, S, tones, Math.max(1.2, th * 0.14), Math.max(1, th * 0.1));
+      const dp = new Path2D(); const hq = center(head, 0);
+      for (const d of drops) { const tt = Math.max(0, t - d.d); if (tt <= 0 || t > 0.9) continue; const q = center(Math.min(head, d.u), d.v * th * 0.5), x = q[0] + (q[4] * d.v * 0.6 + q[2]) * d.sp * tt * 0.5, y = q[1] + (q[5] * d.v * 0.6 + q[3]) * d.sp * tt * 0.5 + 260 * tt * tt;
+        const r = d.r * (1 - tt / life * 0.6); if (r > 0.7) dropPath(dp, x, y, r, Math.atan2(q[3] * 0.5 + 1.2 * tt, q[2] * 0.5)); }
+      shadeShape(c, dp, tones, 1.4, 1.2);
+    } });
+  };
+  // ---- Eyes on You: a lock-on sigil. A ring of arcs spins in and tightens, corner brackets snap shut, and an eye opens in the middle ----
+  const eyeMark = (L, p, ctx) => {
+    const col = colorOf(L.color, ctx) || "#3fa9ff", base = rgbOf(col), hi = rgbOf(col, "#ffffff", 0.65), deep = rgbOf(col, "#0a2466", 0.55), navy = "#0a1d4d", S = L.size ?? 170, life = L.life ?? 1;
+    add({ life, delay: L.delay || 0, draw(c, o, t) {
+      const ap = EASES.back(Math.min(1, t / 0.28)), eo = EASES.out(Math.min(1, Math.max(0, (t - 0.12) / 0.2))), fade = t > 0.72 ? Math.max(0, (1 - t) / 0.28) : 1, spin = (1 - ap) * 2.2 + t * 0.9;
+      c.translate(p.x, p.y); c.globalAlpha = fade * Math.min(1, ap * 1.4); c.lineCap = "round";
+      const R1 = S * 0.5 * (1 + (1 - ap) * 0.5);
+      for (let k = 0; k < 4; k++) { const a = spin + k * Math.PI / 2;   // four thick arcs, lit on the outside
+        c.strokeStyle = deep; c.lineWidth = 11; c.beginPath(); c.arc(0, 0, R1, a, a + 1.1); c.stroke();
+        c.strokeStyle = base; c.lineWidth = 8; c.beginPath(); c.arc(0, 0, R1 - 0.5, a + 0.02, a + 1.08); c.stroke();
+        c.strokeStyle = hi; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, R1 + 2.5, a + 0.08, a + 0.9); c.stroke(); }
+      c.strokeStyle = base; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, S * 0.36 * (1 + (1 - ap) * 0.3), 0, 6.283); c.stroke();   // inner ring with ticks
+      for (let k = 0; k < 24; k++) { const a = -spin * 1.6 + k * Math.PI / 12, r0 = S * 0.36, r1 = r0 + (k % 6 === 0 ? 11 : 6); c.strokeStyle = k % 6 === 0 ? hi : base; c.lineWidth = k % 6 === 0 ? 3 : 2; c.beginPath(); c.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); c.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); c.stroke(); }
+      const bk = S * 0.66 * (1 + (1 - ap) * 0.6), bl = S * 0.17;   // corner brackets
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.strokeStyle = deep; c.lineWidth = 9; c.beginPath(); c.moveTo(sx * bk, sy * (bk - bl)); c.lineTo(sx * bk, sy * bk); c.lineTo(sx * (bk - bl), sy * bk); c.stroke();
+        c.strokeStyle = hi; c.lineWidth = 5; c.beginPath(); c.moveTo(sx * bk, sy * (bk - bl)); c.lineTo(sx * bk, sy * bk); c.lineTo(sx * (bk - bl), sy * bk); c.stroke(); }
+      const ew = S * 0.3, eh = S * 0.17 * eo;   // the eye: almond, iris, pupil, glint
+      const almond = new Path2D(); almond.moveTo(-ew, 0); almond.quadraticCurveTo(0, -eh * 2.1, ew, 0); almond.quadraticCurveTo(0, eh * 2.1, -ew, 0); almond.closePath();
+      c.fillStyle = deep; c.fill(almond); c.save(); c.clip(almond); c.fillStyle = "#eaf8ff"; c.fillRect(-ew, -eh * 2, ew * 2, eh * 3.2); c.fillStyle = hi; c.fillRect(-ew, eh * 0.6, ew * 2, eh * 2);
+      const ir = S * 0.115; c.fillStyle = deep; c.beginPath(); c.arc(0, 0, ir * 1.1, 0, 6.283); c.fill(); c.fillStyle = base; c.beginPath(); c.arc(-ir * 0.06, -ir * 0.08, ir, 0, 6.283); c.fill(); c.fillStyle = hi; c.beginPath(); c.arc(-ir * 0.25, -ir * 0.3, ir * 0.55, 0, 6.283); c.fill();
+      c.fillStyle = navy; c.beginPath(); c.arc(0, 0, ir * 0.45, 0, 6.283); c.fill(); c.fillStyle = "#ffffff"; c.beginPath(); c.arc(-ir * 0.22, -ir * 0.24, ir * 0.17, 0, 6.283); c.fill(); c.restore();
+    } });
   };
   const hitstopLayer = L => add({ life: 0.01, delay: L.delay || 0, draw() {}, start() { freezeUntil = performance.now() + (L.ms ?? 70); } });
   const punchLayer = L => {   // the whole board pops toward the camera for a moment (uses the independent `scale` property, so it stacks with a shake)
@@ -436,6 +543,8 @@ FG.vfx = (() => {
     emitter: (L, p, r, ctx) => emitter(L, p, ctx),
     shake: (L, p, r, ctx) => shakeLayer(L, ctx),
     liquid: (L, p, r, ctx) => liquid(L, p, ctx),
+    eyeMark: (L, p, r, ctx) => eyeMark(L, p, ctx),
+    blade: (L, p, r, ctx) => blade(L, p, ctx),
     swoosh: (L, p, r, ctx) => swoosh(L, p, ctx),
     crown: (L, p, r, ctx) => crown(L, p, ctx),
     ripple: (L, p, r, ctx) => ripple(L, p, ctx),
@@ -451,7 +560,7 @@ FG.vfx = (() => {
   const onceAt = new WeakMap();
   const playLayers = (layers, ctx) => {
     for (const L of layers || []) {
-      const r = L.at === "caster" ? ctx.caster : ctx.target, draw = LAYERS[L.type];
+      const r = L.at === "caster" ? ctx.caster : L.at === "row" ? (ctx.row || ctx.target) : ctx.target, draw = LAYERS[L.type];
       if (!r || !draw) continue;
       if (L.skipIfSelf && ctx.casterCard === ctx.targetCard) continue;
       if (L.once) { const now = performance.now(); if (onceAt.get(L) && now - onceAt.get(L) < (L.once === true ? 700 : L.once * 1000)) continue; onceAt.set(L, now); }   // `once`: plays for the first target of an area attack only
@@ -500,7 +609,7 @@ FG.vfx = (() => {
   const impact = (card, { vfx, dtype, color = "#ffd96a", weak = false, amount = 0 }) => {
     if (reduced()) return;
     const r = R(card), pr = preset("impact", vfx) || preset("impact", dtype === "physical" ? "slash" : "zap");
-    if (pr) playLayers(pr.layers, { target: r, color, targetCard: card });
+    if (pr) playLayers(pr.layers, { target: r, row: rowRect(card), color, targetCard: card });
     const host = card.querySelector(".fcard-float");
     card.classList.remove("flash"); void card.offsetWidth; card.classList.add("flash");
     if (weak) {
@@ -509,10 +618,13 @@ FG.vfx = (() => {
       if (host) { const w = make("v-weak", host, {}, "WEAK!"); later(w, 1200); }
     }
   };
+  // the box around every card on the same side as `card` (an area attack's whole row), for layers placed `at: "row"`
+  const rowRect = card => { const side = card.classList.contains("enemy") ? ".fcard.enemy" : ".fcard.ally", rs = [...document.querySelectorAll(side)].map(R); if (!rs.length) return R(card);
+    const x0 = Math.min(...rs.map(r => r.x)), y0 = Math.min(...rs.map(r => r.y)), x1 = Math.max(...rs.map(r => r.x + r.w)), y1 = Math.max(...rs.map(r => r.y + r.h)); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }; };
   const castFor = (name, ctx) => {
     if (reduced() || !ctx.targets.length) return 0;
     const pr = preset("cast", name);
-    if (pr) { playLayers(pr.layers, { caster: R(ctx.caster), target: R(ctx.targets[0]), color: ctx.color, casterCard: ctx.caster, targetCard: ctx.targets[0] }); return pr.ms || 0; }
+    if (pr) { playLayers(pr.layers, { caster: R(ctx.caster), target: R(ctx.targets[0]), row: rowRect(ctx.targets[0]), color: ctx.color, casterCard: ctx.caster, targetCard: ctx.targets[0] }); return pr.ms || 0; }
     return CAST[name] ? CAST[name](ctx) : 0;
   };
   const effect = (card, ev, casterCard, color) => {

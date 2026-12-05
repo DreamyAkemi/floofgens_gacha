@@ -2,6 +2,7 @@
 //
 // A preset is a list of layers. Each layer says what to draw, where, and when:
 //   type    ring | flash | slash | fang | burst | sparks | cheerLines | stars | sparkles | cheer | rise | projectile | glitch
+//           blade (thin razor-sharp water cuts: arc or aimed needle, 1 to 3 claw strokes) | eyeMark (lock-on sigil)
 //           liquid (gooey blob water in three flat tones, no outlines; mode splash | wave | burst | jet)
 //           cel-shaded: swoosh (a tapered crescent trail) | crown (splash spikes) | ripple (flat ground ring) | speedlines | hitstop (freeze frames) | punch (zoom pop)
 //           ("burst" shape "tear" is a cel droplet; "shape" ring/line take `ink` for a dark outline)
@@ -17,30 +18,27 @@
 FG.VFX = {
   impact: {
     jab: { name: "Halberd jab (water)", layers: [
-      { type: "liquid", mode: "wave", r: 92, thick: 34, a0: -165, a1: -15, oy: 60, n: 26, sweep: 0.12, life: 0.55, color: "$color" },
-      { type: "liquid", mode: "splash", r: 22, n: 14, size: [5, 11], speed: [200, 380], spread: 120, oyf: 0.2, delay: 0.08, life: 0.6, color: "$color" },
-      { type: "hitstop", ms: 55, delay: 0.1 } ] },
+      { type: "blade", r: 105, a0: -160, a1: -20, oy: 60, thick: 17, drops: 4, life: 0.26, color: "$color" },
+      { type: "hitstop", ms: 50, delay: 0.08 } ] },
     mark: { name: "Eyes on You (water)", layers: [
-      { type: "liquid", mode: "wave", r: 150, thick: 24, a0: -138, a1: -52, oy: 130, n: 22, sweep: 0.1, life: 0.5, color: "$color" },
-      { type: "liquid", mode: "burst", arms: 5, n: 20, size: [5, 11], speed: [120, 260], delay: 0.1, life: 0.55, color: "$color" },
-      { type: "shape", shape: "ring", size: 150, lineW: 7, color: "$color", life: 0.9, delay: 0.1, keys: { scale: [[0, 2.5], [0.22, 1, "out"], [0.7, 1], [0.9, 1.2]], alpha: [[0, 0], [0.05, 1], [0.7, 1], [0.9, 0]], rot: [[0, 0], [0.9, 60]] } },
-      { type: "shape", shape: "ring", size: 84, lineW: 4, color: "#ffffff", life: 0.9, delay: 0.14, keys: { scale: [[0, 0.2], [0.18, 1, "back"], [0.9, 0.9]], alpha: [[0, 0], [0.05, 1], [0.7, 1], [0.9, 0]] } },
-      { type: "hitstop", ms: 60, delay: 0.1 }, { type: "sound", name: "weakPing", delay: 0.12 } ] },
+      { type: "blade", r: 165, a0: -135, a1: -48, oy: 140, thick: 13, drops: 5, life: 0.24, color: "$color" },
+      { type: "eyeMark", size: 170, life: 1, delay: 0.1, color: "$color" },
+      { type: "hitstop", ms: 60, delay: 0.1 }, { type: "sound", name: "weakPing", delay: 0.14 } ] },
     undertow: { name: "Undertow (water)", layers: [
-      { type: "liquid", mode: "wave", r: 100, thick: 40, a0: 190, a1: -30, n: 34, sweep: 0.2, life: 0.7, color: "$color", squash: 0.75 },
-      { type: "liquid", mode: "wave", r: 60, thick: 30, a0: 30, a1: 350, n: 28, sweep: 0.2, life: 0.7, delay: 0.06, color: "$color", squash: 0.75 },
-      { type: "liquid", mode: "splash", r: 40, n: 34, size: [8, 20], speed: [260, 540], spread: 130, oyf: 0.2, delay: 0.2, life: 0.8, color: "$color" },
+      { type: "blade", r: 100, a0: 190, a1: -30, squash: 0.72, thick: 18, claws: 2, gap: 17, drops: 4, life: 0.36, color: "$color" },
+      { type: "blade", r: 62, a0: 30, a1: 350, squash: 0.72, thick: 15, drops: 3, delay: 0.06, life: 0.34, color: "$color" },
+      { type: "blade", r: 30, a0: 200, a1: 520, squash: 0.72, thick: 12, drops: 2, delay: 0.12, life: 0.3, color: "$color" },
+      { type: "liquid", mode: "splash", r: 36, n: 14, size: [2.4, 4], speed: [260, 520], spread: 130, oyf: 0.2, delay: 0.2, life: 0.7, color: "$color" },
       { type: "hitstop", ms: 70, delay: 0.2 }, { type: "punch", amp: 0.025, life: 0.26, delay: 0.2 }, { type: "shake", amp: 4, life: 0.24, delay: 0.2 } ] },
     followUp: { name: "Follow-up cross (water)", layers: [
-      { type: "liquid", mode: "wave", r: 112, thick: 34, a0: -172, a1: -18, oy: 76, n: 26, sweep: 0.1, life: 0.5, color: "$color" },
-      { type: "liquid", mode: "wave", r: 112, thick: 34, a0: -8, a1: -162, oy: 76, n: 26, sweep: 0.1, life: 0.5, delay: 0.07, color: "$color" },
-      { type: "liquid", mode: "splash", r: 26, n: 16, size: [5, 12], speed: [220, 420], spread: 130, oyf: 0.2, delay: 0.1, life: 0.6, color: "$color" },
+      { type: "blade", r: 105, a0: -172, a1: -18, oy: 70, thick: 15, drops: 3, life: 0.22, color: "$color" },
+      { type: "blade", r: 105, a0: -8, a1: -162, oy: 70, thick: 15, drops: 3, delay: 0.06, life: 0.22, color: "$color" },
       { type: "hitstop", ms: 45, delay: 0.1 } ] },
     monsoon: { name: "Monsoon Reap (water)", layers: [
-      { type: "sprite", img: "assets/fx/monsoon-sweep.webp", frames: 6, cols: 3, anim: "fit", size: 560, life: 0.6, oyf: 0.05, once: true, keys: { scale: [[0, 0.85], [0.35, 1.05, "out"], [0.6, 1.12]], alpha: [[0, 1], [0.46, 1], [0.6, 0]] } },
-      { type: "liquid", mode: "splash", r: 60, n: 40, size: [8, 20], speed: [260, 560], spread: 160, oyf: 0.25, delay: 0.14, life: 0.8, color: "$color", box: 260 },
-      { type: "tint", color: "#ffffff", alpha: 0.3, life: 0.14, delay: 0.12 },
-      { type: "hitstop", ms: 110, delay: 0.14 }, { type: "punch", amp: 0.04, life: 0.3, delay: 0.14 }, { type: "shake", amp: 9, life: 0.4, delay: 0.14 } ] },
+      { type: "blade", at: "row", once: true, r: 330, a0: -162, a1: -18, squash: 0.5, oy: 150, thick: 34, claws: 3, gap: 26, drops: 10, grow: 0.45, life: 0.5, color: "$color" },
+      { type: "blade", at: "row", once: true, r: 300, a0: -22, a1: -160, squash: 0.5, oy: 165, thick: 22, claws: 2, gap: 24, drops: 6, grow: 0.45, delay: 0.1, life: 0.45, color: "$color" },
+      { type: "tint", color: "#ffffff", alpha: 0.28, life: 0.14, delay: 0.1 },
+      { type: "hitstop", ms: 110, delay: 0.14 }, { type: "punch", amp: 0.035, life: 0.3, delay: 0.14 }, { type: "shake", amp: 8, life: 0.4, delay: 0.14 } ] },
     slash: { name: "Slash", layers: [
       { type: "slash", angle: [-0.9, -0.4], len: 170, w: 10, color: "$color" },
       { type: "sparks", n: 8, color: "$color" } ] },
@@ -95,8 +93,10 @@ FG.VFX = {
       { type: "burst", n: 5, speed: [30, 110], life: [0.4, 0.8], size: [8, 12], shape: "plus", color: "#fff" } ] },
   },
   cast: {
-    monsoon: { name: "Monsoon Reap (wind-up sweep)", ms: 560, layers: [
-      { type: "sprite", at: "caster", img: "assets/fx/monsoon-sweep.webp", frames: 6, cols: 3, anim: "fit", size: 380, life: 0.55, flip: true, rot0: -8, keys: { scale: [[0, 0.8], [0.3, 1.1, "out"], [0.55, 1.2]], alpha: [[0, 1], [0.42, 1], [0.55, 0]] } },
+    followUp: { name: "Water needle", ms: 210, layers: [
+      { type: "blade", kind: "line", aim: true, thick: 14, drops: 3, grow: 0.8, hold: 0.3, life: 0.2, color: "$color" } ] },
+    monsoon: { name: "Monsoon Reap (wind-up)", ms: 560, layers: [
+      { type: "blade", at: "caster", r: 115, a0: -90, a1: 280, squash: 0.75, thick: 22, claws: 2, gap: 20, drops: 6, grow: 0.5, life: 0.55, color: "$color" },
       { type: "punch", amp: 0.02, life: 0.5 } ] },
     cheese: { name: "Cheese throw", ms: 440, layers: [ { type: "projectile", shape: "cheese", color: "#ffd24d", life: 0.42, arc: 90 } ] },
     can: { name: "Can throw", ms: 440, layers: [ { type: "projectile", shape: "can", color: "$color", life: 0.42, arc: 110 } ] },

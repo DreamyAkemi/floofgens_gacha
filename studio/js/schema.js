@@ -179,6 +179,15 @@ FG.Studio = FG.Studio || {};
         num("radius", "Starts spread over radius", { unit: "px", optional: true, min: 0 }), num("gravity", "Gravity", { optional: true, help: "Positive falls, negative floats up" }), num("drag", "Slows down", { optional: true, min: 0.5, max: 1, step: 0.01, help: "1 = never, 0.9 = quickly" }),
         num("spin", "Spin", { unit: "°/s", optional: true }), { key: "add", label: "Glowing (adds light)", type: "bool", optional: true }, delay],
       span: L => [L.delay || 0, (L.delay || 0) + (L.over || 0) + ((Array.isArray(L.life) ? L.life[1] : L.life) || 0.8)] },
+    blade: { label: "★ Water blade (thin sharp cuts)", make: () => ({ type: "blade", r: 105, a0: -160, a1: -20, thick: 14, claws: 1, life: 0.28, color: "$color" }),
+      fields: [{ key: "kind", label: "Shape", type: "select", options: [{ value: "arc", label: "Arc (a swing)" }, { value: "line", label: "Line (a thrown needle or a straight cut)" }], optional: true, blank: "Arc" },
+        num("r", "Arc radius", { unit: "px", optional: true, show: L => L.kind !== "line" }), num("a0", "Starts at angle", { unit: "°", optional: true, show: L => L.kind !== "line" }), num("a1", "Sweeps to angle", { unit: "°", optional: true, show: L => L.kind !== "line" }),
+        num("squash", "Squash (height)", { optional: true, min: 0.2, max: 1.5, step: 0.05, show: L => L.kind !== "line" }), num("tilt", "Tilt", { unit: "°", optional: true, show: L => L.kind !== "line" }),
+        { key: "aim", label: "Fly from the caster to the target", type: "bool", optional: true, show: L => L.kind === "line" }, num("dir", "Direction", { unit: "°", optional: true, show: L => L.kind === "line" && !L.aim }), num("len", "Length", { unit: "px", optional: true, show: L => L.kind === "line" && !L.aim }),
+        num("thick", "Thickest point", { unit: "px", help: "Keep it small for sharp, claw-like cuts" }), num("claws", "Parallel claw strokes", { min: 1, max: 5, optional: true }), num("gap", "Gap between strokes", { unit: "px", optional: true }), num("drops", "Flung droplets", { optional: true, min: 0 }),
+        colorOpt, { key: "color2", label: "Lit side colour", type: "color", optional: true }, num("grow", "Grow phase", { optional: true, min: 0.1, max: 1, step: 0.05, help: "Share of its life spent drawing out" }), lifeF(), delay],
+      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.3)] },
+    eyeMark: { label: "★ Eye mark (lock-on sigil)", make: () => ({ type: "eyeMark", size: 170, life: 1, color: "$color" }), fields: [num("size", "Size", { unit: "px" }), colorOpt, lifeF(), delay], span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 1)] },
     liquid: { label: "★ Liquid: gooey water", make: () => ({ type: "liquid", mode: "splash", n: 24, size: [6, 14], life: 0.7, color: "$color" }),
       fields: [{ key: "mode", label: "Kind", type: "select", options: [{ value: "splash", label: "Splash (fountain)" }, { value: "wave", label: "Wave (sweeping crest)" }, { value: "burst", label: "Burst (splat with arms)" }, { value: "jet", label: "Jet (stream)" }] },
         num("n", "Amount of water", { min: 4, help: "More blobs = a bigger, thicker body" }), { key: "size", label: "Blob size", type: "pair", unit: "px", optional: true }, colorOpt, { key: "color2", label: "Lit side colour", type: "color", optional: true }, { key: "color3", label: "Shadow side colour", type: "color", optional: true, element: false },
@@ -209,7 +218,7 @@ FG.Studio = FG.Studio || {};
   });
   Object.assign(S.VFX_LAYERS, CLASSIC);
   S.LAYER_PLACE = [
-    { key: "at", label: "Placed on", type: "select", options: [{ value: "target", label: "The target" }, { value: "caster", label: "The caster" }], optional: true, blank: "The target" },
+    { key: "at", label: "Placed on", type: "select", options: [{ value: "target", label: "The target" }, { value: "caster", label: "The caster" }, { value: "row", label: "The middle of the whole enemy row (area attacks)" }], optional: true, blank: "The target" },
     { key: "ox", label: "Shift right", type: "number", unit: "px", optional: true, step: "any" }, { key: "oy", label: "Shift down", type: "number", unit: "px", optional: true, step: "any" },
     { key: "once", label: "Once per area attack", type: "bool", optional: true, help: "Area attacks hit several enemies and play the hit look on each; tick this for a wide effect that should only play once" },
     { key: "oyf", label: "Shift down", type: "number", unit: "× card height", optional: true, step: "any", help: "0.2 = a fifth of the card's height lower" },
