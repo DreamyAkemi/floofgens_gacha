@@ -20,12 +20,13 @@ for (const [id, enc] of Object.entries(FG.encounters)) {
       const u = s.allies[s.active], idx = s.allies.indexOf(u);
       const ability = FG.abilityList(u).find(x => x.key === a.key).ability;
       const before = s.allies.map(x => x.energy), spBefore = s.sp;
-      if ((ability.cost || 0) > s.sp) throw new Error("sp");
+      const cost = FG.abilityCost(u, ability);   // what it really costs now (Fluffy Companion, Fired Up)
+      if (cost > s.sp) throw new Error("sp");
       if (spBefore === 0) spEmpty++;
       FG.act(s, a.key, a.targetId);
       turn++;
       per[idx].turns++; per[idx].uses[ability.name] = (per[idx].uses[ability.name] || 0) + 1;
-      spSpent += ability.cost || 0; spGained += ability.spGain || 0;
+      spSpent += cost; spGained += ability.spGain || 0;
       if (a.key === "ultimate") { per[idx].ults++; if (firstUlt[idx] === null) firstUlt[idx] = turn; }
       s.allies.forEach((x, k) => {
         const cost = (a.key === "ultimate" && k === idx) ? FG.ultCost(x) : 0;
