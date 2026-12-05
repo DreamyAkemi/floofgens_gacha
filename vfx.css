@@ -46,15 +46,7 @@
 .v-ring{position:absolute;left:50%;top:48%;width:40px;height:40px;border-radius:50%;border:4px solid var(--c);box-shadow:0 0 14px 3px var(--c),inset 0 0 12px var(--c);
   animation:ringOut .5s ease-out forwards}
 @keyframes ringOut{from{transform:translate(-50%,-50%) scale(.2);opacity:1}to{transform:translate(-50%,-50%) scale(3.2);opacity:0}}
-.v-weak{position:absolute;left:0;right:0;top:18%;text-align:center;font:900 16px var(--display,Georgia);letter-spacing:2px;color:#fff2a8;
-  -webkit-text-stroke:3px #7a3b00;paint-order:stroke fill;animation:weakPop .9s ease-out forwards}
-@keyframes weakPop{0%{transform:scale(.4);opacity:0}25%{transform:scale(1.25);opacity:1}100%{transform:translateY(-16px) scale(1);opacity:0}}
-/* bigger, punchier damage numbers */
-.float{font-size:30px;animation-name:floatPop}
-.float.weak{font-size:38px}
-.float.good,.float.bad{font-size:16px}
-@keyframes floatPop{0%{transform:translateY(10px) scale(.4);opacity:0}12%{transform:translateY(-4px) scale(1.45);opacity:1}28%{transform:translateY(-6px) scale(1)}100%{transform:translateY(-52px) scale(1);opacity:0}}
-
+/* (floating text and the Weak! tag: see "painted floating text" at the end) */
 /* ---- the ultimate cut-in ---- */
 .cutin{position:fixed;inset:0;z-index:60;pointer-events:none;display:grid;align-items:center;overflow:hidden;animation:cutFade 1.25s ease-out forwards}
 @keyframes cutFade{0%{background:#0000}12%{background:#000a}78%{background:#000a}100%{background:#0000}}
@@ -91,9 +83,6 @@
   background:radial-gradient(circle at 50% 40%,#bfe8ff00 40%,#7fd0ff55 80%,#7fd0ffaa 100%);box-shadow:0 0 16px 4px #7fd0ff99,inset 0 0 18px #bfe8ff88;
   animation:coverPulse 2.2s ease-in-out infinite}
 @keyframes coverPulse{50%{box-shadow:0 0 24px 8px #7fd0ffcc,inset 0 0 26px #bfe8ffaa;opacity:.85}}
-/* floating text lingers longer */
-.float{animation-duration:2.2s}
-@keyframes floatPop{0%{transform:translateY(10px) scale(.4);opacity:0}8%{transform:translateY(-4px) scale(1.45);opacity:1}18%{transform:translateY(-6px) scale(1)}70%{opacity:1}100%{transform:translateY(-60px) scale(1);opacity:0}}
 
 /* a defeated enemy dissolves and its slot closes up */
 .enemy-slot{transition:width .5s ease-in-out,margin .5s ease-in-out}
@@ -135,3 +124,54 @@
 @keyframes hitJolt{0%{left:0}15%{left:-5px}30%{left:5px}45%{left:-4px}60%{left:3px}80%{left:-1px}100%{left:0}}
 @keyframes hitJoltBig{0%{left:0;rotate:0deg}12%{left:-10px;rotate:-1.2deg}26%{left:9px;rotate:1deg}40%{left:-7px;rotate:-.7deg}54%{left:5px;rotate:.5deg}72%{left:-2px}100%{left:0;rotate:0deg}}
 @media(prefers-reduced-motion:reduce){.fcard.jolt,.fcard.jolt-big{animation:none!important}}
+
+/* ---- painted floating text (FG.floatText): the words sit on a brush swash in the kind's pigment, like the painted effects ----
+   The swash is one brush-stroke shape (ragged loaded start, dry-brush gaps at the tail) used as a mask, coloured per kind. */
+.fcard-float{--swash:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60'%3E%3Cpath fill-rule='evenodd' d='M5 33C9 22 30 14 62 14C100 15 140 10 178 15L190 18L181 21L197 26L182 29L194 34L183 37L191 42L170 45C132 49 92 47 58 48C33 49 14 47 7 42L13 38L4 36ZM140 25L172 23L150 28ZM120 37L162 35L132 40ZM26 26L44 24L30 29Z'/%3E%3C/svg%3E")}
+.float{position:absolute;left:50%;top:30%;z-index:1;display:block;white-space:nowrap;pointer-events:none;
+  translate:-50% calc(var(--n,0) * -17px);rotate:var(--tilt,0deg);animation:floatPop 2.2s cubic-bezier(.2,.8,.3,1) forwards}
+.float::before{content:"";position:absolute;inset:-8px -20px -6px -22px;z-index:-1;background:var(--pig,#9b2f26);
+  -webkit-mask:var(--swash) center/100% 100% no-repeat;mask:var(--swash) center/100% 100% no-repeat;animation:swashIn .2s steps(3,end) both}
+.float b{display:block;font:800 30px/1 var(--display);letter-spacing:.5px;color:var(--ink-fill,#fbf1dc);
+  -webkit-text-stroke:5px var(--ink,#2a150c);paint-order:stroke fill;text-shadow:0 3px 0 var(--ink,#2a150c)}
+.float.dmg{--pig:#9b2f26}
+.float.blocked{--pig:#5d6672}
+.float.blocked b{font-size:20px}
+.float.weak{--pig:#b8781c;--ink-fill:#fff1c2;--ink:#3d1d06;top:26%}
+.float.weak b{font-size:40px}
+.float.heal{--pig:#2f7a3e;--ink:#11301a}
+.float.good,.float.bad{top:56%;translate:-50% calc(var(--n,0) * 21px);animation-name:labelPop}
+.float.good::before,.float.bad::before{inset:-6px -16px -5px -16px}
+.float.good b,.float.bad b{font:small-caps 800 15px/1 var(--display);letter-spacing:.8px;-webkit-text-stroke:3.5px var(--ink);text-shadow:0 2px 0 var(--ink)}
+.float.good{--pig:#2a6b70;--ink:#0f2a2d}
+.float.bad{--pig:#6e2440;--ink:#2a0c18}
+/* a pop on twos (held drawings), then it rises and goes */
+@keyframes floatPop{0%{transform:scale(.3);opacity:0}6%{transform:scale(1.35);opacity:1}12%{transform:scale(.92)}18%{transform:scale(1.04)}24%{transform:scale(1)}
+  72%{transform:translateY(-20px);opacity:1}100%{transform:translateY(-40px);opacity:0}}
+@keyframes labelPop{0%{transform:scale(.4,.2);opacity:0}7%{transform:scale(1.15,1.1);opacity:1}14%{transform:scale(.97)}20%{transform:none}75%{transform:translateY(-6px);opacity:1}100%{transform:translateY(-16px);opacity:0}}
+@keyframes swashIn{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+/* the Weak! tag: a little dark plum ribbon above the number */
+.v-weak{position:absolute;left:50%;top:10%;z-index:2;translate:-50% 0;pointer-events:none;animation:weakTag 1.3s cubic-bezier(.2,.8,.3,1) forwards}
+.v-weak span{display:block;padding:3px 12px 4px;font:small-caps 800 15px/1 var(--display);letter-spacing:2px;color:#ffe9a8;background:#4a1630;
+  clip-path:polygon(0 50%,7% 0,93% 0,100% 50%,93% 100%,7% 100%);box-shadow:inset 0 -3px 0 #2a0c18}
+@keyframes weakTag{0%{transform:scale(.3) rotate(-12deg);opacity:0}8%{transform:scale(1.3) rotate(-4deg);opacity:1}16%{transform:scale(1) rotate(-6deg)}70%{transform:translateY(-6px) rotate(-6deg);opacity:1}100%{transform:translateY(-14px) rotate(-6deg);opacity:0}}
+@media (prefers-reduced-motion: reduce){.float,.float::before,.v-weak{animation-duration:.01s;animation-delay:1.6s}}
+
+/* ---- painted screen moments: the ultimate cut-in, the wave banner, victory confetti (same brush swash as the floating text) ---- */
+.cutin-band{background:color-mix(in srgb,var(--el) 48%,#1c2747)!important;box-shadow:none!important;border:0!important;opacity:1!important;
+  -webkit-mask:var(--swash) center/100% 100% no-repeat;mask:var(--swash) center/100% 100% no-repeat;animation:bandIn .3s steps(4,end) both!important}
+.cutin-band::after{content:"";position:absolute;left:4%;right:10%;top:12%;height:26%;background:color-mix(in srgb,var(--el) 55%,#f4ecd8);
+  -webkit-mask:var(--swash) center/100% 100% no-repeat;mask:var(--swash) center/100% 100% no-repeat}
+.cutin img{filter:drop-shadow(6px 6px 0 #1c2747cc)!important}
+.cutin-text{text-shadow:0 4px 0 #1c2747!important}
+.cutin-text strong{color:#fbf1dc;-webkit-text-stroke:6px #1c2747!important}
+.cutin-text small{color:#f6dfa0;-webkit-text-stroke:4px #1c2747;paint-order:stroke fill}
+.cutin,.wave-banner{--swash:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60'%3E%3Cpath fill-rule='evenodd' d='M5 33C9 22 30 14 62 14C100 15 140 10 178 15L190 18L181 21L197 26L182 29L194 34L183 37L191 42L170 45C132 49 92 47 58 48C33 49 14 47 7 42L13 38L4 36ZM140 25L172 23L150 28ZM120 37L162 35L132 40ZM26 26L44 24L30 29Z'/%3E%3C/svg%3E")}
+.wave-banner::before{content:"";position:absolute;left:50%;top:50%;width:min(760px,90vw);height:150%;translate:-50% -54%;z-index:-1;background:#6b2418;
+  -webkit-mask:var(--swash) center/100% 100% no-repeat;mask:var(--swash) center/100% 100% no-repeat;animation:swashIn .3s steps(4,end) both}
+.wave-banner strong{color:#f6dfa0;-webkit-text-stroke:6px #2a120a;text-shadow:0 5px 0 #2a120a}
+.wave-banner small{color:#fbf1dc;-webkit-text-stroke:3px #2a120a;paint-order:stroke fill;text-shadow:none}
+/* confetti: torn paper scraps in natural pigments, each with its own ragged outline */
+.confetti .piece{border-radius:0;clip-path:polygon(8% 0,100% 12%,88% 58%,100% 100%,14% 88%,0 40%)}
+.confetti .piece:nth-child(3n){clip-path:polygon(0 8%,92% 0,100% 70%,40% 100%,6% 76%)}
+.confetti .piece:nth-child(3n+1){clip-path:polygon(20% 0,100% 30%,80% 100%,0 72%)}

@@ -46,6 +46,33 @@ Water palette (DRLa) as a reference for value range:
 | Foam / core | `#e3f1f2`, `#eef6f3` |
 | Ink (eye, outlines) | `#18294d` |
 
+## Generic effects (status, healing, defeat, default hits)
+
+The moments every character shares are painted the same way, in `data/fx-common.js` (drawn by `tools/fx-art/common.js`, editable
+in the VFX Studio as "Status: …", "Default hit: …" and "Defeat: …"). `FG.FX_GENERIC` says which effect the battle plays for each
+moment; the classic presets in `data/vfx-data.js` are only a fallback.
+
+| Moment | Effect | Look |
+|--------|--------|------|
+| Buff gained | `statusBuff` | gold chevrons spring up the card and split apart, an upward gust, a glint; the card hops |
+| Debuff gained | `statusDebuff` | plum chevrons press down, melt into drips, leave an ink stain; the card sags |
+| Heal | `statusHeal` | green crosses drift up swaying like leaves, motes, a ground ring; the card lifts |
+| Braced / Unyielding | `statusBrace` | a golden heater shield slams on, a glint runs across, it breaks into shards |
+| Cheer (Fired Up, Baton Pass …) | `statusCheer` | emphasis strokes and spinning stars burst out; the card bounces |
+| Buffs extended | `statusEncore` | three twinkles |
+| Element weakness implanted | `statusWeakness` | the card cracks open, shards fly; recoloured with the element's paint |
+| Covered | `statusCover` | a jade shield arc snaps over the card (the tether to the protector is painted the same way) |
+| Enemy defeated | `statusVanish` | painted smoke puffs billow up and come apart, ash rises |
+| Hit without its own effect | `hitPhysical`, `hitMagic` | crossing slashes / a burst with a ring of crests, in the attack's element (`FG.FX_PAINT`) |
+| Weakness hit | `hitWeak` | a golden star behind the number |
+
+Palettes: gold (good, sturdy), plum (bad), green (healing), jade (protection), warm grey (smoke). Every element has a painted
+`[main, light, dark]` in `FG.FX_PAINT`; use it for anything element-coloured, never the bright UI element colours.
+
+**Floating text and banners** follow the same idea: words in the display font with a thick ink outline and a hard offset shadow
+(no blur), sitting on a brush swash in the kind's pigment (damage vermilion, weakness ochre, heal green, good teal, bad plum,
+blocked slate). The ultimate cut-in band and the wave banner use the same brush swash; confetti is torn paper in natural pigments.
+
 ## Sound (every kit gets its own)
 
 The sounds match the paintings the way old RPG sounds did (Golden Sun, Mario RPG, Final Fantasy, Tales of): made from instruments

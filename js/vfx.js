@@ -74,7 +74,7 @@ FG.vfx = (() => {
       else if (p.shape === "soft") { const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, Math.max(1, s)); g.addColorStop(0, p.color); g.addColorStop(1, fade(p.color)); c.fillStyle = g; c.fillRect(p.x - s, p.y - s, s * 2, s * 2); }
       else if (p.shape === "square") { c.translate(p.x, p.y); c.rotate(p.rot); c.fillRect(-s / 2, -s / 2, s, s); }
       else if (p.shape === "streak") { const sp = Math.hypot(p.vx, p.vy) || 1; c.lineWidth = Math.max(1, s * 0.6); c.lineCap = "round"; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx / sp * s * 3, p.y - p.vy / sp * s * 3); c.stroke(); }
-      else if (p.shape === "text") { c.font = `bold ${Math.max(8, s)}px monospace`; c.textAlign = "center"; c.lineJoin = "round"; if (p.shape === "text" && p.color === "#7fb4ff") { c.strokeStyle = "#10285a"; c.lineWidth = 4; c.strokeText(p.text, p.x, p.y); } c.fillText(p.text, p.x, p.y); }
+      else if (p.shape === "text") { c.font = `800 ${Math.max(8, s)}px "Alegreya SC", Georgia, serif`; c.textAlign = "center"; c.lineJoin = "round"; if (p.shape === "text" && (p.color === "#7fb4ff" || p.color === "#9cc0ea")) { c.strokeStyle = "#18294d"; c.lineWidth = 5; c.strokeText(p.text, p.x, p.y); } c.fillText(p.text, p.x, p.y); }
       else if (p.shape === "tear") {   // a cel-shaded droplet: round head, pointed tail trailing behind, dark outline, white glint
         c.translate(p.x, p.y); c.rotate(Math.atan2(p.vy, p.vx)); c.lineJoin = "round";
         c.beginPath(); c.moveTo(-s * 2.5, 0); c.quadraticCurveTo(-s * 0.7, -s * 1.05, 0, -s); c.arc(0, 0, s, -1.5708, 1.5708); c.quadraticCurveTo(-s * 0.7, s * 1.05, -s * 2.5, 0); c.closePath();
@@ -683,22 +683,32 @@ FG.vfx = (() => {
       ratDot({ x: c0.x + Math.cos(a) * d, y: c0.y + Math.sin(a) * d * 0.7 }, c0, { life: rand(0.35, 0.5), delay: i * 0.03, wob: 12 }); }
       burst(c0.x, c0.y, 8, { speed: [20, 90], life: [0.35, 0.6], size: [10, 16], shape: "soft", color: "#4a3a30", add: false, alpha: 0.5, delay: 0.3 }); },
   };
-  // everything else (heal, buff, debuff, brace, cheer, encore, cover, glitch) is a data preset in data/vfx-data.js
-  const playEffect = (name, card, color, caster) => { const pr = preset("effect", name); if (pr) playLayers(pr.layers, { target: R(card), caster: caster ? R(caster) : null, color, casterCard: caster, targetCard: card }); };
+  // the painted library effect for a generic moment (FG.FX_GENERIC, drawn by tools/fx-art/common.js), if it is there
+  const generic = name => { const id = FG.FX_GENERIC && FG.FX_GENERIC[name]; return id && FG.fx && FG.fx.has(id) ? id : null; };
+  // an element's paint for the palette of a generic effect: [main, light, dark]
+  const paintOf = el => (FG.FX_PAINT && (FG.FX_PAINT[el] || FG.FX_PAINT.None)) || null;
+  // everything else (heal, buff, debuff, brace, cheer, encore, cover, glitch): the painted library effect, or the classic preset in data/vfx-data.js
+  const playEffect = (name, card, color, caster, element) => {
+    const id = generic(name);
+    if (id) { const pal = element ? paintOf(element) : null; FG.fx.playOn(id, card, Object.assign({ caster }, pal ? { palette: pal } : {})); return; }
+    const pr = preset("effect", name); if (pr) playLayers(pr.layers, { target: R(card), caster: caster ? R(caster) : null, color, casterCard: caster, targetCard: card }); };
 
   // ================= public effects =================
-  const impact = (card, { vfx, dtype, color = "#ffd96a", weak = false, amount = 0 }) => {
+  const impact = (card, { vfx, dtype, color = "#ffd96a", weak = false, amount = 0, element, caster }) => {
     if (reduced()) return;
     const lib = FG.fx && FG.fx.has(vfx);
     if (lib) FG.fx.playHit(vfx, card);   // the cast already played it, unless this hit came without one
-    const r = R(card), pr = lib ? null : preset("impact", vfx) || preset("impact", dtype === "physical" ? "slash" : "zap");
+    const r = R(card), own = lib ? null : preset("impact", vfx), dflt = !lib && !own && generic(dtype === "physical" ? "physical" : "magic");
+    if (dflt) FG.fx.playOn(dflt, card, { palette: paintOf(element || "None"), caster });   // the painted default hit, in the attack's element
+    const pr = lib || dflt ? null : own || preset("impact", dtype === "physical" ? "slash" : "zap");
     if (pr) playLayers(pr.layers, { target: r, row: rowRect(card), color, targetCard: card });
     const host = card.querySelector(".fcard-float");
     card.classList.remove("flash"); void card.offsetWidth; card.classList.add("flash");
     if (weak) {
-      burst(r.cx, r.cy, 14, { speed: [100, 280], life: [0.4, 0.8], size: [8, 14], shape: "plus", color: "#fff2a8", g: 0 });
-      ring(r.cx, r.cy, { r0: 8, r1: 120, life: 0.45, w0: 6, color: "#fff2a8" });
-      if (host) { const w = make("v-weak", host, {}, "WEAK!"); later(w, 1200); }
+      const w = generic("weak");
+      if (w) FG.fx.playOn(w, card);
+      else { burst(r.cx, r.cy, 14, { speed: [100, 280], life: [0.4, 0.8], size: [8, 14], shape: "plus", color: "#fff2a8", g: 0 }); ring(r.cx, r.cy, { r0: 8, r1: 120, life: 0.45, w0: 6, color: "#fff2a8" }); }
+      if (host) { const el = make("v-weak", host, {}, "<span>Weak!</span>"); later(el, 1300); }
     }
   };
   // the box around every card on the same side as `card` (an area attack's whole row), for layers placed `at: "row"`
@@ -719,7 +729,7 @@ FG.vfx = (() => {
     else if (n === "Braced" || n === "Unyielding") playEffect("brace", card);
     else if (n === "Rallying Cheer" || n === "Baton Pass" || n === "Fired Up") playEffect("cheer", card);
     else if (/^Buffs \+/.test(n)) playEffect("encore", card);
-    else if (/ Weakness$/.test(n)) playEffect("glitch", card, color);
+    else if (/ Weakness$/.test(n)) playEffect("glitch", card, color, null, n.replace(/ Weakness$/, ""));
     else if (ev.good) playEffect("buff", card);
     else playEffect("debuff", card);
   };
@@ -728,6 +738,8 @@ FG.vfx = (() => {
   // a defeated enemy breaks apart: flash, a puff of smoke, ash and sparkles drifting up
   const vanish = (card, color = "#ffd96a") => {
     if (reduced() || !card) return;
+    const id = generic("vanish");
+    if (id) { FG.fx.playOn(id, card); return; }
     const r = R(card);
     flash(r.cx, r.cy, Math.max(r.w, r.h) * 0.8, 0.3, "#ffffff");
     ring(r.cx, r.cy, { r0: 10, r1: r.w * 0.9, life: 0.5, w0: 7, color });
@@ -744,7 +756,7 @@ FG.vfx = (() => {
       if (!sleepers.size) { clearInterval(zTimer); zTimer = 0; return; }
       for (const c of sleepers) { if (!c.isConnected || !c.classList.contains("asleep")) { sleepers.delete(c); continue; }
         const r = R(c), z = ["Z", "z", "Z"][Math.floor(Math.random() * 3)];
-        particle(r.x + r.w * rand(0.6, 0.85), r.y + r.h * 0.22, { vx: rand(8, 26), vy: -rand(28, 46), drag: 0.995, life: rand(1.5, 2.1), s0: rand(12, 16), s1: rand(26, 34), shape: "text", text: z, color: "#7fb4ff", spin: 0 }); }
+        particle(r.x + r.w * rand(0.6, 0.85), r.y + r.h * 0.22, { vx: rand(8, 26), vy: -rand(28, 46), drag: 0.995, life: rand(1.5, 2.1), s0: rand(12, 16), s1: rand(26, 34), shape: "text", text: z, color: "#9cc0ea", spin: 0 }); }
     }, 650);
   };
   const explode = (card, scale) => { if (!reduced()) explosion(card, scale); };
@@ -767,13 +779,15 @@ FG.vfx = (() => {
         const mx = (x0 + x1) / 2, my = (y0 + y1) / 2 - 34 - Math.abs(x1 - x0) * 0.12, fadeIn = Math.min(1, o.age / 0.35);
         const path = () => { c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(mx, my, x1, y1); };
         c.globalAlpha = fadeIn; c.lineCap = "round";
-        c.strokeStyle = "#0f3a1c"; c.lineWidth = 11; path(); c.stroke();
-        c.shadowColor = "#3fd66a"; c.shadowBlur = 14 + Math.sin(o.age * 4) * 4; c.strokeStyle = "#3fd66a"; c.lineWidth = 7; path(); c.stroke();
-        c.shadowBlur = 0; c.strokeStyle = "#c9ffd8"; c.lineWidth = 2.5; path(); c.stroke();
-        for (const [x, y] of [[x0, y0], [x1, y1]]) { c.fillStyle = "#3fd66a"; c.strokeStyle = "#0f3a1c"; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 7, 0, 6.283); c.fill(); c.stroke(); c.fillStyle = "#e6ffec"; c.beginPath(); c.arc(x, y, 3, 0, 6.283); c.fill(); }
+        // painted like the effects (jade pigment, a dark underside, a pale stroke along the top; no glow)
+        const sag = Math.sin(o.age * 2.2) * 3, pathOff = (dy, k = 1) => { c.beginPath(); c.moveTo(x0, y0 + dy); c.quadraticCurveTo(mx, my + dy * k + sag, x1, y1 + dy); };
+        c.strokeStyle = "#123f3a"; c.lineWidth = 10; pathOff(1.5); c.stroke();
+        c.strokeStyle = "#2a8270"; c.lineWidth = 6.5; pathOff(0); c.stroke();
+        c.strokeStyle = "#a3d8c2"; c.lineWidth = 2.2; pathOff(-1.6, 1.1); c.stroke();
+        for (const [x, y] of [[x0, y0], [x1, y1]]) { c.fillStyle = "#123f3a"; c.beginPath(); c.arc(x + 1, y + 1.5, 8, 0, 6.283); c.fill(); c.fillStyle = "#2a8270"; c.beginPath(); c.arc(x, y, 6.5, 0, 6.283); c.fill(); c.fillStyle = "#e8f3e8"; c.beginPath(); c.arc(x - 1.5, y - 2, 2.6, 0, 6.283); c.fill(); }
         for (let i = 0; i < 3; i++) {   // light pulses running along the rope
           const p = (o.age * 0.7 + i / 3) % 1, q = 1 - p, x = q * q * x0 + 2 * q * p * mx + p * p * x1, y = q * q * y0 + 2 * q * p * my + p * p * y1;
-          c.fillStyle = "#fff"; c.globalAlpha = fadeIn * 0.9; c.beginPath(); c.arc(x, y, 3.2, 0, 6.283); c.fill(); }
+          c.fillStyle = "#e8f3e8"; c.globalAlpha = fadeIn; c.beginPath(); c.arc(x, y + sag * p * (1 - p) * 4, 2.8, 0, 6.283); c.fill(); }
       } });
     Object.defineProperty(o, "life", { get: () => (o.dead ? 0 : Infinity) });
     tethers.set(card, o);
@@ -822,7 +836,7 @@ FG.vfx = (() => {
   };
   const confetti = () => {
     if (reduced()) return;
-    const box = make("confetti", null, {}), cols = ["#f5c279", "#e0508a", "#3fae86", "#4a7fd8", "#a64fd0", "#ffd24d"];
+    const box = make("confetti", null, {}), cols = ["#e0b45c", "#b8453a", "#3d8746", "#2f73b5", "#7e4a9a", "#efcf7e", "#f4ecd8"];   // natural pigments, like the painted effects
     for (let i = 0; i < 70; i++) make("piece", box, { "--x": `${rand(0, 100)}%`, "--c": cols[i % cols.length], "--t": `${rand(2.2, 4.2)}s`, "--d": `${rand(0, 0.9)}s`, "--r": `${rand(300, 900)}deg`, "--dx": `${rand(-80, 80)}px`, "--w": `${rand(6, 11)}px` });
     later(box, 5500);
   };

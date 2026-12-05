@@ -304,6 +304,27 @@ test("DRLa's kit has its own sounds: a swing and a hit on every ability, a hit-s
   assert.ok(Object.values(sfx).filter((s, i) => Object.keys(sfx)[i].startsWith("drla")).some(s => s.layers.some(L => L.type === "note")), "uses instruments");
 });
 
+test("generic effects are painted library effects: every moment the battle names exists, is valid, brushed, and has element paint", () => {
+  const FG = fresh(), FX = FG.fxCore, G = FG.FX_GENERIC;
+  for (const k of ["buff", "debuff", "heal", "brace", "cheer", "encore", "glitch", "cover", "vanish", "physical", "magic", "weak"]) {
+    const d = FG.VFX.fx[G[k]];
+    assert.ok(d, `${k} -> ${G[k]} exists`);
+    same(FX.validate(d, () => true), []);
+    assert.ok(d.layers.filter(L => L.type === "shape").every(L => FX.brushOf(L.shape)), `${G[k]}: painted`);
+    assert.ok(!d.layers.some(L => L.type === "flash"), `${G[k]}: no flat flashes`);
+  }
+  for (const el of [...Object.keys(FG.ELEMENTS), "None"]) assert.strictEqual(FG.FX_PAINT[el].length, 3, el);
+  const recoloured = FX.withOverrides(FG.VFX.fx[G.physical], { palette: FG.FX_PAINT.Fire });
+  assert.ok(recoloured.layers.some(L => L.shape && L.shape.shapes.some(sh => sh.color === FG.FX_PAINT.Fire[0])), "the element paint recolours the default hit");
+});
+
+test("hop and sink motions move cards up / down and come back", () => {
+  const FX = fresh().fxCore;
+  assert.ok(FX.motionAt({ kind: "hop", amp: 8 }, 0.1, 0.4).y < -4);
+  assert.ok(FX.motionAt({ kind: "sink", amp: 8 }, 0.1, 0.4).y > 4);
+  for (const kind of ["hop", "sink"]) near(FX.motionAt({ kind, amp: 8 }, 0.4, 0.4).y, 0, 1e-6);
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

@@ -537,7 +537,8 @@
           ev.ids.forEach(id => cards[id] && FG.vfx.explode(cards[id], id === ev.primaryId ? 1 : 0.6));
         } else {
           const color = (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color;
-          if (!ev.style) ev.ids.forEach((id, i) => cards[id] && FG.playFx(cards[id], ev.kind, color, {
+          const painted = FG.FX_GENERIC && FG.fx && FG.fx.has(FG.FX_GENERIC.magic);   // the painted default hits replace the old card sweeps
+          if (!ev.style && !painted) ev.ids.forEach((id, i) => cards[id] && FG.playFx(cards[id], ev.kind, color, {
             delay: ev.kind === "split" ? i * 130 : 0, small: ev.kind === "blast" && id !== ev.primaryId }));
           if (ev.kind === "split") await sleep(350 + ev.ids.length * 100);
           else await sleep(80);
@@ -581,7 +582,7 @@
           ? `Loses <b>−${ev.amount}</b> HP${ev.weak ? " (weak!)" : ""}` : "Takes no damage (shield)" });
         card.classList.add("hit"); setTimeout(() => card.classList.remove("hit"), 400);
         if (ev.amount) jolt(card, ev.weak || ev.amount >= unit.maxHp * 0.15);   // the card shakes a little when it takes damage
-        if (ev.amount && ev.vfx !== "ratExplosion") FG.vfx.impact(card, { vfx: ev.vfx, dtype: ev.dtype, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color, weak: ev.weak, amount: ev.amount });
+        if (ev.amount && ev.vfx !== "ratExplosion") FG.vfx.impact(card, { vfx: ev.vfx, dtype: ev.dtype, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color, element: ev.element, caster: actCtx.caster, weak: ev.weak, amount: ev.amount });
         await sleep(420);
       } else if (ev.type === "heal" && card) {
         view.hp[ev.targetId] = ev.hpAfter;

@@ -216,7 +216,7 @@ Moves the camera or cards for the length of the layer. It only changes how the f
 
 | Field | Default | Meaning |
 |-------|---------|---------|
-| `kind` | `"shake"` | `shake`: jitters to a new random offset `freq` times a second, settling to rest by the end. `recoil`: pushed along the caster → target line (away from the caster) quickly, then eased back. `lunge`: the same movement, used on the caster (toward the target). |
+| `kind` | `"shake"` | `shake`: jitters to a new random offset `freq` times a second, settling to rest by the end. `recoil`: pushed along the caster → target line (away from the caster) quickly, then eased back. `lunge`: the same movement, used on the caster (toward the target). `hop`: springs up and settles with a small dip (buffs, heals). `sink`: sags down and recovers (debuffs). |
 | `who` | `"camera"` | `camera` (the whole board), `target` (the main target), `targets` (every target), `caster`. |
 | `amp` | `8` | Strength: the largest offset in px. |
 | `freq` | `30` | `shake` only: jolts per second. |

@@ -295,15 +295,18 @@
   };
 
   // ---- combat motion: moving cards and the camera (never changes the fight, only how it looks) ----
-  FX.MOTION_KINDS = { shake: "Shake (jitters, then settles)", recoil: "Recoil (pushed away from the caster, then back)", lunge: "Lunge (toward the target, then back)" };
+  FX.MOTION_KINDS = { shake: "Shake (jitters, then settles)", recoil: "Recoil (pushed away from the caster, then back)", lunge: "Lunge (toward the target, then back)",
+    hop: "Hop (springs up, then settles: buffs, heals)", sink: "Sink (sags down, then recovers: debuffs)" };
   FX.MOTION_WHO = { camera: "The camera (whole board)", target: "The main target", targets: "Every target", caster: "The caster" };
-  // shake -> { x, y } in board px; recoil / lunge -> { d }: distance in board px along the caster-to-target line
+  // shake, hop, sink -> { x, y } in board px; recoil / lunge -> { d }: distance in board px along the caster-to-target line
   FX.motionAt = (M, lt, dur) => {
     const u = clamp(lt / Math.max(1e-6, dur), 0, 1), amp = M.amp ?? 8, kind = M.kind || "shake";
     if (kind === "shake") {
       const step = Math.floor(lt * Math.max(1, M.freq ?? 30)), env = Math.pow(1 - u, 2), seed = M.seed ?? 1;   // a new offset each "drawing", like a hand-animated shake
       return { x: (FX.rand(seed, step, 0) * 2 - 1) * amp * env, y: (FX.rand(seed, step, 1) * 2 - 1) * amp * env * 0.7, d: 0 };
     }
+    if (kind === "hop") return { x: 0, y: -amp * (u < 0.55 ? Math.sin(Math.PI * u / 0.55) : -0.22 * Math.sin(Math.PI * (u - 0.55) / 0.45)), d: 0 };
+    if (kind === "sink") return { x: 0, y: amp * (u < 0.25 ? FX.EASES.out(u / 0.25) : 1 - FX.EASES.inOut((u - 0.25) / 0.75)), d: 0 };
     return { x: 0, y: 0, d: amp * (u < 0.2 ? FX.EASES.out(u / 0.2) : 1 - FX.EASES.inOut((u - 0.2) / 0.8)) };
   };
 

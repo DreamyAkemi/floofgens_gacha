@@ -29,8 +29,8 @@ FG.cardHtml = unit => {
     <div class="fcard-inner">
       <div class="fcard-art" style="--el:${tint}"><img src="${art}" alt=""></div>
       <div class="fcard-name">${FG.escapeText(unit.name)}</div>
-      <div class="fcard-float"></div>
-    </div>`;
+    </div>
+    <div class="fcard-float"></div>`;   // outside the clipped inner area, so long labels are never cut
 };
 
 // Pieces outside the clipped inner area. The HP bar sits inside the frame at the bottom (the frame
@@ -120,14 +120,21 @@ FG.playFx = (card, kind, color, { delay = 0, small = false } = {}) => {
   fx.className = `fx fx-${kind}${small ? " small" : ""}`;
   fx.style.setProperty("--fx", color);
   fx.style.animationDelay = `${delay}ms`;
-  card.querySelector(".fcard-float").append(fx);
+  card.querySelector(".fcard-inner").append(fx);
   setTimeout(() => fx.remove(), 1200 + delay);
 };
 
+// Floating text on a card, painted like the effects: the words on a brush swash in the kind's pigment.
+// kind: dmg | weak | heal | good | bad. Numbers and labels have their own lanes; a new one moves past the ones still showing.
 FG.floatText = (card, text, kind) => {
+  const host = card && card.querySelector(".fcard-float"); if (!host) return;
+  const label = kind === "good" || kind === "bad", lane = label ? ".float.good,.float.bad" : ".float.dmg,.float.weak,.float.heal";
+  const n = host.querySelectorAll(lane).length;
   const span = document.createElement("span");
-  span.className = `float ${kind}`;
-  span.textContent = text;
-  card.querySelector(".fcard-float").append(span);
+  span.className = `float ${kind}${text === "Blocked" ? " blocked" : ""}`;
+  span.style.setProperty("--n", String(Math.min(n, 4)));
+  span.style.setProperty("--tilt", `${(Math.random() * 6 - 3).toFixed(1)}deg`);
+  span.innerHTML = `<b>${FG.escapeText(text)}</b>`;
+  host.append(span);
   setTimeout(() => span.remove(), 2300);
 };

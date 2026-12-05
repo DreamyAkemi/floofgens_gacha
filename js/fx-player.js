@@ -197,7 +197,7 @@ FG.fx = (() => {
     const line = lineOf(inst), live = inst.ctx.targets.filter(el => el.isConnected);
     const els = who === "camera" ? [document.getElementById("stage-box")] : who === "caster" ? [inst.ctx.caster] : who === "target" ? live.slice(0, 1) : live;
     for (const el of els) {
-      if ((M.kind || "shake") === "shake") add(el, mv.x, mv.y);
+      if (["shake", "hop", "sink"].includes(M.kind || "shake")) add(el, mv.x, mv.y);
       else add(el, line.x * mv.d, line.y * mv.d);   // recoil and lunge both move along the caster -> target line
     }
   };
@@ -371,7 +371,13 @@ FG.fx = (() => {
     report();
   };
 
+  // a library effect on one or more cards with no cast (status pops, heals, the default hits); never deduplicated: a team buff plays on every card
+  const playOn = (id, cards, opt) => {
+    let def = lib()[id]; cards = [].concat(cards).filter(Boolean); if (!def || !cards.length || reduced()) return 0;
+    if (opt) def = C.withOverrides(def, opt);
+    start(def, { targets: cards, caster: opt && opt.caster }); return Math.round(C.numberTime(def) * 1000);
+  };
   // which of the battle's generic sounds this effect replaces with its own (none when effects are off: the generic ones play then)
   const sounds = id => has(id) && !reduced() ? C.ownSounds(lib()[id]) : { cast: false, hit: false };
-  return { has, playAction, playHit, sounds, preview, stage, ctl, render };
+  return { has, playAction, playHit, playOn, sounds, preview, stage, ctl, render };
 })();
