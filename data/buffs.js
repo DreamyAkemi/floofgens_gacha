@@ -52,7 +52,7 @@ FG.COVER = { name: "Covered", good: true, line: duration => `Single-target attac
 FG.NAMED_BUFFS = {
   // DRLa's Eyes on You: a debuff on ONE enemy per caster (marking another enemy moves it). His passive follows ally hits on it.
   marked: {
-    name: "Marked", good: false, icon: "def", unique: true,
+    name: "Marked", good: false, icon: "mark", unique: true,
     description: "DEF -30%. DRLa follows up when an ally damages this enemy",
     effects: [{ type: "statMod", stat: "def", value: -0.3 }],
   },
@@ -73,7 +73,7 @@ FG.NAMED_BUFFS = {
   // Paralyzed: a generic debuff, not tied to any character: any ability or passive (ally or enemy) can give it with { type: "buff", id: "paralyzed" }.
   // At the start of each of the holder's turns, `chance`% to lose that turn (see nextTurn in js/engine/battle.js).
   paralyzed: {
-    name: "Paralyzed", good: false, icon: "spd",
+    name: "Paralyzed", good: false, icon: "paralyze",
     description: "SPD -10% and a 40% chance to lose each turn",
     effects: [{ type: "statMod", stat: "spd", value: -0.1 }, { type: "paralyze", chance: 40 }],
   },
