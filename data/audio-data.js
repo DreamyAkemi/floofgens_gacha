@@ -32,6 +32,16 @@ FG.AUDIO = {
   // your own synth instruments, made in FloofStudio: { id: { name, osc:[{wave,detune,mult}], cutoffMul, toMul, attack, hold, vol, noise } }
   instruments: {},
   sfx: {
+    // the ultimate cut-in (anyone's): a fast swipe as the painted band sweeps in, a deep hit and an orchestra stab, a short shimmer
+    cutIn: { name: "Ultimate cut-in", duck: 1.2, layers: [
+      { "type": "noise", "len": 0.22, "vol": 0.7, "freq": 700, "q": 1, "filter": "bandpass", "sweep": 5200, "attack": 0.12 },
+      { "type": "noise", "len": 0.05, "vol": 0.7, "freq": 3000, "q": 0.7, "filter": "highpass", "at": 0.2 },
+      { "type": "note", "inst": "taiko", "notes": [33], "vol": 0.455, "at": 0.2 },
+      { "type": "note", "inst": "timpani", "notes": [33], "vol": 0.45, "at": 0.21 },
+      { "type": "note", "inst": "orchhit", "notes": [57, 64, 69, 73], "vol": 0.34, "at": 0.2 },
+      { "type": "note", "inst": "crash", "vol": 0.22, "at": 0.21 },
+      { "type": "note", "inst": "brass", "notes": [45, 52, 57, 61], "len": 0.6, "vol": 0.2, "at": 0.24 },
+      { "type": "note", "inst": "glock", "notes": [81, 85, 88, 93], "gap": 0.035, "vol": 0.08, "at": 0.3 } ] },
     click: { name: "Click", layers: [
       { "type": "tone", "f": 660, "len": 0.06, "vol": 0.25, "wave": "triangle", "to": 880 } ] },
     select: { name: "Select", layers: [

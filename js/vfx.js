@@ -831,8 +831,8 @@ FG.vfx = (() => {
     const paint = paintOf(unit.element) || [], vars = { "--el": (FG.ELEMENTS[unit.element] || FG.ELEMENT_NONE).color };   // the band in the element's painted pigments
     if (paint.length) Object.assign(vars, { "--el-main": paint[0], "--el-light": paint[1], "--el-dark": paint[2] });
     const c = make("cutin", null, vars, `
-      <div class="cutin-band"></div><img src="${art}" alt="">
-      <div class="cutin-text"><small>${FG.escapeText(unit.name)}</small><strong>${FG.escapeText(abilityName)}</strong></div>`);
+      <div class="cutin-row"><img src="${art}" alt=""><div class="cutin-text"><div class="cutin-band"></div><small>${FG.escapeText(unit.name)}</small><strong>${FG.escapeText(abilityName)}</strong></div></div>`);
+    FG.audio && FG.audio.play("cutIn");
     later(c, 1300);
   };
   const banner = (text, sub = "") => {

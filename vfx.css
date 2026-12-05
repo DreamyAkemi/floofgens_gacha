@@ -54,12 +54,15 @@
   background:linear-gradient(90deg,#1b0e05,var(--el) 45%,#fff3cf 50%,var(--el) 55%,#1b0e05);opacity:.92;border-block:4px solid #fff3cf;box-shadow:0 0 40px var(--el);
   animation:bandIn .5s cubic-bezier(.2,.9,.2,1) both}
 @keyframes bandIn{from{transform:translateY(-50%) skewY(-4deg) scaleX(0)}to{transform:translateY(-50%) skewY(-4deg) scaleX(1)}}
-.cutin img{position:absolute;left:12%;top:50%;height:360px;transform:translateY(-52%);object-fit:contain;filter:drop-shadow(0 0 18px #000);animation:artIn .6s .1s cubic-bezier(.2,.9,.2,1) both}
-@keyframes artIn{from{transform:translate(-160px,-52%);opacity:0}to{transform:translate(0,-52%);opacity:1}}
-.cutin-text{position:absolute;left:42%;top:50%;transform:translateY(-50%);color:#fff;text-shadow:0 3px 0 #000,0 0 12px #000;animation:txtIn .5s .2s ease-out both}
+/* the portrait and the title sit side by side in one centred row, so they stay together on any screen width */
+.cutin-row{position:absolute;left:50%;top:50%;translate:-50% -50%;display:flex;align-items:center;max-width:96vw}
+.cutin img{flex:none;height:min(360px,46vh);margin-right:-36px;object-fit:contain;filter:drop-shadow(0 0 18px #000);animation:artIn .6s .1s cubic-bezier(.2,.9,.2,1) both}
+@keyframes artIn{from{transform:translateX(-160px);opacity:0}to{transform:translateX(0);opacity:1}}
+.cutin-text .cutin-band{left:-16%;right:-12%;height:210%;z-index:-1}   /* the painted band sits behind the title, sized to it */
+.cutin-text{position:relative;isolation:isolate;min-width:0;color:#fff;text-shadow:0 3px 0 #000,0 0 12px #000;animation:txtIn .5s .2s ease-out both}
 .cutin-text small{display:block;font:700 24px var(--display,Georgia);letter-spacing:4px;text-transform:uppercase;color:#ffe9b0}
-.cutin-text strong{display:block;font:italic 900 clamp(40px,6vw,78px)/1 var(--display,Georgia);-webkit-text-stroke:3px #000;paint-order:stroke fill}
-@keyframes txtIn{from{transform:translate(120px,-50%);opacity:0}to{transform:translate(0,-50%);opacity:1}}
+.cutin-text strong{display:block;white-space:nowrap;font:italic 900 clamp(32px,5vw,78px)/1 var(--display,Georgia);-webkit-text-stroke:3px #000;paint-order:stroke fill}
+@keyframes txtIn{from{transform:translateX(120px);opacity:0}to{transform:translateX(0);opacity:1}}
 
 /* ---- wave banner, confetti, defeat ---- */
 .wave-banner{position:fixed;left:0;right:0;top:40%;z-index:55;pointer-events:none;text-align:center;animation:bannerSweep 1.6s ease-out forwards}
