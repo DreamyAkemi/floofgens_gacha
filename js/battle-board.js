@@ -624,7 +624,7 @@
       } else if (ev.type === "effect" && card) {
         if (ev.stackId) { (view.stacks[ev.targetId] = view.stacks[ev.targetId] || {})[ev.stackId] = ev.stackCount; FG.updateCard(card, unit, view); }
         if (ev.shieldAfter !== undefined) { view.shield[ev.targetId] = ev.shieldAfter; FG.updateCard(card, unit, view); }
-        FG.floatText(card, ev.label, ev.good ? "good" : "bad");
+        FG.floatText(card, ev.label, Object.values(FG.NAMED_BUFFS).some(b => b.aura && b.name === ev.name) ? "unique" : ev.good ? "good" : "bad");
         if (ev.name === "Asleep" && ev.kind === "gain") { card.classList.add("asleep"); FG.vfx.setSleeping(card, true); }
         if (ev.kind === "gain" || (ev.kind === "extend" && ev.good)) FG.vfx.effect(card, ev, actCtx.caster, actCtx.color);
         const nm = `<b>${FG.escapeText(ev.name || ev.label)}</b>`;

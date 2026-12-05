@@ -436,7 +436,7 @@ FG.buffSpec = effect => {
   if (effect.type === "buff") {
     const def = FG.NAMED_BUFFS[effect.id];
     if (!def) throw new Error(`Unknown named buff ${effect.id}`);
-    return { key: effect.id, name: def.name, good: def.good !== false, icon: def.icon, description: def.description, tickOn: def.tickOn, skipTick: effect.skipTick, unique: def.unique,
+    return { key: effect.id, name: def.name, good: def.good !== false, icon: def.icon, description: def.description, tickOn: def.tickOn, skipTick: effect.skipTick, unique: def.unique, aura: def.aura,
       parts: def.effects.map(p => ({ ...p })) };
   }
   const v = effect.value || 0, el = effect.element ? ` ${effect.element}` : "";
@@ -452,9 +452,11 @@ FG.buffSpec = effect => {
 };
 
 // A unit's active buffs and debuffs as a list, oldest first: [{ key, name, good, icon, turns, parts }].
-FG.buffList = unit => {
+// A character's unique effect that is a buff (aura: Knot's [Unyielding]) takes no slot and is left out unless `auras` is set.
+FG.buffList = (unit, { auras = false } = {}) => {
   const out = new Map();
   for (const e of unit.effects) {
+    if (e.aura && !auras) continue;
     if (!out.has(e.buffKey)) out.set(e.buffKey, { key: e.buffKey, name: e.name, good: e.good, icon: e.icon,
       description: e.description, turns: e.turns, parts: [] });
     if (e.type === "stacks") out.get(e.buffKey).count = e.count;
@@ -492,9 +494,9 @@ const applyBuff = (state, target, spec, duration, caster) => {
     if (!spec.good && caster) runHooks(state, "debuffApplied", caster, target);
     return;
   }
-  makeRoom(state, target, spec.good);
+  if (!spec.aura) makeRoom(state, target, spec.good);
   for (const part of spec.parts) {
-    target.effects.push({ ...part, turns: duration, buffKey: spec.key, name: spec.name, good: spec.good,
+    target.effects.push({ ...part, turns: duration, buffKey: spec.key, name: spec.name, good: spec.good, ...(spec.aura ? { aura: true } : {}),
       icon: spec.icon, description: spec.description, sourceId: caster && caster.id,
       ...(spec.tickOn === "source" || skip ? { skipTick: true } : {}), ...(spec.tickOn === "source" ? { tickOn: "source" } : {}) });
   }

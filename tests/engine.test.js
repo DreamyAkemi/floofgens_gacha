@@ -427,6 +427,15 @@ test("Knot: counter hits Earth Physical, gives extra energy, scales with Brace, 
   assert.strictEqual(foe.hp, foe.maxHp, "no counter from a defeated Knot");
 });
 
+test("a unique-effect buff (Unyielding) never pushes a buff out of a full bar, and is never pushed out", () => {
+  const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1)), knot = s.allies[0];
+  for (const st of ["atk", "matk", "def", "mdef", "spd"]) FG.addBuff(s, knot, { type: "statMod", stat: st, value: 0.1 }, 3);
+  FG.addBuff(s, knot, { type: "buff", id: "unyielding" }, 1);
+  assert.strictEqual(FG.buffList(knot).length, 5, "all 5 slots still there");
+  FG.addBuff(s, knot, { type: "statMod", stat: "atk", value: 0.3 }, 3);   // a 6th buff pushes out the oldest stat buff, not Unyielding
+  assert.ok(knot.effects.some(e => e.buffKey === "unyielding"));
+});
+
 test("Knot's Unyielding (ult): a buff on Knot only, every ally takes 50% less damage until Knot's next turn, no damage dealt", () => {
   const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
   const knot = s.allies[0], mlem = s.allies[1];
@@ -441,6 +450,7 @@ test("Knot's Unyielding (ult): a buff on Knot only, every ally takes 50% less da
   const f = knot.effects.find(e => e.buffKey === "unyielding");
   assert.ok(f && f.turns === 1, "Unyielding is on Knot");
   assert.ok(!s.allies.slice(1).some(a => a.effects.some(e => e.buffKey === "unyielding")), "and on nobody else");
+  assert.ok(!FG.buffList(knot).some(b => b.key === "unyielding") && FG.buffList(knot, { auras: true }).some(b => b.key === "unyielding"), "a unique effect: no buff slot");
   for (const a of s.allies) {
     const hit = FG.calcDamage(s.enemies[0], smack, a).amount;
     const plain = FG.calcDamage(s.enemies[0], smack, { ...a, squad: [], effects: a.effects.filter(e => e.type !== "allyGuard") }).amount;

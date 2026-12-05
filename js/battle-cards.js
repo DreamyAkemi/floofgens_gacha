@@ -116,6 +116,13 @@ FG.updateCard = (card, unit, view) => {
     const uq = card.querySelector(".fcard-unique");
     if (uq) uq.innerHTML = s && s.icon ? `<span class="st unique${count > 0 ? "" : " off"}" data-tip-name="${FG.escapeText(s.name)} · ${count}/${s.max}" data-tip-desc="${FG.escapeText(`${T ? T.line : ""}.`)}"><img src="${FG.asset(s.icon)}" alt="${FG.escapeText(s.name)}">${asNumber ? `<b class="uq-n">${count}</b>` : ""}</span>` : "";
     card.classList.toggle("has-unique", !!(s && s.icon));
+    // a unique effect that is a buff (Knot's [Unyielding], passive `aura`): lit while the buff is up, grey otherwise
+    const A = !s && unit.char && unit.char.passive && unit.char.passive.aura && FG.NAMED_BUFFS[unit.char.passive.aura];
+    if (uq && A) {
+      const on = !down && unit.effects.find(e => e.buffKey === unit.char.passive.aura);
+      uq.innerHTML = `<span class="st unique${on ? "" : " off"}" data-tip-name="${FG.escapeText(A.name)} · ${on ? `${on.turns}T` : "inactive"}" data-tip-desc="${FG.escapeText(`${A.description}.`)}"><img src="${FG.asset(A.uniqueIcon)}" alt="${FG.escapeText(A.name)}"></span>`;
+      card.classList.add("has-unique");
+    }
   }
 };
 

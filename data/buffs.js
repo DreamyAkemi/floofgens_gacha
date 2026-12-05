@@ -86,8 +86,9 @@ FG.NAMED_BUFFS = {
   },
   // Knot's ultimate: a buff on Knot only. While it is up every ally takes 50% less damage and Knot counters twice per hit.
   // It lasts until Knot's next turn (it counts the SOURCE's turns, like Cover), so the timing matters.
+  // It is Knot's UNIQUE EFFECT (aura: true): it takes no buff slot, shows as his unique icon (purple name) instead of a badge.
   unyielding: {
-    name: "Unyielding", good: true, icon: "guard", tickOn: "source",
+    name: "Unyielding", good: true, icon: "guard", tickOn: "source", aura: true, uniqueIcon: "assets/unique/unyielding.webp",
     description: "All allies take 50% less damage and Knotanother counters twice per hit, until Knotanother's next turn",
     effects: [{ type: "allyGuard", value: -0.5 }, { type: "doubleCounter" }],
   },

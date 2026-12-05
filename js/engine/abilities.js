@@ -236,7 +236,7 @@ FG.richParts = text => {
   for (const c of Object.values(FG.CHARGE_TYPES || {})) good[c.name] = c.good;
   good[FG.IMPLANT.name] = FG.IMPLANT.good;
   good[FG.COVER.name] = FG.COVER.good;
-  const unique = new Set(Object.values(FG.CHARGE_TYPES || {}).filter(c => c.unique).map(c => c.name));   // a character's unique effect: purple
+  const unique = new Set([...Object.values(FG.CHARGE_TYPES || {}).filter(c => c.unique), ...Object.values(FG.NAMED_BUFFS).filter(b => b.aura)].map(c => c.name));   // a character's unique effect: purple
   const nameSpan = n => `<span class="${unique.has(n) ? "bf-unique" : good[n] ? "bf-good" : "bf-bad"}">[${n}]</span>`;
   const name = s => s.replace(/\[([^\]]+)\]/g, (m, n) => good[n] === undefined ? m : nameSpan(n));
   // generic buffs read "SPD +20% for 2T": coloured by whether the change helps (damage TAKEN going down helps)

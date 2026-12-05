@@ -261,6 +261,7 @@ FG.characters = [
       "name": "Counter",
       "description": "Whenever Knotanother is hit by an attack and survives, he counters, dealing (40% DEF, Single) Earth Physical damage to the enemy target that hit him. Knotanother gains 5 energy per counter. At the start of each wave, Knotanother gains [Braced].",
       "hook": "counter",
+      "aura": "unyielding",
       "vfx": "knotCounter",
       "scale": "def",
       "counterPower": 40,
