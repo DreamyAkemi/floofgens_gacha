@@ -5,7 +5,7 @@ Open index.html in your browser (no build or server required).
 ## Layout
 - index.html: page layout
 - style.css: global look (wood table, parchment panels), home / stage select / characters screens
-- data/constants.js: elements (with icons/colours), roles and rarities
+- data/constants.js: elements (with icons/colours) and roles
 - data/characters.js: the roster. Stats, lore and kits (basic, moves, ultimate, passive); the field guide is at the top of the file
 - js/util.js: helpers and data validation (typos in characters.js show up as console warnings)
 - js/screens.js: screen flow (home -> Casual Battle stage select -> team select -> board) and the home / stage screens

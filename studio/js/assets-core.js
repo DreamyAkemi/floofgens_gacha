@@ -10,6 +10,8 @@ FG.Studio = FG.Studio || {};
     { id: "icons", path: "assets/icons/", title: "Element icons", aspect: 1, help: "The element badges (and the ultimate icon)." },
     { id: "fx", path: "assets/fx/", title: "Effect art", aspect: null, help: "Pictures and sprite sheets used by animations (Effects tab). A sheet is frames side by side or in a grid; tell the layer how many." },
     { id: "tutorial", path: "assets/tutorial/", title: "Tutorial", aspect: null, help: "Pictures used by the how-to-play pages." },
+    { id: "stages", path: "assets/stages/", title: "Stage backgrounds", aspect: 16 / 9, size: 1600, help: "The battlefield behind the cards, one per fight (Encounters tab, “Battle background”): 1600 × 900 WebP, painted scenes." },
+    { id: "unique", path: "assets/unique/", title: "Unique effects", aspect: 1, size: 60, help: "Icons of the characters' unique effects (shown at the bottom of their card): 60 × 60." },
   ];
   S.folderOf = path => S.ASSET_FOLDERS.find(f => path.startsWith(f.path));
   S.assetExt = path => (path.match(/\.([a-z0-9]+)$/i) || [, ""])[1].toLowerCase();

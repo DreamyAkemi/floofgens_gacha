@@ -76,6 +76,10 @@
     fitNames();
     FG.$("fast-btn").onclick = e => { fast = !fast; e.target.classList.toggle("on", fast); };
     FG.$("leave-btn").onclick = () => FG.showSetup();
+    // a fight can have its own painted battlefield (encounter.background, set in FloofStudio's Encounters tab); else the wooden table
+    const tb = root().querySelector(".table"), bg = encounter && encounter.background;
+    tb.classList.toggle("stage-bg", !!bg);
+    if (bg) tb.style.setProperty("--stage-bg", `url("${FG.asset(bg)}")`); else tb.style.removeProperty("--stage-bg");
   };
 
   const buildEnemyRow = () => {

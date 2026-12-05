@@ -68,7 +68,6 @@ FG.openProfile = (c, unit) => {
       <div>
         <div class="eyebrow">${unit ? "IN BATTLE" : "CHARACTER PROFILE"}</div>
         <h2>${FG.escapeText(c.name)}</h2>
-        <div class="rarity-label rarity-${c.rarity}">${c.rarity}</div>
         <p>
           <span class="pill">${FG.elementBadge(c.element)} ${c.element}</span>
           <span class="pill" title="${FG.ROLES[c.role]}">${roleIcon} ${c.role}</span>

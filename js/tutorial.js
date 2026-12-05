@@ -13,6 +13,7 @@ const T = {
   unit: (label, cls = "") => `<span class="t-unit ${cls}">${label}</span>`,
   good: s => `<b class="bf-good">${s}</b>`,
   bad: s => `<b class="bf-bad">${s}</b>`,
+  unique: s => `<b class="bf-unique">${s}</b>`,
 };
 
 const B = () => FG.BATTLE;
@@ -119,7 +120,7 @@ FG.TUTORIALS = [
     body: () => `
       <p>Abilities can leave effects on units. They show as small badges on the card, and right-clicking a unit lists them.</p>
       <ul>
-        <li>${T.good("Buffs")} are green in ability text, ${T.bad("debuffs")} are red.</li>
+        <li>${T.good("Buffs")} are green in ability text, ${T.bad("debuffs")} are red and ${T.unique("unique effects")} are purple.</li>
         <li><b>Durations</b> are in turns, written like <b>2T</b>. An effect counts down on its owner's own turns, so a 2T buff on yourself lasts through your next turn.</li>
         <li>A unit can carry at most <b>${B().maxBuffs} buffs</b> and <b>${B().maxDebuffs} debuffs</b>. A new one pushes out the oldest of its kind.</li>
         <li>The same effect never doubles up, re-applying it just refreshes its duration.</li>
@@ -127,6 +128,8 @@ FG.TUTORIALS = [
       </ul>
       <h4>Stacks</h4>
       <p>Some debuffs build up as <b>stacks</b> (for example ${T.bad("[Rats]")}, shown as a counter like <b>x3</b>). They do not run out with time, they take a debuff slot, and another effect usually sets them off for damage.</p>
+      <h4>Unique effects</h4>
+      <p>Every character has one ${T.unique("unique effect")} of their own, like DRLa's ${T.unique("[Tidal Charge]")}. It is not one of the buff or debuff slots, so it can never be pushed out. Its icon sits at the <b>bottom of the character's card</b> (hover it to read what it does), with beads below it when it has stacks. When it is off or at 0 stacks, the icon turns <b>grey</b>.</p>
       <h4>Shields</h4>
       <p>A shield is a blue bar on top of health. Damage hits the shield first.</p>` },
 
@@ -138,13 +141,14 @@ FG.TUTORIALS = [
         <li><b>Area</b> moves hit several or all of you.</li>
         <li><b>Taunt</b> forces single-target attacks onto the taunting character.</li>
         <li><b>Cover</b> sends every single-target attack that would hit the covered ally to the one covering them instead. Area attacks are not stopped by Cover.</li>
+        <li><b>Reactions</b> happen outside the turn order: Knotanother <b>counters</b> when he is hit, and DRLa <b>follows up</b> when an ally hits his [Marked] enemy (a counter counts too).</li>
         <li>Bosses have patterns. Some moves are warnings (a charging boss usually hits hard next). Hover the boss's moves to read them.</li>
       </ul>
       ${T.box("Tip", "The intent line above an enemy updates if you cover someone or an enemy dies. Check it again before you commit.")}` },
 
   { id: "roles", title: "Roles", sub: "What each character does", icon: "☗",
     body: () => `
-      <p>Each character has a role. It sets their basic stat spread, but every character also has their own unique skills and numbers.</p>
+      <p>Each character has a role: it tells you their job in the party. Every character has their own stats, skills and passive on top of it.</p>
       <div class="t-roles">${Object.entries(FG.ROLES).map(([r, d]) => `
         <div><img class="role-ico" src="${FG.asset(FG.UI_ASSETS.roleIcons[r])}" alt=""><b>${r}</b><span>${d}</span></div>`).join("")}</div>
       <p>Open any character in the <b>Characters</b> menu to see their stats, skills and passive.</p>` },

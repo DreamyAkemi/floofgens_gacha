@@ -60,9 +60,6 @@ FG.ASSET_MANIFEST = [
  { "path": "assets/ui/menu-card-frame.webp", "bytes": 116122 },
  { "path": "assets/ui/name-ribbon.webp", "bytes": 129308 },
  { "path": "assets/ui/ornate.webp", "bytes": 155528 },
- { "path": "assets/ui/rarity-r.webp", "bytes": 31940 },
- { "path": "assets/ui/rarity-sr.webp", "bytes": 28190 },
- { "path": "assets/ui/rarity-ssr.webp", "bytes": 28472 },
  { "path": "assets/ui/ribbon.webp", "bytes": 150258 },
  { "path": "assets/ui/role-fighter.webp", "bytes": 18812 },
  { "path": "assets/ui/role-mage.webp", "bytes": 19390 },
@@ -82,5 +79,6 @@ FG.ASSET_MANIFEST = [
  { "path": "assets/ui/status-shield.svg", "bytes": 248 },
  { "path": "assets/ui/status-sleep.svg", "bytes": 274 },
  { "path": "assets/ui/status-taunt.svg", "bytes": 177 },
- { "path": "assets/ui/status-vuln.svg", "bytes": 290 }
+ { "path": "assets/ui/status-vuln.svg", "bytes": 290 },
+ { "path": "assets/unique/tidal-charge.webp", "bytes": 7110 }
 ];

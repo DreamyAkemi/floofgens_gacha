@@ -1,5 +1,5 @@
 // Card markup shared by the battle screens: the tabletop "card" look from the mockup.
-// Frame colour follows rarity, background follows element.
+// Background follows element.
 
 // Placeholder creature art for enemies (swap in real art later with an `image` field on the enemy).
 FG.enemyArt = (def, boss) => {
@@ -49,7 +49,7 @@ FG.cardExtras = unit => {
 
 FG.makeCard = unit => {
   const card = document.createElement("div");
-  card.className = `fcard ${unit.side} rarity-${unit.side === "ally" ? unit.char.rarity : "E"}`;
+  card.className = `fcard ${unit.side}`;
   card.dataset.id = unit.id;
   if (unit.side === "enemy" && unit.stats.hp > 2000) card.classList.add("boss");
   card.innerHTML = FG.cardHtml(unit) + FG.cardExtras(unit) + "<i class=\"fglow\"></i>";

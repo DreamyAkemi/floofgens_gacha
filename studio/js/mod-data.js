@@ -44,7 +44,7 @@ FG.Studio.modules = FG.Studio.modules || {};
         const chars = FG.characters.filter(c => !q || `${c.name} ${c.role} ${c.element}`.toLowerCase().includes(q));
         const enemies = Object.entries(FG.enemies).filter(([id, e]) => !q || `${id} ${e.name}`.toLowerCase().includes(q));
         listBody.append(h("div", { class: "group" }, `Characters (${chars.length})`),
-          ...chars.map(c => row("character", c.name, c.name, `${c.rarity} · ${c.role} · ${c.element}`, c.image, bad(c.name))),
+          ...chars.map(c => row("character", c.name, c.name, `${c.role} · ${c.element}`, c.image, bad(c.name))),
           h("button", { class: "btn small wide", onclick: newCharacter }, "+ New character"),
           h("div", { class: "group" }, `Enemies (${enemies.length})`),
           ...enemies.map(([id, e]) => row("enemy", id, e.name, id, undefined, 0)),
@@ -60,7 +60,7 @@ FG.Studio.modules = FG.Studio.modules || {};
         const name = await S.prompt("New character", "Name");
         if (!name) return;
         if (FG.characters.some(c => c.name.toLowerCase() === name.toLowerCase())) return S.toast(`There is already a character called ${name}.`, "error");
-        FG.characters.push({ name, image: "", rarity: "R", element: "Light", role: "Fighter", weakness: "Dark", lore: "", basic: null, moves: [], ultimate: null, passive: null });
+        FG.characters.push({ name, image: "", element: "Light", role: "Fighter", weakness: "Dark", lore: "", basic: null, moves: [], ultimate: null, passive: null });
         app.commit(`New character ${name}`); pick("character", name);
       };
       const newEnemy = async () => {
@@ -96,7 +96,7 @@ FG.Studio.modules = FG.Studio.modules || {};
           const c = FG.characters.find(x => x.name === sel.id);
           if (!c) return center.append(h("p", { class: "empty-note" }, "Pick something on the left."));
           center.append(h("header", { class: "ed-head" }, h("img", { class: "portrait", src: img(c.image), alt: "", onerror: e => { e.target.style.visibility = "hidden"; } }),
-            h("div", null, h("h2", null, c.name), h("small", { class: "muted" }, `${c.rarity} · ${c.role} · ${c.element}`)), h("span", { class: "grow" }),
+            h("div", null, h("h2", null, c.name), h("small", { class: "muted" }, `${c.role} · ${c.element}`)), h("span", { class: "grow" }),
             h("button", { class: "btn small", onclick: duplicate }, "Duplicate"), h("button", { class: "btn small danger", onclick: remove }, "Delete")),
             S.characterEditor(c, ctx));
         } else if (sel.kind === "enemy") {

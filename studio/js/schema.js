@@ -71,7 +71,6 @@ FG.Studio = FG.Studio || {};
   // ---- characters ----
   S.characterFields = () => [
     { key: "name", label: "Name", type: "text", help: "Also the character's id: renaming it keeps the portrait but changes how saves refer to it." },
-    { key: "rarity", label: "Rarity", type: "select", options: Object.keys(FG.RARITIES) },
     { key: "element", label: "Element", type: "select", options: elements },
     { key: "role", label: "Role", type: "select", options: Object.keys(FG.ROLES) },
     { key: "weakness", label: "Weakness", type: "select", options: () => FG.WEAKNESS_ELEMENTS, help: "Takes x1.25 damage from this element" },

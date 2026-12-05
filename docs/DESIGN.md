@@ -5,13 +5,13 @@ Inspired by Honkai: Star Rail (weaknesses, shared skill points) and Pokemon Mast
 No backend and no accounts: progress lives in the browser (localStorage) with export/import save codes.
 
 ## Roadmap
-1. Define elements, roles, rarity, battle rules (this doc) (done)
+1. Define elements, roles, battle rules (this doc) (done)
 2. Restructure code; extend character data (done)
 3. Battle engine (pure JS, no UI, seeded RNG), tested headless (first version done, with placeholder kits)
 4. Battle simulator that auto-plays many fights, for balance checks (first version done)
 5. Board UI (first version done: party select, tabletop board, card look)
 6. Character kits (abilities/passive/lore), stats, roster expansion (22 now, 30 planned)
-7. Gacha + save system
+7. Save system (the gacha was scrapped: no pulls, no rarities)
 
 ## Elements
 Water, Fire, Wind, Thunder, Earth, Light, Dark, Cosmic.
@@ -73,12 +73,9 @@ Base stats come from the role (data/stats.js); individual characters can overrid
 - Tank provoke forces single-target attacks onto the Tank; otherwise enemy targeting is weighted random.
 - Enemies follow a short repeating move cycle; bosses can have a big telegraphed attack.
 - Status effects for v1: stat buffs/debuffs, shield, damage over time, taunt, stun, cleanse.
-- Winning fights can later reward free gacha currency.
 
-## Rarity
-SSR / SR / R means how rare to pull, not how strong.
-- SR: community characters. SSR: staff characters.
-- R: generic characters, to be added later.
+## Stages
+Every fight (`FG.encounters`) can have its own painted battlefield (`background`, a 1600 × 900 image in `assets/stages/`) and its own song (`music`); both are set in FloofStudio's Encounters tab. Without them the board uses the wooden table and the automatic battle / boss music.
 
 ## Open questions
 - Per-character stat overrides (templates are in; Support especially needs variety).

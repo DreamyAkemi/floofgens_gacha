@@ -13,7 +13,7 @@ FG.Studio.modules = FG.Studio.modules || {};
     nameRibbon: "Green banner under the active character's portrait", ribbon: "Brown torn ribbon (not used yet)", fancyRibbon: "The long green ribbon across the middle",
     button: "Parchment label: wave label, enemy move labels, Fast / Leave and general buttons", abilityButton: "Ability buttons", skillPoint: "A full skill point",
     skillPointEmpty: "An empty skill point (also the ultimate gauge frame)", hpBar: "Health bar fill (tiles sideways; enemies get it tinted red)", vine: "Leaf decoration on the action panel corners",
-    enemyIcon: "Stands in for enemies in the chat log", icons: "Ability type icons", statusIcons: "Small badges on a card while a buff / debuff is active", rarityTags: "Brush-stroke tags on the character menu cards", roleIcons: "Role icons",
+    enemyIcon: "Stands in for enemies in the chat log", icons: "Ability type icons", statusIcons: "Small badges on a card while a buff / debuff is active", roleIcons: "Role icons",
   };
   const slots = () => {   // flatten FG.UI_ASSETS -> [{ slot: "icons.heal", value }]
     const out = [];

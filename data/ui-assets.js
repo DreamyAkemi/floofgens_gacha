@@ -35,9 +35,6 @@ FG.UI_ASSETS = {
     guard: "assets/ui/status-guard.svg", vuln: "assets/ui/status-vuln.svg", rat: "assets/ui/status-rat.svg", sleep: "assets/ui/status-sleep.svg",
   },
   enemyIcon: "assets/ui/icon-enemy.svg",   // stands in for enemies in the chat log
-  rarityTags: {   // brush-stroke tags in the top-left corner of the character menu cards
-    SSR: "assets/ui/rarity-ssr.webp", SR: "assets/ui/rarity-sr.webp", R: "assets/ui/rarity-r.webp",
-  },
   roleIcons: {
     Fighter:  "assets/ui/role-fighter.webp",
     Mage:     "assets/ui/role-mage.webp",
@@ -52,7 +49,7 @@ FG.UI_ASSETS = {
 FG.applyUiAssets = () => {
   const root = document.getElementById("battle-main");
   for (const [key, path] of Object.entries(FG.UI_ASSETS)) {
-    if (key === "icons" || key === "roleIcons" || key === "rarityTags" || key === "enemyIcon" || key === "statusIcons") continue;
+    if (key === "icons" || key === "roleIcons" || key === "enemyIcon" || key === "statusIcons") continue;
     root.classList.toggle(`has-${key}`, Boolean(path));
     if (path) root.style.setProperty(`--asset-${key}`, `url("${FG.asset(path)}")`);
     else root.style.removeProperty(`--asset-${key}`);

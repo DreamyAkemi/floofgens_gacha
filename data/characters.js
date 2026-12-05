@@ -1,7 +1,7 @@
 // Character roster. Edit stats, lore and kits here.
 //
 // Fields:
-//   name, image, rarity (SSR|SR|R), element, role  -> must match data/constants.js
+//   name, image, element, role  -> must match data/constants.js
 //   weakness             the one element this character takes x1.25 damage from (never Cosmic, never their own)
 //   limited  (optional)  true shows a LIMITED tag
 //   lore                 short description shown at the top of the profile
@@ -14,7 +14,6 @@ FG.characters = [
   {
     "name": "Bob",
     "image": "assets/portraits/bob.webp",
-    "rarity": "SR",
     "element": "Earth",
     "role": "Support",
     "weakness": "Thunder",
@@ -27,7 +26,6 @@ FG.characters = [
   {
     "name": "Chilly",
     "image": "assets/portraits/chilly.webp",
-    "rarity": "SR",
     "element": "Fire",
     "role": "Saboteur",
     "weakness": "Earth",
@@ -40,7 +38,6 @@ FG.characters = [
   {
     "name": "DRLa",
     "image": "assets/portraits/drla.webp",
-    "rarity": "SSR",
     "element": "Water",
     "role": "Fighter",
     "weakness": "Thunder",
@@ -103,7 +100,6 @@ FG.characters = [
   {
     "name": "Erlyn",
     "image": "assets/portraits/erlyn.webp",
-    "rarity": "SR",
     "element": "Wind",
     "role": "Support",
     "weakness": "Water",
@@ -116,7 +112,6 @@ FG.characters = [
   {
     "name": "Flynn",
     "image": "assets/portraits/flynn.webp",
-    "rarity": "SSR",
     "element": "Wind",
     "role": "Fighter",
     "weakness": "Dark",
@@ -129,7 +124,6 @@ FG.characters = [
   {
     "name": "Godking",
     "image": "assets/portraits/godking.webp",
-    "rarity": "SR",
     "element": "Dark",
     "role": "Mage",
     "weakness": "Fire",
@@ -142,7 +136,6 @@ FG.characters = [
   {
     "name": "Hellhound",
     "image": "assets/portraits/hellhound.webp",
-    "rarity": "SR",
     "element": "Dark",
     "role": "Saboteur",
     "weakness": "Fire",
@@ -155,7 +148,6 @@ FG.characters = [
   {
     "name": "Jello",
     "image": "assets/portraits/jello.webp",
-    "rarity": "SSR",
     "element": "Light",
     "role": "Mage",
     "weakness": "Wind",
@@ -214,7 +206,6 @@ FG.characters = [
   {
     "name": "Knotanother",
     "image": "assets/portraits/knotanother.webp",
-    "rarity": "SSR",
     "element": "Earth",
     "role": "Tank",
     "weakness": "Wind",
@@ -278,7 +269,6 @@ FG.characters = [
   {
     "name": "Mello",
     "image": "assets/portraits/mello.webp",
-    "rarity": "SR",
     "element": "Water",
     "role": "Mage",
     "weakness": "Light",
@@ -291,7 +281,6 @@ FG.characters = [
   {
     "name": "Mlem",
     "image": "assets/portraits/mlem.webp",
-    "rarity": "SSR",
     "element": "Cosmic",
     "role": "Saboteur",
     "weakness": "Earth",
@@ -347,7 +336,6 @@ FG.characters = [
   {
     "name": "Naain",
     "image": "assets/portraits/naain.webp",
-    "rarity": "SR",
     "element": "Earth",
     "role": "Support",
     "weakness": "Fire",
@@ -360,7 +348,6 @@ FG.characters = [
   {
     "name": "Netchicken",
     "image": "assets/portraits/netchicken.webp",
-    "rarity": "SR",
     "element": "Fire",
     "role": "Support",
     "weakness": "Wind",
@@ -373,7 +360,6 @@ FG.characters = [
   {
     "name": "Oarebt",
     "image": "assets/portraits/oarebt.webp",
-    "rarity": "SSR",
     "element": "Light",
     "role": "Support",
     "weakness": "Dark",
@@ -431,7 +417,6 @@ FG.characters = [
   {
     "name": "Polar",
     "image": "assets/portraits/polar.webp",
-    "rarity": "SR",
     "element": "Light",
     "role": "Tank",
     "weakness": "Thunder",
@@ -444,7 +429,6 @@ FG.characters = [
   {
     "name": "Power",
     "image": "assets/portraits/power.webp",
-    "rarity": "SR",
     "element": "Fire",
     "role": "Mage",
     "weakness": "Light",
@@ -457,7 +441,6 @@ FG.characters = [
   {
     "name": "Roman",
     "image": "assets/portraits/roman.webp",
-    "rarity": "SR",
     "element": "Wind",
     "role": "Saboteur",
     "weakness": "Water",
@@ -470,7 +453,6 @@ FG.characters = [
   {
     "name": "Saffra",
     "image": "assets/portraits/saffra.webp",
-    "rarity": "SR",
     "element": "Fire",
     "role": "Mage",
     "weakness": "Dark",
@@ -483,7 +465,6 @@ FG.characters = [
   {
     "name": "Soloko",
     "image": "assets/portraits/soloko.webp",
-    "rarity": "SSR",
     "element": "Thunder",
     "role": "Tank",
     "weakness": "Earth",
@@ -496,7 +477,6 @@ FG.characters = [
   {
     "name": "Sparkz",
     "image": "assets/portraits/sparkz.webp",
-    "rarity": "SSR",
     "element": "Thunder",
     "role": "Fighter",
     "weakness": "Light",
@@ -509,7 +489,6 @@ FG.characters = [
   {
     "name": "Xeph",
     "image": "assets/portraits/xeph.webp",
-    "rarity": "SR",
     "element": "Earth",
     "role": "Saboteur",
     "weakness": "Water",
@@ -522,7 +501,6 @@ FG.characters = [
   {
     "name": "Zeal",
     "image": "assets/portraits/zeal.webp",
-    "rarity": "SR",
     "element": "Water",
     "role": "Mage",
     "weakness": "Earth",
@@ -535,7 +513,6 @@ FG.characters = [
   {
     "name": "Astronomix",
     "image": "assets/portraits/astronomix.webp",
-    "rarity": "SR",
     "element": "Dark",
     "role": "Saboteur",
     "weakness": "Fire",
@@ -548,7 +525,6 @@ FG.characters = [
   {
     "name": "Loco",
     "image": "assets/portraits/loco.webp",
-    "rarity": "SR",
     "element": "Earth",
     "role": "Support",
     "weakness": "Wind",
@@ -561,7 +537,6 @@ FG.characters = [
   {
     "name": "Kasakir",
     "image": "assets/portraits/kasakir.webp",
-    "rarity": "SR",
     "element": "Light",
     "role": "Tank",
     "weakness": "Fire",
@@ -574,7 +549,6 @@ FG.characters = [
   {
     "name": "Snowiecat",
     "image": "assets/portraits/snowiecat.webp",
-    "rarity": "SR",
     "element": "Water",
     "role": "Fighter",
     "weakness": "Fire",
@@ -587,7 +561,6 @@ FG.characters = [
   {
     "name": "TastyWyrm",
     "image": "assets/portraits/tastywyrm.webp",
-    "rarity": "SSR",
     "element": "Dark",
     "role": "Mage",
     "weakness": "Light",
@@ -600,7 +573,6 @@ FG.characters = [
   {
     "name": "Kaleth",
     "image": "assets/portraits/kaleth.webp",
-    "rarity": "SSR",
     "element": "Water",
     "role": "Tank",
     "weakness": "Dark",
@@ -613,7 +585,6 @@ FG.characters = [
   {
     "name": "Alex",
     "image": "assets/portraits/alex.webp",
-    "rarity": "SR",
     "element": "Dark",
     "role": "Fighter",
     "weakness": "Wind",

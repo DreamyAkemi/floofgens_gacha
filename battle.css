@@ -224,6 +224,10 @@
    data/ui-assets.js (the JS adds a has-<name> class), otherwise the CSS look above is used.
    ===================================================================== */
 
+/* a fight's own painted battlefield (encounter.background) replaces the table */
+.table.stage-bg{background:#1d1209 var(--stage-bg) center/cover no-repeat !important;border:0;box-shadow:none}
+.table.stage-bg:before,.table.stage-bg:after{display:none}
+.table.stage-bg .hint{color:#f3dfb2;text-shadow:0 1px 3px #000}
 /* wooden table: 9-slice so the props in the corners (lantern, books, coin bag, map) keep their shape */
 .has-background .table{background:var(--asset-background) center/100% 100% no-repeat;border:0;box-shadow:none}
 .has-background .table:before,.has-background .table:after{display:none}

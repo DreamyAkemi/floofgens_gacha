@@ -53,4 +53,4 @@ FG.renderTeamSelect = () => {
 const slotCard = c => `
   <div class="slot-art" style="--el:${FG.ELEMENTS[c.element].color}"><img src="${c.image}" alt=""></div>
   <div class="slot-name">${FG.escapeText(c.name)}</div>
-  <div class="slot-meta">${c.rarity} · ${c.element} · ${c.role}</div>`;
+  <div class="slot-meta">${c.element} · ${c.role}</div>`;
