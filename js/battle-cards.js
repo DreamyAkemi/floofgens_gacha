@@ -113,7 +113,7 @@ FG.updateCard = (card, unit, view) => {
     stacks.title = s ? `${s.name}: ${count}/${s.max}` : "";
     // the unique effect's icon sits above the beads (hover: what it does)
     const uq = card.querySelector(".fcard-unique"), T = s && FG.CHARGE_TYPES[s.id];
-    if (uq) uq.innerHTML = s && s.icon ? `<span class="st unique" data-tip-name="${FG.escapeText(s.name)} · ${count}/${s.max}" data-tip-desc="${FG.escapeText(`Unique effect (not one of the buff slots). ${T ? T.line : ""}.`)}"><img src="${FG.asset(s.icon)}" alt="${FG.escapeText(s.name)}"></span>` : "";
+    if (uq) uq.innerHTML = s && s.icon ? `<span class="st unique${count > 0 ? "" : " off"}" data-tip-name="${FG.escapeText(s.name)} · ${count}/${s.max}" data-tip-desc="${FG.escapeText(`${T ? T.line : ""}.`)}"><img src="${FG.asset(s.icon)}" alt="${FG.escapeText(s.name)}"></span>` : "";
     card.classList.toggle("has-unique", !!(s && s.icon));
   }
 };

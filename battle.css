@@ -400,7 +400,8 @@
 .fcard-unique .st{display:block;width:100%;height:100%;cursor:help;filter:drop-shadow(1px 2px 2px #0009)}
 .fcard-unique .st img{width:100%;height:100%;display:block;object-fit:contain}
 .fcard.has-unique .fcard-stacks{top:calc(100% - 16px + var(--cw) * .26 - 4px)}
-.fcard.has-unique .fcard-stacks i.on{background:radial-gradient(circle at 35% 30%,#f1dcff,#b27be0 55%,#6d34a8)}
+.fcard-unique .st.off img{filter:grayscale(1) brightness(.72);opacity:.85;transition:filter .25s,opacity .25s}
+.fcard-unique .st img{transition:filter .25s,opacity .25s}
 .fcard-stacks i{width:13px;height:13px;border-radius:50%;background:#3a2412;border:2px solid #d9b97a;box-shadow:1px 2px 2px #0008}
 .fcard-stacks i.on{background:radial-gradient(circle at 35% 30%,#fff3b0,#f2c14e 55%,#c98a1a)}
 
