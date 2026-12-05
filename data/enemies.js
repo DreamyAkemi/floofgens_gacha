@@ -167,3 +167,49 @@ FG.encounters = {
   titan:   { name: "Void Titan (old)", waves: [["voidTitan"]] },
   swarm:   { name: "Wild Swarm",      waves: [["mossling", "galeWisp", "emberImp", "boltBeetle", "shadeWraith"]] },
 };
+
+// Briefing on the fight screen: tips (how to win) and a recommended team (names from FG.characters, with why).
+// The picks come from simulating every 3-character team on each fight (a tank, Knotanother or Soloko, is close to required).
+FG.ENCOUNTER_GUIDE = {
+  alphaEasy: {
+    tips: [
+      "Bolt Beetle's Rally Hum powers up the other two: take it down first.",
+      "Mossling's Drowsy Spores can put an ally to sleep (they lose a turn). Hitting a sleeper does not wake them, so just push damage.",
+      "Gale Wisp and Bolt Beetle are both weak to Earth: Knotanother hits both weaknesses.",
+    ],
+    team: [
+      { name: "Knotanother", why: "Earth hits two weaknesses, and he covers your squishies." },
+      { name: "Jello", why: "Rats spread damage over all three at once." },
+      { name: "DRLa", why: "Steady single-target damage to finish the Beetle." },
+    ],
+  },
+  alphaHard: {
+    tips: [
+      "Read the Titan's intent. Gather Void means it takes +30% damage until its next turn: spend your burst and ultimates then.",
+      "Void Nova comes right after Gather Void and hits everyone hard (nearly half the damage you will take). Brace or Shield before it lands.",
+      "The left Void Spawn can put allies to sleep, and the right one hardens the others' DEF and MDEF. Clear them early if the Titan is not exposed.",
+      "The Titan is weak to Water and Earth; the Void Spawn to Light and Fire.",
+    ],
+    team: [
+      { name: "Knotanother", why: "Earth hits the Titan's weakness; Brace soaks Void Nova." },
+      { name: "DRLa", why: "Water hits the Titan's weakness; Marked lowers its DEF for everyone." },
+      { name: "Jello", why: "Light hits the Void Spawn, and the rats keep chipping everyone." },
+    ],
+  },
+  desert: {
+    tips: [
+      "Venom does nothing at first and bursts 2 turns later. Kill the scorpion that stung you and the Venom fades; a Shield soaks the burst.",
+      "When the Dune Tyrant burrows, you cannot touch it. Hit the others, and protect whoever its Eruption names: it is the biggest hit of the fight.",
+      "Mirage Cobra's Heat Haze halves the damage it takes until its next turn. Hit something else then.",
+      "Sand Scarab keeps shielding the Tyrant. Kill it first, or burst through the shield.",
+      "Below half HP the Tyrant gets enraged: faster and harder hitting, with a Sandstorm that hits everyone. Keep your ultimates for that phase.",
+      "Everything here is weak to Water and Light, and hits mostly with Earth (Mlem is weak to Earth).",
+    ],
+    team: [
+      { name: "Soloko", why: "Shields soak Venom bursts and Eruptions; he takes Earth hits well." },
+      { name: "DRLa", why: "Water hits every enemy's weakness." },
+      { name: "Jello", why: "Light hits every weakness too, and rats keep working while the Tyrant hides." },
+    ],
+  },
+};
+FG.ENCOUNTER_GUIDE_NOTE = "Bring a tank (Knotanother or Soloko). Mlem and Oarebt together lack the damage for Medium fights.";
