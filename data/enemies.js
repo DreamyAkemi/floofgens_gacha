@@ -103,7 +103,7 @@ FG.enemies.sandScarab = {
   stats: { hp: 1300, atk: 105, matk: 110, def: 120, mdef: 60, spd: 90 },
   moves: [
     { name: "Horn Charge", damageType: "physical", power: 85, element: "Earth", target: "enemy" },
-    { name: "Carapace", target: "self", effects: [{ type: "shield", power: 300, scale: "def", duration: 3, to: "boss" }] },
+    { name: "Carapace", target: "self", effects: [{ type: "shield", power: 300, scale: "def", to: "boss" }] },
     { name: "Sand Spray", damageType: "magic", power: 45, element: "Earth", target: "allEnemies" },
   ],
 };

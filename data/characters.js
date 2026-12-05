@@ -503,10 +503,10 @@ FG.characters = [
       {
         "name": "Chip In",
         "vfx": "solokoChips",
-        "description": "Tosses casino chips to every ally, granting each ally target a Shield worth (60% DEF) for 2T.",
+        "description": "Tosses casino chips to every ally, granting each ally target a Shield worth (80% DEF) that lasts until it breaks.",
         "target": "allAllies",
         "cost": 2,
-        "effects": [{ "type": "shield", "power": 60, "scale": "def", "duration": 2 }]
+        "effects": [{ "type": "shield", "power": 80, "scale": "def" }]
       }
     ],
     "ultimate": {
@@ -523,14 +523,14 @@ FG.characters = [
     },
     "passive": {
       "name": "The House Always Wins",
-      "description": "Soloko gains 3 [Lucky Seven] stacks at the start of each wave, and 1 stack whenever an ally is hit by an attack or Soloko takes an action. At 7 stacks he cashes them all in for Jackpot: he snaps his fingers and gold coins rain down, dealing (80% DEF, Split) Thunder Physical damage to all enemy targets and granting each ally target a Shield worth (60% DEF) for 2T. Whenever an enemy hits Soloko, it has a 35% chance to be inflicted with [Paralyzed] for 1T.",
+      "description": "Soloko gains 3 [Lucky Seven] stacks at the start of each wave, and 1 stack whenever an ally is hit by an attack or Soloko takes an action. At 7 stacks he cashes them all in for Jackpot: he snaps his fingers and gold coins rain down, dealing (80% DEF, Split) Thunder Physical damage to all enemy targets and granting each ally target a Shield worth (60% DEF) that lasts until it breaks. Whenever an enemy hits Soloko, it has a 35% chance to be inflicted with [Paralyzed] for 1T.",
       "hook": "houseAlwaysWins",
       "charge": "luckySeven",
       "chargeStart": 0,
       "waveGain": 3,
       "paralyzeChance": 35,
       "payday": { "name": "Jackpot", "power": 80, "vfx": "solokoJackpot" },
-      "shield": { "type": "shield", "power": 60, "scale": "def", "duration": 2 },
+      "shield": { "type": "shield", "power": 60, "scale": "def" },
       "definitions": [{ "charge": "luckySeven" }, { "buff": "paralyzed", "duration": 1 }]
     }
   },

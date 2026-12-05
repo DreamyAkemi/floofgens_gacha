@@ -5,7 +5,7 @@
 //   { type:"damageDealt", value:0.2, ... }                  -> "Damage Up" / "Damage Down"
 //   { type:"damageTaken", value:-0.3, element? }            -> "Guard" / "Vulnerable"
 //   { type:"taunt" }                                        -> "Taunt"
-//   { type:"shield", power, scale, duration }               -> "Shield"
+//   { type:"shield", power, scale }                         -> "Shield" (lasts until broken)
 //
 // NAMED buffs live below. One named buff can do several things at once and is unique by its name.
 // An ability applies one with { type:"buff", id:"heroShield", duration:3 }.

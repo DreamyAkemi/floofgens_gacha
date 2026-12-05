@@ -1170,6 +1170,31 @@ test("relics: only enabled ones are offered; effects last the whole fight, start
   } finally { delete FG.relics.testRelic; }
 });
 
+test("a Shield has no turn limit: it lasts until damage breaks it", () => {
+  const s = manual([standIn(), standIn(), standIn()], FG.encounters.cavern, 1), a = s.allies[0];
+  FG.engine.applyEffect(s, a, a, { type: "shield", power: 100, scale: "def" });
+  const v = FG.shieldTotal(a);
+  for (let i = 0; i < 6; i++) { s.phase = "player"; s.active = 0; s.current = a; s.sp = 5; FG.act(s, "basic", FG.targetableEnemies(s)[0].id); }
+  assert.strictEqual(FG.shieldTotal(a) > 0 || v === 0, true, "still there after many turns (unless hit)");
+  assert.ok(a.effects.find(e => e.type === "shield").turns === Infinity);
+});
+
+test("scoreboard support credit: shields soaked go to their giver, buffs and debuffs credit the extra damage to their source", () => {
+  const s = manual([char("Soloko"), char("DRLa"), char("Oarebt")], FG.encounters.cavern, 1), [so, dr, oa] = s.allies, foe = s.enemies[0];
+  foe.hp = foe.maxHp = 100000; dr.hp = dr.maxHp = 1000000;
+  FG.engine.applyEffect(s, so, dr, { type: "shield", power: 80, scale: "def" });
+  const sh = FG.shieldTotal(dr);
+  FG.engine.dealDamage(s, foe, { power: 100, damageType: "physical", element: foe.element }, dr, { mult: 1000 });
+  const base = FG.calcDamage(dr, { power: 100, damageType: "physical", element: dr.element }, foe).amount;
+  FG.engine.applyEffect(s, oa, dr, { type: "statMod", stat: "atk", value: 0.5, duration: 3 });
+  const boosted = FG.calcDamage(dr, { power: 100, damageType: "physical", element: dr.element }, foe).amount;
+  FG.engine.dealDamage(s, dr, { power: 100, damageType: "physical", element: dr.element }, foe);
+  const st = FG.battleStats(s), row = id => st.list.find(r => r.id === id);
+  assert.strictEqual(row(so.id).shielded, sh, "Soloko's shield soaked its whole value");
+  assert.ok(boosted > base && row(oa.id).boosted === boosted - base, `Oarebt credited ${row(oa.id).boosted}, expected ${boosted - base}`);
+  assert.strictEqual(row(dr.id).boosted, 0, "nobody is credited for their own buffs");
+});
+
 const solokoGame = () => { const s = manual([char("Soloko"), char("Jello"), char("Mlem")], FG.encounters.cavern, 1); s.enemies.forEach(e => { e.hp = e.maxHp = 100000; }); s.allies[0].stack.count = 0; s.active = 0; s.current = s.allies[0]; s.phase = "player"; return s; };
 const enemyUses = (s, enemy, move, targetIds) => { enemy.moves = [move]; enemy.moveIndex = 0; enemy.intent = { move, targetIds }; s.phase = "enemy"; s.activeEnemy = enemy; FG.stepEnemy(s); };
 
@@ -1178,7 +1203,7 @@ test("Soloko: stats, DEF scaling, Chip In shields every ally from his DEF, Laria
   for (const k of ["def", "mdef", "hp"]) assert.ok(so.stats[k] > knot.stats[k], `${k} above Knot`);
   assert.ok(so.stats.atk < knot.stats.atk);
   s.sp = 5; FG.act(s, "move1");
-  const sh = Math.round(0.6 * FG.currentStat(so, "def"));
+  const sh = Math.round(0.8 * FG.currentStat(so, "def"));
   assert.ok(s.allies.every(a => FG.shieldTotal(a) === sh), "every ally gets the same shield");
   assert.strictEqual(so.stack.count, 1, "+1 Lucky Seven per action");
 });
