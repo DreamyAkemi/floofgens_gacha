@@ -2,6 +2,7 @@
 // FG.audio.play("hitPhys")  one-shot sound effects (names in FG.AUDIO.sfx, data/audio-data.js)
 // FG.audio.music("battle")  looping background music (names in FG.AUDIO.songs, data/audio-data.js); music(null) stops it
 // FG.audio.toggle()         mute / unmute (remembered in localStorage)
+// FG.audio.setLevel("music" | "sfx", 0..1)   the player's own volume for music and for sound effects (the Options panel; remembered)
 // Browsers only allow sound after a click or key press, so the engine starts on the first one.
 // All melodies, chords and sounds here are original, written for this game.
 (() => {
@@ -9,6 +10,10 @@
   const VOL = { master: 0.8, sfx: 0.9, music: 0.11 };   // the three loudness knobs
   let ctx = null, master = null, out = null, sfxBus = null, musicBus = null, noiseBuf = null, echoIn = null, echoDelay = null;
   let muted = localStorage.getItem(KEY) === "1";
+  // the player's volume sliders (0..1, heard on a squared curve so the low end is usable), remembered between visits
+  const LEVEL_KEY = "floofquest-volume";
+  const level = Object.assign({ music: 1, sfx: 1 }, (() => { try { return JSON.parse(localStorage.getItem(LEVEL_KEY)) || {}; } catch (e) { return {}; } })());
+  const gainOf = which => VOL[which] * level[which] * level[which];
   const last = {};
   let current = null, wanted = null, timer = null, nextTime = 0, step = 0;
 
@@ -20,8 +25,8 @@
     if (!AC) return null;
     ctx = new AC();
     ({ master, out } = buildMaster(ctx)); master.gain.value = muted ? 0 : VOL.master;
-    sfxBus = ctx.createGain(); sfxBus.gain.value = VOL.sfx; sfxBus.connect(master);
-    musicBus = ctx.createGain(); musicBus.gain.value = VOL.music; musicBus.connect(master);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = gainOf("sfx"); sfxBus.connect(master);
+    musicBus = ctx.createGain(); musicBus.gain.value = musicBus.base = gainOf("music"); musicBus.connect(master);
     ({ echoIn, echoDelay } = buildEcho(ctx, musicBus));
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -329,7 +334,7 @@
     s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t, Math.random() * 0.5); s.stop(t + len + 0.05);
   };
   // the music steps back for a moment (big hits), then comes back
-  const duck = (secs, t) => { if (!secs || !musicBus) return; const gn = musicBus.gain, base = VOL.music; gn.cancelScheduledValues(t); gn.setValueAtTime(gn.value, t); gn.linearRampToValueAtTime(base * 0.2, t + 0.03); gn.setValueAtTime(base * 0.2, t + secs); gn.linearRampToValueAtTime(base, t + secs + 0.45); };
+  const duck = (secs, t) => { if (!secs || !musicBus) return; const gn = musicBus.gain, base = musicBus.base ?? VOL.music; gn.cancelScheduledValues(t); gn.setValueAtTime(gn.value, t); gn.linearRampToValueAtTime(base * 0.2, t + 0.03); gn.setValueAtTime(base * 0.2, t + secs); gn.linearRampToValueAtTime(base, t + secs + 0.45); };
   const LAYER = {
     tone: (L, t0) => tone(sfxBus, (L.note !== undefined ? hz(L.note) : L.f) * pk, t0 + (L.at || 0), L.len, L.vol, L.wave || "square", L.to ? L.to * pk : null, L.attack ?? 0.005),
     noise: noiseLayer,
@@ -351,7 +356,7 @@
     unlock: start,
     // opt.pitch: semitones up (a combo that climbs)
     play(name, opt) {
-      if (muted || !start() || !sfxList()[name]) return;
+      if (muted || !level.sfx || !start() || !sfxList()[name]) return;
       const now = performance.now();
       if (now - (last[name] || 0) < 60) return;   // an area attack must not stack the same sound ten times
       last[name] = now;
@@ -374,6 +379,14 @@
       return !muted;
     },
     get muted() { return muted; },
+    level: which => level[which],
+    setLevel(which, v) {
+      if (!(which in level)) return;
+      level[which] = Math.max(0, Math.min(1, +v || 0));
+      localStorage.setItem(LEVEL_KEY, JSON.stringify(level));
+      const bus = which === "music" ? musicBus : sfxBus;
+      if (bus && ctx) { bus.base = gainOf(which); bus.gain.cancelScheduledValues(ctx.currentTime); bus.gain.setValueAtTime(bus.base, ctx.currentTime); }
+    },
     get songs() { return Object.keys(songs()); }, get sfx() { return Object.keys(sfxList()); },
     // for FloofStudio: hear one note of an instrument, and ask where the music is
     solo: null,   // FloofStudio: a track index (or "melody") to hear alone
@@ -416,7 +429,7 @@
   // every button gets a click sound (FloofStudio sets FG.IN_STUDIO and has no sounds on its own buttons)
   if (!FG.IN_STUDIO) {
     document.addEventListener("click", e => {
-      if (e.target.closest("#mute-btn")) return;
+      if (e.target.closest("#mute-btn, #options-btn, #options-panel")) return;
       const b = e.target.closest("button, .ccard, .chip, .enc");
       if (b && !b.disabled) A.play("click");
     });
@@ -428,5 +441,23 @@
     btn.onclick = () => { A.toggle(); label(); };
     label();
     document.body.appendChild(btn);
+
+    // the Options button next to it: a small panel with a music slider and a sound-effects slider
+    const opt = document.createElement("button");
+    opt.id = "options-btn"; opt.type = "button"; opt.textContent = "⚙"; opt.title = "Options";
+    const panel = document.createElement("div");
+    panel.id = "options-panel"; panel.hidden = true;
+    const row = (which, name) => `<label class="opt-row"><span>${name}</span><input type="range" min="0" max="100" step="1" data-level="${which}" value="${Math.round(level[which] * 100)}"><b data-pct="${which}">${Math.round(level[which] * 100)}%</b></label>`;
+    panel.innerHTML = `<div class="opt-title">Options</div>${row("music", "Music")}${row("sfx", "Sound effects")}`;
+    panel.addEventListener("input", e => {
+      const which = e.target.dataset && e.target.dataset.level; if (!which) return;
+      A.setLevel(which, e.target.value / 100);
+      panel.querySelector(`[data-pct="${which}"]`).textContent = `${e.target.value}%`;
+    });
+    panel.addEventListener("change", e => { if (e.target.dataset && e.target.dataset.level === "sfx") A.play("click"); });   // hear the new loudness
+    opt.onclick = () => { panel.hidden = !panel.hidden; opt.classList.toggle("on", !panel.hidden); };
+    document.addEventListener("pointerdown", e => { if (!panel.hidden && !e.target.closest("#options-panel, #options-btn")) { panel.hidden = true; opt.classList.remove("on"); } });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hidden) { panel.hidden = true; opt.classList.remove("on"); } });
+    document.body.appendChild(opt); document.body.appendChild(panel);
   }
 })();
