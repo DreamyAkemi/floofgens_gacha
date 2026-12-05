@@ -234,9 +234,29 @@ const monsoon = (() => {
   });
 })();
 
-module.exports = { jab, mark, undertow, needle, monsoon };
+// ================= painterly alternative (for comparison): the same drawings and timing, as a moving gouache illustration =================
+// Muted natural pigments (prussian blue, cerulean, sea-foam, warm paper white) instead of bright screen blues, and the layer brush:
+// wobbly loaded-brush edges, bristle bites, directional streaks in pigment-shifted tones, dry-brush split ends.
+const PAINT = { "#1f47b8": "#243f6e", "#2a5fd0": "#2c4d7f", "#3f93ea": "#3a78ad", "#69b6f4": "#5c97bf", "#cdeeff": "#d3e6df", "#f4fcff": "#f1ecdc", "#ffffff": "#f6f1e3", "#11307e": "#1d2f55" };
+const painterly = (def, name, brushes) => {
+  const d = JSON.parse(JSON.stringify(def)), re = c => (typeof c === "string" && PAINT[c.toLowerCase()]) || c;
+  d.name = name; d.tags = [...(d.tags || []), "painterly"];
+  for (const L of d.layers) {
+    if (L.shape) { for (const sh of L.shape.shapes) sh.color = re(sh.color); if (brushes[L.id]) L.shape.brush = brushes[L.id]; }
+    if (L.flash) for (const k of ["color", "color2", "color3"]) if (L.flash[k]) L.flash[k] = re(L.flash[k]);
+    if (L.particles) { L.particles.colors = [].concat(L.particles.colors || []).map(re); if (L.particles.highlightColor) L.particles.highlightColor = re(L.particles.highlightColor); }
+  }
+  return check(d);
+};
+const undertowPaint = painterly(undertow, "DRLa: Undertow (painterly test)", {
+  swirl: { style: "gouache", size: 4.5, edge: 0.5, streaks: 0.7, seed: 3 },
+  geyser: { style: "dry", size: 5, edge: 0.55, streaks: 0.8, bites: 0.5, seed: 5 },
+  crownBack: { style: "wash", size: 6, seed: 7 },
+});
+
+module.exports = { jab, mark, undertow, needle, monsoon, undertowPaint };
 if (require.main === module) {
-  const out = { drlaJab: jab, drlaMark: mark, drlaUndertow: undertow, drlaNeedle: needle, drlaMonsoon: monsoon };
+  const out = { drlaJab: jab, drlaMark: mark, drlaUndertow: undertow, drlaNeedle: needle, drlaMonsoon: monsoon, drlaUndertowPaint: undertowPaint };
   const body = Object.entries(out).map(([id, def]) => `  ${id}: ${JSON.stringify(def)},`).join("\n");
   const file = path.join(__dirname, "../../data/fx-drla.js");
   fs.writeFileSync(file, `// DRLa's attacks, drawn by tools/fx-art/drla.js (run it again after changing the drawings). Format: js/fx-core.js.\n// Edits made in FloofStudio's VFX Studio are saved to data/dev-overrides.js and win over this file.\nObject.assign(FG.VFX.fx, {\n${body}\n});\n`);

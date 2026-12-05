@@ -439,3 +439,34 @@ card outline for scale. The chips pick a shape (also its eye, order, duplicate a
 - Under the layer on the timeline, each shape has a row of pose diamonds: drag to retime, double-click to add, right-click to remove.
 - The inspector lists the selected shape's poses with their time, ease (and width for strokes).
 - **+ New** offers templates (drawn slash, drawn splash). `tools/fx-art/water-slash.js` shows how the `waterSlash` effect was drawn in code.
+
+## 14. Painterly brushwork (optional, experimental)
+
+A `shape` layer can be painted like a gouache illustration instead of flat cel shapes: `shape.brush`. Off when absent.
+The look comes only from the shape of the brushwork. Nothing is blurred, faded or covered with noise:
+
+- **Edges**: the outline is redrawn as a loaded brush leaves it, with a slow wobble and a few bristle "bites" (small notches; highlights get more).
+  Thin shapes wobble less, so they never break apart.
+- **Streaks**: tapered brush marks inside each fill, in the same pigment mixed lighter (toward a warm paper white) on the lit side and
+  darker (toward an indigo ink) on the shadow side. With `dir: "along"` they follow the outline a little inside it, bending with the form;
+  with `dir: "angle"` they run straight at `angle` degrees. They are clipped to the shape.
+- **Alpha mask**: gaps cut fully out of the shape: `split` (dry-brush splits at the shape's tips) or `dry` (bristle gaps along the long edges).
+- Each new drawing (pose) gets new brushwork, like hand-painted frames, unless `still: true`.
+
+```json
+"shape": { "shapes": [ … ], "brush": { "style": "gouache", "size": 5, "edge": 0.5, "streaks": 0.7 } }
+```
+
+| Field | Default (from the style) | Meaning |
+|-------|--------------------------|---------|
+| `style` | – | `gouache` (soft wobbly edges, long streaks), `dry` (bristle bites, split ends), `wash` (big slow wobble, few streaks). |
+| `size` | 6 / 5 / 9 | Brush size in board px: the width of the marks and wobbles. |
+| `edge`, `bites` | per style | How much the outline wobbles; how many bristle notches. |
+| `streaks`, `tone` | per style | How many streaks; how far their pigment moves from the fill colour. |
+| `dir`, `angle` | `along` | Streak direction. |
+| `mask` | `none` / `split` / `none` | The alpha mask. |
+| `still`, `seed` | `false`, `1` | Keep the same brushwork on every drawing; vary the brushwork. |
+
+In the Studio: select a drawn layer, section **Brush (painterly look)**. Empty fields use the style's value (shown greyed).
+Comparison: `drlaUndertowPaint` is DRLa's Undertow with the same drawings and timing, recoloured in muted pigments
+(prussian blue, cerulean, sea-foam, warm paper white) and brushed. No ability uses it yet.

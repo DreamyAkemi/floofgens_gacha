@@ -214,13 +214,28 @@ FG.fx = (() => {
 
   // drawn shapes: every shape's outline at this moment of its poses, flat colour, in list order (shadow, base, highlight, strokes …)
   const tracePath = (g, cmds) => { g.beginPath(); for (const c of cmds) { if (c[0] === "M") g.moveTo(c[1], c[2]); else if (c[0] === "L") g.lineTo(c[1], c[2]); else if (c[0] === "C") g.bezierCurveTo(c[1], c[2], c[3], c[4], c[5], c[6]); else g.closePath(); } };
+  const polyPath = (g, P) => { g.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) g.lineTo(P[i][0], P[i][1]); g.closePath(); };
+  // one shape painted with the layer's brush (shape.brush): brush-shaped outline, streaks clipped inside it, mask gaps cut out of it
+  const paintShape = (g, color, br) => {
+    g.save();
+    if (br.mask.length) { g.beginPath(); g.rect(-1e5, -1e5, 2e5, 2e5); for (const P of br.mask) polyPath(g, P); g.clip("evenodd"); }
+    g.fillStyle = color; g.beginPath(); polyPath(g, br.outline); g.fill();
+    if (br.streaks.length) { g.clip(); for (const st of br.streaks) { g.fillStyle = C.pigment(color, st.tone * br.tone * 0.32); g.beginPath(); polyPath(g, st.pts); g.fill(); } }
+    g.restore();
+  };
   const drawShape = (L, inst, lt, g) => {
-    const tf = C.transformAt(L, lt), u = unitOf(inst), m = inst.mirror ? -1 : 1, list = (L.shape && L.shape.shapes) || [];
-    const paths = list.filter(sh => !sh.hidden).map(sh => [sh.color || C.SHAPE_ROLES[sh.role || "base"].color, C.shapePath(sh, C.poseAt(sh, lt))]);
+    const tf = C.transformAt(L, lt), u = unitOf(inst), m = inst.mirror ? -1 : 1, list = (L.shape && L.shape.shapes) || [], B = C.brushOf(L.shape);
+    const paths = list.filter(sh => !sh.hidden).map((sh, i) => {
+      const color = sh.color || C.SHAPE_ROLES[sh.role || "base"].color, cmds = C.shapePath(sh, C.poseAt(sh, lt));
+      if (!B || !cmds.length) return [color, cmds, null];
+      const drawing = !B.still ? (sh.poses || []).filter(p => p.t <= lt + 1e-6).length : 0, seed = (B.seed || 1) + i * 31 + drawing * 7;   // new brushwork every drawing
+      const outline = C.brushOutline(C.flattenPath(cmds), B, seed, sh.role);
+      return [color, cmds, { outline, streaks: C.brushStreaks(outline, B, seed), mask: C.brushMask(outline, B, seed), tone: B.tone ?? 0.5 }];
+    });
     for (const A of points(L, inst)) {
       g.save(); g.globalAlpha = tf.alpha;
       g.translate(A.cx + tf.x * u, A.cy + tf.y * u * m); g.rotate(tf.rot * m * Math.PI / 180 + aimOf(L, inst)); g.scale(tf.sx * u, tf.sy * u * m);
-      for (const [color, cmds] of paths) { if (!cmds.length) continue; g.fillStyle = color; tracePath(g, cmds); g.fill(); }
+      for (const [color, cmds, br] of paths) { if (!cmds.length) continue; if (br) { if (br.outline.length > 2) paintShape(g, color, br); continue; } g.fillStyle = color; tracePath(g, cmds); g.fill(); }
       g.restore();
     }
   };

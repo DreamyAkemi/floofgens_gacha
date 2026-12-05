@@ -582,6 +582,23 @@ FG.Studio.modules = FG.Studio.modules || {};
               h("div", { class: "fld-label" }, "Poses (the outline morphs from one to the next; “Stepped” snaps, for frame-by-frame drawing)"), ...poseRowsUi,
               h("button", { class: "btn small", onclick: () => { poseHere(sh, lt); commit(`${L.name}: add pose`); drawSide(); drawCenterParts(); } }, "+ Pose at the playhead")), { id: "fx|shape" }));
           } else parts.push(S.section("Shapes", h("p", { class: "muted" }, "No shape yet: add one with “+ Add a shape…” above the drawing pad."), { id: "fx|shape" }));
+          // painterly brushwork for the whole layer (optional): the values left empty come from the chosen brush
+          const br = Object.assign({}, L.shape.brush || {}), base = FX.BRUSHES[br.style] || {};
+          const bc = Object.assign({}, c, { changed: (l, m) => { const o = {}; for (const [k, v] of Object.entries(br)) if (v !== undefined && v !== "") o[k] = v; if (o.style) L.shape.brush = o; else delete L.shape.brush; commit(l, m); } });
+          const ph = k => (base[k] !== undefined ? String(base[k]) : "");
+          parts.push(S.section("Brush (painterly look)", h("div", null,
+            h("p", { class: "muted" }, "Paints every shape of this layer like gouache: wobbly loaded-brush edges, bristle bites, streaks that follow the form in lighter and darker pigment, and dry-brush gaps. No blur or fading. Off = flat cel shapes."),
+            S.fields([{ key: "style", label: "Brush", type: "select", options: Object.entries(FX.BRUSHES).map(([value, b]) => ({ value, label: b.label })), optional: true, blank: "Off (flat cel shapes)" },
+              { key: "size", label: "Brush size", type: "number", unit: "px", min: 1, step: 0.5, optional: true, placeholder: ph("size"), show: x => x.style, help: "Width of the bristle marks and wobbles, in board pixels" },
+              { key: "edge", label: "Edge wobble", type: "number", min: 0, max: 2, step: 0.05, optional: true, placeholder: ph("edge"), show: x => x.style },
+              { key: "bites", label: "Bristle bites", type: "number", min: 0, max: 2, step: 0.05, optional: true, placeholder: ph("bites"), show: x => x.style, help: "Small notches along the edge (highlights get more)" },
+              { key: "streaks", label: "Streaks", type: "number", min: 0, max: 2, step: 0.05, optional: true, placeholder: ph("streaks"), show: x => x.style, help: "How many brush marks inside each fill" },
+              { key: "tone", label: "Streak contrast", type: "number", min: 0, max: 2, step: 0.05, optional: true, placeholder: ph("tone"), show: x => x.style, help: "Lighter pigment on the lit side, darker on the shadow side" },
+              { key: "dir", label: "Streak direction", type: "select", options: Object.entries(FX.BRUSH_DIRS).map(([value, label]) => ({ value, label })), optional: true, blank: "From the brush", show: x => x.style },
+              { key: "angle", label: "Angle", type: "number", unit: "°", step: 5, optional: true, show: x => x.style && (x.dir || base.dir) === "angle" },
+              { key: "mask", label: "Alpha mask", type: "select", options: Object.entries(FX.BRUSH_MASKS).map(([value, label]) => ({ value, label })), optional: true, blank: "From the brush", show: x => x.style, help: "Gaps cut fully out of each shape" },
+              { key: "still", label: "Same brushwork on every drawing", type: "bool", optional: true, show: x => x.style, help: "Off: the brush marks change with each drawing, like hand-painted frames" },
+              { key: "seed", label: "Seed", type: "int", optional: true, show: x => x.style }], br, bc)), { id: "fx|brush" }));
         }
         parts.push(keyInspector(L));
         return parts;

@@ -19,7 +19,9 @@
 //     flash:     { shape: "burst" | "ring" | "tint", color, color2, color3, radius, points, inner, jag, thick, seed },
 //     motion:    { kind: "shake" | "recoil" | "lunge", who: "camera" | "target" | "targets" | "caster", amp, freq, seed },
 //     shape:     { shapes: [{ id, name, role: "base" | "shadow" | "highlight" | "line", color, smooth, width, taperStart, taperEnd,
-//                             poses: [{ t, ease?, pts: [[x, y, sharp?], ...], w? }] }] } }   // drawn poses the outline morphs (or snaps) between
+//                             poses: [{ t, ease?, pts: [[x, y, sharp?], ...], w? }] }],     // drawn poses the outline morphs (or snaps) between
+//                  brush?: { style: "gouache" | "dry" | "wash", edge, streaks, tone, size, dir: "along" | "angle", angle, mask: "none" | "split" | "dry", bites, still, seed } } }
+//                  (optional painterly brushwork for the whole layer; see FX.BRUSHES)
 // Effects never change combat results: the battle only reads the impact / number time to know how long to wait.
 (() => {
   const FX = FG.fxCore = {};
@@ -151,6 +153,9 @@
       if (L.type === "shape") {
         const list = (L.shape && L.shape.shapes) || [];
         if (!list.length) out.push(`${n}: no shapes drawn yet.`);
+        const br = L.shape && L.shape.brush;
+        if (br && br.style && !FX.BRUSHES[br.style]) out.push(`${n}: unknown brush “${br.style}”.`);
+        if (br && br.mask && !FX.BRUSH_MASKS[br.mask]) out.push(`${n}: unknown brush mask “${br.mask}”.`);
         list.forEach((sh, j) => {
           const m = `${n}, shape ${j + 1} (${sh.name || sh.role || "shape"})`, poses = sh.poses || [];
           if (!FX.SHAPE_ROLES[sh.role || "base"]) out.push(`${m}: unknown role “${sh.role}”.`);
@@ -350,6 +355,128 @@
     });
     const ring = left.concat(right.reverse());
     return [["M", ring[0][0], ring[0][1]], ...ring.slice(1).map(p => ["L", p[0], p[1]]), ["Z"]];
+  };
+  // ---- painterly brushwork (optional, per shape layer: shape.brush = { style, edge, streaks, tone, size, dir, angle, mask, bites, still, seed }) ----
+  // The look comes from the shape of the brushwork, never from blur, transparency or noise: outlines wobble like a loaded brush and get
+  // bristle "bites", each fill carries directional streaks in pigment-shifted tones (lighter on the lit side, darker on the shadow side),
+  // and an optional alpha mask cuts dry-brush gaps out of the shape (fully cut, not faded).
+  FX.BRUSHES = {
+    gouache: { label: "Gouache (soft wobbly edges, long brush streaks)", edge: 0.55, streaks: 0.6, tone: 0.5, size: 6, dir: "along", mask: "none", bites: 0.35 },
+    dry: { label: "Dry brush (bristle bites, split ends)", edge: 0.7, streaks: 0.8, tone: 0.6, size: 5, dir: "along", mask: "split", bites: 0.8 },
+    wash: { label: "Loose wash (big slow wobble, few streaks)", edge: 0.9, streaks: 0.3, tone: 0.35, size: 9, dir: "along", mask: "none", bites: 0.15 },
+  };
+  FX.BRUSH_MASKS = { none: "No mask", split: "Split ends (dry-brush gaps at the shape's tips)", dry: "Dry edges (bristle gaps along the long edges)" };
+  FX.BRUSH_DIRS = { along: "Along the shape's length", angle: "A fixed angle" };
+  FX.brushOf = shape => { const b = shape && shape.brush; return b && FX.BRUSHES[b.style] ? Object.assign({ seed: 1, angle: 0 }, FX.BRUSHES[b.style], b) : null; };
+  // pigment mixing: toward a warm paper white (amt > 0) or a deep indigo ink (amt < 0), like adding white gouache or a darker pigment
+  FX.pigment = (hex, amt) => {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim()); if (!m || !amt) return hex;
+    const c = parseInt(m[1], 16), a = [c >> 16, (c >> 8) & 255, c & 255], to = amt > 0 ? [244, 236, 216] : [28, 39, 71], k = Math.min(1, Math.abs(amt));
+    return "#" + a.map((v, i) => Math.round(v + (to[i] - v) * k).toString(16).padStart(2, "0")).join("");
+  };
+  // a path (shapePath commands) as a closed polyline
+  FX.flattenPath = (cmds, k = 8) => {
+    const out = []; let cur = null;
+    for (const c of cmds) {
+      if (c[0] === "M" || c[0] === "L") { cur = [c[1], c[2]]; out.push(cur); }
+      else if (c[0] === "C") { const p = cur; for (let j = 1; j <= k; j++) { const u = j / k, v = 1 - u; out.push([v * v * v * p[0] + 3 * v * v * u * c[1] + 3 * v * u * u * c[3] + u * u * u * c[5], v * v * v * p[1] + 3 * v * v * u * c[2] + 3 * v * u * u * c[4] + u * u * u * c[6]]); } cur = [c[5], c[6]]; }
+    }
+    if (out.length > 1 && Math.hypot(out[0][0] - out[out.length - 1][0], out[0][1] - out[out.length - 1][1]) < 1e-6) out.pop();
+    return out;
+  };
+  const perim = P => { let L = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; L += Math.hypot(b[0] - a[0], b[1] - a[1]); } return L; };
+  const resample = (P, step) => {   // evenly spaced points around a closed polyline
+    const L = perim(P), n = Math.max(8, Math.min(400, Math.round(L / step))), out = []; let i = 0, acc = 0;
+    for (let j = 0; j < n; j++) {
+      const s = j * L / n;
+      while (true) { const a = P[i % P.length], b = P[(i + 1) % P.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (acc + d >= s || i > P.length * 2) { const u = d ? (s - acc) / d : 0; out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, s]); break; } acc += d; i++; }
+    }
+    return out;
+  };
+  // the brush direction: the shape's long axis (principal axis of its points), or a fixed angle in degrees
+  FX.brushAxis = (P, B) => {
+    if (B.dir === "angle") return (B.angle || 0) * Math.PI / 180;
+    let mx = 0, my = 0; for (const p of P) { mx += p[0]; my += p[1]; } mx /= P.length || 1; my /= P.length || 1;
+    let a = 0, b = 0, c = 0; for (const p of P) { const x = p[0] - mx, y = p[1] - my; a += x * x; b += x * y; c += y * y; }
+    return 0.5 * Math.atan2(2 * b, a - c);
+  };
+  // the outline as a loaded brush leaves it: a slow wobble plus a few bristle bites (notches); thin shapes wobble less so they never break
+  FX.brushOutline = (P, B, seed = 1, role = "base") => {
+    if (P.length < 3) return P;
+    const size = Math.max(1, B.size), pts = resample(P, Math.max(1.2, size * 0.45)), L = perim(P), r = k => FX.rand(seed, 0, k);
+    let area = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; area += p[0] * q[1] - q[0] * p[1]; }
+    const out = area > 0 ? 1 : -1, amp = (B.edge ?? 0.5) * size * Math.min(1, L / (size * 40)), ph = [r(1), r(2), r(3)].map(v => v * 6.283);
+    const nb = Math.round(L / (size * 9) * (B.bites ?? 0.3) * (role === "highlight" ? 1.7 : 1)), bites = Array.from({ length: nb }, (_, i) => ({ s: FX.rand(seed, i, 11) * L, w: size * (0.7 + FX.rand(seed, i, 12) * 0.9), d: amp * (0.6 + FX.rand(seed, i, 13) * 0.7) }));
+    return pts.map((p, i) => {
+      const a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, nx = dy / d * out, ny = -dx / d * out, s = p[2];
+      let off = amp * (0.6 * Math.sin(s / (size * 6) + ph[0]) + 0.3 * Math.sin(s / (size * 2.6) + ph[1]) + 0.1 * Math.sin(s / (size * 1.3) + ph[2]));
+      for (const t of bites) { let ds = Math.abs(s - t.s); ds = Math.min(ds, L - ds); if (ds < t.w) off -= t.d * (1 - ds / t.w); }
+      return [p[0] + nx * off, p[1] + ny * off];
+    });
+  };
+  const frameOf = (P, th) => { const c = Math.cos(th), si = Math.sin(th); let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const p of P) { const u = p[0] * c + p[1] * si, v = -p[0] * si + p[1] * c; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    return { c, si, u0, u1, v0, v1, at: (u, v) => [u * c - v * si, u * si + v * c] }; };
+  // one tapered brush mark along the brush direction from u to u + len at height v; a split tail (two prongs) like a lifting brush
+  const mark = (F, u, len, v, w, bend, split) => {
+    const top = [], bot = [], n = 7;
+    for (let j = 0; j <= n; j++) { const t = j / n, hw = w * Math.pow(Math.sin(Math.PI * Math.min(0.999, Math.max(0.001, t * 0.9 + 0.08))), 0.6), vv = v + bend * Math.sin(Math.PI * t); top.push(F.at(u + len * t, vv - hw)); bot.push(F.at(u + len * t, vv + hw)); }
+    const tail = split ? [F.at(u + len * 0.12, v + bend * 0.35)] : [];
+    return top.concat(bot.reverse(), tail);
+  };
+  // directional streaks inside a fill: lighter strokes on the lit side, darker ones on the shadow side (tone: +1 / -1).
+  // "along": each streak follows the outline a little inside it, so it bends with the form like a brush following the shape;
+  // "angle": straight streaks at a fixed angle across the shape.
+  const inside = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  const contourStreaks = (P, B, seed, k) => {
+    const size = Math.max(1, B.size), pts = resample(P, Math.max(1.2, size * 0.5)), n = pts.length, L = perim(P), out = [];
+    let area = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; area += p[0] * q[1] - q[0] * p[1]; }
+    const sgn = area > 0 ? 1 : -1, nrm = i => { const a = pts[(i + n - 1) % n], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1; return [dy / d * sgn, -dx / d * sgn]; };   // outward
+    const N = Math.max(1, Math.min(30, Math.round(L / (size * 10) * k * 1.6)));
+    for (let j = 0; j < N; j++) {
+      const r = i => FX.rand(seed, j, 200 + i), i0 = Math.floor(r(0) * n), m = Math.max(4, Math.round(n * (0.06 + r(1) * 0.14))), depth = size * (0.7 + r(2) * 1.1), w = size * (0.16 + r(3) * 0.24);
+      const mid = nrm((i0 + (m >> 1)) % n), line = [];
+      let run = [], best = [];   // keep the longest stretch that stays inside the shape (thin shapes would make it cross to the other side)
+      for (let t = 0; t <= m; t++) { const i = (i0 + t) % n, q = nrm(i), p = [pts[i][0] - q[0] * depth, pts[i][1] - q[1] * depth, q];
+        if (inside(P, p[0], p[1]) && inside(P, p[0] - q[0] * w, p[1] - q[1] * w)) { run.push(p); if (run.length > best.length) best = run; } else run = []; }
+      if (best.length < 4) continue;
+      line.push(...best); const mm = line.length - 1;
+      const top = [], bot = [];
+      line.forEach((p, t) => { const u = t / mm, hw = w * Math.pow(Math.sin(Math.PI * (0.06 + u * 0.9)), 0.6); top.push([p[0] + p[2][0] * hw, p[1] + p[2][1] * hw]); bot.push([p[0] - p[2][0] * hw, p[1] - p[2][1] * hw]); });
+      out.push({ tone: mid[1] < -0.2 ? 1 : mid[1] > 0.2 ? -1 : (r(4) < 0.5 ? 1 : -1), pts: top.concat(bot.reverse()) });
+    }
+    return out;
+  };
+  FX.brushStreaks = (P, B, seed = 1) => {
+    const k = B.streaks ?? 0.5; if (k <= 0 || P.length < 3) return [];
+    if (B.dir !== "angle") return contourStreaks(P, B, seed, k);
+    const size = Math.max(1, B.size), F = frameOf(P, FX.brushAxis(P, B)), H = F.v1 - F.v0, W = F.u1 - F.u0, gap = size * 1.3 / Math.max(0.15, k), rows = Math.min(40, Math.floor(H / gap)), out = [];
+    for (let j = 0; j <= rows; j++) {
+      const r = i => FX.rand(seed, j, 20 + i), v = F.v0 + (rows ? (j + 0.15 + r(0) * 0.7) * H / (rows + 1) : H / 2), side = (v - F.v0) / (H || 1);
+      const per = 1 + (r(1) < k * 0.6 ? 1 : 0);
+      for (let m = 0; m < per; m++) {
+        const len = W * (0.25 + FX.rand(seed, j, 30 + m) * 0.5), u = F.u0 + FX.rand(seed, j, 40 + m) * (W - len), w = size * (0.18 + FX.rand(seed, j, 50 + m) * 0.3);
+        out.push({ tone: side < 0.45 ? 1 : side > 0.6 ? -1 : (FX.rand(seed, j, 60 + m) < 0.5 ? 1 : -1), pts: mark(F, u, len, v, w, (FX.rand(seed, j, 70 + m) - 0.5) * size, FX.rand(seed, j, 80 + m) < 0.5) });
+      }
+    }
+    return out;
+  };
+  // the alpha mask: thin gaps cut fully out of the shape (dry-brush splits at the tips, or bristle gaps along the long edges); never overlapping
+  FX.brushMask = (P, B, seed = 1) => {
+    const mode = B.mask || "none"; if (mode === "none" || P.length < 3) return [];
+    const size = Math.max(1, B.size), F = frameOf(P, FX.brushAxis(P, B)), H = F.v1 - F.v0, W = F.u1 - F.u0, gap = size * 1.25, rows = Math.floor(H / gap), out = [];
+    for (let j = 1; j < rows; j++) {
+      const r = i => FX.rand(seed, j, 90 + i), v = F.v0 + j * gap + (r(0) - 0.5) * gap * 0.3, w = size * (0.12 + r(1) * 0.12);
+      if (mode === "split") {
+        if (r(2) < 0.45) continue;
+        const len = W * (0.1 + r(3) * 0.16), end = r(4) < 0.5;
+        out.push(mark(F, end ? F.u1 - len : F.u0 - size, len + size, v, w, 0, false));
+      } else {
+        const edge = Math.min(v - F.v0, F.v1 - v); if (edge > H * 0.3 || r(2) < 0.35) continue;
+        const len = W * (0.12 + r(3) * 0.25); out.push(mark(F, F.u0 + r(4) * (W - len), len, v, w, 0, false));
+      }
+    }
+    return out;
   };
   FX.pathToSvg = cmds => cmds.map(c => c[0] + c.slice(1).map(v => Math.round(v * 100) / 100).join(" ")).join(" ");
 

@@ -245,6 +245,38 @@ test("Wait For It plays the passive's own effect", () => {
   same(seen, ["drlaNeedle", "drlaNeedle"]);
 });
 
+test("painterly brush: optional, deterministic, shape-based (outline wobble, streaks inside the shape, mask gaps), pigment mixing", () => {
+  const FX = fresh().fxCore;
+  assert.strictEqual(FX.brushOf({ shapes: [] }), null);
+  assert.strictEqual(FX.brushOf({ brush: { style: "" } }), null);
+  const B = FX.brushOf({ brush: { style: "dry", size: 5 } });
+  assert.strictEqual(B.mask, "split"); assert.strictEqual(B.size, 5);
+  const sh = FX.SHAPE_PRESETS.crescent.make("base"), P = FX.flattenPath(FX.shapePath(sh, FX.poseAt(sh, 0.1)));
+  const o1 = FX.brushOutline(P, B, 4), o2 = FX.brushOutline(P, B, 4), o3 = FX.brushOutline(P, B, 5);
+  same(o1, o2, "same seed, same brushwork"); assert.notStrictEqual(JSON.stringify(o1), JSON.stringify(o3));
+  const near = (p, Q) => Math.min(...Q.map(q => Math.hypot(p[0] - q[0], p[1] - q[1])));
+  assert.ok(o1.every(p => near(p, P) < B.size * 2.5), "the wobble stays close to the drawn outline");
+  const st = FX.brushStreaks(o1, B, 4); assert.ok(st.length > 0);
+  assert.ok(st.every(x => x.tone === 1 || x.tone === -1));
+  const straight = FX.brushStreaks(o1, Object.assign({}, B, { dir: "angle", angle: 30 }), 4); assert.ok(straight.length > 0);
+  assert.ok(FX.brushMask(o1, B, 4).length > 0); same(FX.brushMask(o1, Object.assign({}, B, { mask: "none" }), 4), []);
+  assert.strictEqual(FX.pigment("#3f93ea", 0), "#3f93ea");
+  assert.strictEqual(FX.pigment("#000000", 1), "#f4ecd8"); assert.strictEqual(FX.pigment("#ffffff", -1), "#1c2747");
+  const d = FX.blank("x"); d.layers.push(Object.assign(FX.newLayer("shape"), { shape: { shapes: [sh], brush: { style: "oil" } } }));
+  assert.ok(FX.validate(d, () => true).some(p => p.includes("unknown brush")));
+});
+
+test("Undertow's painterly test version: same drawings and timing as the flat one, recoloured, brushed, not used by any ability", () => {
+  const FG = fresh(), FX = FG.fxCore, a = FG.VFX.fx.drlaUndertow, b = FG.VFX.fx.drlaUndertowPaint;
+  same(FX.validate(b, () => true), []);
+  same(b.markers, a.markers); same(b.layers.map(L => [L.id, L.start, L.dur]), a.layers.map(L => [L.id, L.start, L.dur]));
+  const shapes = L => L.shape.shapes.map(s => s.poses.map(p => p.pts));
+  for (const L of b.layers.filter(L => L.type === "shape")) same(shapes(L), shapes(a.layers.find(x => x.id === L.id)), L.id);
+  assert.ok(b.layers.filter(L => L.type === "shape").every(L => FX.brushOf(L.shape)));
+  assert.ok(b.layers.find(L => L.id === "geyser").shape.shapes.every(s => s.color !== a.layers.find(L => L.id === "geyser").shape.shapes.find(x => x.id === s.id).color));
+  assert.ok(!FG.characters.some(c => [c.basic, c.ultimate, c.passive, ...(c.moves || [])].some(x => x && x.vfx === "drlaUndertowPaint")));
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }
