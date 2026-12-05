@@ -1,6 +1,6 @@
 # FloofQuest VFX effect format (version 1)
 
-This describes the JSON effect files that FloofStudio's **VFX Studio** imports and exports, as the code works today (Phase 1).
+This describes the JSON effect files that FloofStudio's **VFX Studio** imports and exports, as the code works today (Phase 2).
 Everything under **Implemented** is read by the player (`js/fx-player.js`) and the format code (`js/fx-core.js`). Anything under
 **Planned** is not read yet: a file can contain it, but it does nothing. Do not rely on any property that is not listed here.
 
@@ -47,7 +47,9 @@ All times are **seconds** (decimals such as `0.17`).
 
 ## 3. Layer types
 
-### Implemented: `sprite` (the only layer type in version 1)
+Implemented layer types: `sprite`, `particles`, `flash`, `motion`. Every layer has the common fields below; each type adds one object of its own.
+
+### Implemented: `sprite`
 
 ```json
 {
@@ -67,14 +69,14 @@ All times are **seconds** (decimals such as `0.17`).
 |----------|---------|---------|---------|
 | `id`     | string  | (needed) | Unique within the effect. Any short text, such as `"sweep"` or `"Lab12x"`. |
 | `name`   | string  | `"Layer"` | Shown in the editor. |
-| `type`   | string  | (needed) | `"sprite"`. Any other value is skipped and flagged. |
+| `type`   | string  | (needed) | `"sprite"`, `"particles"`, `"flash"` or `"motion"`. Any other value is skipped and flagged. |
 | `hidden` | boolean | `false` | `true` = not drawn (the eye toggle in the editor). |
 | `start`  | number  | `0` | Seconds after the effect starts that the layer appears. |
 | `dur`    | number  | (needed, > 0) | How long the layer is on, in seconds. It is drawn while `start <= t < start + dur`. |
 | `anchor` | object  | `{ "at": "target" }` | Where it is placed (section 4). |
 | `transform` | object | see below | Resting transform. |
 | `keys`   | object  | none | Keyframe tracks (section 5). |
-| `sprite` | object  | (needed) | The sprite sheet (below). |
+| `sprite` / `particles` / `flash` / `motion` | object | (needed) | The settings of the layer's type (below). |
 
 **`transform`** (all optional)
 
@@ -100,14 +102,99 @@ All times are **seconds** (decimals such as `0.17`).
 | `hold`   | `true` | `"fps"` timing, not looping: keep showing the last frame until the layer ends. `false` = the layer shows nothing once the frames run out. |
 | `originX`, `originY` | `0.5` | The frame's pivot as a fraction of the cell (0 = left / top, 1 = right / bottom). The pivot is placed on the anchor point. Scaling and rotation happen around it. |
 
-### Planned (not implemented: these layer types are skipped if present)
+### Implemented: `particles`
+
+Seeded particles: the same `seed` always gives exactly the same particles, so a scrubbed frame matches the played one. Every value
+is in **author space** (an ally attacking upward): board pixels, seconds, degrees with **0 = right, -90 = up, 90 = down**.
+A "from … to" value is written `[min, max]` (each particle picks a value in between) or as one number.
+
+```json
+"particles": { "emit": "burst", "count": 16, "seed": 7, "shape": "drop", "colors": ["#2f7fd6", "#4fa6ec", "#1d4f8c"],
+  "highlight": 0.4, "highlightColor": "#eafaff", "dir": 0, "aim": "target", "spread": 115, "speed": [220, 520],
+  "gravity": 950, "drag": 1.2, "life": [0.3, 0.6], "size": [4, 9], "sizeCurve": "shrink", "stretch": 0.7, "rx": 14, "ry": 8 }
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `emit` | `"burst"` | `"burst"`: all `count` particles are born at the layer's start. `"stream"`: `rate` per second, for `emitFor` seconds (default: the whole layer). |
+| `count` | `12` | Burst size. |
+| `rate`, `emitFor` | `30`, layer length | Stream settings (at most 2000 particles). |
+| `seed` | `1` | Any whole number. Change it for a different scatter. |
+| `shape` | `"drop"` | `drop` (round head with a tail that stretches with speed), `streak` (tapered brush stroke), `shard` (3–5 jagged corners, spins), `blob` (wobbling outline that keeps changing), `dot`, `image`. |
+| `src`, `cols`, `rows` | none, `1`, `1` | `shape: "image"` only: a picture in `assets/fx/`. With a grid, each particle takes a random cell. |
+| `colors` | `["#ffffff"]` | 1 to 3 flat colours; each particle takes one. |
+| `highlight` | `0` | Size (0–1) of a smaller flat shape drawn on top, up and to the left, in `highlightColor`. Not for images. |
+| `highlightColor` | `"#ffffff"` | |
+| `dir` | `-90` | Launch direction in degrees. |
+| `aim` | `"fixed"` | `"fixed"`: `dir` is on screen. `"target"`: `dir` is added to the caster → target line (0 = straight at the target). |
+| `spread` | `90` | Width of the launch cone, in degrees. |
+| `speed` | `200` | Launch speed, px per second. |
+| `gravity` | `0` | px/s², pulling down the screen (it stays down when an enemy casts). |
+| `drag` | `0` | How fast particles slow down (0 = never). |
+| `life` | `0.5` | Seconds each particle lives. |
+| `size` | `8` | Radius in px. |
+| `sizeCurve` | `"shrink"` | Size over its life: `shrink` (stays, then shrinks away), `pop` (pops out, then shrinks), `grow`, `constant`. |
+| `spin` | `0` | Degrees per second (`shard`, `blob`, `image`). |
+| `stretch` | `0.6` | How much `drop` and `streak` smear along their path with speed. |
+| `rx`, `ry` | `0` | Particles start anywhere in this oval around the emitter. |
+| `fade` | `0` | Part of the life (0–1) spent fading out. 0 = they shrink away instead, which suits flat art. |
+
+The emitter is the layer's position: its `transform` and keys move, turn and scale it. Particles keep the place, heading and
+size they were born with, so a moving emitter leaves a trail. The layer's opacity applies to all of its particles.
+
+### Implemented: `flash`
+
+Flat impact shapes that change through their whole life (`u` = 0 at the layer's start, 1 at its end).
+
+```json
+"flash": { "shape": "burst", "color": "#eafaff", "color2": "#ffffff", "color3": "#2f7fd6", "radius": 58, "points": 8, "inner": 0.42, "jag": 0.4, "seed": 5 }
+```
+
+| `shape` | How it evolves |
+|---------|----------------|
+| `burst` | An irregular star grows fast (first 35 % of the layer), then a ragged hole eats it from the middle until only spike tips are left, then nothing. |
+| `ring`  | A shockwave ring expands and thins out while it breaks into separate arcs that shrink away. |
+| `tint`  | A flat colour over the anchor's area (the whole battlefield with `at: "field"`, else the card), in steps: full for 40 %, about half for 30 %, then gone. |
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `color` | `"#ffffff"` | Main colour. |
+| `color2` | none | `burst`: a smaller inner highlight star (it disappears first). |
+| `color3` | none | `burst`, `ring`: a flat shadow copy drawn slightly down and to the right, under the main shape. |
+| `radius` | `70` | Final size in px. |
+| `points` | `9` | Spikes of the star / pieces of the ring. |
+| `inner` | `0.45` | `burst`: inner radius of the star (small = long thin spikes). |
+| `jag` | `0.35` | `burst`: irregularity (0 = a perfect star). |
+| `thick` | `14` | `ring`: starting thickness in px. |
+| `seed` | `1` | The shape's irregularities. |
+
+The layer's `transform` also applies (scale, `sy: 0.55` for a flattened ring, rotation, opacity).
+
+### Implemented: `motion` (combat controls)
+
+Moves the camera or cards for the length of the layer. It only changes how the fight looks, never its result.
+
+```json
+"motion": { "kind": "recoil", "who": "targets", "amp": 14 }
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `kind` | `"shake"` | `shake`: jitters to a new random offset `freq` times a second, settling to rest by the end. `recoil`: pushed along the caster → target line (away from the caster) quickly, then eased back. `lunge`: the same movement, used on the caster (toward the target). |
+| `who` | `"camera"` | `camera` (the whole board), `target` (the main target), `targets` (every target), `caster`. |
+| `amp` | `8` | Strength: the largest offset in px. |
+| `freq` | `30` | `shake` only: jolts per second. |
+| `seed` | `1` | `shake` only. |
+
+A motion layer ignores `anchor` (write `{ "at": "field" }`) and every transform except opacity: `alpha` and the `alpha` keys scale
+its strength. Effects anchored to a card do not follow its recoil; everything follows the camera.
+
+### Planned
 
 - **Vector shape layers** (Phase 3): flat-colour SVG paths, several shapes per layer, separate base / highlight / shadow shapes, shape deformation keyframes, custom geometry import.
-- **Particle emitters** (Phase 2): images or shapes, direction, spread, speed, gravity, lifetime, size, rotation, count, bursts or continuous emission, fixed random seed.
-- **Impact / flash layers** (Phase 2).
-- **Combat controls** (Phase 2): card recoil and displacement, card shake, camera shake, hit reactions.
+- Keyframes on emitter settings (rate, spread …) and on colours.
 
-There are no field names for these yet. Do not invent them: the importer will flag the layer as an unknown type and skip it.
+There are no field names for these yet. Do not invent them: the importer flags an unknown layer type and skips it.
 
 ## 4. Anchors and coordinates: Implemented
 
@@ -130,12 +217,12 @@ scaled with the screen, so one board pixel is always about 1/111 of a card's wid
 **Mirroring for enemies.** Allies stand at the bottom of the board and enemies at the top. Author every effect **as an ally casting upward at an enemy**.
 When an enemy is the caster, the player mirrors the effect vertically: `oy`, the `y` keys, rotation and the vertical scale are flipped. Horizontal values are not changed.
 
-**Depth.** Every layer is drawn **in front of** all cards. (`anchor.depth`, for behind the cards, is Planned for Phase 2 and is ignored today.)
+**Depth.** `anchor.depth`: `"front"` (default) draws in front of every card; `"behind"` draws behind the cards but on top of the battlefield background (for splashes and shadows on the ground).
 
 ## 5. Keyframes and interpolation: Implemented in the format and the player
 
-> The VFX Studio has **no keyframe editor on the timeline yet** (Phase 2). Keys written in the JSON are played correctly by the
-> preview and the game. In the editor, they can only be changed by editing and re-importing the file.
+> In the VFX Studio, select a layer: its keyed properties show as rows of diamonds under it on the timeline (drag a key to move
+> it, double-click a row to add one, right-click to remove), and the inspector's Keyframes section edits the numbers and eases.
 
 `keys` is an object of tracks. Each track is a list of keys `[time, value]` or `[time, value, ease]`, **sorted by time**.
 
@@ -161,7 +248,9 @@ When an enemy is the caster, the player mirrors the effect vertically: `oy`, the
 
 An unknown ease name is treated as `linear`. Unknown track names are ignored.
 
-**Planned keyframe tracks:** colour / palette, shape deformation, and particle settings.
+Keys work on every layer type (for `particles` they move the emitter; for `motion`, `alpha` is the strength).
+
+**Planned keyframe tracks:** colour, shape deformation, and particle settings.
 
 ## 6. Timeline events (markers): Implemented
 
@@ -169,12 +258,12 @@ An unknown ease name is treated as `linear`. Unknown track names are ignored.
 
 | `type`   | What it does today |
 |----------|--------------------|
-| `impact` | **The moment the hit lands.** The battle waits this long after the effect starts, then shows damage, HP changes and hit sounds. If there are several, the earliest one is used and a warning is shown. With none, the impact time is 0. |
+| `impact` | **The moment the hit lands** (line up flashes, shakes and recoils with it). Without a `number` marker, the battle also shows the damage at this time. If there are several, the earliest one is used and a warning is shown. With none, the impact time is 0. |
 | `sound`  | Plays the game sound effect named in `name` at time `t`, in battle and while playing in the editor (not while scrubbing). Names: `click, select, cast, swingPhys, hitPhys, chargeMagic, hitMagic, hit, weakPing, block, heal, buff, debuff, squeak, squeakSwarm, cheer, cheerBig, boom, ult, down, summon, wave, victory, defeat`. |
-| `number` | Saved and shown on the timeline, but **not used yet**. Damage numbers currently appear at `impact`. (Planned: a separate damage-number time.) |
+| `number` | **When the battle shows the damage**: the floating number, HP change and hit sounds. The battle waits this long after the effect starts. Without one, it uses `impact`. |
 | `end`    | Saved and shown on the timeline. It counts towards the effect's length, so it can keep the effect "open" after the last layer ends. |
 
-**Effects never change combat results.** The battle reads only the `impact` time from an effect.
+**Effects never change combat results.** The battle reads only the `number` (or `impact`) time from an effect.
 
 ## 7. Blending modes
 
@@ -257,19 +346,32 @@ Because `hold` is `false`, nothing is left on screen after the last frame.
 ## 11. Using an effect in the game
 
 An ability uses a library effect by choosing the effect's id in its **Animation** field (Studio → Data → the character → the ability; stored as `vfx`).
-The effect then plays when the ability is used, and the battle shows the damage at the `impact` marker.
+The effect then plays when the ability is used, and the battle shows the damage at the `number` marker (or the `impact` one).
 
-Planned per-ability overrides (Phase 2 UI): palette, scale, speed, direction (mirroring), particle intensity and anchor. The
-maths for scale, speed, mirroring, opacity and anchor already exists in `FG.fxCore.withOverrides`, but abilities cannot set it yet.
+**Per-ability options** (Implemented): under the Animation field, Studio shows "Animation options for this ability" when the
+animation is a library effect. They are stored on the ability as `vfxOpt` and change only that ability's copy of the effect:
+
+```json
+"vfxOpt": { "scale": 1.2, "speed": 0.8, "intensity": 1.5, "flipX": true, "flipY": false, "at": "each", "palette": ["#d65a2f", "#ffd08f", "#8c2f1d"] }
+```
+
+| Option | Effect |
+|--------|--------|
+| `scale` | Multiplies every layer's size. |
+| `speed` | 2 = twice as fast: every time, frame rate, particle speed and gravity, marker and key time is adjusted. |
+| `intensity` | Particle count and rate, motion strength, and the opacity of sprite and flash layers. |
+| `flipX`, `flipY` | Mirror every layer. |
+| `at` | Re-anchor every layer except `motion`. |
+| `palette` | `[main, light, dark]`: particle `colors` take them in order (`highlightColor` takes light); flashes take `color` = main, `color2` = light, `color3` = dark. Sprite sheets keep their own colours. |
 
 ## 12. Summary: implemented vs planned
 
-| Area | Implemented (v1) | Planned |
-|------|------------------|---------|
+| Area | Implemented | Planned |
+|------|-------------|---------|
 | Import / export | JSON effect files (wrapped or bare) | One package holding the JSON and its images |
-| Layer types | `sprite` | vector shapes (Phase 3), particles, flashes, combat controls (Phase 2) |
-| Anchors | target, each, caster, between, center, field; offsets; enemy mirroring | behind-the-cards depth, direction options (Phase 2) |
-| Keyframes | x, y, scale, sx, sy, rot, alpha with linear / step / in / out / inOut, in JSON | Timeline keyframe editor (Phase 2); colour, deformation and particle tracks |
-| Markers | impact (drives battle timing), sound (plays), number and end (stored) | damage-number timing |
+| Layer types | `sprite`, `particles`, `flash`, `motion` | vector shape layers (Phase 3) |
+| Anchors | target, each, caster, between, center, field; offsets; enemy mirroring; in front of / behind the cards | |
+| Keyframes | x, y, scale, sx, sy, rot, alpha with linear / step / in / out / inOut, edited on the timeline and in the inspector | colour, deformation and particle-setting tracks |
+| Markers | impact, number (damage timing), sound (plays), end | |
 | Blending | normal only | none planned |
-| Overrides | maths only | per-ability settings (Phase 2) |
+| Per-ability options | scale, speed, intensity, mirror, anchor, palette (`vfxOpt`) | |

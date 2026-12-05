@@ -272,7 +272,7 @@ test("animation presets (vfx) are editable data: edits diff to small paths, new 
   assert.ok(d.vfx["impact.mine"] && d.vfx["impact.mine"].layers.length === 1);
   const FG2 = fresh(); FG2.applyOverrides(JSON.parse(JSON.stringify(d)));
   assert.ok(FG2.Studio.deepEqual(FG2.Studio.snapshot(), FG.Studio.snapshot()));
-  for (const kind of Object.values(FG.VFX)) for (const p of Object.values(kind)) for (const L of p.layers) assert.ok(FG.Studio.VFX_LAYERS[L.type], `no form for layer type ${L.type}`);
+  for (const [k, kind] of Object.entries(FG.VFX)) if (k !== "fx") for (const p of Object.values(kind)) for (const L of p.layers) assert.ok(FG.Studio.VFX_LAYERS[L.type], `no form for layer type ${L.type}`);
   for (const def of Object.values(FG.Studio.VFX_LAYERS)) { const L = def.make(); assert.ok(def.span(L).length === 2); }
 });
 

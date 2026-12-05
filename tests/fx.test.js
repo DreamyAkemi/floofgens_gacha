@@ -107,6 +107,77 @@ test("Studio: abilities can pick library effects, and the sprite sheet a library
   assert.ok(S.assetUsage("assets/fx/monsoon-sweep.webp").some(u => u.kind === "vfx" && u.label.includes("Water sweep")));
 });
 
+test("seeded randomness: same seed, same numbers; different seeds differ; always in [0, 1)", () => {
+  const FX = fresh().fxCore, a = [], b = [];
+  for (let i = 0; i < 200; i++) { a.push(FX.rand(7, i, 2)); b.push(FX.rand(8, i, 2)); }
+  same(a, Array.from({ length: 200 }, (_, i) => FX.rand(7, i, 2)));
+  assert.ok(a.every(x => x >= 0 && x < 1)); assert.ok(a.some((x, i) => x !== b[i]));
+  const mean = a.reduce((x, y) => x + y) / a.length; assert.ok(mean > 0.4 && mean < 0.6, `mean ${mean}`);
+});
+
+test("particles: a frame is a pure function of time (scrubbing = playing); bursts, streams, gravity, life", () => {
+  const FX = fresh().fxCore, E = () => ({ x: 0, y: 0, rot: 0, scale: 1 });
+  const P = { emit: "burst", count: 10, seed: 3, dir: -90, spread: 0, speed: [100, 100], gravity: 0, life: [1, 1], size: [5, 5], sizeCurve: "constant" };
+  same(FX.particlesAt(P, 0.3, 1, E), FX.particlesAt(P, 0.3, 1, E));
+  const ps = FX.particlesAt(P, 0.5, 1, E);
+  assert.strictEqual(ps.length, 10); near(ps[0].y, -50, 1e-6); near(ps[0].x, 0, 1e-6);   // straight up at 100 px/s for 0.5 s
+  assert.strictEqual(FX.particlesAt(P, 1.01, 2, E).length, 0);                          // all dead after their life
+  const fall = FX.particlesAt(Object.assign({}, P, { gravity: 200 }), 0.5, 1, E)[0]; near(fall.y, -50 + 25, 1e-6);
+  const S = Object.assign({}, P, { emit: "stream", rate: 20 });
+  assert.strictEqual(FX.particleBirths(S, 0.5).length, 10); assert.strictEqual(FX.particleBirths(Object.assign({}, S, { emitFor: 0.2 }), 0.5).length, 4);
+  assert.strictEqual(FX.particlesAt(S, 0.12, 0.5, E).length, 3);                         // born at 0, 0.05, 0.1
+  const moving = FX.particlesAt(Object.assign({}, P, { count: 1 }), 0.25, 1, t => ({ x: 100 * t, y: 0, rot: 0, scale: 1 }))[0];
+  near(moving.x, 0, 1e-6);                                                               // keeps the place it was born at
+  const aimed = FX.particlesAt(Object.assign({}, P, { aim: "target", dir: 0, count: 1 }), 0.5, 1, E, 0)[0]; near(aimed.x, 50, 1e-6);
+});
+
+test("flashes and combat motion evolve over their life and end at rest", () => {
+  const FX = fresh().fxCore;
+  const s0 = FX.flashAt({ shape: "burst", radius: 100 }, 0), s1 = FX.flashAt({ shape: "burst", radius: 100 }, 0.35), s2 = FX.flashAt({ shape: "burst", radius: 100 }, 1);
+  assert.ok(s0.r < s1.r && s1.cut === 0 && s2.cut >= 1);
+  const r = FX.flashAt({ shape: "ring", radius: 100, thick: 10 }, 1); assert.strictEqual(r.thick, 0); near(r.r, 100);
+  same([0, 0.5, 0.8].map(u => FX.flashAt({ shape: "tint" }, u).alpha), [1, 0.45, 0]);
+  const sh = t => FX.motionAt({ kind: "shake", amp: 10, freq: 30, seed: 2 }, t, 0.3);
+  same(sh(0.1), sh(0.1)); assert.ok(Math.abs(sh(0.01).x) <= 10); same([sh(0.3).x, sh(0.3).y].map(Math.abs), [0, 0]);
+  near(FX.motionAt({ kind: "recoil", amp: 20 }, 0.06, 0.3).d, 20); near(FX.motionAt({ kind: "recoil", amp: 20 }, 0.3, 0.3).d, 0);
+});
+
+test("overrides reach the new layers: palette recolours, intensity scales count and shake, speed scales particle time", () => {
+  const FG = fresh(), FX = FG.fxCore, src = FG.VFX.fx.tidalSweep;
+  const d = FX.withOverrides(src, { palette: ["#111111", "#222222", "#333333"], intensity: 2, speed: 2 });
+  const drops = d.layers.find(l => l.id === "drops").particles, star = d.layers.find(l => l.id === "star").flash, shake = d.layers.find(l => l.id === "shake").motion;
+  same(drops.colors, ["#111111", "#222222", "#333333"]); assert.strictEqual(drops.highlightColor, "#222222"); same([star.color, star.color2, star.color3], ["#111111", "#222222", "#333333"]);
+  assert.strictEqual(drops.count, 32); assert.strictEqual(shake.amp, 14);
+  near(drops.life[0], 0.15); near(drops.speed[1], 1040); near(drops.gravity, 3800);
+  assert.strictEqual(d.layers.find(l => l.id === "shake").anchor.at, "field");
+  assert.strictEqual(FX.withOverrides(src, { at: "each" }).layers.find(l => l.id === "shake").anchor.at, "field");   // motion is not re-anchored
+});
+
+test("timing: the number marker sets when damage shows, else the impact", () => {
+  const FX = fresh().fxCore;
+  near(FX.numberTime({ markers: [{ t: 0.2, type: "impact" }, { t: 0.3, type: "number" }] }), 0.3);
+  near(FX.numberTime({ markers: [{ t: 0.2, type: "impact" }] }), 0.2);
+});
+
+test("validate() checks the new layer types; new layers of every type are valid", () => {
+  const FX = fresh().fxCore, ids = [];
+  const layers = FX.LAYER_TYPES.map(t => { const L = FX.newLayer(t, ids); ids.push(L.id); return L; }); layers[0].sprite.src = "assets/fx/x.webp";
+  same(FX.validate({ layers }, () => true), []);
+  const p = FX.validate({ layers: [{ id: "a", type: "particles", dur: 1, particles: { shape: "cube", emit: "burst", count: 0 } }, { id: "b", type: "flash", dur: 1, flash: { shape: "laser" } },
+    { id: "c", type: "motion", dur: 1, motion: { kind: "spin", who: "moon" } }, { id: "d", type: "flash", dur: 1, anchor: { at: "target", depth: "under" } }] }).join(" | ");
+  for (const w of ["particle shape", "emits no particles", "flash shape", "unknown motion", "thing to move", "unknown depth"]) assert.ok(p.includes(w), `missing ${w} in ${p}`);
+});
+
+test("battle: an ability's animation options travel with its action event", () => {
+  const FG = fresh();
+  FG.characters.forEach(c => { if (c.basic) { c.basic.vfx = "tidalSweep"; c.basic.vfxOpt = { speed: 0.8 }; } });
+  const team = ["DRLa", "Knotanother", "Mlem"].map(n => FG.characters.find(c => c.name === n));
+  const st = FG.startBattle(team, FG.encounters.alphaEasy, 1, { autoEnemies: false }), mark = st.events.length;
+  FG.act(st, "basic", st.enemies[0].id);
+  const act = st.events.slice(mark).find(e => e.type === "act");
+  assert.ok(act, "the basic attack was used"); assert.strictEqual(act.vfx, "tidalSweep"); same(act.vfxOpt, { speed: 0.8 });
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

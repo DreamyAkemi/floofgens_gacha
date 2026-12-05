@@ -341,7 +341,7 @@ const useAbility = (state, caster, ability, targets) => {
 const useAbilityNow = (state, caster, ability, targets) => {
   log(state, `${caster.name} uses ${ability.name}`);
   emit(state, { type: "act", casterId: caster.id, name: ability.name, cost: FG.abilityCost(caster, ability), spGain: ability.spGain || 0, dtype: ability.damageType, vfx: ability.vfx, element: FG.abilityElement(caster, ability),
-    ult: Boolean(caster.kit && caster.kit.ultimate === ability) });
+    ...(ability.vfxOpt ? { vfxOpt: ability.vfxOpt } : {}), ult: Boolean(caster.kit && caster.kit.ultimate === ability) });
   const host = targets[0] || caster;
   const fx = ability.effects || [];
   for (const effect of fx.filter(e => e.type === "summon")) addSummons(state, caster, host, effect);

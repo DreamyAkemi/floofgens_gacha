@@ -2,13 +2,14 @@
 // Rendering is a pure function of time: the effect is drawn as it looks at time t, so the editor can scrub, step and loop exactly,
 // and the battle shows the same thing the editor showed.
 //   FG.fx.has(id)                                   is this a library effect?
-//   FG.fx.playAction(id, { caster, targets, color }) battle: play it, return how many ms until the hit lands (its impact marker)
+//   FG.fx.playAction(id, { caster, targets, color, opt }) battle: play it, return how many ms until the damage shows (number or impact marker)
 //   FG.fx.preview                                   editor: one effect held on screen, driven by Studio (seek / play / pause / loop)
 FG.fx = (() => {
   const C = FG.fxCore;
   const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const lib = () => (FG.VFX && FG.VFX.fx) || {};
   let cv = null, g = null, W = 0, H = 0, dpr = 1, raf = 0, lastT = 0;
+  let back = null, bg = null;   // the canvas behind the cards (inside the board, under the card rows)
   const insts = [];
   const ctl = { speed: 1 };
 
@@ -19,6 +20,21 @@ FG.fx = (() => {
     document.body.append(cv); g = cv.getContext("2d");
     const fit = () => { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px"; };
     fit(); addEventListener("resize", fit);
+  };
+  // behind the cards: a canvas as the board's first child, drawn in screen coordinates through a transform
+  const backSurface = () => {
+    const table = document.querySelector("#stage-box .table"); if (!table) return null;
+    if (!back || !back.isConnected || back.parentNode !== table) {
+      back = document.createElement("canvas"); back.className = "fxlib-back";
+      back.style.cssText = "position:absolute;left:0;top:0;width:1600px;height:900px;z-index:0;pointer-events:none";
+      table.prepend(back); bg = back.getContext("2d");
+    }
+    const r = table.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1) * r.width / 1600, w = Math.round(1600 * k), h2 = Math.round(900 * k);
+    if (back.width !== w || back.height !== h2) { back.width = w; back.height = h2; }
+    const s = back.width / r.width;
+    bg.setTransform(1, 0, 0, 1, 0, 0); bg.clearRect(0, 0, back.width, back.height);
+    bg.setTransform(s, 0, 0, s, -r.left * s, -r.top * s);
+    return bg;
   };
 
   // ---- pictures (Studio swaps in pictures that are staged but not saved yet) ----
@@ -31,7 +47,8 @@ FG.fx = (() => {
   };
 
   // ---- where layers go ----
-  const R = el => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; };
+  const moved = new Map();   // card -> { x, y } screen px it is pushed by combat motion right now (anchors ignore it, so effects stay put)
+  const R = el => { const r = el.getBoundingClientRect(), o = moved.get(el) || { x: 0, y: 0 }; return { x: r.left - o.x, y: r.top - o.y, w: r.width, h: r.height, cx: r.left - o.x + r.width / 2, cy: r.top - o.y + r.height / 2 }; };
   const fieldEl = () => document.querySelector("#stage-box .table") || document.querySelector("#stage-box") || document.body;
   const unitOf = inst => { const el = inst.ctx.targets[0] || inst.ctx.caster || document.querySelector(".fcard"); return el ? R(el).w / 111.4 : 1; };   // board pixels -> screen pixels
   const points = (L, inst) => {
@@ -44,9 +61,16 @@ FG.fx = (() => {
     const f = R(fieldEl());
     return [Object.assign(f, { fill: at === "field" })];
   };
+  // the caster -> target line on screen (unit vector); without one, "toward the other side"
+  const lineOf = inst => {
+    const { caster, targets } = inst.ctx, t = targets.find(el => el.isConnected);
+    if (caster && t && caster !== t) { const a = R(caster), b = R(t), dx = b.cx - a.cx, dy = b.cy - a.cy, n = Math.hypot(dx, dy) || 1; return { x: dx / n, y: dy / n }; }
+    const ref = t || caster, enemy = ref && ref.classList.contains("enemy");
+    return t ? { x: 0, y: enemy ? -1 : 1 } : { x: 0, y: enemy ? 1 : -1 };
+  };
 
-  // ---- drawing one effect at time t ----
-  const drawSprite = (L, inst, lt) => {
+  // ---- drawing (author space: an ally attacking upward; enemies' casts are mirrored top to bottom) ----
+  const drawSprite = (L, inst, lt, g) => {
     const sp = L.sprite || {}; if (!sp.src) return;
     const im = image(sp.src); if (!im) return;
     const frame = C.frameAt(sp, lt, L.dur); if (frame < 0) return;
@@ -62,12 +86,138 @@ FG.fx = (() => {
       g.restore();
     }
   };
-  const DRAW = { sprite: drawSprite };
-  const render = inst => {
+
+  // particle shapes, centred on 0,0, size = radius in board px, heading = direction of travel (radians)
+  const SHAPES = {
+    dot: (g, p, s) => { g.beginPath(); g.arc(0, 0, s, 0, Math.PI * 2); g.fill(); },
+    drop: (g, p, s, P) => {   // a round head with a tail that stretches the faster it goes (a smear, not a blur)
+      const tail = s * (1.2 + (P.stretch ?? 0.6) * p.speed / 120);
+      g.rotate(p.heading); g.beginPath(); g.arc(0, 0, s, -Math.PI / 2, Math.PI / 2); g.quadraticCurveTo(-tail * 0.45, s * 0.7, -tail, 0); g.quadraticCurveTo(-tail * 0.45, -s * 0.7, 0, -s); g.fill();
+    },
+    streak: (g, p, s, P) => {   // a tapered brush stroke: thick at the head, a fine point at the tail, slightly bent
+      const len = s * (2 + (P.stretch ?? 0.6) * p.speed / 60), bend = (p.shape - 0.5) * s * 1.4;
+      g.rotate(p.heading); g.beginPath(); g.moveTo(s * 0.6, 0); g.quadraticCurveTo(-len * 0.3, -s * 0.9 + bend, -len, bend * 0.6); g.quadraticCurveTo(-len * 0.3, s * 0.5 + bend, s * 0.6, 0); g.fill();
+    },
+    shard: (g, p, s) => {   // 3 to 5 jagged corners, its own shape per particle
+      const n = 3 + Math.floor(p.shape * 3); g.rotate(p.rot * Math.PI / 180); g.beginPath();
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + (C.rand(p.i, i, 41) - 0.5) * 0.9, r = s * (0.55 + C.rand(p.i, i, 42) * 0.7); g[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); }
+      g.closePath(); g.fill();
+    },
+    blob: (g, p, s) => {   // a soft lump whose outline keeps changing as it lives
+      const n = 7, pts = [];
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, r = s * (0.8 + 0.28 * Math.sin(a * 2 + p.shape * 9 + p.age * 9) + 0.15 * Math.sin(a * 3 - p.age * 13 + p.i)); pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+      g.rotate(p.rot * Math.PI / 180); g.beginPath();
+      const mid = i => [(pts[i][0] + pts[(i + 1) % n][0]) / 2, (pts[i][1] + pts[(i + 1) % n][1]) / 2];
+      g.moveTo(...mid(n - 1)); for (let i = 0; i < n; i++) g.quadraticCurveTo(pts[i][0], pts[i][1], ...mid(i)); g.fill();
+    },
+    image: (g, p, s, P) => {
+      const im = P.src && image(P.src); if (!im) return;
+      const cols = Math.max(1, P.cols || 1), rows = Math.max(1, P.rows || 1), f = Math.floor(p.frame * cols * rows), c = C.cellRect({ cols, rows }, f, im.naturalWidth, im.naturalHeight), k = (s * 2) / Math.max(c.w, c.h);
+      g.rotate(p.rot * Math.PI / 180); g.drawImage(im, c.x, c.y, c.w, c.h, -c.w * k / 2, -c.h * k / 2, c.w * k, c.h * k);
+    },
+  };
+  const drawParticles = (L, inst, lt, g) => {
+    const P0 = L.particles || {}, tf = C.transformAt(L, lt), u = unitOf(inst), m = inst.mirror ? -1 : 1;
+    const P = Object.assign({}, P0, { gravity: (P0.gravity || 0) * m });   // mirrored casts still fall down the screen
+    if ((L.transform || {}).flipX) P.dir = 180 - (P0.dir ?? -90);
+    const emitterAt = t => { const e = C.transformAt(L, t); return { x: e.x, y: e.y, rot: e.rot, scale: Math.abs(e.sx) }; };
+    const line = lineOf(inst), aim = Math.atan2(line.y * m, line.x) * 180 / Math.PI;   // the line in author space
+    const parts = C.particlesAt(P, lt, L.dur, emitterAt, aim), draw = SHAPES[P.shape || "drop"] || SHAPES.dot, hl = P.highlight || 0;
+    for (const A of points(L, inst)) {
+      g.save(); g.translate(A.cx, A.cy); g.scale(u, u * m);
+      for (const p of parts) {
+        g.save(); g.globalAlpha = tf.alpha * p.alpha; g.translate(p.x, p.y);
+        g.fillStyle = p.color; g.save(); draw(g, p, p.size, P); g.restore();
+        if (hl > 0 && P.shape !== "image") { g.fillStyle = P.highlightColor || "#ffffff"; g.translate(-p.size * 0.22, -p.size * 0.28); draw(g, p, p.size * hl, P); }   // a flat highlight shape, not a gradient
+        g.restore();
+      }
+      g.restore();
+    }
+  };
+
+  // an irregular impact star (outline only)
+  const starPath = (g, F, r, seed) => {
+    const n = Math.max(3, F.points || 9), inner = F.inner ?? 0.45, jag = F.jag ?? 0.35;
+    g.beginPath();
+    for (let i = 0; i < n * 2; i++) { const a = (i / (n * 2)) * Math.PI * 2 + (C.rand(seed, i, 3) - 0.5) * jag * 0.5, rr = r * (i % 2 ? inner * (1 + (C.rand(seed, i, 4) - 0.5) * jag) : 1 - C.rand(seed, i, 5) * jag * 0.6); g[i ? "lineTo" : "moveTo"](Math.cos(a) * rr, Math.sin(a) * rr); }
+    g.closePath();
+  };
+  // fill a star with a ragged hole of size cut (0..1) eaten out of its middle: the hole is a mask, so it never adds paint
+  const holedStar = (g, F, r, cut, seed, hseed) => {
+    g.save();
+    if (cut > 0) {
+      const hr = r * Math.min(1.2, cut * 1.15); g.beginPath(); g.rect(-r * 3, -r * 3, r * 6, r * 6);
+      for (let i = 7; i >= 0; i--) { const a = (i / 8) * Math.PI * 2, rr = hr * (0.7 + C.rand(hseed, i, 6) * 0.6); g[i === 7 ? "moveTo" : "lineTo"](Math.cos(a) * rr, Math.sin(a) * rr); }
+      g.closePath(); g.clip("evenodd");
+    }
+    starPath(g, F, r, seed); g.fill(); g.restore();
+  };
+  const drawFlash = (L, inst, lt, g) => {
+    const F = L.flash || {}, tf = C.transformAt(L, lt), uu = lt / Math.max(1e-6, L.dur), st = C.flashAt(F, uu), u = unitOf(inst), m = inst.mirror ? -1 : 1, seed = F.seed ?? 1;
+    for (const A of points(L, inst)) {
+      g.save();
+      if ((F.shape || "burst") === "tint") {   // the area itself: the whole battlefield, or the card
+        g.globalAlpha = tf.alpha * st.alpha; g.fillStyle = F.color || "#ffffff";
+        if (st.alpha > 0) g.fillRect(A.cx - A.w / 2, A.cy - A.h / 2, A.w, A.h);
+        g.restore(); continue;
+      }
+      g.globalAlpha = tf.alpha;
+      g.translate(A.cx + tf.x * u, A.cy + tf.y * u * m); g.rotate(tf.rot * m * Math.PI / 180); g.scale(tf.sx * u, tf.sy * u * m);
+      if (F.shape === "ring") {
+        const n = Math.max(3, F.points || 9), th = st.thick;
+        if (th > 0.3) for (const [col, ox, oy] of [[F.color3, 2, 3], [F.color || "#ffffff", 0, 0]]) {
+          if (!col) continue;
+          g.strokeStyle = col; g.lineWidth = th; g.lineCap = "round";
+          for (let i = 0; i < n; i++) {   // each arc shrinks from both ends at its own pace: the ring breaks into pieces
+            const a0 = (i / n) * Math.PI * 2 + C.rand(seed, i, 7) * 0.3, span = (Math.PI * 2 / n) * (1 - Math.min(1, st.gap * (0.6 + C.rand(seed, i, 8) * 0.9))) * 0.92;
+            if (span <= 0.02) continue;
+            g.beginPath(); g.arc(ox, oy, st.r, a0, a0 + span); g.stroke();
+          }
+        }
+      } else {
+        if (st.cut < 1) {
+          if (F.color3) { g.save(); g.translate(4, 5); g.fillStyle = F.color3; holedStar(g, F, st.r, st.cut, seed, seed); g.restore(); }   // flat shadow shape
+          g.fillStyle = F.color || "#ffffff"; holedStar(g, F, st.r, st.cut, seed, seed);
+          if (F.color2 && st.cut < 0.6) { g.fillStyle = F.color2; holedStar(g, F, st.r * 0.55, Math.min(1, st.cut * 1.7), seed + 7, seed); }   // flat inner highlight, gone first
+        }
+      }
+      g.restore();
+    }
+  };
+
+  // combat motion: collected from every playing effect each frame, then put on the cards / the board
+  const motionOf = (L, inst, lt, out) => {
+    const M = L.motion || {}, tf = C.transformAt(L, lt), mv = C.motionAt(M, lt, L.dur), k = tf.alpha, who = M.who || "camera", u = unitOf(inst);
+    const add = (el, x, y) => { if (!el || !el.isConnected) return; const o = out.get(el) || { x: 0, y: 0 }; o.x += x * u * k; o.y += y * u * k; out.set(el, o); };
+    const line = lineOf(inst), live = inst.ctx.targets.filter(el => el.isConnected);
+    const els = who === "camera" ? [document.getElementById("stage-box")] : who === "caster" ? [inst.ctx.caster] : who === "target" ? live.slice(0, 1) : live;
+    for (const el of els) {
+      if ((M.kind || "shake") === "shake") add(el, mv.x, mv.y);
+      else add(el, line.x * mv.d, line.y * mv.d);   // recoil and lunge both move along the caster -> target line
+    }
+  };
+  let shaken = new Map();
+  const applyMotion = next => {
+    for (const el of shaken.keys()) if (!next.has(el)) { el.style.left = ""; el.style.top = ""; }
+    for (const [el, o] of next) {   // cards live inside the scaled board: their offsets are in board px
+      const s = el.id === "stage-box" ? 1 : (unitOf({ ctx: { targets: [el] } }) || 1);
+      el.style.left = `${(o.x / s).toFixed(2)}px`; el.style.top = `${(o.y / s).toFixed(2)}px`;
+    }
+    moved.clear(); for (const [el, o] of next) if (el.id !== "stage-box") moved.set(el, o);
+    shaken = next;
+  };
+
+  const DRAW = { sprite: drawSprite, particles: drawParticles, flash: drawFlash };
+  const render = (inst, gFront, gBack, motion) => {
     for (const L of inst.def.layers || []) {
-      if (L.hidden || !DRAW[L.type]) continue;
+      if (L.hidden) continue;
       const lt = C.layerLocal(L, inst.t); if (lt === null) continue;
-      try { DRAW[L.type](L, inst, lt); } catch (e) { console.warn("fx:", e.message); }
+      try {
+        if (L.type === "motion") { if (motion) motionOf(L, inst, lt, motion); continue; }
+        if (!DRAW[L.type]) continue;
+        const surface = L.anchor && L.anchor.depth === "behind" ? gBack : gFront;
+        if (surface) DRAW[L.type](L, inst, lt, surface);
+      } catch (e) { console.warn("fx:", e.message); }
     }
   };
 
@@ -77,6 +227,7 @@ FG.fx = (() => {
   const tick = now => {
     const dt = Math.min(0.05, (now - lastT) / 1000) * ctl.speed; lastT = now;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const gb = backSurface(), motion = new Map();
     for (let i = insts.length - 1; i >= 0; i--) {
       const o = insts[i], dur = C.duration(o.def);
       if (!o.paused) {
@@ -84,10 +235,11 @@ FG.fx = (() => {
         fire(o, t0, Math.min(o.t, dur));
         if (o.t >= dur) { if (o.loop) { o.t = 0; fire(o, -1, 0); } else if (o.keep) { o.t = dur; o.paused = true; } else { insts.splice(i, 1); if (o.onEnd) o.onEnd(); continue; } }
       }
-      render(o);
+      render(o, g, gb, motion);
     }
+    applyMotion(motion);
     raf = insts.length ? requestAnimationFrame(tick) : 0;
-    if (!raf) g.clearRect(0, 0, W, H);
+    if (!raf) { g.clearRect(0, 0, W, H); if (gb) { gb.setTransform(1, 0, 0, 1, 0, 0); gb.clearRect(0, 0, back.width, back.height); } }
   };
   const wake = () => { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(tick); } };
   const start = (def, ctx, opts = {}) => {
@@ -100,10 +252,12 @@ FG.fx = (() => {
   // ---- the battle ----
   const recent = new Map();   // id -> time it last started, so the per-target hit calls do not replay an effect the cast already played
   const has = id => !!(id && lib()[id]);
+  // ctx.opt: the ability's overrides (scale, speed, flipX, flipY, at, intensity, palette; see FG.fxCore.withOverrides)
   const playAction = (id, ctx) => {
-    const def = lib()[id]; if (!def || reduced()) return 0;
+    let def = lib()[id]; if (!def || reduced()) return 0;
+    if (ctx.opt) def = C.withOverrides(def, ctx.opt);
     start(def, ctx); recent.set(id, performance.now());
-    return Math.round(C.impactTime(def) * 1000);
+    return Math.round(C.numberTime(def) * 1000);
   };
   // a hit on one card when no cast played it (counters, passives without a wind-up)
   const playHit = (id, card) => {

@@ -559,7 +559,7 @@
         if ((!ev.passive || ev.counter || ev.cast) && caster) {
           const foes = aheadIds.filter(id => units[id].side !== units[ev.casterId].side);
           const onAllies = ["fortress", "batonPass", "pepTalk", "rallyingCheer"].includes(ev.vfx);   // casts aimed at the caster's own side
-          castMs = FG.vfx.cast(ev.vfx, { caster, targets: (onAllies ? aheadIds : foes).slice(0, 5).map(id => cards[id]), color: actCtx.color });
+          castMs = FG.vfx.cast(ev.vfx, { caster, targets: (onAllies ? aheadIds : foes).slice(0, 5).map(id => cards[id]), color: actCtx.color, opt: ev.vfxOpt });
           if (castMs && ["batonPass", "pepTalk"].includes(ev.vfx)) FG.audio.play("cheer");
           if (castMs && ev.vfx === "rallyingCheer") FG.audio.play("cheerBig");
           if (castMs && ev.vfx === "swarm") FG.audio.play("squeakSwarm");   // squeaks for as long as the rats run

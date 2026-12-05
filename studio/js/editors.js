@@ -57,6 +57,26 @@ FG.Studio = FG.Studio || {};
     const body = h("div", { class: "ability" });
     const specs = kind === "enemyMove" ? S.enemyMoveFields() : S.abilityFields(kind);
     body.append(S.fields(specs, a, ctx));
+    // a VFX Studio effect can be changed for this ability alone (FG.fxCore.withOverrides): stored as a.vfxOpt
+    const optBox = h("div", { class: "vfx-opt" });
+    let optFor;
+    const drawOpt = () => {
+      const isLib = !!(a.vfx && FG.VFX && FG.VFX.fx && FG.VFX.fx[a.vfx]), key = isLib ? `${a.vfx}|${JSON.stringify(a.vfxOpt || {})}` : null;
+      if (optFor === key) return; optFor = key; S.clear(optBox); if (!isLib) return;
+      const o = Object.assign({}, a.vfxOpt);
+      const oc = Object.assign({}, ctx, { where: `${ctx.where || a.name}: animation`, changed: (l, m) => {
+        const clean = {}; for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== "" && !(Array.isArray(v) && !v.length)) clean[k] = v;
+        if (Object.keys(clean).length) a.vfxOpt = clean; else delete a.vfxOpt;
+        optFor = `${a.vfx}|${JSON.stringify(a.vfxOpt || {})}`; ctx.changed(l, m); } });
+      optBox.append(h("div", { class: "fld-label" }, `Animation options for this ability (effect “${a.vfx}” stays as it is)`), S.fields([
+        { key: "scale", label: "Size", type: "number", step: 0.05, optional: true, placeholder: "1" }, { key: "speed", label: "Speed", type: "number", step: 0.05, optional: true, placeholder: "1", help: "2 = twice as fast" },
+        { key: "intensity", label: "Intensity", type: "number", step: 0.1, min: 0, optional: true, placeholder: "1", help: "More / fewer particles, stronger / weaker shake, opacity" },
+        { key: "flipX", label: "Mirror left-right", type: "bool", optional: true }, { key: "flipY", label: "Mirror up-down", type: "bool", optional: true },
+        { key: "at", label: "Anchored to", type: "select", options: () => Object.entries(FG.fxCore.ANCHORS).map(([value, label]) => ({ value, label })), optional: true, blank: "(as made)" },
+        { key: "palette", label: "Palette", type: "color", element: false, optional: true, help: "Main, light, dark (separated by commas): recolours particles and flashes" }], o, oc));
+    };
+    drawOpt(); if (ctx.refreshers) ctx.refreshers.push(drawOpt);
+    body.append(optBox);
 
     // description + generated preview
     const preview = h("div", { class: "preview parch" }), problems = h("ul", { class: "problems" });

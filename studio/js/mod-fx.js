@@ -8,7 +8,7 @@ FG.Studio = FG.Studio || {};
 FG.Studio.modules = FG.Studio.modules || {};
 (() => {
   const S = FG.Studio, { h } = S, FX = FG.fxCore;
-  const sel = { id: null, layer: null, q: "" };   // survives switching tabs
+  const sel = { id: null, layer: null, q: "", key: null };   // key: { track, i } the selected keyframe   // survives switching tabs
   const pv = { caster: "ally0", target: "enemy1", all: false, loop: true, speed: 1 };
   const lib = () => FG.VFX.fx = FG.VFX.fx || {};
   const cur = () => lib()[sel.id];
@@ -136,7 +136,7 @@ FG.Studio.modules = FG.Studio.modules || {};
           const shown = Object.entries(lib()).filter(([id, d]) => !q2 || id.toLowerCase().includes(q2) || (d.name || "").toLowerCase().includes(q2) || (d.tags || []).some(t => t.toLowerCase().includes(q2)));
           body.append(h("div", { class: "group" }, `Effects (${shown.length})`),
             ...shown.map(([id, d]) => { const probs = FX.validate(d, hasAsset).length, users = S.vfxUsers(id).length, edited = Object.keys(app.overrides.vfx || {}).some(k => k === `fx.${id}` || k.startsWith(`fx.${id}.`));
-              return h("button", { class: `row-item ${sel.id === id ? "on" : ""}`, onclick: () => { sel.id = id; sel.layer = null; drawAll(); const p = P(); if (p) { p.seek(0); p.play(); } } },
+              return h("button", { class: `row-item ${sel.id === id ? "on" : ""}`, onclick: () => { sel.id = id; sel.layer = null; sel.key = null; drawAll(); push(); const p = P(); if (p) { p.seek(0); p.play(); } } },
                 h("span", { class: "dot-ico" }, "✷"), h("span", { class: "names" }, h("b", null, d.name || id), h("small", null, `${(d.layers || []).length} layer${(d.layers || []).length === 1 ? "" : "s"} · ${FX.duration(d).toFixed(2)} s${users ? ` · used by ${users}` : ""}`)),
                 probs ? h("span", { class: "mark bad", title: "Problems" }, "!") : null, edited ? h("span", { class: "mark edit", title: "Changed from the data files" }, "●") : null); }),
             ...(shown.length ? [] : [h("p", { class: "muted" }, "No effect matches.")]));
@@ -195,6 +195,45 @@ FG.Studio.modules = FG.Studio.modules || {};
       const xOf = t => `${(t / tl.total) * 100}%`;
       const tAt = (lane, e) => { const r = lane.getBoundingClientRect(); return Math.max(0, Math.min(tl.total, (e.clientX - r.left) / r.width * tl.total)); };
       const snap = (t, e) => (e && e.shiftKey ? round(t, 3) : Math.round(t * 100) / 100);
+      // keyframe tracks of the selected layer: one lane per keyed property. Drag a key to move it, double-click a lane to add one, right-click removes.
+      const trackKeys = L => Object.keys(FX.TRACKS).filter(k => L.keys && L.keys[k] && L.keys[k].length);
+      const sampleNow = (L, track, lt) => FX.sample(L.keys && L.keys[track], lt, FX.TRACKS[track].def);
+      const addKey = (L, track, lt, label) => {
+        L.keys = L.keys || {}; const list = L.keys[track] = L.keys[track] || [];
+        lt = round(Math.max(0, Math.min(L.dur || 0, lt)), 3);
+        const v = round(sampleNow(L, track, lt), 3), same = list.findIndex(k => Math.abs(k[0] - lt) < 0.0005);
+        if (same >= 0) list[same][1] = v; else list.push([lt, v]);
+        list.sort((a, b) => a[0] - b[0]); sel.key = { track, i: list.findIndex(k => Math.abs(k[0] - lt) < 0.0005) };
+        commit(label || `${L.name}: add ${FX.TRACKS[track].label} key`); drawSide(); drawCenterParts();
+      };
+      const removeKey = (L, track, i) => { L.keys[track].splice(i, 1); if (!L.keys[track].length) delete L.keys[track]; if (!Object.keys(L.keys).length) delete L.keys; sel.key = null; commit(`${L.name}: remove key`); drawSide(); drawCenterParts(); };
+      const keyRows = (d, L) => {
+        const rows = trackKeys(L).map(track => {
+          const list = L.keys[track], lane = h("div", { class: "fxt-lane fxt-keys", title: "Double-click to add a key here" });
+          lane.append(h("div", { class: "fxt-span", style: { left: xOf(L.start || 0), width: xOf(L.dur || 0) } }));
+          list.forEach((k, i) => {
+            const on = sel.key && sel.key.track === track && sel.key.i === i;
+            const dia = h("i", { class: `fxt-key ${k[2] || "linear"} ${on ? "on" : ""}`, style: { left: xOf((L.start || 0) + k[0]) }, title: `${FX.TRACKS[track].label} ${k[1]} at ${fmt(k[0])} of the layer (${FX.EASE_LABELS[k[2] || "linear"]}). Drag to move; right-click removes.` });
+            dia.addEventListener("pointerdown", e => {
+              e.stopPropagation(); if (e.button !== 0) return;
+              sel.key = { track, i }; lane.querySelectorAll(".fxt-key").forEach(x => x.classList.toggle("on", x === dia)); transport.seek((L.start || 0) + k[0]);
+              dia.setPointerCapture(e.pointerId); let movedIt = false;
+              const mv = ev => { movedIt = true; k[0] = Math.max(0, Math.min(L.dur || 0, snap(tAt(lane, ev) - (L.start || 0), ev))); dia.style.left = xOf((L.start || 0) + k[0]); push(); transport.seek((L.start || 0) + k[0]); };
+              const up = () => { dia.removeEventListener("pointermove", mv); dia.removeEventListener("pointerup", up); if (movedIt) { k[0] = round(k[0], 3); list.sort((a, b) => a[0] - b[0]); sel.key = { track, i: list.indexOf(k) }; commit(`${L.name}: move key`); drawCenterParts(); } drawSide(); };
+              dia.addEventListener("pointermove", mv); dia.addEventListener("pointerup", up);
+            });
+            dia.addEventListener("contextmenu", e => { e.preventDefault(); e.stopPropagation(); removeKey(L, track, i); });
+            lane.append(dia);
+          });
+          lane.addEventListener("dblclick", e => addKey(L, track, tAt(lane, e) - (L.start || 0)));
+          return h("div", { class: "fxt-row fxt-sub" }, h("div", { class: "fxt-name" }, h("small", null, `◆ ${FX.TRACKS[track].label}`)), lane);
+        });
+        const free = Object.keys(FX.TRACKS).filter(k => !trackKeys(L).includes(k));
+        const adder = h("select", { class: "sel small", title: "Animate a property: adds a key at the playhead", onchange: e => { const tr = e.target.value; if (!tr) return; const p = P(); addKey(L, tr, (p ? p.time : 0) - (L.start || 0)); } },
+          h("option", { value: "" }, "+ Animate…"), free.map(k => h("option", { value: k }, FX.TRACKS[k].label)));
+        rows.push(h("div", { class: "fxt-row fxt-sub" }, h("div", { class: "fxt-name" }, adder), h("div", { class: "fxt-lane fxt-keys empty" })));
+        return rows;
+      };
       const drawTimeline = () => {
         const d = cur(); S.clear(tl.el); if (!d) return;
         const dur = FX.duration(d); tl.total = Math.max(0.6, Math.ceil(dur * 1.25 * 4) / 4);
@@ -215,7 +254,7 @@ FG.Studio.modules = FG.Studio.modules || {};
           if (L.type === "sprite" && L.sprite) { const n = FX.frameList(L.sprite).length; for (let f = 1; f < n; f++) { const ft = FX.frameTime(L.sprite, f, L.dur); if (ft < L.dur) bar.append(h("i", { class: "fxt-frame", style: { left: `${ft / L.dur * 100}%` } })); } }
           const lane = h("div", { class: "fxt-lane" }, bar);
           bar.addEventListener("pointerdown", e => {
-            e.stopPropagation(); sel.layer = L.id; drawSide(); markRows();
+            e.stopPropagation(); const was = sel.layer; sel.layer = L.id; if (was !== L.id) sel.key = null; drawSide(); markRows();
             const mode = e.target.classList.contains("l") ? "l" : e.target.classList.contains("r") ? "r" : "move", t0 = tAt(lane, e), s0 = L.start || 0, d0 = L.dur || 0;
             bar.setPointerCapture(e.pointerId);
             const mv = ev => { const dt = tAt(lane, ev) - t0;
@@ -223,13 +262,13 @@ FG.Studio.modules = FG.Studio.modules || {};
               else if (mode === "r") L.dur = Math.max(0.02, snap(d0 + dt, ev));
               else { const ns = Math.max(0, Math.min(s0 + d0 - 0.02, snap(s0 + dt, ev))); L.dur = round(s0 + d0 - ns, 3); L.start = ns; }
               bar.style.left = xOf(L.start); bar.style.width = xOf(L.dur); push(); };
-            const up = () => { bar.removeEventListener("pointermove", mv); bar.removeEventListener("pointerup", up); L.start = round(L.start, 3); L.dur = round(L.dur, 3); commit(`${L.name}: timing`); drawCenterParts(); drawSide(); };
+            const up = () => { bar.removeEventListener("pointermove", mv); bar.removeEventListener("pointerup", up); L.start = round(L.start, 3); L.dur = round(L.dur, 3); if (L.start !== s0 || L.dur !== d0) commit(`${L.name}: timing`); drawCenterParts(); drawSide(); };
             bar.addEventListener("pointermove", mv); bar.addEventListener("pointerup", up);
           });
           const eye = iconBtn(L.hidden ? "◌" : "◉", L.hidden ? "Hidden: show it" : "Hide it (preview and game)", () => { L.hidden = !L.hidden || undefined; if (!L.hidden) delete L.hidden; commit(`${L.name}: ${L.hidden ? "hide" : "show"}`); drawAll(); });
-          const row = h("div", { class: `fxt-row ${L.hidden ? "off" : ""}`, "data-id": L.id }, h("div", { class: "fxt-name", onclick: () => { sel.layer = L.id; drawSide(); markRows(); } }, eye, h("span", null, L.name || L.type)), lane);
-          return row;
-        });
+          const row = h("div", { class: `fxt-row ${L.hidden ? "off" : ""}`, "data-id": L.id }, h("div", { class: "fxt-name", onclick: () => { sel.layer = L.id; sel.key = null; drawAll(); } }, eye, h("span", null, L.name || L.type)), lane);
+          return L.id === sel.layer ? [row, ...keyRows(d, L)] : [row];
+        }).flat();
         const playhead = h("div", { class: "fxt-playhead" });
         const lanes = h("div", { class: "fxt-body" }, head, ...rows, h("div", { class: "fxt-ph-holder" }, playhead));
         tl.playhead = playhead;
@@ -267,17 +306,39 @@ FG.Studio.modules = FG.Studio.modules || {};
         }).catch(() => strip.append(h("p", { class: "muted" }, "The picture could not be loaded.")));
         return strip;
       };
+      const keyInspector = L => {   // the keys of every animated property, editable as numbers
+        const tracks = trackKeys(L), c = fctx(L.name, () => { drawSide(); drawCenterParts(); });
+        const body = h("div", null, h("p", { class: "muted" }, "Keys animate a property over the layer's life. Time is from the layer's start. Position keys add to the offset; scale, stretch and opacity keys multiply. The ease is how the value travels into that key: “Stepped” jumps, for frame-by-frame timing."));
+        for (const track of tracks) {
+          const list = L.keys[track];
+          body.append(h("div", { class: "fld-label" }, FX.TRACKS[track].label),
+            ...list.map((k, i) => {
+              const o = { t: k[0], v: k[1], e: k[2] || "linear" }, on = sel.key && sel.key.track === track && sel.key.i === i;
+              const kc = Object.assign({}, c, { changed: (l, m) => { k[0] = Math.max(0, Math.min(L.dur || 0, o.t ?? 0)); k[1] = o.v ?? FX.TRACKS[track].def; if (o.e && o.e !== "linear") k[2] = o.e; else k.length = 2; commit(l, m); } });
+              return h("div", { class: `fx-key-row ${on ? "on" : ""}` }, S.fields([{ key: "t", label: "At", type: "number", unit: "s", min: 0, step: 0.01 }, { key: "v", label: "Value", type: "number", unit: FX.TRACKS[track].unit, step: track === "rot" || track === "x" || track === "y" ? 1 : 0.05 },
+                { key: "e", label: "Ease in", type: "select", options: Object.entries(FX.EASE_LABELS).map(([value, label]) => ({ value, label })) }], o, kc),
+                iconBtn("⌖", "Go to this key", () => { sel.key = { track, i }; transport.seek((L.start || 0) + k[0]); drawSide(); drawTimeline(); }),
+                iconBtn("✕", "Remove this key", () => { list.sort((x, y) => x[0] - y[0]); removeKey(L, track, list.indexOf(k)); }, "danger"));
+            }),
+            h("button", { class: "btn small", onclick: () => { const p = P(); addKey(L, track, (p ? p.time : 0) - (L.start || 0)); } }, `+ ${FX.TRACKS[track].label} key at the playhead`));
+        }
+        const free = Object.keys(FX.TRACKS).filter(k => !tracks.includes(k));
+        body.append(h("div", { class: "row" }, h("select", { class: "sel", onchange: e => { const tr = e.target.value; if (!tr) return; const p = P(); addKey(L, tr, (p ? p.time : 0) - (L.start || 0)); } },
+          h("option", { value: "" }, "+ Animate a property…"), free.map(k => h("option", { value: k }, FX.TRACKS[k].label)))));
+        return S.section(`Keyframes${tracks.length ? ` (${tracks.length})` : ""}`, body, { id: "fx|keys" });
+      };
+      const colorSpec = (key, label, extra = {}) => Object.assign({ key, label, type: "color", element: false }, extra);
       const layerInspector = (d, L) => {
         const c = fctx(L.name, () => { drawSide(); drawCenterParts(); });
         L.anchor = L.anchor || { at: "target" }; L.transform = L.transform || {};
-        const parts = [
-          S.section("Layer", S.fields([{ key: "name", label: "Name", type: "text" }, { key: "start", label: "Starts at", type: "number", unit: "s", min: 0, step: 0.01 }, { key: "dur", label: "Lasts", type: "number", unit: "s", min: 0.01, step: 0.01 }], L, c), { id: "fx|layer" }),
+        const parts = [S.section("Layer", S.fields([{ key: "name", label: "Name", type: "text" }, { key: "start", label: "Starts at", type: "number", unit: "s", min: 0, step: 0.01 }, { key: "dur", label: "Lasts", type: "number", unit: "s", min: 0.01, step: 0.01 }], L, c), { id: "fx|layer" })];
+        if (L.type !== "motion") parts.push(
           S.section("Placement", S.fields([{ key: "at", label: "Anchored to", type: "select", options: Object.entries(FX.ANCHORS).map(([value, label]) => ({ value, label })) },
-            { key: "ox", label: "Offset X", type: "number", unit: "px", step: 1, optional: true, help: "Board pixels: a card is about 111 wide. When an enemy casts, up and down swap." }, { key: "oy", label: "Offset Y", type: "number", unit: "px", step: 1, optional: true }], L.anchor, c), { id: "fx|place" }),
+            { key: "ox", label: "Offset X", type: "number", unit: "px", step: 1, optional: true, help: "Board pixels: a card is about 111 wide. When an enemy casts, up and down swap." }, { key: "oy", label: "Offset Y", type: "number", unit: "px", step: 1, optional: true },
+            { key: "depth", label: "Depth", type: "select", options: Object.entries(FX.DEPTHS).map(([value, label]) => ({ value, label })), optional: true, blank: "In front of the cards" }], L.anchor, c), { id: "fx|place" }),
           S.section("Transform", S.fields([{ key: "scale", label: "Scale", type: "number", step: 0.05, optional: true }, { key: "sx", label: "Stretch X", type: "number", step: 0.05, optional: true }, { key: "sy", label: "Stretch Y", type: "number", step: 0.05, optional: true },
             { key: "rot", label: "Rotation", type: "number", unit: "°", step: 1, optional: true }, { key: "alpha", label: "Opacity", type: "number", min: 0, max: 1, step: 0.05, optional: true },
-            { key: "flipX", label: "Mirror left-right", type: "bool", optional: true }, { key: "flipY", label: "Mirror up-down", type: "bool", optional: true }], L.transform, c), { id: "fx|tf" }),
-        ];
+            { key: "flipX", label: "Mirror left-right", type: "bool", optional: true }, { key: "flipY", label: "Mirror up-down", type: "bool", optional: true }], L.transform, c), { id: "fx|tf" }));
         if (L.type === "sprite") {
           const sp = L.sprite = L.sprite || {};
           parts.push(S.section("Sprite sheet", h("div", null, S.fields([{ key: "src", label: "Picture", type: "asset", folder: "fx" },
@@ -290,6 +351,49 @@ FG.Studio.modules = FG.Studio.modules || {};
             h("div", { class: "fld-label" }, "Frames (click one to jump to it)"), frameStrip(L),
             h("button", { class: "btn small", title: "Set the layer's length to exactly its frames at this speed", onclick: () => { L.dur = round(FX.naturalDur(sp), 3); commit(`${L.name}: fit length to frames`); drawSide(); drawCenterParts(); } }, "Fit length to frames")), { id: "fx|sprite" }));
         }
+        if (L.type === "particles") {
+          const Pt = L.particles = L.particles || {};
+          parts.push(S.section("Emission", h("div", null, S.fields([
+            { key: "emit", label: "Emit", type: "select", options: [{ value: "burst", label: "Burst (all at once)" }, { value: "stream", label: "Stream (over time)" }] },
+            { key: "count", label: "Count", type: "int", min: 1, show: x => (x.emit || "burst") === "burst" }, { key: "rate", label: "Per second", type: "number", min: 1, show: x => x.emit === "stream" },
+            { key: "emitFor", label: "Emit for", type: "number", unit: "s", min: 0, step: 0.05, optional: true, placeholder: "the layer", show: x => x.emit === "stream", help: "Empty = for the whole layer" },
+            { key: "seed", label: "Seed", type: "int", help: "Same seed = exactly the same particles every time. Change it for a different scatter." },
+            { key: "rx", label: "Spawn width", type: "number", unit: "px", min: 0, optional: true, help: "Particles start anywhere in this oval around the anchor" }, { key: "ry", label: "Spawn height", type: "number", unit: "px", min: 0, optional: true }], Pt, c),
+            h("button", { class: "btn small", onclick: () => { Pt.seed = 1 + Math.floor(Math.random() * 9999); commit(`${L.name}: new seed`); drawSide(); } }, "🎲 New scatter")), { id: "fx|emit" }),
+            S.section("Look", S.fields([{ key: "shape", label: "Shape", type: "select", options: Object.entries(FX.PARTICLE_SHAPES).map(([value, label]) => ({ value, label })) },
+              { key: "src", label: "Picture", type: "asset", folder: "fx", show: x => x.shape === "image" }, { key: "cols", label: "Columns", type: "int", min: 1, optional: true, show: x => x.shape === "image", help: "A sheet: each particle takes a random frame" }, { key: "rows", label: "Rows", type: "int", min: 1, optional: true, show: x => x.shape === "image" },
+              colorSpec("colors", "Tones", { help: "1 to 3 flat colours, separated by commas: each particle takes one" }),
+              { key: "highlight", label: "Highlight size", type: "number", min: 0, max: 1, step: 0.05, optional: true, show: x => x.shape !== "image", help: "A smaller flat shape on top in the highlight colour. 0 = none" },
+              colorSpec("highlightColor", "Highlight colour", { optional: true, show: x => x.shape !== "image" && x.highlight > 0 }),
+              { key: "size", label: "Size", type: "pair", unit: "px", help: "Radius, from … to (each particle picks one)" }, { key: "sizeCurve", label: "Size over life", type: "select", options: Object.entries(FX.SIZE_CURVES).map(([value, label]) => ({ value, label })) },
+              { key: "stretch", label: "Smear", type: "number", min: 0, step: 0.1, optional: true, show: x => ["drop", "streak"].includes(x.shape || "drop"), help: "How much fast particles stretch along their path" },
+              { key: "spin", label: "Spin", type: "pair", unit: "°/s", optional: true, show: x => ["shard", "blob", "image"].includes(x.shape) },
+              { key: "fade", label: "Fade at the end", type: "number", min: 0, max: 1, step: 0.05, optional: true, help: "Part of the life spent fading. 0 = they shrink away instead (cleaner for flat art)" }], Pt, c), { id: "fx|plook" }),
+            S.section("Movement", S.fields([{ key: "dir", label: "Direction", type: "number", unit: "°", step: 5, help: "-90 = up, 0 = right, 90 = down, 180 = left (as an ally attacking upward)" },
+              { key: "aim", label: "Relative to", type: "select", options: [{ value: "fixed", label: "The screen" }, { value: "target", label: "The caster → target line" }] },
+              { key: "spread", label: "Spread", type: "number", unit: "°", min: 0, step: 5 }, { key: "speed", label: "Speed", type: "pair", unit: "px/s" },
+              { key: "gravity", label: "Gravity", type: "number", unit: "px/s²", step: 50, optional: true }, { key: "drag", label: "Drag", type: "number", min: 0, step: 0.5, optional: true, help: "How fast they slow down" },
+              { key: "life", label: "Life", type: "pair", unit: "s" }], Pt, c), { id: "fx|pmove" }));
+        }
+        if (L.type === "flash") {
+          const F = L.flash = L.flash || {};
+          parts.push(S.section("Flash", S.fields([{ key: "shape", label: "Shape", type: "select", options: Object.entries(FX.FLASH_SHAPES).map(([value, label]) => ({ value, label })) },
+            colorSpec("color", "Main colour"), colorSpec("color2", "Highlight colour", { optional: true, show: x => (x.shape || "burst") === "burst" }), colorSpec("color3", "Shadow colour", { optional: true, show: x => x.shape !== "tint" }),
+            { key: "radius", label: "Size", type: "number", unit: "px", min: 1, show: x => x.shape !== "tint" }, { key: "points", label: "Points / pieces", type: "int", min: 3, show: x => x.shape !== "tint" },
+            { key: "inner", label: "Spike depth", type: "number", min: 0.05, max: 1, step: 0.05, show: x => (x.shape || "burst") === "burst", help: "Inner radius of the star: small = long thin spikes" },
+            { key: "jag", label: "Irregular", type: "number", min: 0, max: 1, step: 0.05, show: x => (x.shape || "burst") === "burst" },
+            { key: "thick", label: "Thickness", type: "number", unit: "px", min: 1, show: x => x.shape === "ring" },
+            { key: "seed", label: "Seed", type: "int", show: x => x.shape !== "tint" }], F, c), { id: "fx|flash" }));
+        }
+        if (L.type === "motion") {
+          const M = L.motion = L.motion || {};
+          parts.push(S.section("Combat motion", h("div", null, h("p", { class: "muted" }, "Moves the camera or cards for the length of the layer. It only changes how the fight looks. Opacity keys scale its strength."),
+            S.fields([{ key: "kind", label: "Motion", type: "select", options: Object.entries(FX.MOTION_KINDS).map(([value, label]) => ({ value, label })) },
+              { key: "who", label: "Moves", type: "select", options: Object.entries(FX.MOTION_WHO).map(([value, label]) => ({ value, label })) },
+              { key: "amp", label: "Strength", type: "number", unit: "px", min: 0, step: 1 }, { key: "freq", label: "Jolts per second", type: "number", min: 1, step: 1, show: x => (x.kind || "shake") === "shake" },
+              { key: "seed", label: "Seed", type: "int", show: x => (x.kind || "shake") === "shake" }], M, c)), { id: "fx|motion" }));
+        }
+        parts.push(keyInspector(L));
         return parts;
       };
       const effectInspector = d => {
@@ -301,7 +405,7 @@ FG.Studio.modules = FG.Studio.modules || {};
         const tags = { tags: (d.tags || []).join(", ") };
         return [S.section("Effect", h("div", null, S.fields([{ key: "name", label: "Name", type: "text" }], d, c),
           S.fields([{ key: "tags", label: "Tags", type: "text", optional: true, help: "Words to find it by, separated by commas" }], tags, Object.assign({}, c, { changed: (l, m) => { d.tags = (tags.tags || "").split(",").map(x => x.trim()).filter(Boolean); commit(l, m); } }))), { id: "fx|eff" }),
-          S.section("Event markers", h("div", null, h("p", { class: "muted" }, "Impact = when the hit lands: the battle waits this long before damage shows. Effects never change damage. You can also drag markers on the timeline, double-click it to add one, and right-click to remove."),
+          S.section("Event markers", h("div", null, h("p", { class: "muted" }, "Impact = when the hit lands. Damage number = when the battle shows the damage (without one: at the impact). Sound = plays a game sound. Effects never change damage. You can also drag markers on the timeline, double-click it to add one, and right-click to remove."),
             ...markerRows, h("button", { class: "btn small", onclick: () => { d.markers.push({ t: round(P() ? P().time : 0, 2), type: "impact" }); d.markers.sort((a, b) => a.t - b.t); commit(`${d.name}: add marker`); drawSide(); drawCenterParts(); } }, "+ Marker at the playhead")), { id: "fx|markers" }),
           S.section("Used by", (() => { const users = S.vfxUsers(sel.id); return users.length ? h("ul", { class: "plain" }, users.map(u => h("li", null, u))) : h("p", { class: "muted" }, `No ability uses it yet. Pick “${sel.id}” in an ability's Animation field (Data tab).`); })(), { id: "fx|users" })];
       };
@@ -309,18 +413,18 @@ FG.Studio.modules = FG.Studio.modules || {};
         const top = side.scrollTop; S.clear(side);
         const d = cur(); if (!d) return;
         const layersPanel = h("div", { class: "fx-layers" },
-          h("div", { class: `fx-layer fx-effect-row ${sel.layer ? "" : "on"}`, onclick: () => { sel.layer = null; drawSide(); markRows(); } }, h("span", { class: "dot-ico" }, "✷"), h("b", null, "Effect settings"), h("small", { class: "muted" }, " markers, name")),
+          h("div", { class: `fx-layer fx-effect-row ${sel.layer ? "" : "on"}`, onclick: () => { sel.layer = null; sel.key = null; drawAll(); } }, h("span", { class: "dot-ico" }, "✷"), h("b", null, "Effect settings"), h("small", { class: "muted" }, " markers, name")),
           ...d.layers.slice().reverse().map(L => { const i = d.layers.indexOf(L);
-            return h("div", { class: `fx-layer ${sel.layer === L.id ? "on" : ""} ${L.hidden ? "off" : ""}`, onclick: () => { sel.layer = L.id; drawSide(); markRows(); } },
+            return h("div", { class: `fx-layer ${sel.layer === L.id ? "on" : ""} ${L.hidden ? "off" : ""}`, onclick: () => { sel.layer = L.id; sel.key = null; drawAll(); } },
               iconBtn(L.hidden ? "◌" : "◉", L.hidden ? "Show" : "Hide", () => { if (L.hidden) delete L.hidden; else L.hidden = true; commit(`${L.name}: ${L.hidden ? "hide" : "show"}`); drawAll(); }),
-              h("span", { class: "names" }, h("b", null, L.name || L.type), h("small", null, `${L.type} · ${(L.anchor || {}).at || "target"}`)),
+              h("span", { class: "names" }, h("b", null, L.name || L.type), h("small", null, `${FX.LAYER_LABELS[L.type] || L.type} · ${L.type === "motion" ? FX.MOTION_WHO[(L.motion || {}).who || "camera"] : `${(L.anchor || {}).at || "target"}${(L.anchor || {}).depth === "behind" ? " · behind" : ""}`}`)),
               iconBtn("↑", "Draw above the next layer", () => { if (i < d.layers.length - 1) { [d.layers[i], d.layers[i + 1]] = [d.layers[i + 1], d.layers[i]]; commit(`${d.name}: reorder layers`); drawAll(); } }),
               iconBtn("↓", "Draw below", () => { if (i > 0) { [d.layers[i], d.layers[i - 1]] = [d.layers[i - 1], d.layers[i]]; commit(`${d.name}: reorder layers`); drawAll(); } }),
               iconBtn("⧉", "Duplicate", () => { const c2 = Object.assign(S.copy(L), { id: FX.uid(d.layers.map(x => x.id)), name: `${L.name} copy` }); d.layers.splice(i + 1, 0, c2); sel.layer = c2.id; commit(`${d.name}: duplicate layer`); drawAll(); }),
               iconBtn("✕", "Delete this layer", () => { d.layers.splice(i, 1); if (sel.layer === L.id) sel.layer = null; commit(`${d.name}: delete layer`); drawAll(); }, "danger")); }));
         const add = h("div", { class: "fx-add" },
           h("button", { class: "btn small", onclick: async () => { const res = await S.importSpriteSheet(await askFiles("image/png,image/webp,image/*", true)); if (!res) return; const L = spriteLayerFrom(res, d.layers.map(x => x.id)); d.layers.push(L); sel.layer = L.id; commit(`${d.name}: add ${L.name}`); drawAll(); } }, "+ Sprite sheet from a file…"),
-          h("button", { class: "btn small", onclick: () => { const L = FX.newLayer("sprite", d.layers.map(x => x.id)); d.layers.push(L); sel.layer = L.id; commit(`${d.name}: add layer`); drawAll(); } }, "+ Empty sprite layer"));
+          ...["sprite", "particles", "flash", "motion"].map(type => h("button", { class: "btn small", onclick: () => { const L = FX.newLayer(type, d.layers.map(x => x.id)); if (type !== "sprite") L.start = round(Math.max(0, FX.impactTime(d) - (type === "motion" ? 0 : 0.02)), 2); d.layers.push(L); sel.layer = L.id; sel.key = null; commit(`${d.name}: add ${FX.LAYER_LABELS[type]}`); drawAll(); } }, `+ ${type === "sprite" ? "Empty sprite layer" : FX.LAYER_LABELS[type]}`)));
         const L = curLayer();
         side.append(h("h3", null, "Layers"), h("p", { class: "muted small-note" }, "Top of the list is drawn on top."), layersPanel, add, h("h3", null, L ? `Layer: ${L.name}` : "Effect"), ...(L ? layerInspector(d, L) : effectInspector(d)));
         side.scrollTop = top;
