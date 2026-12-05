@@ -45,7 +45,7 @@ FG.createEnemy = (id, slot, wave = 0) => {
   const def = FG.enemies[id];
   return {
     id: wave === 0 ? `enemy${slot}` : `enemy${slot}w${wave}`, side: "enemy", name: def.name, slot, defId: id,
-    weaknesses: def.weaknesses.slice(), role: "Enemy",
+    weaknesses: def.weaknesses.slice(), role: "Enemy", boss: !!def.boss,
     stats: Object.assign({}, def.stats), hp: def.stats.hp, maxHp: def.stats.hp,
     alive: true, energy: 0, effects: [], dist: B().turnDistance, moves: def.moves, moveIndex: 0, intent: null,
   };

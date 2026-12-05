@@ -90,7 +90,7 @@ FG.characters = [
     },
     "passive": {
       "name": "Wait For It",
-      "description": "Whenever an ally damages the [Marked] enemy, DRLa spends 1 [Tidal Charge] to follow up with (60% ATK, Single) Water Physical damage on it and gains 8 energy. Triggers once per ally action. DRLa starts each fight with 1 stack.",
+      "description": "Each wave starts with [Marked] on a random enemy, or on the boss if there is one. Whenever an ally damages the [Marked] enemy, DRLa spends 1 [Tidal Charge] to follow up with (60% ATK, Single) Water Physical damage on it and gains 8 energy. Triggers once per ally action. DRLa starts each fight with 1 stack.",
       "hook": "waitForIt",
       "power": 60,
       "energy": 8,

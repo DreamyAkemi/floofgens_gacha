@@ -11,6 +11,7 @@ const start = (chars, enc, seed, spd = 100) => {
   return s;
 };
 const char = name => FG.characters.find(c => c.name === name);
+const standIn = () => Object.assign({}, char("DRLa"), { passive: null });   // DRLa as a plain filler teammate (no passive)
 const PRISTINE_DRLA = JSON.parse(JSON.stringify(char("DRLa")));   // other tests borrow DRLa as a stand-in and rewrite his moves
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
@@ -71,7 +72,7 @@ test("elemental damage-taken reduction only applies to that element", () => {
   assert.ok(Math.abs(fireDmg * 2 - windDmg) <= 1);
 });
 
-const team = () => ["DRLa", "Soloko", "Jello"].map(char);
+const team = () => [standIn(), char("Soloko"), char("Jello")];
 
 test("battle starts with 5 skill points; basic gives +1, moves cost", () => {
   const s = start(team(), FG.encounters.meadow, 1);
@@ -154,7 +155,7 @@ test("energy: basic +10, skills +15/25/35 by SP cost, ultimate cost is per chara
 });
 
 const manual = (...args) => { const s = start(...args); s.autoEnemies = false; return s; };
-const jelloTeam = () => [char("Jello"), char("Soloko"), char("DRLa")];
+const jelloTeam = () => [char("Jello"), char("Soloko"), standIn()];
 const rng = v => ({ next: () => v });   // fixed dice: 0.01 always succeeds a chance roll, 0.99 always fails
 
 test("Blast AoE: 100% on the target, half on each neighbour", () => {
@@ -250,7 +251,7 @@ test("Infestation (ultimate): 2 rats on everyone, everything detonates, 30% per 
   assert.ok(s.enemies.every((e, i) => e.hp < before[i]));
 });
 
-const mlemTeam = () => [char("Mlem"), char("Jello"), char("DRLa")];   // party elements: Light, Water (never Cosmic)
+const mlemTeam = () => [char("Mlem"), char("Jello"), standIn()];   // party elements: Light, Water (never Cosmic)
 
 test("Mlem: Implant picks a party element the enemy is not weak to; one implant per enemy", () => {
   const s = manual(mlemTeam(), FG.encounters.cavern, 1);
@@ -324,7 +325,7 @@ test("wording rules: every kit text uses the standard damage format, bracketed u
 });
 
 const knotTurn = s => { s.active = 0; s.phase = "player"; return s; };
-const knotTeam = () => [char("Knotanother"), char("Mlem"), char("DRLa")];
+const knotTeam = () => [char("Knotanother"), char("Mlem"), standIn()];
 const smack = { name: "Smack", damageType: "physical", power: 30, target: "enemy" };
 const sweep = { name: "Sweep", damageType: "physical", power: 30, target: "allEnemies" };
 // make every enemy use `move`, aimed at the given ally ids
@@ -886,6 +887,14 @@ test("DRLa: no follow-up without stacks, and none when the action kills the Mark
   s.enemies[0].hp = 1; s.active = 1; s.current = s.allies[1];
   FG.act(s, "basic", "enemy0");
   assert.strictEqual(d.stack.count, 3, "target died first");
+});
+
+test("DRLa: each wave starts with Marked on a random enemy, or on the boss when there is one", () => {
+  const marked = e => e.effects.some(x => x.buffKey === "marked");
+  let s = FG.startBattle([PRISTINE_DRLA, char("Knotanother"), char("Mlem")], FG.encounters.alphaEasy, 5, { autoEnemies: false });
+  assert.strictEqual(s.enemies.filter(marked).length, 1);
+  s = FG.startBattle([PRISTINE_DRLA, char("Knotanother"), char("Mlem")], { name: "t", waves: [["voidSpawn", "voidTitan", "voidSpawn"]] }, 7, { autoEnemies: false });
+  assert.ok(marked(s.enemies.find(e => e.boss)) && s.enemies.filter(marked).length === 1);
 });
 
 test("wording: generic buffs read 'STAT +20% for 3T' without parentheses, several to the same targets in one sentence, and are coloured", () => {

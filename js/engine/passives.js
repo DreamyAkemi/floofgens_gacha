@@ -104,6 +104,11 @@ FG.PASSIVES.counter = {
 //   power   % ATK of the follow-up (Water Physical, Single)
 //   energy  energy DRLa gets per follow-up
 FG.PASSIVES.waitForIt = {
+  waveStart(state, owner, p) {   // every wave opens with a Marked enemy: the boss if there is one, else a random enemy
+    const foes = FG.engine.living(state.enemies);
+    const target = foes.find(u => u.boss) || foes[Math.floor(state.rng.next() * foes.length)];
+    if (target) FG.engine.applyEffect(state, owner, target, { type: "buff", id: "marked", duration: p.definitions.find(d => d.buff === "marked").duration });
+  },
   allyActionEnd(state, owner, caster, ability, hits, p) {
     if (caster === owner || !owner.stack || owner.stack.count <= 0) return;
     const marked = hits.find(u => u.alive && u.effects.some(e => e.buffKey === "marked" && e.sourceId === owner.id));
