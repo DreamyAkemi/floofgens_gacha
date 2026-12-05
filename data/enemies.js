@@ -103,11 +103,13 @@ FG.enemies.voidSpawnGuard = { ...FG.enemies.voidSpawn, stats: { ...FG.enemies.vo
   ] };
 
 // waves: a list of waves, each a list of enemy ids
+// background: the fight's painted battlefield (assets/stages/). Ready for the next fights: desert.webp (the second Medium fight),
+// snowfield.webp (the Hard fight, two bosses at once). Menus keep the parchment/wood background.
 // `alpha: true` marks the fights playable in the v0.1 alpha (see data/alpha.js).
 FG.encounters = {
   // Alpha test fights (v0.1)
-  alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 28, blurb: "Three monsters in one wave: one that puts you to sleep, one that hits hard and one that rallies the others. A good first fight.", waves: [["mossling", "galeWisp", "boltBeetle"]] },
-  alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Medium", par: 60, blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
+  alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 28, background: "assets/stages/forest.webp", blurb: "Three monsters in one wave: one that puts you to sleep, one that hits hard and one that rallies the others. A good first fight.", waves: [["mossling", "galeWisp", "boltBeetle"]] },
+  alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Medium", par: 60, background: "assets/stages/cavern.webp", blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
   meadow:  { name: "Meadow Skirmish", waves: [["mossling", "galeWisp"]] },
   cavern:  { name: "Crystal Cavern",  waves: [["emberImp", "stoneGolem", "boltBeetle"], ["shadeWraith", "mossling", "galeWisp"]] },
   titan:   { name: "Void Titan (old)", waves: [["voidTitan"]] },
