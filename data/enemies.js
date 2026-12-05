@@ -159,8 +159,8 @@ FG.enemies.voidSpawnGuard = { ...FG.enemies.voidSpawn, stats: { ...FG.enemies.vo
 // `alpha: true` marks the fights playable in the v0.1 alpha (see data/alpha.js).
 FG.encounters = {
   // Alpha test fights (v0.1)
-  alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 28, scale: { hp: 1.35, atk: 1.35 }, background: "assets/stages/forest.webp", blurb: "Three monsters in one wave: one that puts you to sleep, one that hits hard and one that rallies the others. A good first fight.", waves: [["mossling", "galeWisp", "boltBeetle"]] },
-  alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Medium", par: 60, scale: { hp: 1.25, atk: 1.2 }, background: "assets/stages/cavern.webp", blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
+  alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 28, scale: { hp: 1.4, atk: 1.45 }, background: "assets/stages/forest.webp", blurb: "Three monsters in one wave: one that puts you to sleep, one that hits hard and one that rallies the others. A good first fight.", waves: [["mossling", "galeWisp", "boltBeetle"]] },
+  alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Medium", par: 60, scale: { hp: 1.25, atk: 1.15 }, background: "assets/stages/cavern.webp", blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
   desert: { name: "Sunscorched Dunes", alpha: true, difficulty: "Medium", par: 60, scale: { hp: 0.95, atk: 0.95 }, background: "assets/stages/desert.webp", blurb: "Two waves in the sand. Dust Scorpions leave Venom that bursts later (a Shield soaks it, and it fades if the scorpion falls). Then the Dune Tyrant: it burrows out of reach and erupts on whoever it names, its Sand Scarab shields it, and below half HP it gets angry. Everything here is weak to Water and Light.", waves: [["dustScorpion", "dustScorpion"], ["sandScarab", "duneTyrant", "mirageCobra"]] },
   meadow:  { name: "Meadow Skirmish", waves: [["mossling", "galeWisp"]] },
   cavern:  { name: "Crystal Cavern",  waves: [["emberImp", "stoneGolem", "boltBeetle"], ["shadeWraith", "mossling", "galeWisp"]] },
@@ -169,7 +169,8 @@ FG.encounters = {
 };
 
 // Briefing on the fight screen: tips (how to win) and a recommended team (names from FG.characters, with why).
-// The picks come from simulating every 3-character team on each fight (a tank, Knotanother or Soloko, is close to required).
+// The picks come from simulating every 3-character team on each fight (a tank, Knotanother or Soloko, is close to required;
+// supports need a damage dealer to boost).
 FG.ENCOUNTER_GUIDE = {
   alphaEasy: {
     tips: [
@@ -193,7 +194,7 @@ FG.ENCOUNTER_GUIDE = {
     team: [
       { name: "Knotanother", why: "Earth hits the Titan's weakness; Brace soaks Void Nova." },
       { name: "DRLa", why: "Water hits the Titan's weakness; Marked lowers its DEF for everyone." },
-      { name: "Jello", why: "Light hits the Void Spawn, and the rats keep chipping everyone." },
+      { name: "Oarebt", why: "Pep Talk and Baton Pass on DRLa: well played, she more than doubles his damage." },
     ],
   },
   desert: {
@@ -212,4 +213,4 @@ FG.ENCOUNTER_GUIDE = {
     ],
   },
 };
-FG.ENCOUNTER_GUIDE_NOTE = "Bring a tank (Knotanother or Soloko). Mlem and Oarebt together lack the damage for Medium fights.";
+FG.ENCOUNTER_GUIDE_NOTE = "Bring a tank (Knotanother or Soloko). Oarebt and Mlem make others hit harder rather than hitting hard themselves: pair them with DRLa or Jello. A team with no damage dealer to boost struggles.";

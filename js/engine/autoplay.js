@@ -1,6 +1,66 @@
 // Auto-player and simulator shared by tools/simulate.js and the in-browser dev panel.
 // The auto-player is a crude stand-in for a human: it picks the highest-scoring usable ability.
 
+// ---- valuing buffs and debuffs in damage ----
+// A buff is worth the extra damage it lets its holder deal: the holder's best hit with the buff minus without it,
+// times the turns it lasts (capped at 3). A debuff on an enemy is worth the extra damage the whole party deals to it.
+// Computed by really putting the effect on the unit for a moment, so ATK/MATK, DMG dealt/taken, DEF down, ignore-DEF
+// and weakness bonuses all count the way the damage formula counts them.
+const DAMAGING = u => FG.abilityList(u).slice(0, -1).map(x => x.ability).filter(a => a.damageType && a.power);   // basic + skills (not the ultimate)
+const hitOn = (u, foe) => Math.max(0, ...DAMAGING(u).map(a => FG.calcDamage(u, a, foe).amount * (a.target === "allEnemies" ? 1.6 : 1)));
+const typicalHit = (u, foes) => Math.max(0, ...foes.map(f => hitOn(u, f)));
+const withParts = (unit, effect, fn) => {
+  const saved = unit.effects;
+  let parts = [];
+  try { parts = FG.buffSpec(effect).parts || []; } catch (e) { parts = []; }
+  unit.effects = saved.concat(parts.map(p => ({ ...p, turns: 99 })));
+  try { return fn(); } finally { unit.effects = saved; }
+};
+const BUFFISH = new Set(["statMod", "buff", "damageDealt", "damageTaken"]);
+// Damage an ally deals per action: what they have really done this fight (after 2 actions), else an estimate that
+// also counts damage that does not come from their own ability power (Jello's rats blow up with his MATK).
+const dpaCache = new WeakMap();
+const estDPA = (state, u, foes) => {
+  let memo = dpaCache.get(state);
+  if (!memo || memo.n !== state.events.length) { memo = { n: state.events.length, rows: state.events.length ? FG.battleStats(state).list : [], v: new Map() }; dpaCache.set(state, memo); }
+  if (memo.v.has(u)) return memo.v.get(u);
+  const row = memo.rows.find(r => r.id === u.id);
+  let v = typicalHit(u, foes);
+  if (u.char && u.char.passive && u.char.passive.hook === "infestation" && foes[0])   // ~3 rats go off per Jello action, with blast splash
+    v += FG.calcDamage(u, { damageType: "magic", element: "Light", power: FG.STACK_TYPES.rats.damagePerStack * 3 }, foes[0]).amount * (foes.length > 1 ? 1.5 : 1);
+  if (row && row.actions >= 2) v = Math.max(row.dealt / row.actions, v * 0.5);
+  memo.v.set(u, v);
+  return v;
+};
+// How much more damage `attacker` deals to `foe` with `effect` on `who` (the attacker for a buff, the foe for a debuff), as a ratio.
+const probeOf = u => ({ damageType: FG.currentStat(u, "matk") > FG.currentStat(u, "atk") ? "magic" : "physical", power: 100, element: u.element, target: "enemy" });
+const gainRatio = (attacker, foe, who, effect) => {
+  const probe = probeOf(attacker), base = FG.calcDamage(attacker, probe, foe).amount;
+  if (!base) return 0;
+  return Math.max(0, withParts(who, effect, () => FG.calcDamage(attacker, probe, foe).amount) / base - 1);
+};
+const avg = list => list.length ? list.reduce((n, x) => n + x, 0) / list.length : 0;
+const buffValue = (state, holder, effect, foes) => {   // holder: ally gaining a buff
+  if (!holder.alive || !foes.length) return 0;
+  const turns = Math.min(effect.duration || 2, 3);
+  return estDPA(state, holder, foes) * avg(foes.map(f => gainRatio(holder, f, holder, effect))) * turns;
+};
+const debuffValue = (state, foe, effect) => {   // foe: enemy taking a debuff; most of the party's hits would land on it
+  if (!foe || !foe.alive) return 0;
+  const turns = Math.min(effect.duration || 2, 3), foes = FG.targetableEnemies(state);
+  return state.allies.filter(a => a.alive).reduce((n, a) => n + estDPA(state, a, foes) * gainRatio(a, foe, foe, effect), 0) * turns * 0.6;
+};
+// What the effects of `ability` are worth on each candidate: [{ unit, value }]
+const effectWorth = (state, unit, ability, candidates, foes) => candidates.map(c => {
+  let value = 0;
+  for (const e of ability.effects || []) {
+    if (e.to === "self" && c !== unit) continue;
+    if (e.type === "batonPass") value += c === unit ? 0 : estDPA(state, c, foes) * 0.9 * (1 + avg(foes.map(f => gainRatio(c, f, c, { type: "buff", id: "firedUp" }))));
+    else if (BUFFISH.has(e.type) && c.side === "ally") value += buffValue(state, c, e, foes);
+  }
+  return { unit: c, value };
+});
+
 // A simple stand-in for a human: picks the highest-scoring usable ability.
 FG.autoChoose = function (state) {
   const unit = state.allies[state.active];
@@ -62,8 +122,22 @@ FG.autoChoose = function (state) {
       }
       else if (e.type === "taunt") score += 120;
       else if (e.type === "cover") score += (e.all ? 150 : 110) * (allies.length > 1 ? 1 : 0.2);
-      else if (e.type === "statMod") score += e.value > 0 ? 70 : 90;
+      else if (BUFFISH.has(e.type) || e.type === "batonPass") {
+        if (e.to === "self") score += buffValue(state, unit, e, enemies);
+        else if (ability.target === "allAllies") score += allies.reduce((n, a) => n + buffValue(state, a, e, enemies), 0);
+        else if (ability.target === "self") score += buffValue(state, unit, e, enemies);
+        else if (ability.target === "allEnemies") score += enemies.reduce((n, f) => n + debuffValue(state, f, e), 0);
+        else if (ability.target === "enemy") {   // a debuff: on the damage target if there is one, else on the enemy it helps most
+          if (!targetId) targetId = enemies.map(f => ({ f, v: debuffValue(state, f, e) })).sort((a, b) => b.v - a.v)[0].f.id;
+          score += debuffValue(state, enemies.find(f => f.id === targetId) || enemies[0], e) * (ability.aoe === "blast" ? 1.6 : 1);
+        }
+        // ally-targeted buffs are scored below, per candidate ally
+      }
       else score += 80;
+    }
+    if (ability.target === "ally" && (ability.effects || []).some(e => BUFFISH.has(e.type) || e.type === "batonPass")) {   // pick the ally it helps most (usually the damage dealer)
+      const best = effectWorth(state, unit, ability, FG.validTargets(state, unit, ability), enemies).sort((a, b) => b.value - a.value)[0];
+      if (best) { score += best.value; targetId = best.unit.id; }
     }
     if (cost && state.sp - cost < 1) score *= 0.7;       // conserve points
     if (key === "ultimate") score *= 1.5;
