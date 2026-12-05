@@ -396,6 +396,26 @@ test("Mlem's kit: painted glitch effects with their own sounds", () => {
   }
 });
 
+test("Soloko's kit: painted bling effects, his Jackpot follow-up, and anyone's Paralyzed", () => {
+  const FG = fresh(), FX = FG.fxCore, sfx = FG.AUDIO.sfx, C = FG.characters.find(c => c.name === "Soloko");
+  const ids = [C.basic.vfx, ...C.moves.map(m => m.vfx), C.ultimate.vfx, C.passive.payday.vfx];
+  same(ids, ["solokoBat", "solokoLariat", "solokoChips", "solokoRoulette", "solokoJackpot"]);
+  for (const id of ids) {
+    const d = FG.VFX.fx[id]; assert.ok(d, `${id} is in the library`);
+    same(FX.validate(d), [], id);
+    for (const m of d.markers) if (m.type === "sound") assert.ok(sfx[m.name] && m.name.startsWith("soloko"), `${id}: ${m.name}`);
+  }
+  for (const id of ["solokoBat", "solokoLariat", "solokoRoulette", "solokoJackpot"]) assert.ok(FX.ownSounds(FG.VFX.fx[id]).cast && FX.ownSounds(FG.VFX.fx[id]).hit, `${id}: its own cast and hit sounds`);
+  assert.ok(FG.VFX.fx.solokoChips.tags.includes("allies") && FG.VFX.fx.solokoChips.tags.includes("covers-status"), "Chip In is cast on his own side and paints its own shield pop");
+  // the snap comes before the coins land
+  const jm = FG.VFX.fx.solokoJackpot.markers, at = n => jm.find(m => m.name === n).t;
+  assert.ok(at("solokoSnap") < at("solokoSlots") && at("solokoSlots") < at("solokoCoinRain") && at("solokoCoinRain") < FX.impactTime(FG.VFX.fx.solokoJackpot));
+  // Paralyzed is generic: its own painted crackle and sound, not Soloko's
+  assert.equal(FG.FX_GENERIC.paralyze, "statusParalyze");
+  same(FX.validate(FG.VFX.fx.statusParalyze), []);
+  assert.ok(sfx.statusParalyze && FG.VFX.fx.statusParalyze.markers.some(m => m.name === "statusParalyze"));
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

@@ -350,9 +350,30 @@ const weakHit = (() => {
   return effect("Default hit: weakness star", ["hit", "weak", "painted"], 0.45, [shapeLayer("star", "Golden star (drawn)", 0, 0.36, { at: "target" }, draws, PAL.gold, { size: 3.5, seed: 7 }, { alpha: 1 })]);
 })();
 
+// ================= Paralyzed (anyone's debuff): yellow static zigzags crackle around the card, it jitters =================
+const paralyze = (() => {
+  const P = { dark: "#664512", base: "#f2c62e", light: "#fff2a0", core: "#ffffff" };
+  // a short zigzag bolt of `segs` legs from (x0, y0) toward angle a, jittered by seed
+  const zig = (x0, y0, a, L, segs, seed) => { const pts = [[x0, y0]];
+    for (let i = 1; i <= segs; i++) { const u = i / segs, j = (i % 2 ? 1 : -1) * (5 + rnd(seed, i, 1) * 5); pts.push([r1(x0 + Math.cos(a) * L * u - Math.sin(a) * j), r1(y0 + Math.sin(a) * L * u + Math.cos(a) * j)]); }
+    return pts; };
+  const spots = [[-26, -30, -2.4], [28, -22, -0.6], [-24, 14, 2.6], [26, 18, 0.6], [2, -44, -1.6], [-2, 30, 1.6]];
+  const draws = Array.from({ length: 9 }, (_, f) => { const parts = {};
+    spots.forEach(([x, y, a], i) => { if ((f + i) % 3 === 2 || f > 7) return; const s = f < 2 ? 0.6 + f * 0.4 : 1.2 - f * 0.08;
+      const pts = zig(x, y, a + (rnd(31, f, i) - 0.5) * 0.6, 34 * s, 4, f * 7 + i);
+      parts[`z${i}.dark`] = taper(pts.map(p => [p[0] + 1.5, p[1] + 2]), 8 * s, 0.5, f + i + 9);
+      parts[`z${i}.s0`] = taper(pts, 7 * s, 0.5, f + i); parts[`z${i}.s0l`] = taper(pts, 2.6 * s, 0.5, f + i + 3); });
+    return D(f * T, parts); });
+  return effect("Status: Paralyzed (static crackle)", ["status", "debuff", "thunder", "painted"], 0.85, [
+    shapeLayer("static", "Static zigzags (drawn)", 0, 0.75, { at: "target" }, draws, P, { size: 2, edge: 0.28, bites: 0.1, streaks: 0.3, seed: 6 }),
+    particles("sparks", "Sparks", 0, 0.5, { at: "target", oy: -6 }, { count: 10, seed: 4, shape: "shard", colors: [P.light, P.base, "#ffffff"], dir: -90, spread: 360, speed: [120, 300], gravity: 200, drag: 1.6, life: [0.2, 0.45], size: [2, 4], spin: [-600, 600] }),
+    motion("jitter", "Jitter", 0, 0.4, { kind: "shake", who: "targets", amp: 3, freq: 30, seed: 2 }),
+  ], [{ t: 0.01, type: "sound", name: "statusParalyze" }]);
+})();
+
 const GENERIC = { buff: "statusBuff", debuff: "statusDebuff", heal: "statusHeal", brace: "statusBrace", cheer: "statusCheer", encore: "statusEncore",
-  glitch: "statusWeakness", cover: "statusCover", vanish: "statusVanish", physical: "hitPhysical", magic: "hitMagic", weak: "hitWeak" };
-const out = { statusBuff: buff, statusDebuff: debuff, statusHeal: heal, statusBrace: brace, statusCheer: cheer, statusEncore: encore, statusWeakness: weakness, statusCover: cover, statusVanish: vanish, hitPhysical, hitMagic, hitWeak: weakHit };
+  glitch: "statusWeakness", cover: "statusCover", vanish: "statusVanish", paralyze: "statusParalyze", physical: "hitPhysical", magic: "hitMagic", weak: "hitWeak" };
+const out = { statusBuff: buff, statusDebuff: debuff, statusHeal: heal, statusBrace: brace, statusCheer: cheer, statusEncore: encore, statusWeakness: weakness, statusCover: cover, statusVanish: vanish, statusParalyze: paralyze, hitPhysical, hitMagic, hitWeak: weakHit };
 module.exports = { out, ELEMENT_PAINT, PAL, styleFor, shapeLayer, motion, particles, effect, wob, move, P2, taper, star3, starPts, puff, puff3, groundRing, groundRingAnim, cross3, chev3 };
 if (require.main === module) {
   const body = Object.entries(out).map(([id, def]) => `  ${id}: ${JSON.stringify(def)},`).join("\n");

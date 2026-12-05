@@ -609,6 +609,7 @@
       } else if (ev.type === "skip" && card) {   // a sleeping unit loses its turn
         const para = ev.reason === "paralyzed";
         FG.floatText(card, para ? "Paralyzed!" : "Zzz...", "bad");
+        if (para) FG.vfx.paralyzed(card);
         chatSay({ sub: true, cls: "down", unit, text: para ? "Is paralyzed and loses the turn" : "Is asleep and loses the turn" });
         if (!unit.effects.some(x => x.type === "sleep")) { card.classList.remove("asleep"); FG.vfx.setSleeping(card, false); }
         await sleep(700);

@@ -140,6 +140,22 @@ and shatters into pixels. Littering: a white can is lobbed over, BONKs off the e
 field darkens, painted 1s and 0s rain on every enemy, glitch tears slide across the cards, then a cosmic burst and a starfield of pixels.
 Sounds are in B minor: square-wave blips, modem chirps, bit-crushed glitches, FM "data" bells and a tin can.
 
+## Soloko (Thunder, mafia boss tank)
+
+`data/fx-soloko.js`, drawn by `tools/fx-art/soloko.js`. A gambler who loves money: his Thunder is bling and static (little yellow
+crackles off the gold), not sorcery. Pigments: gold, casino red, felt green, chip white, bat wood, thunder yellow, his plum, ink.
+Batter Up: a wooden bat swings in an arc and cracks into a gold-and-yellow star. Gold Chain Lariat: a fat gold chain whirls overhead and
+clotheslines the enemy, bling twinkles after. Chip In (tagged `allies` + `covers-status`): red, green and black chips are lobbed to every
+ally, stack up and flip into a round chip shield. Roulette Spin: a tilted roulette wheel over the enemy spins fast and slows, the ball
+settles, then a fat bolt strikes from the wheel and knocks coins loose. Jackpot (his [Lucky Seven] payout, a passive cast): *snap* by his
+raised hand, a "7 7 7" slot box lights up over his card reel by reel, then gold coins pour onto every enemy, a gold tint flashes and coins
+pile up at their feet. Sounds are in G major: a wooden bat crack, a jangling chain, clay chip clacks, roulette ball ticks slowing down,
+a finger snap, slot dings, coin glock showers and a brass fanfare.
+
+Paralyzed is anyone's debuff, so its effect is generic (`statusParalyze` in `tools/fx-art/common.js`, `FG.FX_GENERIC.paralyze`): bold
+yellow static zigzags crackle around the card while it jitters, with its own `statusParalyze` crackle sound. It plays when the debuff
+lands and again when a paralyzed unit loses its turn.
+
 ## How to make a new kit
 
 1. Write `tools/fx-art/<character>.js` like `drla.js`: draw each ability with the kit in `tools/fx-art/water-kit.js` (crests, slivers,

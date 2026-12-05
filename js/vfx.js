@@ -687,7 +687,7 @@ FG.vfx = (() => {
   const generic = name => { const id = FG.FX_GENERIC && FG.FX_GENERIC[name]; return id && FG.fx && FG.fx.has(id) ? id : null; };
   // an element's paint for the palette of a generic effect: [main, light, dark]
   const paintOf = el => (FG.FX_PAINT && (FG.FX_PAINT[el] || FG.FX_PAINT.None)) || null;
-  // everything else (heal, buff, debuff, brace, cheer, encore, cover, glitch): the painted library effect, or the classic preset in data/vfx-data.js
+  // everything else (heal, buff, debuff, brace, cheer, encore, cover, glitch, paralyze): the painted library effect, or the classic preset in data/vfx-data.js
   const playEffect = (name, card, color, caster, element) => {
     const id = generic(name);
     if (id) { const pal = element ? paintOf(element) : null; FG.fx.playOn(id, card, Object.assign({ caster }, pal ? { palette: pal } : {})); return; }
@@ -730,6 +730,7 @@ FG.vfx = (() => {
     else if (n === "Braced" || n === "Unyielding") playEffect("brace", card);
     else if (n === "Rallying Cheer" || n === "Baton Pass" || n === "Fired Up") playEffect("cheer", card);
     else if (/^Buffs \+/.test(n)) playEffect("encore", card);
+    else if (n === "Paralyzed") playEffect("paralyze", card);
     else if (/ Weakness$/.test(n)) playEffect("glitch", card, color, null, n.replace(/ Weakness$/, ""));
     else if (ev.good) playEffect("buff", card);
     else playEffect("debuff", card);
@@ -854,6 +855,7 @@ FG.vfx = (() => {
     playLayers(pr.layers, { caster: caster ? R(caster) : null, target: R(target), color, casterCard: caster, targetCard: target });
     return pr.ms || 0;
   };
-  return { ctl, sample, play, settle, embers, impact, cast: castFor, effect, heal, explode, setSleeping, vanish, ratsAppear, setCovered, clearTethers, setBubble, dash, undash, cutIn, banner, confetti, defeat };
+  const paralyzed = card => { if (!reduced() && card) playEffect("paralyze", card); };
+  return { ctl, sample, play, settle, embers, impact, cast: castFor, effect, heal, paralyzed, explode, setSleeping, vanish, ratsAppear, setCovered, clearTethers, setBubble, dash, undash, cutIn, banner, confetti, defeat };
 })();
 if (!FG.IN_STUDIO) FG.vfx.embers();   // FloofStudio shows no ambient embers

@@ -478,6 +478,7 @@ FG.characters = [
     "stats": { "hp": 1650, "atk": 70, "matk": 40, "def": 135, "mdef": 120, "spd": 82 },
     "basic": {
       "name": "Batter Up",
+      "vfx": "solokoBat",
       "description": "Swings a baseball bat at one enemy, dealing (20% DEF, Single) Thunder Physical damage.",
       "damageType": "physical",
       "scale": "def",
@@ -489,6 +490,7 @@ FG.characters = [
     "moves": [
       {
         "name": "Gold Chain Lariat",
+        "vfx": "solokoLariat",
         "description": "Clotheslines one enemy, dealing (45% DEF, Single) Thunder Physical damage. Soloko gains DEF +30% for 3T.",
         "damageType": "physical",
         "scale": "def",
@@ -500,6 +502,7 @@ FG.characters = [
       },
       {
         "name": "Chip In",
+        "vfx": "solokoChips",
         "description": "Tosses casino chips to every ally, granting each ally target a Shield worth (60% DEF) for 2T.",
         "target": "allAllies",
         "cost": 2,
@@ -508,6 +511,7 @@ FG.characters = [
     ],
     "ultimate": {
       "name": "Roulette Spin",
+      "vfx": "solokoRoulette",
       "description": "Spins the roulette on one enemy, dealing (150% DEF, Single) Thunder Physical damage. Inflicts ATK -20% for 3T on the target.",
       "damageType": "physical",
       "scale": "def",
@@ -524,7 +528,7 @@ FG.characters = [
       "charge": "luckySeven",
       "chargeStart": 0,
       "paralyzeChance": 35,
-      "payday": { "name": "Jackpot", "power": 80 },
+      "payday": { "name": "Jackpot", "power": 80, "vfx": "solokoJackpot" },
       "shield": { "type": "shield", "power": 60, "scale": "def", "duration": 2 },
       "definitions": [{ "charge": "luckySeven" }, { "buff": "paralyzed", "duration": 1 }]
     }
