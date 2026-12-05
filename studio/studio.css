@@ -329,3 +329,19 @@ ul.plain{margin:0;padding-left:18px}
 .fx-import-view{max-width:100%}
 
 .fx-frame-wrap{position:relative}.fx-stage-note{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;padding:30px;text-align:center;background:#120d0ae6;color:var(--ink,#f3e6cf)}.fx-stage-note[hidden]{display:none}.fx-stage-note p{max-width:520px;color:var(--muted)}
+.fx-pad{margin-top:10px;border:1px solid var(--line);border-radius:8px;background:#120d0a;padding:8px}
+.fx-pad-head,.fx-pad-foot{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.fx-pad-head .chips{display:flex;gap:4px;flex-wrap:wrap}
+.fx-pad .chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:#1f1710;color:inherit;border-radius:12px;padding:2px 9px;font-size:12px;cursor:pointer}
+.fx-pad .chip.on{border-color:var(--gold);background:#3a2a17}.fx-pad .chip.off{opacity:.5}
+.fx-swatch{display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid #0008;flex:none}
+.fx-pad-svg{display:block;width:100%;height:380px;margin:6px 0;background:#1b140e;border-radius:6px;touch-action:none;cursor:crosshair}
+.pad-grid line{stroke:#2b2118;stroke-width:.5;vector-effect:non-scaling-stroke}.pad-grid line.axis{stroke:#4a3826}
+.pad-card{fill:#f3e2ba14;stroke:#8b7a63;stroke-dasharray:4 3;stroke-width:1;vector-effect:non-scaling-stroke}
+.pad-shape{cursor:pointer}.pad-shape.on{cursor:move}
+.pad-onion{fill:none;stroke-width:1.2;stroke-dasharray:3 3;vector-effect:non-scaling-stroke;pointer-events:none}.pad-prev{stroke:#e0604f}.pad-next{stroke:#6fd38a}
+.pad-spine{fill:none;stroke:#ffffff66;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
+.pad-pt{fill:#fff;stroke:#1a120a;stroke-width:1.2;vector-effect:non-scaling-stroke;cursor:grab}.pad-pt.between{fill:#f2c14e}.pad-pt.on{fill:#ff6b4a}
+.fx-pad-help{font-size:11px;margin:4px 0 0}
+.fxt-key.pose{background:#8fd3ff}.fxt-key.pose.dim{opacity:.45}
+.fx-as{display:inline-flex}
+.fx-pad-head .sel,.fx-pad-head .seg{width:auto;flex:none}.fx-pad-head .sel.small{max-width:170px}

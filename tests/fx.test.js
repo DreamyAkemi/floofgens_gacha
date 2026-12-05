@@ -178,6 +178,46 @@ test("battle: an ability's animation options travel with its action event", () =
   assert.ok(act, "the basic attack was used"); assert.strictEqual(act.vfx, "tidalSweep"); same(act.vfxOpt, { speed: 0.8 });
 });
 
+test("drawn shapes: poses morph point by point, stepped poses snap, extra points are matched, outlines are closed paths", () => {
+  const FX = fresh().fxCore;
+  const sh = { role: "base", poses: [{ t: 0, pts: [[0, 0], [10, 0], [0, 10]] }, { t: 1, pts: [[10, 0], [20, 0], [10, 10], [5, 5]] }, { t: 2, ease: "step", pts: [[0, 0], [1, 0], [0, 1], [0, 0]] }] };
+  same(FX.poseAt(sh, 0.5).pts.map(q => q.slice(0, 2)), [[5, 0], [15, 0], [5, 10], [2.5, 7.5]]);   // the 3-point pose lends its last point to the 4th
+  same(FX.poseAt(sh, 1.9).pts.map(q => q.slice(0, 2)), sh.poses[1].pts.map(q => q.slice(0, 2)));  // stepped: holds until the pose
+  same(FX.poseAt(sh, 5).pts, sh.poses[2].pts);
+  const path = FX.shapePath(sh, FX.poseAt(sh, 0));
+  assert.strictEqual(path[0][0], "M"); assert.strictEqual(path[path.length - 1][0], "Z"); assert.strictEqual(path.filter(c => c[0] === "C").length, 3);
+  const sharp = FX.shapePath({ role: "base", smooth: 1 }, { pts: [[0, 0, 1], [10, 0, 1], [0, 10, 1]] });
+  same(sharp[1].slice(1, 3), [0, 0]);   // a sharp point keeps its corner: the curve leaves it with no handle
+  const line = FX.shapePath({ role: "line", taperStart: 0.3, taperEnd: 0.3 }, { pts: [[0, 0], [100, 0]], w: 10 });
+  const ys = line.filter(c => c[0] !== "Z").map(c => c[2]); near(Math.max(...ys), 5, 0.01); near(Math.abs(ys[0]), 0, 0.01);   // swells to its width, fine points at the ends
+  assert.ok(FX.pathToSvg(path).startsWith("M"));
+});
+
+test("shape presets, templates and the drawn library effect are valid and evolve (their outline changes over time)", () => {
+  const FG = fresh(), FX = FG.fxCore;
+  for (const [k, p] of Object.entries(FX.SHAPE_PRESETS)) {
+    const sh = p.make(k === "brush" ? "line" : "base");
+    same(FX.validate({ layers: [{ id: "a", type: "shape", dur: 1, shape: { shapes: [sh] } }] }, () => true), [], k);
+    assert.notStrictEqual(JSON.stringify(FX.poseAt(sh, 0).pts), JSON.stringify(FX.poseAt(sh, 0.15).pts), k);
+  }
+  for (const [k, t] of Object.entries(FX.TEMPLATES)) if (k !== "blank") same(FX.validate(t.make("x"), () => true), [], k);
+  const ws = FG.VFX.fx.waterSlash, slash = ws.layers.find(l => l.id === "slash");
+  same(FX.validate(ws, () => true), []);
+  assert.ok(slash.shape.shapes.some(s => s.role === "shadow") && slash.shape.shapes.some(s => s.role === "highlight") && slash.shape.shapes.some(s => s.role === "line"));
+  const base = slash.shape.shapes.find(s => s.id === "base"), area = pts => Math.abs(pts.reduce((a, p, i) => a + p[0] * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * p[1], 0) / 2);
+  const areas = [0, 0.1, 0.2, 0.3, 0.45].map(t => area(FX.poseAt(base, t).pts));
+  assert.ok(areas[2] > areas[0] * 3 && areas[4] < areas[2] / 4, `the slash swells then frays: ${areas.map(Math.round)}`);
+});
+
+test("shape validation and overrides: point counts, roles; palette recolours by role, speed retimes poses", () => {
+  const FX = fresh().fxCore;
+  const p = FX.validate({ layers: [{ id: "a", type: "shape", dur: 1, shape: { shapes: [{ role: "glow", poses: [{ t: 0, pts: [[0, 0], [1, 1]] }, { t: 1, pts: [[0, 0], [1, 1], [2, 2]] }] }] } }, { id: "b", type: "shape", dur: 1, shape: { shapes: [] } }] }).join(" | ");
+  for (const w of ["unknown role", "too few points", "different numbers of points", "no shapes drawn"]) assert.ok(p.includes(w), `missing ${w} in ${p}`);
+  const def = { layers: [{ id: "a", type: "shape", dur: 1, shape: { shapes: [{ role: "shadow", color: "#000000", poses: [{ t: 0.4, pts: [] }] }, { role: "line", color: "#000000", poses: [] }] } }] };
+  const d = FX.withOverrides(def, { palette: ["#111111", "#222222", "#333333"], speed: 2 });
+  same(d.layers[0].shape.shapes.map(s => s.color), ["#333333", "#222222"]); near(d.layers[0].shape.shapes[0].poses[0].t, 0.2);
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

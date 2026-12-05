@@ -16,7 +16,9 @@
 //     particles: { emit: "burst" | "stream", count, rate, emitFor, seed, shape, src, cols, rows, colors, highlight, highlightColor,
 //                  dir, spread, aim, speed, gravity, drag, life, size, sizeCurve, spin, stretch, rx, ry, fade },
 //     flash:     { shape: "burst" | "ring" | "tint", color, color2, color3, radius, points, inner, jag, thick, seed },
-//     motion:    { kind: "shake" | "recoil" | "lunge", who: "camera" | "target" | "targets" | "caster", amp, freq, seed } }
+//     motion:    { kind: "shake" | "recoil" | "lunge", who: "camera" | "target" | "targets" | "caster", amp, freq, seed },
+//     shape:     { shapes: [{ id, name, role: "base" | "shadow" | "highlight" | "line", color, smooth, width, taperStart, taperEnd,
+//                             poses: [{ t, ease?, pts: [[x, y, sharp?], ...], w? }] }] } }   // drawn poses the outline morphs (or snaps) between
 // Effects never change combat results: the battle only reads the impact / number time to know how long to wait.
 (() => {
   const FX = FG.fxCore = {};
@@ -106,6 +108,7 @@
     if (type === "particles") Object.assign(base, { name: "Droplets", dur: 0.6, particles: { emit: "burst", count: 14, rate: 30, seed: 1, shape: "drop", colors: ["#2f7fd6", "#8fd3ff", "#1d4f8c"],
       highlight: 0.4, highlightColor: "#eafaff", dir: -90, spread: 120, aim: "fixed", speed: [180, 420], gravity: 700, drag: 1.5, life: [0.3, 0.55], size: [6, 12], sizeCurve: "shrink", spin: [0, 0], stretch: 0.6, rx: 10, ry: 6, fade: 0 } });
     if (type === "flash") Object.assign(base, { name: "Impact burst", dur: 0.3, flash: { shape: "burst", color: "#ffffff", color2: "#8fd3ff", color3: "#1d4f8c", radius: 70, points: 9, inner: 0.45, jag: 0.35, thick: 14, seed: 1 } });
+    if (type === "shape") Object.assign(base, { name: "Drawn shapes", dur: 0.4, shape: { shapes: [FX.SHAPE_PRESETS.crescent.make("shadow"), FX.SHAPE_PRESETS.crescent.make("base"), FX.SHAPE_PRESETS.crescent.make("highlight")] } });
     if (type === "motion") Object.assign(base, { name: "Camera shake", start: 0.15, dur: 0.3, anchor: { at: "field" }, motion: { kind: "shake", who: "camera", amp: 8, freq: 30, seed: 1 } });
     return base;
   };
@@ -114,8 +117,8 @@
   // Older definitions are brought up to the current version here (nothing to do yet: version 1 is the first).
   FX.migrate = def => { const d = copy(def); d.v = d.v || 1; d.layers = d.layers || []; d.markers = d.markers || []; return d; };
 
-  FX.LAYER_TYPES = ["sprite", "particles", "flash", "motion"];
-  FX.LAYER_LABELS = { sprite: "Sprite sheet", particles: "Particles", flash: "Flash / impact", motion: "Combat motion" };
+  FX.LAYER_TYPES = ["sprite", "shape", "particles", "flash", "motion"];
+  FX.LAYER_LABELS = { sprite: "Sprite sheet", shape: "Drawn shapes", particles: "Particles", flash: "Flash / impact", motion: "Combat motion" };
   // Problems with a definition, as sentences. hasAsset(path) -> bool is optional (Studio passes its file list).
   FX.validate = (def, hasAsset) => {
     const out = [];
@@ -143,6 +146,17 @@
         else if (P.shape === "image" && hasAsset && !hasAsset(P.src)) out.push(`${n}: the file ${P.src} does not exist.`);
         if (!FX.particleBirths(P, L.dur || 0).length) out.push(`${n}: it emits no particles.`);
         if (!(Math.max(...[].concat(P.life ?? 0.5)) > 0)) out.push(`${n}: particles live 0 seconds.`);
+      }
+      if (L.type === "shape") {
+        const list = (L.shape && L.shape.shapes) || [];
+        if (!list.length) out.push(`${n}: no shapes drawn yet.`);
+        list.forEach((sh, j) => {
+          const m = `${n}, shape ${j + 1} (${sh.name || sh.role || "shape"})`, poses = sh.poses || [];
+          if (!FX.SHAPE_ROLES[sh.role || "base"]) out.push(`${m}: unknown role “${sh.role}”.`);
+          if (!poses.length) out.push(`${m}: it has no pose.`);
+          if (poses.some(p => (p.pts || []).length < (sh.role === "line" ? 2 : 3))) out.push(`${m}: a pose has too few points.`);
+          if (new Set(poses.map(p => (p.pts || []).length)).size > 1) out.push(`${m}: its poses have different numbers of points (the extra ones are matched to the last point).`);
+        });
       }
       if (L.type === "flash" && !FX.FLASH_SHAPES[(L.flash || {}).shape || "burst"]) out.push(`${n}: unknown flash shape “${(L.flash || {}).shape}”.`);
       if (L.type === "motion") {
@@ -178,6 +192,12 @@
         if (sp !== 1) { P.life = range(P.life ?? 0.5, 1 / sp); P.speed = range(P.speed ?? 200, sp); P.gravity = (P.gravity || 0) * sp * sp; P.drag = (P.drag || 0) * sp; P.spin = range(P.spin ?? 0, sp); P.rate = (P.rate ?? 30) * sp; if (P.emitFor) P.emitFor /= sp; }
         if (k !== 1) { P.count = Math.max(1, Math.round((P.count ?? 12) * k)); P.rate = (P.rate ?? 30) * k; }
         if (pal.length) { P.colors = [].concat(P.colors || ["#ffffff"]).map((c, i) => tone(i)); if (P.highlightColor) P.highlightColor = tone(1); }
+      } else if (L.type === "shape" && L.shape) {
+        for (const sh of L.shape.shapes || []) {
+          if (sp !== 1) sh.poses = (sh.poses || []).map(p => Object.assign(p, { t: p.t / sp }));
+          if (pal.length) sh.color = tone(FX.SHAPE_ROLES[sh.role || "base"].tone);
+        }
+        if (k !== 1) T.alpha = clamp((T.alpha ?? 1) * k, 0, 1);
       } else if (L.type === "motion" && L.motion) {
         if (k !== 1) L.motion.amp = (L.motion.amp ?? 8) * k;
         if (sp !== 1) L.motion.freq = (L.motion.freq ?? 30) * sp;
@@ -275,5 +295,126 @@
       return { x: (FX.rand(seed, step, 0) * 2 - 1) * amp * env, y: (FX.rand(seed, step, 1) * 2 - 1) * amp * env * 0.7, d: 0 };
     }
     return { x: 0, y: 0, d: amp * (u < 0.2 ? FX.EASES.out(u / 0.2) : 1 - FX.EASES.inOut((u - 0.2) / 0.8)) };
+  };
+
+  // ================= drawn shapes (Phase 3): poses, outlines, presets =================
+  // A shape is a list of poses: { t (seconds from the layer's start), ease (how it gets to this pose), pts: [[x, y, sharp?]], w? }.
+  // Between two poses every point travels from one to the other: "step" snaps (frame-by-frame drawing), the others tween.
+  FX.SHAPE_ROLES = { shadow: { label: "Shadow", tone: 2, color: "#1d4f8c" }, base: { label: "Base", tone: 0, color: "#2f7fd6" }, highlight: { label: "Highlight", tone: 1, color: "#bfe9ff" }, line: { label: "Brush stroke (open, tapered)", tone: 1, color: "#eafaff" } };
+  const padTo = (pts, n) => (pts.length >= n ? pts : pts.concat(Array.from({ length: n - pts.length }, () => pts[pts.length - 1])));
+  FX.poseAt = (sh, lt) => {
+    const P = (sh.poses || []).filter(p => p.pts && p.pts.length);
+    if (!P.length) return { pts: [], w: sh.width ?? 10 };
+    const w0 = p => p.w ?? sh.width ?? 10;
+    if (lt <= P[0].t) return { pts: P[0].pts, w: w0(P[0]) };
+    for (let i = 1; i < P.length; i++) {
+      const a = P[i - 1], b = P[i];
+      if (lt <= b.t) {
+        const span = b.t - a.t, f = (FX.EASES[b.ease] || FX.EASES.linear)(span > 0 ? (lt - a.t) / span : 1), n = Math.max(a.pts.length, b.pts.length), pa = padTo(a.pts, n), pb = padTo(b.pts, n);
+        return { pts: pa.map((q, j) => [q[0] + (pb[j][0] - q[0]) * f, q[1] + (pb[j][1] - q[1]) * f, f < 1 ? q[2] : pb[j][2]]), w: w0(a) + (w0(b) - w0(a)) * f };
+      }
+    }
+    const L = P[P.length - 1]; return { pts: L.pts, w: w0(L) };
+  };
+  // Outline of a shape at a pose as path commands [["M", x, y], ["C", x1, y1, x2, y2, x, y], ["L", x, y], ["Z"]] (the player draws them on a
+  // canvas, the Studio's drawing pad as SVG). Closed shapes are smoothed through their points (sharp points stay corners);
+  // a "line" is an open brush stroke: a filled outline that swells from a fine point and tapers off again.
+  const bez = (pts, smooth, closed) => {
+    const n = pts.length, k = (smooth ?? 1) / 6, at = i => pts[closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))], out = [];
+    for (let i = 0; i < (closed ? n : n - 1); i++) {
+      const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+      const c1 = p1[2] ? [p1[0], p1[1]] : [p1[0] + (p2[0] - p0[0]) * k, p1[1] + (p2[1] - p0[1]) * k];
+      const c2 = p2[2] ? [p2[0], p2[1]] : [p2[0] - (p3[0] - p1[0]) * k, p2[1] - (p3[1] - p1[1]) * k];
+      out.push([p1, c1, c2, p2]);
+    }
+    return out;
+  };
+  const onCurve = ([p1, c1, c2, p2], u) => { const v = 1 - u; return [v * v * v * p1[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * p2[0], v * v * v * p1[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * p2[1]]; };
+  FX.shapePath = (sh, pose) => {
+    const pts = pose.pts;
+    if ((sh.role || "base") !== "line") {
+      if (pts.length < 3) return [];
+      const segs = bez(pts, sh.smooth, true);
+      return [["M", pts[0][0], pts[0][1]], ...segs.map(([, c1, c2, p2]) => ["C", c1[0], c1[1], c2[0], c2[1], p2[0], p2[1]]), ["Z"]];
+    }
+    if (pts.length < 2) return [];
+    const line = []; bez(pts, sh.smooth, false).forEach((seg, i) => { for (let j = i ? 1 : 0; j <= 12; j++) line.push(onCurve(seg, j / 12)); });
+    const lens = [0]; for (let i = 1; i < line.length; i++) lens.push(lens[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+    const total = lens[lens.length - 1] || 1, ts = Math.max(0.01, sh.taperStart ?? 0.3), te = Math.max(0.01, sh.taperEnd ?? 0.5);
+    const width = u => pose.w * Math.sin(Math.min(1, u / ts) * Math.PI / 2) * Math.sin(Math.min(1, (1 - u) / te) * Math.PI / 2);
+    const left = [], right = [];
+    line.forEach((p, i) => {
+      const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, w = width(lens[i] / total) / 2;
+      left.push([p[0] - dy / d * w, p[1] + dx / d * w]); right.push([p[0] + dy / d * w, p[1] - dx / d * w]);
+    });
+    const ring = left.concat(right.reverse());
+    return [["M", ring[0][0], ring[0][1]], ...ring.slice(1).map(p => ["L", p[0], p[1]]), ["Z"]];
+  };
+  FX.pathToSvg = cmds => cmds.map(c => c[0] + c.slice(1).map(v => Math.round(v * 100) / 100).join(" ")).join(" ");
+
+  // ---- shape presets: hand-tuned starting drawings, each already animated (it appears, peaks and breaks up) ----
+  const R2 = v => Math.round(v * 10) / 10;
+  const crescentPts = ({ r = 70, a0 = 200, span = 150, thick = 24, lead = 0.4, n = 9, seed = 1, wob = 0.12 }) => {
+    const out = [], inner = [];
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, a = (a0 + span * u) * Math.PI / 180, prof = Math.pow(Math.sin(Math.PI * u), 0.75) * (1 - lead + lead * u * 1.6), jit = 1 + (FX.rand(seed, i, 1) - 0.5) * wob;
+      out.push([R2(Math.cos(a) * r), R2(Math.sin(a) * r), i === 0 || i === n ? 1 : 0]);
+      if (i > 0 && i < n) inner.push([R2(Math.cos(a) * (r - thick * prof * jit)), R2(Math.sin(a) * (r - thick * prof * jit))]);
+    }
+    return out.concat(inner.reverse());
+  };
+  FX.crescentPts = crescentPts;   // also used to draw the library's effects (tools/draw-fx.js style scripts)
+  const roleColor = role => FX.SHAPE_ROLES[role].color;
+  FX.SHAPE_PRESETS = {
+    crescent: { label: "Crescent slash", make: (role = "base") => {
+      const k = role === "highlight" ? { th: 0.45, r: -6 } : role === "shadow" ? { th: 1.1, r: 4 } : { th: 1, r: 0 }, R = 70 + k.r;
+      const pose = (t, o, ease) => ({ t, ease, pts: crescentPts(Object.assign({ r: R, seed: 3 }, o, { thick: o.thick * k.th })) });
+      return { id: FX.uid(), name: `Crescent (${FX.SHAPE_ROLES[role].label.toLowerCase()})`, role, color: roleColor(role), smooth: 1,
+        poses: [pose(0, { a0: 190, span: 30, thick: 6 }), pose(0.06, { a0: 196, span: 150, thick: 30, lead: 0.55 }, "out"), pose(0.18, { a0: 230, span: 140, thick: 18, lead: 0.7 }), pose(0.3, { a0: 320, span: 50, thick: 3, lead: 0.9 }, "in")] };
+    } },
+    drop: { label: "Teardrop", make: (role = "base") => {
+      const d = (t, s, st, ease) => ({ t, ease, pts: [[0, R2(-16 * s * st), 1], [R2(8 * s), R2(-2 * s)], [R2(7 * s), R2(8 * s)], [0, R2(11 * s)], [R2(-7 * s), R2(8 * s)], [R2(-8 * s), R2(-2 * s)]] });
+      return { id: FX.uid(), name: "Teardrop", role, color: roleColor(role), smooth: 1, poses: [d(0, 0.3, 1.6), d(0.1, 1, 1.2, "out"), d(0.25, 0.9, 0.8), d(0.4, 0.1, 0.5, "in")] };
+    } },
+    spikes: { label: "Impact spikes", make: (role = "base") => {
+      const star = (t, r, inner, ease) => ({ t, ease, pts: Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * Math.PI * 2 + (FX.rand(9, i, 2) - 0.5) * 0.3, rr = (i % 2 ? r * inner : r * (0.7 + FX.rand(9, i, 3) * 0.3)); return [R2(Math.cos(a) * rr), R2(Math.sin(a) * rr), i % 2 ? 0 : 1]; }) });
+      return { id: FX.uid(), name: "Impact spikes", role, color: roleColor(role), smooth: 0.6, poses: [star(0, 10, 0.5), star(0.05, 60, 0.35, "out"), star(0.14, 70, 0.15), star(0.24, 40, 0.02, "in")] };
+    } },
+    splash: { label: "Splash crown", make: (role = "base") => {
+      const crown = (t, h, spread, ease) => ({ t, ease, pts: [[-50 * spread, 0, 1], [-38 * spread, R2(-h * 0.7), 1], [-26 * spread, R2(-h * 0.2)], [-12 * spread, R2(-h), 1], [0, R2(-h * 0.35)], [14 * spread, R2(-h * 0.9), 1], [28 * spread, R2(-h * 0.25)], [40 * spread, R2(-h * 0.6), 1], [50 * spread, 0, 1], [R2(20 * spread), 8], [R2(-20 * spread), 8]].map(p => [R2(p[0]), p[1], p[2]]) });
+      return { id: FX.uid(), name: "Splash crown", role, color: roleColor(role), smooth: 1, poses: [crown(0, 4, 0.4), crown(0.08, 46, 1, "out"), crown(0.22, 30, 1.25), crown(0.36, 2, 1.4, "in")] };
+    } },
+    brush: { label: "Brush stroke", make: () => {
+      const arc = (t, from, to, ease, w) => ({ t, ease, w, pts: Array.from({ length: 6 }, (_, i) => { const u = from + (to - from) * i / 5, a = (200 + 140 * u) * Math.PI / 180; return [R2(Math.cos(a) * 60), R2(Math.sin(a) * 60)]; }) });
+      return { id: FX.uid(), name: "Brush stroke", role: "line", color: roleColor("line"), smooth: 1, width: 10, taperStart: 0.25, taperEnd: 0.6,
+        poses: [arc(0, 0, 0.05, undefined, 2), arc(0.08, 0, 1, "out", 12), arc(0.2, 0.5, 1, "linear", 8), arc(0.3, 0.97, 1, "in", 1)] };
+    } },
+  };
+
+  // ---- effect templates: whole starting effects for "+ New" (palette: main, light, dark) ----
+  FX.TEMPLATES = {
+    blank: { label: "Empty", make: name => FX.blank(name) },
+    slash: { label: "Drawn slash (crescent, brush strokes, sparks, shake)", make: name => {
+      const d = FX.blank(name), ids = [];
+      const L = (type, o) => { const x = Object.assign(FX.newLayer(type, ids), o); ids.push(x.id); d.layers.push(x); return x; };
+      L("shape", { name: "Crescent", dur: 0.36, anchor: { at: "target", ox: -6, oy: 4 }, transform: { scale: 1, rot: -8, alpha: 1 },
+        shape: { shapes: [Object.assign(FX.SHAPE_PRESETS.crescent.make("shadow"), { poses: FX.SHAPE_PRESETS.crescent.make("shadow").poses.map(p => Object.assign(p, { pts: p.pts.map(q => [q[0] + 3, q[1] + 5, q[2]]) })) }),
+          FX.SHAPE_PRESETS.crescent.make("base"), FX.SHAPE_PRESETS.crescent.make("highlight")] } });
+      L("shape", { name: "Brush trails", start: 0.02, dur: 0.32, anchor: { at: "target", ox: -6, oy: 4 }, transform: { scale: 1.12, rot: -14, alpha: 1 }, shape: { shapes: [FX.SHAPE_PRESETS.brush.make()] } });
+      L("particles", { name: "Sparks", start: 0.08, dur: 0.4, particles: Object.assign(FX.newLayer("particles").particles, { count: 9, shape: "shard", colors: ["#eafaff", "#8fd3ff"], highlight: 0, dir: 0, aim: "target", spread: 80, speed: [260, 460], gravity: 300, drag: 3, life: [0.18, 0.32], size: [3, 6], spin: [-500, 500], seed: 2 }) });
+      L("motion", { name: "Shake", start: 0.08, dur: 0.22, motion: { kind: "shake", who: "camera", amp: 5, freq: 30, seed: 1 } });
+      L("motion", { name: "Recoil", start: 0.08, dur: 0.3, motion: { kind: "recoil", who: "targets", amp: 12 } });
+      d.markers = [{ t: 0.08, type: "impact" }, { t: 0.4, type: "end" }];
+      return d;
+    } },
+    splash: { label: "Drawn splash (crown, drops, ring)", make: name => {
+      const d = FX.blank(name), ids = [];
+      const L = (type, o) => { const x = Object.assign(FX.newLayer(type, ids), o); ids.push(x.id); d.layers.push(x); return x; };
+      L("shape", { name: "Crown", dur: 0.4, anchor: { at: "target", oy: 30 }, shape: { shapes: [FX.SHAPE_PRESETS.splash.make("shadow"), FX.SHAPE_PRESETS.splash.make("base"), Object.assign(FX.SHAPE_PRESETS.splash.make("highlight"), { poses: FX.SHAPE_PRESETS.splash.make("highlight").poses.map(p => Object.assign(p, { pts: p.pts.map(q => [Math.round(q[0] * 0.6), Math.round(q[1] * 0.55), q[2]]) })) })] } });
+      L("particles", { name: "Drops", start: 0.04, dur: 0.6, anchor: { at: "target", oy: 20 } });
+      L("flash", { name: "Ring", start: 0.02, dur: 0.3, anchor: { at: "target", oy: 30 }, transform: { scale: 1, sy: 0.45, alpha: 1 }, flash: { shape: "ring", color: "#8fd3ff", color3: "#1d4f8c", radius: 80, points: 6, thick: 9, seed: 2 } });
+      d.markers = [{ t: 0.06, type: "impact" }, { t: 0.6, type: "end" }];
+      return d;
+    } },
   };
 })();

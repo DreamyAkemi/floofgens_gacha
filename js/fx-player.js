@@ -207,7 +207,20 @@ FG.fx = (() => {
     shaken = next;
   };
 
-  const DRAW = { sprite: drawSprite, particles: drawParticles, flash: drawFlash };
+  // drawn shapes: every shape's outline at this moment of its poses, flat colour, in list order (shadow, base, highlight, strokes …)
+  const tracePath = (g, cmds) => { g.beginPath(); for (const c of cmds) { if (c[0] === "M") g.moveTo(c[1], c[2]); else if (c[0] === "L") g.lineTo(c[1], c[2]); else if (c[0] === "C") g.bezierCurveTo(c[1], c[2], c[3], c[4], c[5], c[6]); else g.closePath(); } };
+  const drawShape = (L, inst, lt, g) => {
+    const tf = C.transformAt(L, lt), u = unitOf(inst), m = inst.mirror ? -1 : 1, list = (L.shape && L.shape.shapes) || [];
+    const paths = list.filter(sh => !sh.hidden).map(sh => [sh.color || C.SHAPE_ROLES[sh.role || "base"].color, C.shapePath(sh, C.poseAt(sh, lt))]);
+    for (const A of points(L, inst)) {
+      g.save(); g.globalAlpha = tf.alpha;
+      g.translate(A.cx + tf.x * u, A.cy + tf.y * u * m); g.rotate(tf.rot * m * Math.PI / 180); g.scale(tf.sx * u, tf.sy * u * m);
+      for (const [color, cmds] of paths) { if (!cmds.length) continue; g.fillStyle = color; tracePath(g, cmds); g.fill(); }
+      g.restore();
+    }
+  };
+
+  const DRAW = { sprite: drawSprite, shape: drawShape, particles: drawParticles, flash: drawFlash };
   const render = (inst, gFront, gBack, motion) => {
     for (const L of inst.def.layers || []) {
       if (L.hidden) continue;

@@ -1,6 +1,6 @@
 # FloofQuest VFX effect format (version 1)
 
-This describes the JSON effect files that FloofStudio's **VFX Studio** imports and exports, as the code works today (Phase 2).
+This describes the JSON effect files that FloofStudio's **VFX Studio** imports and exports, as the code works today (Phase 3).
 Everything under **Implemented** is read by the player (`js/fx-player.js`) and the format code (`js/fx-core.js`). Anything under
 **Planned** is not read yet: a file can contain it, but it does nothing. Do not rely on any property that is not listed here.
 
@@ -47,7 +47,7 @@ All times are **seconds** (decimals such as `0.17`).
 
 ## 3. Layer types
 
-Implemented layer types: `sprite`, `particles`, `flash`, `motion`. Every layer has the common fields below; each type adds one object of its own.
+Implemented layer types: `sprite`, `shape`, `particles`, `flash`, `motion`. Every layer has the common fields below; each type adds one object of its own.
 
 ### Implemented: `sprite`
 
@@ -69,14 +69,14 @@ Implemented layer types: `sprite`, `particles`, `flash`, `motion`. Every layer h
 |----------|---------|---------|---------|
 | `id`     | string  | (needed) | Unique within the effect. Any short text, such as `"sweep"` or `"Lab12x"`. |
 | `name`   | string  | `"Layer"` | Shown in the editor. |
-| `type`   | string  | (needed) | `"sprite"`, `"particles"`, `"flash"` or `"motion"`. Any other value is skipped and flagged. |
+| `type`   | string  | (needed) | `"sprite"`, `"shape"`, `"particles"`, `"flash"` or `"motion"`. Any other value is skipped and flagged. |
 | `hidden` | boolean | `false` | `true` = not drawn (the eye toggle in the editor). |
 | `start`  | number  | `0` | Seconds after the effect starts that the layer appears. |
 | `dur`    | number  | (needed, > 0) | How long the layer is on, in seconds. It is drawn while `start <= t < start + dur`. |
 | `anchor` | object  | `{ "at": "target" }` | Where it is placed (section 4). |
 | `transform` | object | see below | Resting transform. |
 | `keys`   | object  | none | Keyframe tracks (section 5). |
-| `sprite` / `particles` / `flash` / `motion` | object | (needed) | The settings of the layer's type (below). |
+| `sprite` / `shape` / `particles` / `flash` / `motion` | object | (needed) | The settings of the layer's type (below). |
 
 **`transform`** (all optional)
 
@@ -101,6 +101,42 @@ Implemented layer types: `sprite`, `particles`, `flash`, `motion`. Every layer h
 | `loop`   | `false` | `"fps"` timing: start over after the last frame while the layer is on. |
 | `hold`   | `true` | `"fps"` timing, not looping: keep showing the last frame until the layer ends. `false` = the layer shows nothing once the frames run out. |
 | `originX`, `originY` | `0.5` | The frame's pivot as a fraction of the cell (0 = left / top, 1 = right / bottom). The pivot is placed on the anchor point. Scaling and rotation happen around it. |
+
+### Implemented: `shape` (drawn vector shapes)
+
+The way to draw hand-drawn-looking effects in code: flat-colour shapes whose outline is **drawn as poses** over the layer's life.
+Between two poses every point travels to its place in the next pose; with `"ease": "step"` the outline snaps instead, so poses
+12 a second with `step` look like frame-by-frame animation (drawing each pose slightly differently makes the line "boil").
+
+```json
+"shape": { "shapes": [
+  { "id": "base", "name": "Crescent", "role": "base", "color": "#2f7fd6", "smooth": 1,
+    "poses": [ { "t": 0, "pts": [[-60, -20, 1], [-30, -60], [20, -66], [60, -30, 1], [22, -44], [-26, -38]] },
+               { "t": 0.083, "ease": "step", "pts": [ ...the same number of points... ] } ] },
+  { "id": "s1", "name": "Speed stroke", "role": "line", "color": "#eafaff", "width": 6, "taperStart": 0.2, "taperEnd": 0.7,
+    "poses": [ { "t": 0, "w": 1, "pts": [[-90, -10], [-60, -70], [0, -95]] }, { "t": 0.1, "w": 6, "pts": [[-80, -40], [-20, -92], [50, -80]] } ] } ] }
+```
+
+| Shape field | Default | Meaning |
+|-------------|---------|---------|
+| `id`, `name` | | Unique within the layer / shown in the editor. |
+| `role` | `"base"` | `base`, `shadow`, `highlight`: filled closed shapes. `line`: an open brush stroke, a filled outline that swells from a fine point and tapers off. The role also decides which palette colour an ability's palette gives it (base = main, highlight and line = light, shadow = dark). |
+| `color` | by role | One flat colour. No gradients. |
+| `smooth` | `1` | 0 = straight edges between points, 1 = smooth curves through them (up to 1.5). |
+| `width`, `taperStart`, `taperEnd` | `10`, `0.3`, `0.5` | `line` only: thickness in px, and how much of the length (0–1) the start and the end take to taper. |
+| `hidden` | `false` | Not drawn. |
+| `poses` | (needed) | `[{ t, ease?, pts, w? }]`, sorted by `t`. |
+
+| Pose field | Meaning |
+|------------|---------|
+| `t` | Seconds from the layer's start. Before the first pose the shape holds it; after the last, it holds that one (draw the last pose tiny or collapsed to make the shape vanish). |
+| `ease` | How the outline travels **into** this pose: `linear`, `step`, `in`, `out`, `inOut`. |
+| `pts` | Points `[x, y]` in board px around the layer's position (y down, author space). Add `1` as a third value for a sharp corner: `[x, y, 1]`. Closed shapes need 3 or more, lines 2 or more. **Every pose of a shape should have the same number of points** (point 3 of one pose travels to point 3 of the next). If not, the missing ones are matched to the last point and a warning is shown. |
+| `w` | `line` only: the stroke width at this pose (tweens like the points). |
+
+Shapes are drawn in list order: put shadows first, then the base, then highlights and strokes. The layer's `transform`, `keys` and anchor
+move, scale and turn the whole drawing. To make a shape appear later, collapse its early poses to a single spot (all points equal).
+The editor's **Draw** pad edits these poses directly (see section 12).
 
 ### Implemented: `particles`
 
@@ -191,7 +227,7 @@ its strength. Effects anchored to a card do not follow its recoil; everything fo
 
 ### Planned
 
-- **Vector shape layers** (Phase 3): flat-colour SVG paths, several shapes per layer, separate base / highlight / shadow shapes, shape deformation keyframes, custom geometry import.
+- Importing outlines from SVG files into a shape layer.
 - Keyframes on emitter settings (rate, spread …) and on colours.
 
 There are no field names for these yet. Do not invent them: the importer flags an unknown layer type and skips it.
@@ -248,9 +284,11 @@ When an enemy is the caster, the player mirrors the effect vertically: `oy`, the
 
 An unknown ease name is treated as `linear`. Unknown track names are ignored.
 
-Keys work on every layer type (for `particles` they move the emitter; for `motion`, `alpha` is the strength).
+Keys work on every layer type (for `particles` they move the emitter; for `shape` they move the whole drawing; for `motion`, `alpha` is the strength).
 
-**Planned keyframe tracks:** colour, shape deformation, and particle settings.
+Shape deformation is done with the `shape` layer's poses (section 3).
+
+**Planned keyframe tracks:** colour and particle settings.
 
 ## 6. Timeline events (markers): Implemented
 
@@ -282,7 +320,8 @@ lighter and darker tones as separate shapes in the art instead.
 
 ## 9. Packaging a custom effect with its images
 
-There is **no bundled package** (one file with JSON and images inside) yet. Send the effect as separate files:
+There is no single-file package; an effect travels as its JSON file plus its pictures (effects made only of `shape`, `particles`,
+`flash` and `motion` layers need no pictures at all):
 
 ```
 tidal-slash.fx.json            the effect (the wrapper from section 1, or a bare effect)
@@ -292,6 +331,12 @@ tidal-slash.webp / .png        one image per sprite layer, named to match "src"
 In the JSON, set each layer's `src` to `"assets/fx/<image name>.webp"`. Use the `.webp` extension even if you deliver a PNG, because Studio saves images as WebP.
 
 **Importing into the Studio**
+
+**In one step:** VFX Studio → **Import file…** → select the `.fx.json` **and** its pictures together. Each picture is matched to a
+layer's `src` by file name (`tidal-slash.png` → `assets/fx/tidal-slash.webp`), converted to WebP and staged with the effect.
+Pictures with a flat magenta background must go through the sheet importer instead (A below).
+
+**Step by step**, when the pictures need their background removed:
 
 1. **Add the images first.** Use one of these:
    - **A. Sheet importer (for a magenta background):** VFX Studio → **Import sheet…** → pick the image. Enter the file name, columns, rows and frames. The importer removes the magenta and saves `assets/fx/<name>.webp`. It also creates a quick test effect, which you can delete afterwards.
@@ -368,10 +413,25 @@ animation is a library effect. They are stored on the ability as `vfxOpt` and ch
 
 | Area | Implemented | Planned |
 |------|-------------|---------|
-| Import / export | JSON effect files (wrapped or bare) | One package holding the JSON and its images |
-| Layer types | `sprite`, `particles`, `flash`, `motion` | vector shape layers (Phase 3) |
+| Import / export | JSON effect files (wrapped or bare), with their pictures in one step | |
+| Layer types | `sprite`, `shape` (drawn poses), `particles`, `flash`, `motion` | SVG outline import |
 | Anchors | target, each, caster, between, center, field; offsets; enemy mirroring; in front of / behind the cards | |
 | Keyframes | x, y, scale, sx, sy, rot, alpha with linear / step / in / out / inOut, edited on the timeline and in the inspector | colour, deformation and particle-setting tracks |
 | Markers | impact, number (damage timing), sound (plays), end | |
 | Blending | normal only | none planned |
-| Per-ability options | scale, speed, intensity, mirror, anchor, palette (`vfxOpt`) | |
+| Per-ability options | scale, speed, intensity, mirror, anchor, palette (`vfxOpt`); preview "As used by" an ability | |
+| Editor | library, templates, live battle preview, timeline, keyframes, drawing pad with onion skin, shape presets, copy / paste layers | |
+
+## 13. Drawing shapes in the Studio
+
+Select a `shape` layer: the **Draw** pad opens under the timeline, showing the layer's shapes at the playhead's moment, around a dashed
+card outline for scale. The chips pick a shape (also its eye, order, duplicate and delete buttons); **+ Add a shape…** adds a preset
+(crescent slash, teardrop, impact spikes, splash crown, brush stroke), already animated, in the chosen role.
+
+- Drag a point, or drag inside the selected shape to move all of it. Hold Alt for finer steps.
+- Double-click an edge to add a point (added to every pose, so they keep matching). Right-click a point to remove it. Shift+click for a sharp corner.
+- On a pose (white points) an edit changes that pose; between poses (yellow points) an edit **adds a pose** at that moment, from what shows there.
+- Dashed outlines are the poses before (red) and after (green): onion skin, as on an animator's light table.
+- Under the layer on the timeline, each shape has a row of pose diamonds: drag to retime, double-click to add, right-click to remove.
+- The inspector lists the selected shape's poses with their time, ease (and width for strokes).
+- **+ New** offers templates (drawn slash, drawn splash). `tools/fx-art/water-slash.js` shows how the `waterSlash` effect was drawn in code.

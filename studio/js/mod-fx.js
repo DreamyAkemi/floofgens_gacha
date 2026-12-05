@@ -8,8 +8,9 @@ FG.Studio = FG.Studio || {};
 FG.Studio.modules = FG.Studio.modules || {};
 (() => {
   const S = FG.Studio, { h } = S, FX = FG.fxCore;
-  const sel = { id: null, layer: null, q: "", key: null };   // key: { track, i } the selected keyframe   // survives switching tabs
-  const pv = { caster: "ally0", target: "enemy1", all: false, loop: true, speed: 1 };
+  const sel = { id: null, layer: null, q: "", key: null, shape: 0, pt: -1 };   // shape: index of the selected drawn shape, pt: its selected point   // key: { track, i } the selected keyframe   // survives switching tabs
+  const pv = { caster: "ally0", target: "enemy1", all: false, loop: true, speed: 1, zoom: 1, as: "" };   // as: preview with an ability's options ("char|slot")
+  let clip = null;   // a copied layer, to paste into any effect
   const lib = () => FG.VFX.fx = FG.VFX.fx || {};
   const cur = () => lib()[sel.id];
   const curLayer = () => { const d = cur(); return d && (d.layers || []).find(L => L.id === sel.layer); };
@@ -118,9 +119,13 @@ FG.Studio.modules = FG.Studio.modules || {};
       const push = () => {
         const d = cur(); if (!stage.ready) return;
         if (!d) return send({ clear: true });
-        send({ images: stagedImages(d), load: d, caster: pv.caster, target: pv.target, all: pv.all, loop: pv.loop, speed: pv.speed });
+        const opt = asOpt();
+        send({ images: stagedImages(d), load: opt ? FX.withOverrides(d, opt) : d, caster: pv.caster, target: pv.target, all: pv.all, loop: pv.loop, speed: pv.speed });
       };
-      const dur = () => (cur() ? FX.duration(cur()) : 0);
+      // "As used by": preview the effect with one ability's animation options (vfxOpt); the timeline still shows the effect as made
+      const users = () => FG.characters.flatMap(ch => [["basic", ch.basic], ["ultimate", ch.ultimate], ...(ch.moves || []).map((m, i) => [`moves.${i}`, m])].filter(([, a]) => a && a.vfx === sel.id && a.vfxOpt).map(([slot, a]) => ({ key: `${ch.name}|${slot}`, label: `${ch.name}: ${a.name}`, opt: a.vfxOpt })));
+      const asOpt = () => { const u = users().find(x => x.key === pv.as); return u ? u.opt : null; };
+      const dur = () => { const d = cur(); if (!d) return 0; const o = asOpt(); return FX.duration(o ? FX.withOverrides(d, o) : d); };
       const proxy = {   // the preview as the rest of this module uses it; time and playing come back from the frame
         seek(t) { stage.time = Math.max(0, Math.min(dur(), t)); send({ seek: stage.time }); },
         play() { if (stage.time >= dur() - 1e-6) stage.time = 0; stage.playing = true; send({ play: true }); },
@@ -168,22 +173,40 @@ FG.Studio.modules = FG.Studio.modules || {};
         list.append(search, h("div", { class: "fx-lib-btns" },
           h("button", { class: "btn small", onclick: newEffect }, "+ New"),
           h("button", { class: "btn small", title: "Make an effect from a sprite sheet (or from several frame images)", onclick: importSheetEffect }, "Import sheet…"),
-          h("button", { class: "btn small", title: "An effect file exported from this editor (.fx.json)", onclick: importFile }, "Import file…")), body);
+          h("button", { class: "btn small", title: "An effect file (.fx.json); pick its pictures with it to stage them in one go", onclick: importFile }, "Import file…")), body);
         void rows;
       };
       const addEffect = (def, label) => { const id = slug(def.name || "effect", lib()); lib()[id] = def; sel.id = id; sel.layer = (def.layers[0] || {}).id || null; commit(label); drawAll(); push(); const p = P(); if (p) { p.seek(0); p.play(); } return id; };
-      const newEffect = async () => { const name = await S.prompt("New effect", "Name", ""); if (!name || !name.trim()) return; addEffect(FX.blank(name.trim()), `New effect ${name.trim()}`); };
+      const newEffect = () => new Promise(resolve => {
+        const o = { name: "", tpl: "slash" };
+        const body = h("div", null, S.fields([{ key: "name", label: "Name", type: "text" }, { key: "tpl", label: "Start from", type: "select", options: Object.entries(FX.TEMPLATES).map(([value, t]) => ({ value, label: t.label })) }], o, { changed: () => {}, rerender: () => {} }));
+        S.modal("New effect", body, [{ label: "Cancel", onclick: cl => { cl(); resolve(); } }, { label: "Create", primary: true, onclick: cl => { const name = (o.name || "").trim() || "New effect"; cl(); addEffect(FX.TEMPLATES[o.tpl].make(name), `New effect ${name}`); resolve(); } }]);
+        body.querySelector("input").focus();
+      });
       const importSheetEffect = async () => {
         const files = await askFiles("image/png,image/webp,image/*", true); const res = await S.importSpriteSheet(files); if (!res) return;
         const d = FX.blank(res.path.split("/").pop().replace(/\.[a-z]+$/, "").replace(/-/g, " ")); const L = spriteLayerFrom(res, []);
         d.layers.push(L); d.markers = [{ t: round(L.dur * 0.35, 2), type: "impact" }, { t: L.dur, type: "end" }];
         addEffect(d, `Import ${res.path}`);
       };
+      // re-encode any picture as WebP (what the effect paths and Save expect)
+      const toWebp = async file => { const im = await loadImg(URL.createObjectURL(file)); const cv = h("canvas", { width: im.naturalWidth, height: im.naturalHeight }); cv.getContext("2d").drawImage(im, 0, 0); return { blob: await new Promise(r => cv.toBlob(r, "image/webp", 0.95)), w: cv.width, h: cv.height }; };
       const importFile = async () => {
-        const [file] = await askFiles(".json,application/json", false); if (!file) return;
+        const files = await askFiles(".json,application/json,image/png,image/webp,image/*", true); if (!files.length) return;
+        const file = files.find(f => /\.json$/i.test(f.name) || f.type === "application/json"), pics = files.filter(f => f !== file);
+        if (!file) return S.toast("Pick the effect file (.fx.json), with its pictures if it has new ones.", "error");
         let data; try { data = JSON.parse(await file.text()); } catch (e) { return S.toast("That file is not valid JSON.", "error"); }
         const def = data && data.format === "floofgens-fx" ? data.effect : data;
         if (!def || !Array.isArray(def.layers)) return S.toast("That file is not an effect exported from the VFX Studio.", "error");
+        // pictures picked with it go where the effect expects them: matched by file name (tidal-slash.png -> assets/fx/tidal-slash.webp)
+        const srcs = new Set(); for (const L of def.layers) for (const src of [L.sprite && L.sprite.src, L.particles && L.particles.src]) if (src) srcs.add(src);
+        const base = p => p.split("/").pop().replace(/\.[a-z0-9]+$/i, "").toLowerCase(), placed = [];
+        for (const pic of pics) {
+          const target = [...srcs].find(src => base(src) === base(pic.name) || base(src) === S.slugify(pic.name));
+          if (!target) { S.toast(`${pic.name}: no layer of this effect uses a picture of that name.`, "error", 6000); continue; }
+          try { const r = await toWebp(pic); S.assets.put(target, r.blob, { w: r.w, h: r.h, isNew: !hasAsset(target) }); placed.push(target); } catch (e) { S.toast(`${pic.name}: ${e.message}`, "error"); }
+        }
+        if (placed.length) S.toast(`${placed.length} picture${placed.length === 1 ? "" : "s"} staged: ${placed.join(", ")}. Press Save to publish them with the effect.`, "info", 6000);
         const probs = FX.validate(def, hasAsset);
         addEffect(FX.migrate(def), `Import ${def.name || file.name}`);
         if (probs.length) S.toast(`Imported, with ${probs.length} problem${probs.length === 1 ? "" : "s"} (see the list under the timeline).`, "info", 5000);
@@ -203,6 +226,13 @@ FG.Studio.modules = FG.Studio.modules || {};
       const selectOf = (key, opts) => h("select", { class: "sel", onchange: e => { pv[key] = e.target.value; push(); } }, opts.map(([v, t]) => h("option", { value: v, selected: pv[key] === v }, t)));
       const stageNote = h("div", { class: "fx-stage-note", hidden: true }, h("b", null, "The battle preview has not started."),
         h("p", null, "The game page inside this window did not answer. Reload the Studio (Ctrl+R). If it keeps happening, open the game itself in another tab to see whether it loads, and tell us what the browser console (F12) says."));
+      const asBox = h("span", { class: "fx-as" });
+      const drawAs = () => {
+        S.clear(asBox); const list = users(); if (!list.some(x => x.key === pv.as)) pv.as = "";
+        if (!list.length) return;
+        asBox.append(h("label", { class: "stack inline", title: "Preview with the animation options an ability gives this effect (preview only: the timeline shows the effect as made)" }, h("span", null, "As used by"),
+          h("select", { class: "sel", onchange: e => { pv.as = e.target.value; push(); } }, h("option", { value: "" }, "(as made)"), list.map(u => h("option", { value: u.key, selected: pv.as === u.key }, u.label)))));
+      };
       const previewBox = () => h("div", { class: "fx-preview" }, h("div", { class: "fx-frame-wrap" }, frame, stageNote),
         h("div", { class: "fx-transport" },
           h("button", { class: "btn small", title: "Back to the start (Home)", onclick: transport.restart }, "⏮"),
@@ -213,7 +243,7 @@ FG.Studio.modules = FG.Studio.modules || {};
           h("span", { class: "grow" }),
           h("label", { class: "stack inline" }, h("span", null, "Caster"), selectOf("caster", cardOptions())),
           h("label", { class: "stack inline" }, h("span", null, "Target"), selectOf("target", cardOptions())),
-          h("label", { class: "chk-row", title: "Play it as an area attack: every card on the target's side is a target" }, h("input", { type: "checkbox", checked: pv.all, onchange: e => { pv.all = e.target.checked; push(); } }), " Whole row")));
+          h("label", { class: "chk-row", title: "Play it as an area attack: every card on the target's side is a target" }, h("input", { type: "checkbox", checked: pv.all, onchange: e => { pv.all = e.target.checked; push(); } }), " Whole row"), asBox));
 
       // the timeline: ruler (scrub, markers), one lane per layer (move / resize), playhead
       const tl = { el: h("div", { class: "fxt" }), total: 1 };
@@ -259,6 +289,118 @@ FG.Studio.modules = FG.Studio.modules || {};
         rows.push(h("div", { class: "fxt-row fxt-sub" }, h("div", { class: "fxt-name" }, adder), h("div", { class: "fxt-lane fxt-keys empty" })));
         return rows;
       };
+      // ---------- drawn shapes: poses on the timeline, and the drawing pad ----------
+      const shapesOf = L => (L && L.shape && L.shape.shapes) || [];
+      const curShape = L => { const list = shapesOf(L); if (sel.shape >= list.length) sel.shape = Math.max(0, list.length - 1); return list[sel.shape]; };
+      const layerTime = L => { const p = P(); return Math.max(0, Math.min(L.dur || 0, round((p ? p.time : 0) - (L.start || 0), 3))); };
+      const cleanPts = pts => pts.map(q => (q[2] ? [round(q[0], 1), round(q[1], 1), 1] : [round(q[0], 1), round(q[1], 1)]));
+      // the pose being edited at local time lt: the one there, or a new one made from what shows at that moment
+      const poseHere = (sh, lt) => {
+        sh.poses = sh.poses || [];
+        let i = sh.poses.findIndex(p => Math.abs(p.t - lt) < 0.004);
+        if (i < 0) { const now = FX.poseAt(sh, lt), np = { t: round(lt, 3), pts: cleanPts(now.pts) }; if (sh.role === "line") np.w = round(now.w, 1); sh.poses.push(np); sh.poses.sort((a, b) => a.t - b.t); i = sh.poses.indexOf(np); }
+        return sh.poses[i];
+      };
+      const poseRows = (d, L) => shapesOf(L).map((sh, si) => {
+        const lane = h("div", { class: "fxt-lane fxt-keys", title: "Poses of this shape. Drag one to retime it, double-click to add one here, right-click removes." });
+        lane.append(h("div", { class: "fxt-span", style: { left: xOf(L.start || 0), width: xOf(L.dur || 0) } }));
+        (sh.poses || []).forEach(pose => {
+          const dia = h("i", { class: `fxt-key pose ${pose.ease || "linear"} ${sel.shape === si ? "" : "dim"}`, style: { left: xOf((L.start || 0) + pose.t) }, title: `Pose at ${fmt(pose.t)} of the layer (${FX.EASE_LABELS[pose.ease || "linear"]} into it)` });
+          dia.addEventListener("pointerdown", e => {
+            e.stopPropagation(); if (e.button !== 0) return;
+            sel.shape = si; transport.seek((L.start || 0) + pose.t); dia.setPointerCapture(e.pointerId); let movedIt = false;
+            const mv = ev => { movedIt = true; pose.t = Math.max(0, Math.min(L.dur || 0, snap(tAt(lane, ev) - (L.start || 0), ev))); dia.style.left = xOf((L.start || 0) + pose.t); push(); transport.seek((L.start || 0) + pose.t); };
+            const up = () => { dia.removeEventListener("pointermove", mv); dia.removeEventListener("pointerup", up); if (movedIt) { pose.t = round(pose.t, 3); sh.poses.sort((a, b) => a.t - b.t); commit(`${L.name}: retime pose`); } drawCenterParts(); drawSide(); };
+            dia.addEventListener("pointermove", mv); dia.addEventListener("pointerup", up);
+          });
+          dia.addEventListener("contextmenu", e => { e.preventDefault(); e.stopPropagation(); if (sh.poses.length < 2) return S.toast("A shape needs at least one pose.", "info"); sh.poses.splice(sh.poses.indexOf(pose), 1); commit(`${L.name}: remove pose`); drawCenterParts(); drawSide(); });
+          lane.append(dia);
+        });
+        lane.addEventListener("dblclick", e => { sel.shape = si; const lt = Math.max(0, Math.min(L.dur || 0, round(tAt(lane, e) - (L.start || 0), 3))); poseHere(sh, lt); commit(`${L.name}: add pose`); transport.seek((L.start || 0) + lt); drawCenterParts(); drawSide(); });
+        return h("div", { class: `fxt-row fxt-sub ${sel.shape === si ? "on" : ""}` }, h("div", { class: "fxt-name", onclick: () => { sel.shape = si; drawCenterParts(); drawSide(); } },
+          h("i", { class: "fx-swatch", style: { background: sh.color || FX.SHAPE_ROLES[sh.role || "base"].color } }), h("small", null, sh.name || sh.role)), lane);
+      });
+
+      // the drawing pad: the selected shape layer in its own space (board px, y down), at the playhead's moment
+      const padBox = h("div", { class: "fx-pad", hidden: true });
+      const SVG = (tag, attrs = {}) => { const el = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) el.setAttribute(k, v); return el; };
+      let padSvg = null, padLayerG = null, padT = -1;
+      const toPad = (e) => { const pt = padSvg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const r = pt.matrixTransform(padSvg.getScreenCTM().inverse()); return [r.x, r.y]; };
+      const drawPadShapes = () => {
+        const L = curLayer(); if (!padSvg || !L || L.type !== "shape") return;
+        const lt = layerTime(L), sh = curShape(L); padT = lt;
+        while (padLayerG.firstChild) padLayerG.firstChild.remove();
+        shapesOf(L).forEach((x, si) => {
+          if (x.hidden) return;
+          const path = SVG("path", { d: FX.pathToSvg(FX.shapePath(x, FX.poseAt(x, lt))), fill: x.color || FX.SHAPE_ROLES[x.role || "base"].color, class: `pad-shape ${si === sel.shape ? "on" : ""}` });
+          path.addEventListener("pointerdown", e => { if (e.button !== 0) return; e.stopPropagation(); if (si !== sel.shape) { sel.shape = si; sel.pt = -1; drawSide(); drawTimeline(); return; } dragShape(e); });
+          padLayerG.append(path);
+        });
+        if (!sh) return;
+        // onion skin: the poses before and after this moment, as outlines
+        const before = (sh.poses || []).filter(p => p.t < lt - 0.004).pop(), after = (sh.poses || []).find(p => p.t > lt + 0.004);
+        for (const [pose, cls] of [[before, "onion prev"], [after, "onion next"]]) if (pose) padLayerG.append(SVG("path", { d: FX.pathToSvg(FX.shapePath(sh, { pts: pose.pts, w: pose.w ?? sh.width ?? 10 })), class: `pad-${cls.replace(" ", " pad-")}` }));
+        const now = FX.poseAt(sh, lt), exact = (sh.poses || []).some(p => Math.abs(p.t - lt) < 0.004);
+        if (sh.role === "line") padLayerG.append(SVG("polyline", { points: now.pts.map(q => q.join(",")).join(" "), class: "pad-spine" }));
+        now.pts.forEach((q, j) => {
+          const hnd = q[2] ? SVG("rect", { x: q[0] - 3.5, y: q[1] - 3.5, width: 7, height: 7, class: `pad-pt ${j === sel.pt ? "on" : ""} ${exact ? "" : "between"}` }) : SVG("circle", { cx: q[0], cy: q[1], r: 4, class: `pad-pt ${j === sel.pt ? "on" : ""} ${exact ? "" : "between"}` });
+          hnd.addEventListener("pointerdown", e => { e.stopPropagation(); if (e.button !== 0) return; if (e.shiftKey) return toggleSharp(j); dragPoint(e, j); });
+          hnd.addEventListener("contextmenu", e => { e.preventDefault(); e.stopPropagation(); removePoint(j); });
+          padLayerG.append(hnd);
+        });
+      };
+      const padDrag = (e, onMove, label) => {
+        const L = curLayer(), sh = curShape(L), pose = poseHere(sh, layerTime(L)), start = toPad(e), orig = pose.pts.map(q => q.slice());
+        padSvg.setPointerCapture(e.pointerId);
+        const mv = ev => { const [x, y] = toPad(ev); onMove(pose, orig, x - start[0], y - start[1], ev); push(); drawPadShapes(); };
+        const up = () => { padSvg.removeEventListener("pointermove", mv); padSvg.removeEventListener("pointerup", up); pose.pts = cleanPts(pose.pts); commit(`${L.name}: ${label}`); drawPadShapes(); drawTimeline(); drawSide(); };
+        padSvg.addEventListener("pointermove", mv); padSvg.addEventListener("pointerup", up);
+      };
+      const dragPoint = (e, j) => { sel.pt = j; padDrag(e, (pose, orig, dx, dy, ev) => { const g = ev.altKey ? 1 : 0.5; pose.pts[j] = [Math.round((orig[j][0] + dx) / g) * g, Math.round((orig[j][1] + dy) / g) * g, orig[j][2]]; if (!pose.pts[j][2]) pose.pts[j].length = 2; }, "move a point"); };
+      const dragShape = e => padDrag(e, (pose, orig, dx, dy) => { pose.pts = orig.map(q => [q[0] + dx, q[1] + dy, q[2]]); }, "move the shape");
+      const everyPose = (fn, label) => { const L = curLayer(), sh = curShape(L); if (!sh) return; (sh.poses || []).forEach(fn); commit(`${L.name}: ${label}`); push(); drawPadShapes(); drawSide(); };
+      const toggleSharp = j => everyPose(p => { const q = p.pts[j]; if (q) p.pts[j] = q[2] ? [q[0], q[1]] : [q[0], q[1], 1]; }, "corner");
+      const removePoint = j => { const sh = curShape(curLayer()); if (!sh || (sh.poses[0].pts.length <= (sh.role === "line" ? 2 : 3))) return S.toast("A shape needs at least " + (sh && sh.role === "line" ? "2" : "3") + " points.", "info"); sel.pt = -1; everyPose(p => p.pts.splice(j, 1), "remove a point"); };
+      const insertPoint = e => {   // double-click: a new point on the nearest edge, in every pose (so they keep matching)
+        const L = curLayer(), sh = curShape(L); if (!sh) return;
+        const [x, y] = toPad(e), lt = layerTime(L), now = FX.poseAt(sh, lt).pts, closed = sh.role !== "line", n = now.length;
+        let best = 0, bd = Infinity;
+        for (let i = 0; i < (closed ? n : n - 1); i++) { const a = now[i], b = now[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / ((dx * dx + dy * dy) || 1))), d = Math.hypot(a[0] + dx * u - x, a[1] + dy * u - y); if (d < bd) { bd = d; best = i; } }
+        const exact = (sh.poses || []).find(p => Math.abs(p.t - lt) < 0.004);
+        sh.poses.forEach(p => { const a = p.pts[best], b = p.pts[(best + 1) % p.pts.length] || a; p.pts.splice(best + 1, 0, p === exact ? [round(x, 1), round(y, 1)] : [round((a[0] + b[0]) / 2, 1), round((a[1] + b[1]) / 2, 1)]); });
+        sel.pt = best + 1; commit(`${L.name}: add a point`); push(); drawPadShapes(); drawSide();
+      };
+      const drawPad = () => {
+        const L = curLayer(); padBox.hidden = !(L && L.type === "shape"); if (padBox.hidden) { padSvg = null; return; }
+        S.clear(padBox);
+        const sh = curShape(L), lt = layerTime(L), z = pv.zoom, W = 340 / z, H = 220 / z;
+        padSvg = SVG("svg", { class: "fx-pad-svg", viewBox: `${-W / 2} ${-H / 2} ${W} ${H}`, preserveAspectRatio: "xMidYMid meet" });
+        const grid = SVG("g", { class: "pad-grid" });
+        for (let v = -400; v <= 400; v += 20) { grid.append(SVG("line", { x1: v, y1: -400, x2: v, y2: 400, class: v === 0 ? "axis" : "" })); grid.append(SVG("line", { x1: -400, y1: v, x2: 400, y2: v, class: v === 0 ? "axis" : "" })); }
+        padSvg.append(grid);
+        const a = L.anchor || {};
+        if (["target", "each", "caster", "between"].includes(a.at || "target")) padSvg.append(SVG("rect", { x: -(a.ox || 0) - 55.7, y: -(a.oy || 0) - 73.3, width: 111.4, height: 146.6, rx: 4, class: "pad-card" }));
+        padLayerG = SVG("g"); padSvg.append(padLayerG);
+        padSvg.addEventListener("dblclick", insertPoint);
+        const roleSel = h("select", { class: "sel small", title: "Role of the new shape" }, Object.entries(FX.SHAPE_ROLES).map(([v, r]) => h("option", { value: v }, r.label.replace(/ \(.*/, ""))));
+        const addSel = h("select", { class: "sel small", onchange: e => { const k = e.target.value; if (!k) return; const role = k === "brush" ? "line" : roleSel.value === "line" ? "base" : roleSel.value, x = FX.SHAPE_PRESETS[k].make(role); x.id = FX.uid(shapesOf(L).map(y => y.id)); L.shape = L.shape || { shapes: [] }; L.shape.shapes.push(x); sel.shape = L.shape.shapes.length - 1; commit(`${L.name}: add ${x.name}`); push(); drawSide(); drawCenterParts(); } },
+          h("option", { value: "" }, "+ Add a shape…"), Object.entries(FX.SHAPE_PRESETS).map(([k, v]) => h("option", { value: k }, v.label)));
+        const chips = shapesOf(L).map((x, si) => h("button", { class: `chip ${si === sel.shape ? "on" : ""} ${x.hidden ? "off" : ""}`, title: FX.SHAPE_ROLES[x.role || "base"].label, onclick: () => { sel.shape = si; sel.pt = -1; drawSide(); drawCenterParts(); } }, h("i", { class: "fx-swatch", style: { background: x.color || FX.SHAPE_ROLES[x.role || "base"].color } }), x.name || x.role));
+        const list = shapesOf(L), i = sel.shape;
+        const ops = sh ? [iconBtn(sh.hidden ? "◌" : "◉", "Hide / show this shape", () => { if (sh.hidden) delete sh.hidden; else sh.hidden = true; commit(`${L.name}: hide / show shape`); push(); drawSide(); }),
+          iconBtn("↑", "Draw it above the next shape", () => { if (i < list.length - 1) { [list[i], list[i + 1]] = [list[i + 1], list[i]]; sel.shape = i + 1; commit(`${L.name}: reorder shapes`); push(); drawSide(); drawCenterParts(); } }),
+          iconBtn("↓", "Draw it below", () => { if (i > 0) { [list[i], list[i - 1]] = [list[i - 1], list[i]]; sel.shape = i - 1; commit(`${L.name}: reorder shapes`); push(); drawSide(); drawCenterParts(); } }),
+          iconBtn("⧉", "Duplicate this shape", () => { const c2 = Object.assign(S.copy(sh), { id: FX.uid(list.map(y => y.id)), name: `${sh.name} copy` }); list.splice(i + 1, 0, c2); sel.shape = i + 1; commit(`${L.name}: duplicate shape`); push(); drawSide(); drawCenterParts(); }),
+          iconBtn("✕", "Delete this shape", () => { list.splice(i, 1); sel.shape = Math.max(0, i - 1); commit(`${L.name}: delete shape`); push(); drawSide(); drawCenterParts(); }, "danger")] : [];
+        const exact = sh && (sh.poses || []).some(p => Math.abs(p.t - lt) < 0.004);
+        padBox.append(h("div", { class: "fx-pad-head" }, h("b", null, "Draw"), h("div", { class: "chips" }, chips), ...ops, h("span", { class: "grow" }), roleSel, addSel,
+            h("div", { class: "seg small", title: "Zoom" }, [[0.5, "½×"], [1, "1×"], [2, "2×"], [3, "3×"]].map(([v, t]) => h("button", { class: pv.zoom === v ? "on" : "", onclick: () => { pv.zoom = v; drawPad(); } }, t)))),
+          padSvg,
+          h("div", { class: "fx-pad-foot" }, h("span", { class: "muted" }, sh ? `${fmt(lt)} into the layer · ${exact ? "on a pose: edits change it" : "between poses: an edit adds a pose here"}` : "No shape: add one."),
+            h("span", { class: "grow" }), sh ? h("button", { class: "btn small", title: "A pose for every shape at this moment (holds the drawing here)", onclick: () => { shapesOf(L).forEach(x => poseHere(x, lt)); commit(`${L.name}: pose all shapes`); drawCenterParts(); drawSide(); } }, "Pose all shapes here") : null),
+          h("p", { class: "muted fx-pad-help" }, "Drag a point, or drag inside the selected shape to move it (Alt: finer steps). Double-click an edge to add a point; right-click a point to remove it; Shift+click for a sharp corner. Dashed outlines: the poses before (red) and after (green). Shapes are drawn bottom to top in the order of the chips."));
+        drawPadShapes();
+      };
       const drawTimeline = () => {
         const d = cur(); S.clear(tl.el); if (!d) return;
         const dur = FX.duration(d); tl.total = Math.max(0.6, Math.ceil(dur * 1.25 * 4) / 4);
@@ -292,7 +434,7 @@ FG.Studio.modules = FG.Studio.modules || {};
           });
           const eye = iconBtn(L.hidden ? "◌" : "◉", L.hidden ? "Hidden: show it" : "Hide it (preview and game)", () => { L.hidden = !L.hidden || undefined; if (!L.hidden) delete L.hidden; commit(`${L.name}: ${L.hidden ? "hide" : "show"}`); drawAll(); });
           const row = h("div", { class: `fxt-row ${L.hidden ? "off" : ""}`, "data-id": L.id }, h("div", { class: "fxt-name", onclick: () => { sel.layer = L.id; sel.key = null; drawAll(); } }, eye, h("span", null, L.name || L.type)), lane);
-          return L.id === sel.layer ? [row, ...keyRows(d, L)] : [row];
+          return L.id === sel.layer ? [row, ...(L.type === "shape" ? poseRows(d, L) : []), ...keyRows(d, L)] : [row];
         }).flat();
         const playhead = h("div", { class: "fxt-playhead" });
         const lanes = h("div", { class: "fxt-body" }, head, ...rows, h("div", { class: "fxt-ph-holder" }, playhead));
@@ -303,18 +445,18 @@ FG.Studio.modules = FG.Studio.modules || {};
       const markRows = () => tl.el.querySelectorAll(".fxt-row[data-id]").forEach(r => r.classList.toggle("on", r.dataset.id === sel.layer));
       const probsBox = h("div", { class: "fx-probs" });
       const drawProbs = () => { S.clear(probsBox); const d = cur(); if (!d) return; const p = FX.validate(d, hasAsset); if (p.length) probsBox.append(h("ul", { class: "problems" }, p.map(x => h("li", null, x)))); };
-      const drawCenterParts = () => { drawTimeline(); drawProbs(); drawList(); };
+      const drawCenterParts = () => { drawTimeline(); drawProbs(); drawList(); drawPad(); };
       // the preview is built once: putting an iframe back into the page would reload the game
       const headBox = h("div"), emptyNote = h("p", { class: "empty-note" }, "No effect yet. Make one on the left, or import a sprite sheet.");
       let previewEl = null;
       const drawCenter = () => {
-        if (!previewEl) { previewEl = previewBox(); center.append(headBox, emptyNote, previewEl, h("div", { class: "fx-tl-wrap" }, tl.el), probsBox); }
+        if (!previewEl) { previewEl = previewBox(); center.append(headBox, emptyNote, previewEl, h("div", { class: "fx-tl-wrap" }, tl.el), padBox, probsBox); }
         const d = cur();
         S.clear(headBox); emptyNote.hidden = !!d; previewEl.hidden = !d; tl.el.parentNode.hidden = !d;
         if (!d) { drawProbs(); return; }
         headBox.append(h("header", { class: "ed-head" }, h("div", null, h("h2", null, d.name), h("small", { class: "muted" }, `fx: ${sel.id} · format v${d.v || 1}`)), h("span", { class: "grow" }),
           h("button", { class: "btn small", onclick: duplicate }, "Duplicate"), h("button", { class: "btn small", onclick: exportFx, title: "Download this effect as a file (.fx.json); its pictures stay in assets/fx/" }, "Export"), h("button", { class: "btn small danger", onclick: remove }, "Delete")));
-        drawTimeline(); drawProbs();
+        drawTimeline(); drawProbs(); drawPad(); drawAs();
       };
 
       // ---------- right: layers and the inspector ----------
@@ -418,6 +560,29 @@ FG.Studio.modules = FG.Studio.modules || {};
               { key: "amp", label: "Strength", type: "number", unit: "px", min: 0, step: 1 }, { key: "freq", label: "Jolts per second", type: "number", min: 1, step: 1, show: x => (x.kind || "shake") === "shake" },
               { key: "seed", label: "Seed", type: "int", show: x => (x.kind || "shake") === "shake" }], M, c)), { id: "fx|motion" }));
         }
+        if (L.type === "shape") {
+          const sh = curShape(L);
+          if (sh) {
+            const lt = layerTime(L);
+            const poseRowsUi = (sh.poses || []).map((pose, pi) => {
+              const o = { t: pose.t, e: pose.ease || "linear", w: pose.w };
+              const pc = Object.assign({}, c, { changed: (l, m) => { pose.t = Math.max(0, Math.min(L.dur || 0, o.t ?? 0)); if (o.e && o.e !== "linear") pose.ease = o.e; else delete pose.ease; if (sh.role === "line") { if (o.w === undefined) delete pose.w; else pose.w = o.w; } sh.poses.sort((a, b) => a.t - b.t); commit(l, m); } });
+              const on = Math.abs(pose.t - lt) < 0.004;
+              return h("div", { class: `fx-key-row ${on ? "on" : ""}` }, S.fields([{ key: "t", label: `Pose ${pi + 1} at`, type: "number", unit: "s", min: 0, step: 0.01 },
+                ...(sh.role === "line" ? [{ key: "w", label: "Width", type: "number", unit: "px", min: 0, step: 1, optional: true }] : []),
+                { key: "e", label: "Into it", type: "select", options: Object.entries(FX.EASE_LABELS).map(([value, label]) => ({ value, label })) }], o, pc),
+                iconBtn("⌖", "Go to this pose", () => { transport.seek((L.start || 0) + pose.t); drawSide(); }),
+                iconBtn("✕", "Remove this pose", () => { if (sh.poses.length < 2) return; sh.poses.splice(pi, 1); commit(`${L.name}: remove pose`); drawSide(); drawCenterParts(); }, "danger"));
+            });
+            parts.push(S.section(`Shape: ${sh.name || sh.role}`, h("div", null,
+              S.fields([{ key: "name", label: "Name", type: "text" }, { key: "role", label: "Role", type: "select", options: Object.entries(FX.SHAPE_ROLES).map(([value, r]) => ({ value, label: r.label })), help: "Base, shadow and highlight are filled shapes; a brush stroke is an open line with tapered ends. A palette override recolours by role." },
+                colorSpec("color", "Colour"), { key: "smooth", label: "Roundness", type: "number", min: 0, max: 1.5, step: 0.1, optional: true, placeholder: "1", help: "0 = straight edges between points, 1 = smooth curves" },
+                { key: "width", label: "Stroke width", type: "number", unit: "px", min: 0, step: 1, optional: true, show: x => x.role === "line" },
+                { key: "taperStart", label: "Taper at the start", type: "number", min: 0, max: 1, step: 0.05, optional: true, show: x => x.role === "line" }, { key: "taperEnd", label: "Taper at the end", type: "number", min: 0, max: 1, step: 0.05, optional: true, show: x => x.role === "line" }], sh, c),
+              h("div", { class: "fld-label" }, "Poses (the outline morphs from one to the next; “Stepped” snaps, for frame-by-frame drawing)"), ...poseRowsUi,
+              h("button", { class: "btn small", onclick: () => { poseHere(sh, lt); commit(`${L.name}: add pose`); drawSide(); drawCenterParts(); } }, "+ Pose at the playhead")), { id: "fx|shape" }));
+          } else parts.push(S.section("Shapes", h("p", { class: "muted" }, "No shape yet: add one with “+ Add a shape…” above the drawing pad."), { id: "fx|shape" }));
+        }
         parts.push(keyInspector(L));
         return parts;
       };
@@ -449,10 +614,13 @@ FG.Studio.modules = FG.Studio.modules || {};
               iconBtn("✕", "Delete this layer", () => { d.layers.splice(i, 1); if (sel.layer === L.id) sel.layer = null; commit(`${d.name}: delete layer`); drawAll(); }, "danger")); }));
         const add = h("div", { class: "fx-add" },
           h("button", { class: "btn small", onclick: async () => { const res = await S.importSpriteSheet(await askFiles("image/png,image/webp,image/*", true)); if (!res) return; const L = spriteLayerFrom(res, d.layers.map(x => x.id)); d.layers.push(L); sel.layer = L.id; commit(`${d.name}: add ${L.name}`); drawAll(); } }, "+ Sprite sheet from a file…"),
-          ...["sprite", "particles", "flash", "motion"].map(type => h("button", { class: "btn small", onclick: () => { const L = FX.newLayer(type, d.layers.map(x => x.id)); if (type !== "sprite") L.start = round(Math.max(0, FX.impactTime(d) - (type === "motion" ? 0 : 0.02)), 2); d.layers.push(L); sel.layer = L.id; sel.key = null; commit(`${d.name}: add ${FX.LAYER_LABELS[type]}`); drawAll(); } }, `+ ${type === "sprite" ? "Empty sprite layer" : FX.LAYER_LABELS[type]}`)));
+          ...["sprite", "shape", "particles", "flash", "motion"].map(type => h("button", { class: "btn small", onclick: () => { const L = FX.newLayer(type, d.layers.map(x => x.id)); if (!["sprite", "shape"].includes(type)) L.start = round(Math.max(0, FX.impactTime(d) - (type === "motion" ? 0 : 0.02)), 2); d.layers.push(L); sel.layer = L.id; sel.key = null; sel.shape = 0; commit(`${d.name}: add ${FX.LAYER_LABELS[type]}`); drawAll(); } }, `+ ${type === "sprite" ? "Empty sprite layer" : FX.LAYER_LABELS[type]}`)));
+        add.append(h("button", { class: "btn small", title: "Copy the selected layer (paste it into any effect)", disabled: !curLayer(), onclick: () => { clip = S.copy(curLayer()); S.toast(`Copied “${clip.name}”.`, "info"); drawSide(); } }, "Copy layer"),
+          h("button", { class: "btn small", title: clip ? `Paste “${clip.name}”` : "Copy a layer first", disabled: !clip, onclick: () => { const c2 = Object.assign(S.copy(clip), { id: FX.uid(d.layers.map(x => x.id)) }); d.layers.push(c2); sel.layer = c2.id; commit(`${d.name}: paste ${c2.name}`); drawAll(); } }, "Paste layer"));
         const L = curLayer();
         side.append(h("h3", null, "Layers"), h("p", { class: "muted small-note" }, "Top of the list is drawn on top."), layersPanel, add, h("h3", null, L ? `Layer: ${L.name}` : "Effect"), ...(L ? layerInspector(d, L) : effectInspector(d)));
         side.scrollTop = top;
+        drawPad();
       };
       const drawAll = () => { drawList(); drawCenter(); drawSide(); };
 
@@ -461,8 +629,9 @@ FG.Studio.modules = FG.Studio.modules || {};
         if (!alive) return;
         const p = P(), d = cur();
         stageNote.hidden = stage.ready || Date.now() - stage.started < 10000;
+        { const L = curLayer(); if (padSvg && L && L.type === "shape" && Math.abs(layerTime(L) - padT) > 0.0005) drawPadShapes(); }
         if (!p && d) clock.textContent = "loading…";
-        if (p && d) { const t = p.time, dur = FX.duration(d); clock.textContent = `${t.toFixed(2)} / ${dur.toFixed(2)} s`; playBtn.textContent = p.playing ? "⏸" : "▶"; if (tl.playhead) tl.playhead.style.left = xOf(Math.min(t, tl.total)); }
+        if (p && d) { const t = p.time, dur = asOpt() ? FX.duration(FX.withOverrides(d, asOpt())) : FX.duration(d); clock.textContent = `${t.toFixed(2)} / ${dur.toFixed(2)} s`; playBtn.textContent = p.playing ? "⏸" : "▶"; if (tl.playhead) tl.playhead.style.left = xOf(Math.min(t, tl.total)); }
         raf = requestAnimationFrame(tickUi);
       };
       raf = requestAnimationFrame(tickUi);
