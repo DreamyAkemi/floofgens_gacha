@@ -468,15 +468,15 @@ test("Knot's Unyielding (ult): a buff on Knot only, every ally takes 50% less da
   assert.strictEqual(FG.calcDamage(s.enemies[0], smack, mlem).amount, before, "damage is back to normal");
 });
 
-test("Knot scales off DEF, Brawl & Brace hits for 60% DEF and gives Braced, Unyielding doubles his counters", () => {
+test("Knot scales off DEF, Brawl & Brace hits for 130% DEF and gives Braced, Unyielding doubles his counters", () => {
   const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
   const knot = s.allies[0], foe = s.enemies[0];
   knot.effects = []; foe.hp = foe.maxHp = 100000; s.sp = 5; s.current = knot;
   const brawl = knot.kit.moves[1];
   assert.strictEqual(brawl.name, "Brawl & Brace");
-  assert.ok(brawl.description.includes("(60% DEF, Single) Earth Physical"));
+  assert.ok(brawl.description.includes("(130% DEF, Single) Earth Physical"));
   const expect = FG.calcDamage(knot, brawl, foe).amount;
-  assert.ok(Math.abs(expect - Math.round(0.6 * knot.stats.def * (FG.BATTLE.defScale / (FG.BATTLE.defScale + foe.stats.def)) * FG.weaknessMultiplier(foe, "Earth"))) <= 1, "uses DEF");
+  assert.ok(Math.abs(expect - Math.round(1.3 * knot.stats.def * (FG.BATTLE.defScale / (FG.BATTLE.defScale + foe.stats.def)) * FG.weaknessMultiplier(foe, "Earth"))) <= 1, "uses DEF");
   FG.act(s, "move1", "enemy0");
   assert.strictEqual(foe.maxHp - foe.hp, expect);
   assert.strictEqual(knot.effects.find(e => e.buffKey === "braced").turns, 2);
