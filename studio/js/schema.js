@@ -286,7 +286,21 @@ FG.Studio = FG.Studio || {};
       fields: [n("n", "How many", { optional: true, min: 1, max: 80 }), n("spread", "Spread over", { unit: "s", optional: true, min: 0.05 }), n("lo", "Lowest", { unit: "Hz", optional: true }), n("hi", "Highest", { unit: "Hz", optional: true }),
         n("up", "Each slides", { optional: true, min: 0.2, help: "End ÷ start pitch (default 1.5 to 2.1)" }), n("vol", "Loudness", { optional: true, min: 0, max: 1.5 }), n("fade", "Later ones quieter", { optional: true, min: 0, max: 1 }), at],
       span: L => [L.at || 0, (L.at || 0) + (L.spread ?? 1.9) + 0.1] },
+    thump: { label: "Thump (the punch of an impact)", make: () => ({ type: "thump", f: 160, to: 45, drop: 0.045, len: 0.25, vol: 0.8, drive: 0.4 }),
+      fields: [n("f", "Starts at", { unit: "Hz", optional: true, help: "Default 150. Higher = snappier, lower = heavier" }), n("to", "Drops to", { unit: "Hz", optional: true, help: "Default 45: the low ring after the punch" }),
+        n("drop", "Drop takes", { unit: "s", optional: true, min: 0.005, help: "Default 0.045: shorter = tighter punch" }), n("len", "Lasts", { unit: "s", optional: true, min: 0.02 }), n("vol", "Loudness", { optional: true, min: 0, max: 1.5 }), at],
+      span: L => [L.at || 0, (L.at || 0) + (L.len ?? 0.25)] },
+    crackle: { label: "Crackle (fire, debris, sparks)", make: () => ({ type: "crackle", n: 8, spread: 0.25, freq: 3000, vol: 0.25 }),
+      fields: [n("n", "How many", { optional: true, min: 1, max: 60 }), n("spread", "Spread over", { unit: "s", optional: true, min: 0 }), n("freq", "Pitch", { unit: "Hz", optional: true, help: "Low = pebbles, high = sparks" }),
+        n("q", "Sharpness", { optional: true, min: 0.1 }), { key: "filter", label: "Filter", type: "select", options: ["bandpass", "highpass", "lowpass"], optional: true, blank: "(bandpass)" },
+        n("len", "Each lasts", { unit: "s", optional: true, min: 0.003 }), n("vol", "Loudness", { optional: true, min: 0, max: 1.5 }), n("fade", "Later ones quieter", { optional: true, min: 0, max: 1 }), at],
+      span: L => [L.at || 0, (L.at || 0) + (L.spread ?? 0.2) + 0.02] },
   };
+  // every synth layer can be driven (saturated): grit and punch
+  for (const k of ["tone", "noise", "fm", "bubbles", "run", "thump", "crackle"]) if (S.SFX_LAYERS[k]) {
+    const f = S.SFX_LAYERS[k].fields, i = f.indexOf(at);
+    f.splice(i < 0 ? f.length : i, 0, n("drive", "Drive (grit)", { optional: true, min: 0, max: 1, help: "Saturation: 0.3 warm, 0.6 crunchy, 1 fuzzy. Gives hits their punch" }));
+  }
   S.INSTRUMENTS = [
     { id: "piano", label: "Piano", pitched: true },
     { id: "banjo", label: "Banjo", pitched: true }, { id: "guitar", label: "Acoustic guitar", pitched: true }, { id: "mandolin", label: "Mandolin", pitched: true }, { id: "harp", label: "Harp", pitched: true },

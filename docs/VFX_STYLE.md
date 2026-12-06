@@ -94,7 +94,14 @@ play from `sound` markers in the effect, which replace the battle's generic swin
 - **Loudness:** check it in FloofStudio, or with `FG.audio.renderSfx(name)` (its loudest 100 ms against `hitPhys`): a basic hit
   about as loud as `hitPhys`, a skill a bit louder, an ultimate about twice. Swings and whooshes stay soft (like `swingPhys`).
 
-Building blocks (see the top of `data/audio-data.js`): `note` plays any music instrument (taiko, timpani, gong, orchestra hit, choir,
+**Generic hits** (enemies, and any move without its own hit sound): a core sized by the hit (`impactLight` / `impactMed` /
+`impactHeavy`, from damage against the target's max HP, one size up on a weakness), the element's layer (`elWater`, `elFire`, `elEarth`,
+`elWind`, `elThunder`, `elLight`, `elDark`, `elCosmic`), `weakCrack` on a weakness hit and `shieldHit` when a Shield takes it all. All
+synth: a click (the attack), a `thump` (the punch), driven noise (the crunch), then the element's texture. No instruments or chime
+runs in hits: players heard those as jingle bells.
+
+Building blocks (see the top of `data/audio-data.js`): `thump` is the punch of an impact (a sine that drops fast, like a kick drum);
+`crackle` scatters tiny ticks (fire, debris, sparks); any layer can take `drive` (0 to 1) for grit; `note` plays any music instrument (taiko, timpani, gong, orchestra hit, choir,
 glockenspiel, brass, strings, harp …) as a single note, a chord, or a run with `gap`; `fm` makes bells and metallic "tinks";
 `bubbles` makes water bloops; `noise` makes cracks, splashes, whooshes (`attack`) and gurgles or rumbles (`lfo`).
 

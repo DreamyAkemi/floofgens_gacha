@@ -486,8 +486,15 @@
     }
     else if (ev.type === "damage") {
       if (ev.vfx === "ratExplosion") return;   // the explosion already played its boom when it went off
-      if (!ev.amount) a.play("block");
-      else { if (!own.hit) a.play(ev.dtype === "physical" ? "hitPhys" : ev.dtype === "magic" ? "hitMagic" : "hit"); if (ev.weak) a.play("weakPing"); }
+      if (!ev.amount) { a.play("shieldHit"); return; }   // a Shield took all of it
+      if (!own.hit) {   // generic hit: a core sized by how hard it hit (share of the target's max HP; a weakness hit is one size up), then the element
+        const u = [...S.allies, ...S.enemies, ...(S.summons || [])].find(x => x.id === ev.targetId);
+        const share = u && u.maxHp ? ev.amount / u.maxHp : 0.1;
+        const w = Math.min(2, (share >= 0.16 ? 2 : share >= 0.07 ? 1 : 0) + (ev.weak ? 1 : 0));
+        a.play(["impactLight", "impactMed", "impactHeavy"][w]);
+        if (ev.element && FG.AUDIO.sfx[`el${ev.element}`]) a.play(`el${ev.element}`);
+      }
+      if (ev.weak) a.play("weakCrack");
     }
     else if (ev.type === "fx" && ev.style === "ratExplosion") { if (!(FG.fx && FG.fx.sounds("jelloRatBoom").hit)) a.play("squeak"); }   // the painted explosion squeaks on its own
     else if (ev.type === "heal") a.play("heal");

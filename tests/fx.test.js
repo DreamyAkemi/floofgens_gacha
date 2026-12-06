@@ -288,6 +288,21 @@ test("hit-stop and own sounds: freezes count toward the damage number; an effect
   same(FX.validate(def).filter(x => /marker/.test(x)), []);
 });
 
+test("generic hits: a core per weight, a layer per element, a weakness crack; all synth (no instruments), every layer type known", () => {
+  const FG = fresh(), sfx = FG.AUDIO.sfx;
+  const SYNTH = ["tone", "noise", "fm", "bubbles", "thump", "crackle"];
+  const names = ["impactLight", "impactMed", "impactHeavy", "weakCrack", "shieldHit", "cutIn", ...Object.keys(FG.ELEMENTS).map(e => `el${e}`)];
+  for (const n of names) {
+    assert.ok(sfx[n] && sfx[n].layers.length, `${n} exists`);
+    for (const L of sfx[n].layers) {
+      assert.ok(SYNTH.includes(L.type), `${n}: ${L.type} is a synth layer (no orchestra instruments in hits)`);
+      assert.ok(L.drive === undefined || (L.drive >= 0 && L.drive <= 1), `${n}: drive 0..1`);
+    }
+  }
+  assert.ok(sfx.impactLight.layers.some(L => L.type === "thump") && sfx.impactHeavy.layers.some(L => L.type === "thump"), "the cores punch");
+  assert.ok(!sfx.weakCrack.layers.some(L => L.type === "run"), "no chime run on weakness hits");
+});
+
 test("DRLa's kit has its own sounds: a swing and a hit on every ability, a hit-stop on the impact, all built from instruments", () => {
   const FG = fresh(), FX = FG.fxCore, sfx = FG.AUDIO.sfx;
   const LAYERS = ["tone", "noise", "run", "play", "squeak", "squeakSwarm", "note", "fm", "bubbles"];
