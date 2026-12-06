@@ -7,7 +7,7 @@
 FG.enemies = {
   mossling: {
     name: "Mossling", weaknesses: ["Fire", "Wind"],
-    stats: { hp: 1100, atk: 131, matk: 126, def: 55, mdef: 45, spd: 95 },
+    stats: { hp: 810, atk: 131, matk: 126, def: 120, mdef: 90, spd: 95 },
     // Meadow Scuffle roles: the debuffer. Cycle: Spore Puff (light AoE), Vine Lash, Drowsy Spores (can put an ally to sleep).
     moves: [
       { name: "Spore Puff", damageType: "magic", power: 40, element: "Earth", target: "allEnemies" },
@@ -18,7 +18,7 @@ FG.enemies = {
   },
   emberImp: {
     name: "Ember Imp", weaknesses: ["Water", "Earth"],
-    stats: { hp: 900, atk: 75, matk: 177, def: 40, mdef: 55, spd: 105 },
+    stats: { hp: 670, atk: 75, matk: 177, def: 70, mdef: 130, spd: 105 },
     moves: [
       { name: "Flame Dart", damageType: "magic", power: 110, element: "Fire", target: "enemy" },
       { name: "Flame Dart", damageType: "magic", power: 110, element: "Fire", target: "enemy" },
@@ -27,7 +27,7 @@ FG.enemies = {
   },
   galeWisp: {
     name: "Gale Wisp", weaknesses: ["Thunder", "Earth"],
-    stats: { hp: 840, atk: 83, matk: 218, def: 35, mdef: 65, spd: 115 },
+    stats: { hp: 590, atk: 83, matk: 218, def: 80, mdef: 150, spd: 115 },
     // Meadow Scuffle roles: the glass cannon (hits hardest). Cycle: Cutting Gust, Whirlwind (light AoE), Tattering Gale (lowers DEF).
     moves: [
       { name: "Cutting Gust", damageType: "magic", power: 85, element: "Wind", target: "enemy" },
@@ -38,7 +38,7 @@ FG.enemies = {
   },
   stoneGolem: {
     name: "Stone Golem", weaknesses: ["Wind", "Water"],
-    stats: { hp: 1800, atk: 118, matk: 80, def: 110, mdef: 40, spd: 80 },
+    stats: { hp: 1230, atk: 118, matk: 80, def: 260, mdef: 80, spd: 80 },
     moves: [
       { name: "Rock Slam", damageType: "physical", power: 120, element: "Earth", target: "enemy" },
       { name: "Rock Slam", damageType: "physical", power: 120, element: "Earth", target: "enemy" },
@@ -47,7 +47,7 @@ FG.enemies = {
   },
   shadeWraith: {
     name: "Shade Wraith", weaknesses: ["Light", "Thunder"],
-    stats: { hp: 1000, atk: 64, matk: 185, def: 90, mdef: 70, spd: 110 },
+    stats: { hp: 780, atk: 64, matk: 185, def: 100, mdef: 180, spd: 110 },
     moves: [
       { name: "Soul Drain", damageType: "magic", power: 105, element: "Dark", target: "enemy" },
       { name: "Soul Drain", damageType: "magic", power: 105, element: "Dark", target: "enemy" },
@@ -56,7 +56,7 @@ FG.enemies = {
   },
   boltBeetle: {
     name: "Bolt Beetle", weaknesses: ["Earth", "Fire"],
-    stats: { hp: 1000, atk: 147, matk: 104, def: 70, mdef: 50, spd: 100 },
+    stats: { hp: 710, atk: 147, matk: 104, def: 170, mdef: 90, spd: 100 },
     // Meadow Scuffle roles: the buffer. Cycle: Shock Ram, Rally Hum (all enemies deal more damage), Static Field (light AoE).
     moves: [
       { name: "Shock Ram", damageType: "physical", power: 70, element: "Thunder", target: "enemy" },
@@ -66,7 +66,7 @@ FG.enemies = {
   },
   voidTitan: {
     name: "Void Titan", boss: true, weaknesses: ["Water", "Earth"],
-    stats: { hp: 3000, atk: 135, matk: 202, def: 80, mdef: 80, spd: 90 },
+    stats: { hp: 1950, atk: 135, matk: 202, def: 210, mdef: 150, spd: 90 },
     // Five-move cycle with a telegraph: Crushing Blow, Withering Pulse (weakens DEF/MDEF), Crushing Blow,
     // Gather Void (the Titan is exposed but about to hit hard), Void Nova (the big AoE).
     moves: [
@@ -80,7 +80,7 @@ FG.enemies = {
   },
   voidSpawn: {
     name: "Void Spawn", weaknesses: ["Light", "Fire"],
-    stats: { hp: 500, atk: 60, matk: 90, def: 40, mdef: 40, spd: 100 },
+    stats: { hp: 370, atk: 60, matk: 90, def: 90, mdef: 90, spd: 100 },
     moves: [
       { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy" },
     ],
@@ -91,7 +91,7 @@ FG.enemies = {
 // Wave 1: two Dust Scorpions. Their sting leaves [Venom]: no damage now, a burst when it runs out (a Shield soaks it), gone if the scorpion falls.
 FG.enemies.dustScorpion = {
   name: "Dust Scorpion", weaknesses: ["Water", "Light"],
-  stats: { hp: 750, atk: 120, matk: 140, def: 45, mdef: 40, spd: 108 },
+  stats: { hp: 530, atk: 120, matk: 140, def: 130, mdef: 80, spd: 108 },
   moves: [
     { name: "Pincer", damageType: "physical", power: 80, element: "Earth", target: "enemy" },
     { name: "Venom Sting", damageType: "magic", power: 35, element: "Earth", target: "enemy", effects: [{ type: "venom", power: 120, duration: 2 }] },
@@ -100,10 +100,10 @@ FG.enemies.dustScorpion = {
 // Wave 2, left: the Sand Scarab hardens its boss with a Shield (Carapace). Kill it first or burst through the shield.
 FG.enemies.sandScarab = {
   name: "Sand Scarab", weaknesses: ["Water", "Light"],
-  stats: { hp: 1300, atk: 105, matk: 110, def: 120, mdef: 60, spd: 90 },
+  stats: { hp: 900, atk: 105, matk: 110, def: 280, mdef: 100, spd: 90 },
   moves: [
     { name: "Horn Charge", damageType: "physical", power: 85, element: "Earth", target: "enemy" },
-    { name: "Carapace", target: "self", effects: [{ type: "shield", power: 300, scale: "def", to: "boss" }] },
+    { name: "Carapace", target: "self", effects: [{ type: "shield", power: 90, scale: "def", to: "boss" }] },
     { name: "Sand Spray", damageType: "magic", power: 45, element: "Earth", target: "allEnemies" },
   ],
 };
@@ -111,7 +111,7 @@ FG.enemies.sandScarab = {
 // ally its intent names. If nobody is left to hide behind it slams instead. Below half HP it is enraged: faster, harder, a new cycle.
 FG.enemies.duneTyrant = {
   name: "Dune Tyrant", boss: true, weaknesses: ["Water", "Light"],
-  stats: { hp: 3400, atk: 150, matk: 125, def: 85, mdef: 75, spd: 92 },
+  stats: { hp: 2190, atk: 150, matk: 125, def: 200, mdef: 160, spd: 92 },
   moves: [
     { name: "Crushing Bite", damageType: "physical", power: 100, element: "Earth", target: "enemy" },
     { name: "Tail Sweep", damageType: "physical", power: 50, element: "Earth", target: "allEnemies" },
@@ -130,7 +130,7 @@ FG.enemies.duneTyrant = {
 // Wave 2, right: the Mirage Cobra. Heat Haze (announced) halves the damage it takes until its next turn: hit something else then.
 FG.enemies.mirageCobra = {
   name: "Mirage Cobra", weaknesses: ["Water", "Light"],
-  stats: { hp: 1100, atk: 90, matk: 190, def: 55, mdef: 80, spd: 112 },
+  stats: { hp: 790, atk: 90, matk: 190, def: 100, mdef: 170, spd: 112 },
   moves: [
     { name: "Searing Fang", damageType: "magic", power: 95, element: "Fire", target: "enemy" },
     { name: "Heat Haze", target: "self", effects: [{ type: "damageTaken", value: -0.5, duration: 1, to: "self" }] },
@@ -140,14 +140,14 @@ FG.enemies.mirageCobra = {
 
 // Same monster with a different weakness, so Mlem's implant has something to do in the boss fight (left Void Spawn).
 // Left Void Spawn of wave 2: can put an ally to sleep.
-FG.enemies.voidSpawnTide = { ...FG.enemies.voidSpawn, weaknesses: ["Water", "Fire"], stats: { ...FG.enemies.voidSpawn.stats, hp: 1000 },
+FG.enemies.voidSpawnTide = { ...FG.enemies.voidSpawn, weaknesses: ["Water", "Fire"], stats: { ...FG.enemies.voidSpawn.stats, hp: 740 },
   moves: [
     { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy" },
     { name: "Lulling Siphon", damageType: "magic", power: 60, element: "Dark", target: "enemy", effects: [{ type: "buff", id: "asleep", duration: 1, chance: 30 }] },
   ] };
-// Right-hand Void Spawn of wave 2: sturdier (1000 HP) than the fragile wave-1 pair.
+// Right-hand Void Spawn of wave 2: sturdier (740 HP) than the fragile wave-1 pair.
 // Right Void Spawn of wave 2 also sturdier; it hardens its allies' DEF and MDEF.
-FG.enemies.voidSpawnGuard = { ...FG.enemies.voidSpawn, stats: { ...FG.enemies.voidSpawn.stats, hp: 1000 },
+FG.enemies.voidSpawnGuard = { ...FG.enemies.voidSpawn, stats: { ...FG.enemies.voidSpawn.stats, hp: 740 },
   moves: [
     { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy" },
     { name: "Void Ward", target: "self", effects: [{ type: "statMod", stat: "def", value: 0.2, duration: 2, to: "allies" }, { type: "statMod", stat: "mdef", value: 0.2, duration: 2, to: "allies" }] },
@@ -197,7 +197,7 @@ FG.HARD_FIGHTS = {
     },
   },
   alphaHard: {
-    scale: { hp: 1.5, atk: 1.4, def: 1.15, spd: 1.05 }, par: 66,
+    scale: { hp: 1.42, atk: 1.4, def: 1.15, spd: 1.05 }, par: 66,
     blurb: "The Titan wakes up properly: Siphons that weaken, a Ward that shields the Titan, and below 40% HP it enrages and fires Void Nova twice a cycle.",
     tips: ["Hard: below 40% HP the Titan enrages. Void Nova comes twice per cycle: keep a Brace, Unyielding or Shield ready for each.", "Hard: Void Ward also shields the Titan. Kill the right Void Spawn early."],
     enemies: {
@@ -224,7 +224,7 @@ FG.HARD_FIGHTS = {
     },
   },
   desert: {
-    scale: { hp: 1.25, atk: 1.1, def: 1.1, spd: 1.05 }, par: 68,
+    scale: { hp: 1.2, atk: 1.1, def: 1.1, spd: 1.05 }, par: 68,
     blurb: "The dunes at full heat: nastier Venom, a Scarab whose shield is thicker, a Cobra that bites harder out of its haze, and a Tyrant that enrages earlier.",
     tips: ["Hard: the Tyrant enrages at 60% HP, and its enraged Tail Sweep leaves Venom on everyone.", "Hard: Heat Haze also makes the Cobra hit 30% harder on its next move."],
     enemies: {
@@ -234,7 +234,7 @@ FG.HARD_FIGHTS = {
       ] },
       sandScarab: { hardNote: "Carapace is thicker; Sand Spray slows.", moves: [
         { name: "Horn Charge", damageType: "physical", power: 90, element: "Earth", target: "enemy" },
-        { name: "Carapace", target: "self", effects: [{ type: "shield", power: 400, scale: "def", to: "boss" }] },
+        { name: "Carapace", target: "self", effects: [{ type: "shield", power: 120, scale: "def", to: "boss" }] },
         { name: "Sand Spray", damageType: "magic", power: 50, element: "Earth", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.15, duration: 2 }] },
       ] },
       mirageCobra: { hardNote: "Heat Haze also powers up its next move; its Venom bursts harder.", moves: [

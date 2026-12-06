@@ -48,13 +48,8 @@ Base stats come from the role (data/stats.js); individual characters can overrid
 
 ## Damage
 - Each ability is Physical (ATK vs DEF) or Magic (MATK vs MDEF).
-- Base formula: `power% x ATK_or_MATK x (100 / (100 + DEF_or_MDEF)) x weakness multiplier`
-- Buffs/debuffs are additive within a bucket; buckets multiply together:
-  - Stat modifiers (ATK/MATK/DEF/MDEF +/- %)
-  - Damage dealt %
-  - Damage taken % (this is where "take 50% less Fire damage for 3 turns" lives)
-  - Weakness multiplier (single value, see Elements)
-- Bucket totals have a floor so stacked debuffs cannot reduce a stat to zero.
+- The full formula, the buckets (DEF with its shred pool, DMG%, vulnerability, RES, weakness) and the stat bands for
+  allies and enemies are in docs/BALANCE.md. Follow it for every new kit and enemy.
 
 ## Battle rules
 - Team of 3 vs an enemy group, fights of 1-3 waves.
@@ -237,6 +232,9 @@ Target damage split for a team: damage dealer ~70%, tank 20-30%, support low to 
 
 ### S rank on Hard and recommended teams (v0.3.2)
 All 20 teams simulated on each Hard fight (smart bot, 80-150 runs per team). With the old pars no team ever reached S on Meadow Hard (par 32) or Desert Hard (par 50), while the Titan (par 66) gave its best teams S in 16-23% of runs. New pars: Meadow Hard 42, Desert Hard 68 (Titan stays 66). Now the best team gets S in about 14-20% of good runs, weaker teams in 0-5%: S takes the right team and a tight rotation. Recommended teams (the guide's box, shared by Easy and Hard) are those best teams: Meadow and Desert DRLa + Oarebt + Knotanother, Titan DRLa + Oarebt + Soloko (Jello + Oarebt + DRLa reaches S slightly more on the Titan but loses 1 fight in 5). Note: DRLa + Oarebt is the core of every top team.
+
+### Stat bands and shred (v0.4.0)
+Rules in docs/BALANCE.md. DEF Down and DEF ignore now share one additive shred pool (they used to multiply); DEF Up multiplies the base on its own; a new "resist" bucket (per element, per damage type or all; cap 80%) sits after DEF. Enemy DEF / MDEF moved to tier bands (minion ~90-130, elite ~150-170, boss ~200, armored 280 on one side), each enemy with a clear physical / magic split; enemy HP was cut by the average damage ratio so teams without shred clear at about the same speed (Void Titan 3000 -> 1950 HP at 210 / 150, Dune Tyrant 3400 -> 2190 at 200 / 160; Carapace 300 / 400% -> 90 / 120% DEF). Hard HP scale: Titan 1.5 -> 1.42, Desert 1.25 -> 1.2. Smart-bot sims (30-40 runs, 7 teams, all 6 fights) match the old grades and action counts within noise; the no-sustain team on Titan Hard loses a bit more (23% -> 45%). Shred matters more: on Titan Hard, DRLa + Oarebt + Knot without Marked's shred now wins 22 / 30 (it was 29 / 30); with it, 30 / 30 either way, in ~68 actions instead of ~90.
 
 ## Fight logs (balancing from real play)
 - The result screen has **Export log**: a JSON file (`js/battle-log.js`) with the seed, the team, every player decision (who acted, the ability and target, which options were usable, think time, and the whole board at that moment: HP, energy, SP, buffs with turns left, stacks, enemy intents, burrowed/enraged), the final board, the result screen stats and score, and the full event stream and battle log.

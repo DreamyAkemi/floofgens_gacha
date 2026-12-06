@@ -34,12 +34,25 @@ FG.weaknessMultiplier = (target, element, caster) =>
     : target.side === "enemy" ? Math.max(FG.BATTLE.weaknessEnemy, ...(caster ? caster.effects : []).filter(e => e.type === "weaknessMod").map(e => e.value))
     : FG.BATTLE.weaknessAlly;
 
+// The DEF (or MDEF) an attack has to get through. Shred is one additive pool: every DEF Down on the target plus every
+// "ignoreDef" on the attacker ([Fired Up], [Tailwind]), capped at BATTLE.shredCap. DEF Up buffs multiply the base on their own.
+// Since enemy DEF is high (see docs/BALANCE.md), shred is the strongest damage multiplier, and stacking it pays more and more.
+FG.effectiveDefence = (caster, target, stat) => {
+  const up = FG.effectSum(target, "statMod", e => e.stat === stat && e.value > 0);
+  const down = -FG.effectSum(target, "statMod", e => e.stat === stat && e.value < 0);
+  const shred = Math.min(FG.BATTLE.shredCap, Math.max(0, down + (caster ? FG.effectSum(caster, "ignoreDef") : 0)));
+  return target.stats[stat] * (1 + up) * (1 - shred);
+};
+// Resistance: its own bucket, after DEF. "resist" effects on the target, each for one element, one damage type
+// (physical / magic) or everything; capped at BATTLE.resistCap. A Fire resist kit is the answer to a Fire spammer.
+FG.resistance = (target, element, dtype) =>
+  Math.min(FG.BATTLE.resistCap, FG.effectSum(target, "resist", e => (!e.element || e.element === element) && (!e.dtype || e.dtype === dtype)));
+
 // Expected damage of an attack ability, before shields.
 FG.calcDamage = (caster, ability, target) => {
   const magic = ability.damageType === "magic";
   const attack = FG.currentStat(caster, ability.scale || (magic ? "matk" : "atk"));   // `scale` lets a kit scale off another stat (Knot: DEF)
-  const pierce = Math.min(1, Math.max(0, FG.effectSum(caster, "ignoreDef")));   // [Fired Up]: ignores part of the target's DEF / MDEF
-  const defence = FG.currentStat(target, magic ? "mdef" : "def") * (1 - pierce);
+  const defence = FG.effectiveDefence(caster, target, magic ? "mdef" : "def");
   const element = FG.abilityElement(caster, ability);
 
   const dealt = Math.max(FG.BATTLE.dealtFloor, 1 + FG.effectSum(caster, "damageDealt", e => !e.element || e.element === element));
@@ -49,10 +62,11 @@ FG.calcDamage = (caster, ability, target) => {
     1 + squadGuard + FG.effectSum(target, "damageTaken", e => !e.element || e.element === element)
       + (target.effects.some(e => e.type === "implant" && e.element === element) ? FG.IMPLANT.takenBonus : 0));   // Mlem's implant: the element also hurts more
   const weak = FG.isWeaknessHit(target, element);
+  const resist = FG.resistance(target, element, ability.damageType);
 
   // `implantedPower`: a different power against a target carrying an implanted weakness (Mlem's Scratch.exe)
   const power = ability.implantedPower !== undefined && target.effects.some(e => e.type === "implant") ? ability.implantedPower : ability.power;
   const base = (power / 100) * attack * (FG.BATTLE.defScale / (FG.BATTLE.defScale + defence));
-  const amount = Math.max(1, Math.round(base * dealt * taken * FG.weaknessMultiplier(target, element, caster)));
+  const amount = Math.max(1, Math.round(base * dealt * taken * (1 - resist) * FG.weaknessMultiplier(target, element, caster)));
   return { amount, weak, element };
 };

@@ -27,5 +27,7 @@ FG.BATTLE = {
   takenFloor: 0.1,
 
   defScale: 100,        // damage multiplier = defScale / (defScale + DEF)
+  shredCap: 1,          // DEF Down + DEF ignore add up in one pool; at 1 they can strip all of it (docs/BALANCE.md)
+  resistCap: 0.8,       // "resist" effects add up; a unit never takes less than 20% of a hit this way
   maxActions: 400,      // simulator gives up after this many actions
 };

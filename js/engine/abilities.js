@@ -112,6 +112,7 @@ const partText = p => ({
   counterBoost: () => `Counter DMG ${signed(p.value)}`,
   weaknessMod: () => `Weakness DMG x${p.value}`,
   ignoreDef: () => `Ignores ${Math.round(p.value * 100)}% of the target's DEF and MDEF`,
+  resist: () => `${p.element ? p.element + " " : p.dtype === "physical" ? "Physical " : p.dtype === "magic" ? "Magic " : ""}RES ${signed(p.value)}`,
   skillDiscount: () => `Damaging skills cost ${p.value} SP less`,
   freeAction: () => "This turn does not count as an action",
   regen: () => `Heals ${Math.round(p.value * 100)}% of the giver's Max HP at the end of each of its turns`,

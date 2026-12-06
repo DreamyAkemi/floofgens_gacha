@@ -72,7 +72,7 @@ FG.TUTORIALS = [
       return `
       <p>Every character and enemy has six stats. You can see them in a character's profile (click or right-click a card).</p>
       <div class="t-stats">
-        <div>${gl("♥")}<b>HP</b><span>Health. At 0 the unit is defeated. There is no healing in this alpha, so damage you take stays.</span></div>
+        <div>${gl("♥")}<b>HP</b><span>Health. At 0 the unit is defeated. Only healers (Erlyn) and a few passives win it back, so damage you take mostly stays.</span></div>
         <div>${ic("atk")}<b>ATK</b><span>Attack power of <b>Physical</b> abilities.</span></div>
         <div>${ic("matk")}<b>MATK</b><span>Attack power of <b>Magic</b> abilities.</span></div>
         <div>${ic("def")}<b>DEF</b><span>Reduces damage from <b>Physical</b> attacks.</span></div>
@@ -84,11 +84,12 @@ FG.TUTORIALS = [
       ${T.box("Reading ability text", "<i>Deals (50% MATK, Single) Light Magic damage…</i><br>= 50% of the caster's MATK, hitting one target, Light element, Magic type. The bracket also says the shape of the attack (see Targets).")}
       <p>That amount is then reduced by the target's DEF (Physical) or MDEF (Magic), and multiplied up if you hit a weakness:</p>
       <div class="t-formula">damage = <b>%</b> × <b>ATK or MATK</b> × <b>${B().defScale} ÷ (${B().defScale} + DEF or MDEF)</b> × <b>weakness</b></div>
-      <div class="t-def"><span>DEF / MDEF</span>${[0, 50, 100, 200].map(d => `<span><b>${d}</b> → takes ${dr(d)}%</span>`).join("")}</div>
+      <div class="t-def"><span>DEF / MDEF</span>${[50, 100, 200, 300].map(d => `<span><b>${d}</b> → takes ${dr(d)}%</span>`).join("")}</div>
       <ul>
         <li><b>Basic attacks</b> hit lightly, <b>skills</b> hit moderately, <b>ultimates</b> hit the hardest.</li>
         <li>Enemies have a lot more health than your characters, so a fight is a marathon of good turns, not one big hit.</li>
-        <li>Buffs and debuffs add up inside their own group (stats, damage dealt, damage taken) and the groups multiply with each other.</li>
+        <li>Enemies carry a lot of DEF / MDEF, so <b>shred</b> is the strongest damage boost: every DEF Down on the target and every "ignores DEF" on the attacker add up into one pool, and each extra bit is worth more than the last (40% shred on a ${200} DEF boss: ×${(300 / (100 + 120)).toFixed(2)} damage).</li>
+        <li>Other buffs and debuffs add up inside their own group (stats, damage dealt, damage taken, resistance) and the groups multiply with each other.</li>
       </ul>`;
     } },
 

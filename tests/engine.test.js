@@ -208,6 +208,7 @@ test("detonation damage, energy and neighbours", () => {
   const s = manual(jelloTeam(), FG.encounters.cavern, 1);
   const [a, b, c] = s.enemies;
   a.hp = a.maxHp = b.hp = b.maxHp = c.hp = c.maxHp = 100000;
+  a.stats.mdef = b.stats.mdef = c.stats.mdef = 80;   // the same MDEF, so only the half-damage rule shows
   FG.engine.addStacks(s, b, "rats", 3, "ally0");
   const energy = s.allies[0].energy;
   s.rng = rng(0.99);                                  // no rats come back from the detonation
@@ -1349,6 +1350,28 @@ test("Erlyn's [Tailwind]: fills from real healing, then every ally takes a free 
   const n = s.events.filter(e => e.type === "act" && e.name === "Tailwind").length;
   FG.PASSIVES.tailwind.release(s, erlyn, erlyn.kit.passive);
   assert.strictEqual(s.events.filter(e => e.type === "act" && e.name === "Tailwind").length, n, "not twice in one wave");
+});
+
+test("DEF shred is one additive pool (DEF Down + ignore), DEF Up multiplies on its own; resist is its own bucket", () => {
+  const s = manual(jelloTeam(), FG.encounters.cavern, 1);
+  const caster = s.allies[0], foe = s.enemies[0];
+  foe.stats.def = 200; foe.effects = [];
+  assert.strictEqual(FG.effectiveDefence(caster, foe, "def"), 200);
+  foe.effects.push({ type: "statMod", stat: "def", value: -0.3 });
+  caster.effects.push({ type: "ignoreDef", value: 0.2 });
+  assert.strictEqual(FG.effectiveDefence(caster, foe, "def"), 100, "30% + 20% = half of it gone (not 0.7 x 0.8)");
+  foe.effects.push({ type: "statMod", stat: "def", value: 0.5 });
+  assert.strictEqual(FG.effectiveDefence(caster, foe, "def"), 150, "DEF Up scales the base: 200 x 1.5 x 0.5");
+  foe.effects.push({ type: "statMod", stat: "def", value: -2 });
+  assert.strictEqual(FG.effectiveDefence(caster, foe, "def"), 0, "shred past 100% strips it all, no further");
+  caster.effects = []; foe.effects = [{ type: "resist", element: "Fire", value: 0.3 }, { type: "resist", dtype: "magic", value: 0.2 }];
+  assert.ok(Math.abs(FG.resistance(foe, "Fire", "magic") - 0.5) < 1e-9);
+  assert.ok(Math.abs(FG.resistance(foe, "Water", "magic") - 0.2) < 1e-9);
+  assert.strictEqual(FG.resistance(foe, "Water", "physical"), 0);
+  const hit = { name: "Hit", damageType: "magic", element: "Fire", power: 100, target: "enemy" };
+  const full = (() => { const keep = foe.effects; foe.effects = []; const n = FG.calcDamage(caster, hit, foe).amount; foe.effects = keep; return n; })();
+  assert.ok(Math.abs(FG.calcDamage(caster, hit, foe).amount - full * 0.5) <= 1, "50% resist halves the hit");
+  assert.strictEqual(FG.partText({ type: "resist", element: "Fire", value: 0.3 }), "Fire RES +30%");
 });
 
 let failed = 0;
