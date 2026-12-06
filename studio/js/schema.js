@@ -25,6 +25,7 @@ FG.Studio = FG.Studio || {};
       { key: "name", label: "Name", type: "text" },
       { key: "hook", label: "Hook", type: "select", options: () => Object.keys(FG.PASSIVES || {}), optional: true, help: "The engine handler that makes this passive work (js/engine/passives.js)." },
       { key: "energy", label: "Energy", type: "number", optional: true, help: "Energy the passive gives when it triggers (where the hook uses it)" },
+      { key: "approach", label: "Approach", type: "select", options: [{ value: "melee", label: "Melee (steps up to the target)" }, { value: "slam", label: "Slam (rams into the target)" }, { value: "ranged", label: "Ranged (stays home)" }], optional: true, blank: "(Physical: melee, else ranged)", help: "How the portrait moves before the effect plays. Used by hooks that attack (counters, follow-ups)" },
       { key: "maxSpBonus", label: "Max SP bonus", type: "int", optional: true },
       { key: "counterPower", label: "Counter power", type: "number", optional: true, unit: "%" },
       { key: "scale", label: "Scales with", type: "select", options: ["atk", "matk", "def", "mdef"], optional: true },
@@ -43,6 +44,7 @@ FG.Studio = FG.Studio || {};
       { key: "scale", label: "Scales with", type: "select", options: ["atk", "matk", "def", "mdef"], optional: true, blank: "(ATK / MATK)", show: damaging },
       { key: "element", label: "Element", type: "select", options: () => [...elements(), "None"], optional: true, blank: "(caster's own)", show: damaging },
       { key: "aoe", label: "Area shape", type: "select", options: [{ value: "split", label: "Split (power shared)" }, { value: "blast", label: "Blast (neighbours hit less)" }], optional: true, blank: "Full", show: damaging },
+      { key: "approach", label: "Approach", type: "select", options: [{ value: "melee", label: "Melee (steps up to the target)" }, { value: "slam", label: "Slam (rams into the target)" }, { value: "ranged", label: "Ranged (stays home)" }], optional: true, blank: "(Physical: melee, else ranged)", help: "How the portrait moves before the effect plays", show: damaging },
     ].filter(Boolean);
   };
 
@@ -94,6 +96,7 @@ FG.Studio = FG.Studio || {};
     { key: "element", label: "Element", type: "select", options: () => [...elements(), "None"], optional: true },
     { key: "target", label: "Target", type: "select", options: [{ value: "enemy", label: "One ally (of the player)" }, { value: "allEnemies", label: "The whole player team" }] },
     { key: "aoe", label: "Area shape", type: "select", options: ["split", "blast"], optional: true, blank: "Full" },
+    { key: "approach", label: "Approach", type: "select", options: [{ value: "melee", label: "Melee (steps up to the target)" }, { value: "slam", label: "Slam (rams into the target)" }, { value: "ranged", label: "Ranged (stays home)" }], optional: true, blank: "(Physical: melee, else ranged)", help: "How the portrait moves before the effect plays" },
   ];
 })();
 

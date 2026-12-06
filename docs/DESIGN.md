@@ -101,6 +101,9 @@ Every fight (`FG.encounters`) can have its own painted battlefield (`background`
 - Battle log: chat box beside the party, one line per action with a tiny face crop (red icon for enemies).
 - Art assets: data/ui-assets.js lists every piece; the CSS falls back to a plain look when one is set to null.
 
+### Approach (melee and ranged)
+Before an attack's effect plays, the battle board can carry the attacker's portrait up to the target: an ability's `approach` field ("melee": steps squarely in front of the main target, or the middle of the targets for an area attack; "slam": rams into it, the effect starting on contact; "ranged": stays home). Unset, Physical attacks are melee and everything else ranged. Exceptions so far: DRLa's Wait For It (a spear throw), Soloko's Gold Chain Lariat, Roulette Spin and Jackpot are ranged; Knot's Counter is a slam (his card body-slams the attacker, no flying fist). Passives that attack take it from the passive (or `payday` for Soloko). Editable in FloofStudio's Data tab.
+
 ## Energy, AoE types and summons
 
 **Energy** (all numbers in `data/battle-config.js`): basic +10; skills +15 / +25 / +35 for an SP cost of 1 / 2 / 3; an ally hit for damage +10; using the ultimate gives none. Each ultimate has its own `energyCost` (stronger ult = bigger bar; default 100).

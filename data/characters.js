@@ -10,6 +10,11 @@
 //
 // Ability object: { "name": "", "description": "", "cost": 0 }
 //   cost = skill points spent (moves only). Basic attacks gain +1 point, ultimates cost none.
+//   approach (optional) how the portrait moves before the effect plays:
+//     "melee"  steps up to the main target (the middle of the targets for Blast/AoE), then the effect plays
+//     "slam"   rams into the main target (a hard collision; the effect starts on contact)
+//     "ranged" stays home and attacks from a distance
+//     Unset: Physical damage is "melee", anything else "ranged".
 FG.characters = [
   {
     "name": "Bob",
@@ -90,6 +95,7 @@ FG.characters = [
       "description": "Each wave starts with [Marked] on a random enemy, or on the boss if there is one. Whenever an ally damages the [Marked] enemy, DRLa spends 1 [Tidal Charge] to follow up with (140% ATK, Single) Water Physical damage on it and gains 8 energy. Triggers once per ally action. DRLa starts each fight with 1 stack.",
       "hook": "waitForIt",
       "vfx": "drlaNeedle",
+      "approach": "ranged",
       "power": 140,
       "energy": 8,
       "charge": "tidalCharge",
@@ -263,6 +269,7 @@ FG.characters = [
       "hook": "counter",
       "aura": "unyielding",
       "vfx": "knotCounter",
+      "approach": "slam",
       "scale": "def",
       "counterPower": 40,
       "energy": 5,
@@ -491,6 +498,7 @@ FG.characters = [
       {
         "name": "Gold Chain Lariat",
         "vfx": "solokoLariat",
+        "approach": "ranged",
         "description": "Clotheslines one enemy, dealing (45% DEF, Single) Thunder Physical damage. Soloko gains DEF +30% for 3T.",
         "damageType": "physical",
         "scale": "def",
@@ -512,6 +520,7 @@ FG.characters = [
     "ultimate": {
       "name": "Roulette Spin",
       "vfx": "solokoRoulette",
+      "approach": "ranged",
       "description": "Spins the roulette on one enemy, dealing (150% DEF, Single) Thunder Physical damage. Inflicts ATK -20% for 3T on the target.",
       "damageType": "physical",
       "scale": "def",
@@ -530,7 +539,7 @@ FG.characters = [
       "waveGain": 3,
       "onlyHurt": true,
       "paralyzeChance": 35,
-      "payday": { "name": "Jackpot", "power": 80, "vfx": "solokoJackpot" },
+      "payday": { "name": "Jackpot", "power": 80, "vfx": "solokoJackpot", "approach": "ranged" },
       "shield": { "type": "shield", "power": 45, "scale": "def" },
       "definitions": [{ "charge": "luckySeven" }, { "buff": "paralyzed", "duration": 1 }]
     }

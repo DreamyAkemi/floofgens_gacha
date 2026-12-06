@@ -109,7 +109,7 @@ const soloko = {
     FG.engine.setCharge(state, owner, 0);
     const foes = FG.engine.reachable(state.enemies);   // (a burrowed enemy is out of reach)
     const hit = { name: p.payday.name, damageType: "physical", element: "Thunder", power: p.payday.power, scale: "def", target: "allEnemies", aoe: "split", vfx: p.payday.vfx, payday: true };
-    FG.engine.emit(state, { type: "act", casterId: owner.id, name: hit.name, cost: 0, spGain: 0, passive: true, cast: true, vfx: hit.vfx, element: "Thunder", dtype: "physical", say: "*snap* Jackpot!" });
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: hit.name, cost: 0, spGain: 0, passive: true, cast: true, vfx: hit.vfx, element: "Thunder", dtype: "physical", approach: p.payday.approach, say: "*snap* Jackpot!" });
     FG.engine.log(state, `${owner.name}: ${hit.name}`);
     FG.engine.allyReaction(state, owner, hit, () => {
       if (foes.length) {
@@ -150,7 +150,7 @@ FG.PASSIVES.counter = {
     const power = Math.round(p.counterPower * Math.max(0, 1 + FG.effectSum(owner, "counterBoost")));
     const times = owner.effects.some(e => e.type === "doubleCounter") ? 2 : 1;   // [Unyielding]: twice per hit
     for (let i = 0; i < times && attacker.alive; i++) {
-      FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Counter", cost: 0, spGain: 0, passive: true, counter: true, vfx: p.vfx || "counter", element: "Earth", dtype: "physical", say: `${owner.name} counters!` });
+      FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Counter", cost: 0, spGain: 0, passive: true, counter: true, vfx: p.vfx || "counter", element: "Earth", dtype: "physical", approach: p.approach, say: `${owner.name} counters!` });
       FG.engine.log(state, `${owner.name}: Counter`);
       const counter = { name: "Counter", damageType: "physical", element: "Earth", power, scale: p.scale, target: "enemy", vfx: p.vfx || "counter" };
       FG.engine.allyReaction(state, owner, counter, () => FG.engine.dealDamage(state, owner, counter, attacker, {}));   // a counter is an ally action: DRLa can follow it up
@@ -176,7 +176,7 @@ FG.PASSIVES.waitForIt = {
     const marked = hits.find(u => u.alive && u.effects.some(e => e.buffKey === "marked" && e.sourceId === owner.id));
     if (!marked) return;
     FG.engine.setCharge(state, owner, owner.stack.count - 1);
-    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Wait For It", cost: 0, spGain: 0, passive: true, cast: true, vfx: p.vfx || "followUp", element: "Water", dtype: "physical", say: "Wait for it..." });
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Wait For It", cost: 0, spGain: 0, passive: true, cast: true, vfx: p.vfx || "followUp", element: "Water", dtype: "physical", approach: p.approach, say: "Wait for it..." });
     FG.engine.log(state, `${owner.name}: Wait For It (follow-up on ${marked.name})`);
     FG.engine.dealDamage(state, owner, { name: "Wait For It", damageType: "physical", element: "Water", power: p.power, target: "enemy", vfx: p.vfx || "followUp" }, marked, {});
     FG.engine.gainEnergy(owner, p.energy);

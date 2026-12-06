@@ -588,14 +588,20 @@
         if (ev.ult && units[ev.casterId]) { FG.vfx.cutIn(units[ev.casterId], ev.name); await sleep(1150); }
         if ((!ev.passive || ev.counter || ev.cast) && caster) {
           const foes = aheadIds.filter(id => units[id].side !== units[ev.casterId].side);
+          // melee and slam attacks carry the portrait up to the target first, then the effect plays there
+          const approach = ev.approach || (ev.dtype === "physical" ? "melee" : "ranged");
+          if (approach !== "ranged" && foes.length) {
+            const ms = FG.vfx.dash(caster, foes.map(id => cards[id]), approach);
+            if (ms) { dashing = true; dashed = caster; await sleep(ms + 30); }
+          }
           const fxTags = (FG.VFX && FG.VFX.fx && FG.VFX.fx[ev.vfx] && FG.VFX.fx[ev.vfx].tags) || [];
           const onAllies = ["fortress", "batonPass", "pepTalk", "rallyingCheer"].includes(ev.vfx) || fxTags.includes("allies");   // casts aimed at the caster's own side
           castMs = FG.vfx.cast(ev.vfx, { caster, targets: (onAllies ? aheadIds : foes).slice(0, 5).map(id => cards[id]), color: actCtx.color, opt: ev.vfxOpt });
           if (castMs && ["batonPass", "pepTalk"].includes(ev.vfx) && !FG.fx.sounds(ev.vfx).cast) FG.audio.play("cheer");
           if (castMs && ev.vfx === "rallyingCheer") FG.audio.play("cheerBig");
           if (castMs && ev.vfx === "swarm") FG.audio.play("squeakSwarm");   // squeaks for as long as the rats run
-          if (!castMs && !ev.ult && ev.dtype) {   // step toward whoever this attack is about to hit
-            dashing = FG.vfx.dash(caster, foes.slice(0, 3).map(id => cards[id]));
+          if (!castMs && !dashing && !ev.ult && ev.dtype) {   // a ranged attack with no effect of its own: a short step toward whoever it hits
+            dashing = Boolean(FG.vfx.dash(caster, foes.slice(0, 3).map(id => cards[id]), "step"));
             if (dashing) dashed = caster;
           }
         }

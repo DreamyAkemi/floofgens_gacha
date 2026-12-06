@@ -250,20 +250,33 @@ FG.vfx = (() => {
     for (let i = 0; i < 26; i++) make("ember", box, { "--x": `${rand(0, 100)}%`, "--s": `${rand(2, 5)}px`, "--t": `${rand(10, 20)}s`, "--d": `${-rand(0, 20)}s`, "--dx": `${rand(-60, 60)}px`, "--o": rand(0.25, 0.7) });
   };
   const stageScale = () => parseFloat(document.getElementById("stage-box")?.firstElementChild?.style.getPropertyValue("--s")) || 1;
-  const dash = (card, targets) => {   // the attacker steps toward its targets
-    if (!card || !targets.length || reduced()) return false;
+  // the attacker moves up to its targets before the effect plays (an ability's approach: see data/characters.js).
+  // "melee": stops just in front of the main target (the middle of the targets for an area attack);
+  // "slam": rams into it, accelerating, and overlaps it a little; "step": the old short step toward them.
+  // Returns how long the move takes in ms (0: no move).
+  const DASH_MS = { melee: 230, slam: 170, step: 140 };
+  const dash = (card, targets, mode = "step") => {
+    if (!card || !targets.length || reduced()) return 0;
     const r = card.getBoundingClientRect(), s = stageScale();
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    let tx = 0, ty = 0;
-    for (const t of targets) { const q = t.getBoundingClientRect(); tx += q.left + q.width / 2; ty += q.top + q.height / 2; }
-    tx /= targets.length; ty /= targets.length;
-    let dx = (tx - cx) * 0.4 / s, dy = (ty - cy) * 0.4 / s;
-    const len = Math.hypot(dx, dy), cap = 180;
-    if (len > cap) { dx *= cap / len; dy *= cap / len; }
-    card.classList.add("dashing"); card.style.translate = `${dx}px ${dy}px`;
-    return true;
+    let tx = 0, ty = 0, tw = 0, th = 0;
+    for (const t of targets) { const q = t.getBoundingClientRect(); tx += q.left + q.width / 2; ty += q.top + q.height / 2; tw += q.width; th += q.height; }
+    tx /= targets.length; ty /= targets.length; tw /= targets.length; th /= targets.length;
+    let dx = tx - cx, dy = ty - cy;
+    if (mode === "step") {
+      const len = Math.hypot(dx, dy) || 1, k = Math.min(0.4, 180 * s / len); dx *= k; dy *= k;
+    } else {
+      // end squarely in front of the target, on the side the attacker came from (the rows face each other)
+      const touch = r.height / 2 + th / 2, side = dy >= 0 ? -1 : 1;
+      const stop = mode === "slam" ? touch * 0.8 : touch + 10 * s;   // a slam digs in; melee stops a hair short
+      dy += side * stop;
+    }
+    card.style.setProperty("--dash-ms", `${DASH_MS[mode] || DASH_MS.step}ms`);
+    card.classList.toggle("slamming", mode === "slam");
+    card.classList.add("dashing"); card.style.translate = `${dx / s}px ${dy / s}px`;
+    return DASH_MS[mode] || DASH_MS.step;
   };
-  const undash = card => { if (!card) return; card.style.translate = ""; setTimeout(() => card.classList.remove("dashing"), 260); };
+  const undash = card => { if (!card) return; card.style.translate = ""; setTimeout(() => card.classList.remove("dashing", "slamming"), 260); };
   const cutIn = (unit, abilityName) => {
     if (reduced()) return;
     const art = unit.char ? unit.char.image : "";

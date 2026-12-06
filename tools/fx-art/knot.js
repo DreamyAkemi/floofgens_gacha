@@ -162,29 +162,25 @@ const brawl = (() => {
     { t: H[2], type: "impact" }, { t: H[2], type: "sound", name: "knotUppercut" }, { t: H[2], type: "hitstop", ms: 75 }, { t: ms(H[2] + 0.02), type: "number" }]);
 })();
 
-// ================= Counter (passive): "!" over Knot, a straight punch thrown back across the field, POW =================
+// ================= Counter (passive): Knot's card body-slams the attacker (the board carries him in), a big POW on contact =================
+// The travel is the card itself: the counter's ability has approach "slam", so the battle board rams his portrait into the target
+// and this effect starts at the moment of contact.
 const counter = (() => {
-  const FLY = 0.18, ST = 3 * T, IMP = ms(ST + FLY);
-  const bang = [0, 1, 2, 3].map(f => D(f * T, f < 3 ? Object.assign(
-    { "Yx.dark": move([[-4, -18, 1], [5, -18, 1], [2.5, 4, 1], [-2, 4, 1]], 1, 1.5, [0.7, 1.25, 1][f]), "Yx.base": move([[-4.5, -19, 1], [4.5, -19, 1], [2, 3, 1], [-2, 3, 1]], 0, 0, [0.7, 1.25, 1][f]),
-      "Yy.base": move(ring(3.4, { n: 8 }), 0, 9 * [0.7, 1.25, 1][f]), "Yx.light": move([[-3, -17, 1], [-1, -17, 1], [-1, -4, 1], [-2.2, -4, 1]], 0, 0, [0.7, 1.25, 1][f]) },
-    burstLines("Ee", 0, -4, 8, 22 * [0.7, 1.2, 1.3][f], 34 * [0.7, 1.2, 1.4][f], [1.6, 2.4, 1.4][f], f)) : {})).map(d => ({ t: d.t, parts: Object.fromEntries(Object.entries(d.parts).map(([k, p]) => [k, at(p, 30, -66, 1.7)])) }));
-  const n = Math.round(FLY / T);
-  const flight = Array.from({ length: n + 1 }, (_, f) => D(f * T, f < n ? Object.assign(fist("f", 0, 0, 1.6), rushLines("r", 0, -30, 1, f)) : {}));
+  const IMP = ms(T / 2);
   const hit = [
-    D(0, bloom("Yb", 0, 0, 9, 40, 0.42, -90, 3), fist("f", 0, 14, 1.6, 0, { sq: 0.85 }), burstLines("Ee", 0, -2, 12, 48, 74, 2.8, 4)),
-    D(T, bloom("Yb", 0, -2, 11, 52, 0.36, -80, 5), fist("f", 0, 22, 1.55), burstLines("Ee", 0, -2, 12, 64, 92, 2, 6)),
-    D(2 * T, bloom("Yb", 0, -2, 7, 22, 0.45, -70, 7), fist("f", 0, 46, 1.4)),
-    D(3 * T, {}),
+    D(0, bloom("Yb", 0, 0, 10, 54, 0.4, -90, 3), burstLines("Ee", 0, -2, 14, 56, 96, 3.2, 4)),
+    D(T, bloom("Yb", 0, -2, 12, 70, 0.34, -80, 5), burstLines("Ee", 0, -2, 14, 80, 118, 2.2, 6)),
+    D(2 * T, bloom("Yb", 0, -2, 9, 40, 0.42, -70, 7), burstLines("Ee", 0, -2, 10, 96, 126, 1.2, 8)),
+    D(3 * T, bloom("Yb", 0, -2, 6, 18, 0.5, -60, 9)),
+    D(4 * T, {}),
   ];
-  return effect("Knot: Counter (a punch thrown back)", ["knot", "earth", "fists", "counter", "painted"], 1.0, [
-    layer("bang", "! over Knot", 0, 4 * T, { at: "caster" }, bang, { size: 2.2, seed: 3 }),
-    motion("lunge", "Knot swings back", ST, 0.24, { kind: "lunge", who: "caster", amp: 12 }),
-    layer("punch", "The punch (flies over)", ST, FLY + T, { at: "target", from: "caster", aim: true }, flight, FIST, { keys: { travel: [[0, 0], [FLY, 1]] } }),
-    layer("pow", "POW", IMP, 4 * T, { at: "target" }, hit, FIST),
-    particles("chips", "Dust chips", IMP, 0.45, { at: "target" }, { count: 8, seed: 5, shape: "shard", colors: [PALS.S.light, PALS.S.base, PALS.E.base], dir: -90, spread: 260, speed: [140, 320], gravity: 700, drag: 1.2, life: [0.25, 0.45], size: [2.5, 4.5], spin: [-600, 600], highlight: 0 }),
-    motion("recoil", "Target recoil", IMP, 0.24, { kind: "recoil", who: "targets", amp: 9 }),
-  ], [{ t: 0.01, type: "sound", name: "knotCounterCall" }, { t: IMP, type: "impact" }, { t: IMP, type: "sound", name: "knotCounterHit" }, { t: IMP, type: "hitstop", ms: 50 }, { t: ms(IMP + 0.02), type: "number" }]);
+  return effect("Knot: Counter (a body-slam into the attacker)", ["knot", "earth", "slam", "counter", "painted"], 0.8, [
+    layer("pow", "POW on contact", IMP, 5 * T, { at: "target" }, hit, Object.assign({}, FIST, { size: 2.6, seed: 3 })),
+    particles("chips", "Dust chips", IMP, 0.5, { at: "target" }, { count: 14, seed: 5, shape: "shard", colors: [PALS.S.light, PALS.S.base, PALS.E.base], dir: -90, spread: 300, speed: [180, 420], gravity: 800, drag: 1.2, life: [0.3, 0.5], size: [3, 5.5], spin: [-600, 600], highlight: 0 }),
+    motion("bounce", "Knot bounces off", IMP, 0.26, { kind: "lunge", who: "caster", amp: -16 }),
+    motion("recoil", "Target knocked back", IMP, 0.3, { kind: "recoil", who: "targets", amp: 26 }),
+    motion("shake", "Camera shake", IMP, 0.26, { kind: "shake", who: "camera", amp: 8, freq: 24, seed: 4 }),
+  ], [{ t: 0.01, type: "sound", name: "knotCounterCall" }, { t: IMP, type: "impact" }, { t: IMP, type: "sound", name: "knotCounterHit" }, { t: IMP, type: "hitstop", ms: 90 }, { t: ms(IMP + 0.02), type: "number" }]);
 })();
 
 // ================= Cover: Knot bounds over to the ally, lands with a stomp and throws up a crossed-arms guard =================
