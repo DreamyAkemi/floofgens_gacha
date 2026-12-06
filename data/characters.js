@@ -118,6 +118,7 @@ FG.characters = [
       "power": 25,
       "target": "enemy",
       "spGain": 1,
+      "vfx": "erlynLeafGust",
       "effects": [{ "type": "heal", "power": 5, "scale": "maxhp", "to": "lowestAlly" }]
     },
     "moves": [
@@ -126,6 +127,7 @@ FG.characters = [
         "description": "Heals one ally for (16% of Erlyn's Max HP) and removes 1 debuff from them (Venom included).",
         "target": "ally",
         "cost": 1,
+        "vfx": "erlynGentleBreeze",
         "effects": [{ "type": "heal", "power": 16, "scale": "maxhp" }, { "type": "cleanse", "count": 1 }]
       },
       {
@@ -133,6 +135,7 @@ FG.characters = [
         "description": "A windy flower meadow blooms across the field: every ally gains [Wildflower Meadow] for 3T.",
         "target": "allAllies",
         "cost": 2,
+        "vfx": "erlynMeadow",
         "effects": [{ "type": "buff", "id": "wildflowerMeadow", "duration": 3 }]
       }
     ],
@@ -141,6 +144,7 @@ FG.characters = [
       "description": "A great healing wind sweeps over the team: heals every ally for (14% of Erlyn's Max HP), and every other ally gains 30 energy.",
       "target": "allAllies",
       "energyCost": 110,
+      "vfx": "erlynHealingWind",
       "effects": [{ "type": "heal", "power": 14, "scale": "maxhp" }, { "type": "energy", "value": 30, "othersOnly": true }]
     },
     "passive": {
@@ -150,6 +154,7 @@ FG.characters = [
       "charge": "tailwind",
       "chargeStart": 0,
       "perTeamHp": 250,
+      "vfx": "erlynTailwind",
       "definitions": [{ "charge": "tailwind" }]
     }
   },

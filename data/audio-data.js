@@ -393,6 +393,47 @@ FG.AUDIO = {
       { "type": "note", "inst": "tom", "notes": [57], "vol": 0.35 },
       { "type": "noise", "len": 0.6, "vol": 0.1, "freq": 7000, "q": 1, "filter": "highpass", "lfo": 40, "lfoDepth": 3000, "at": 0.06 },
       { "type": "fm", "note": 88, "ratio": 3.5, "index": 2, "len": 0.4, "vol": 0.08, "at": 0.08 } ] },
+    // ---- Erlyn (F lydian: F A C and a dreamy B, MIDI 65 / 69 / 71 / 72 / 77 …): soft wind, rustling leaves, harp, pan flute, kalimba,
+    //      strings. Serene: no drums, nothing sharp, everything swells in ----
+    erlynLeafGust: { name: "Erlyn · Leaf Gust (a curl of wind)", vary: 0.5, layers: [
+      { "type": "noise", "len": 0.4, "vol": 0.3, "freq": 700, "q": 1.4, "filter": "bandpass", "sweep": 2600, "attack": 0.18, "lfo": 7, "lfoDepth": 300 },
+      { "type": "crackle", "n": 7, "spread": 0.3, "freq": 3000, "filter": "bandpass", "q": 1.5, "len": 0.02, "vol": 0.08, "at": 0.08 },
+      { "type": "note", "inst": "harp", "notes": [65, 69, 72, 77], "gap": 0.04, "vol": 0.12, "at": 0.04 } ] },
+    erlynLeafHit: { name: "Erlyn · Leaf Gust (leaves whirl round the foe)", vary: 0.6, layers: [
+      { "type": "thump", "f": 150, "to": 70, "drop": 0.05, "len": 0.16, "vol": 0.28 },
+      { "type": "noise", "len": 0.35, "vol": 0.42, "freq": 1600, "q": 1.2, "filter": "bandpass", "sweep": 4200, "lfo": 14, "lfoDepth": 900, "attack": 0.02 },
+      { "type": "crackle", "n": 10, "spread": 0.35, "freq": 3400, "filter": "bandpass", "q": 1.4, "len": 0.025, "vol": 0.12, "at": 0.02 },
+      { "type": "note", "inst": "kalimba", "notes": [77, 81], "gap": 0.06, "vol": 0.14, "at": 0.03 } ] },
+    erlynBreeze: { name: "Erlyn · Gentle Breeze (a butterfly carries the breeze)", layers: [
+      { "type": "noise", "len": 0.7, "vol": 0.18, "freq": 900, "q": 1.1, "filter": "bandpass", "sweep": 2000, "attack": 0.3, "lfo": 4, "lfoDepth": 400 },
+      { "type": "note", "inst": "panflute", "notes": [72, 77], "gap": 0.18, "len": 0.32, "vol": 0.16, "at": 0.05 } ] },
+    erlynBreezeHeal: { name: "Erlyn · Gentle Breeze (a flower opens)", layers: [
+      { "type": "note", "inst": "harp", "notes": [65, 69, 71, 72, 76, 77, 81], "gap": 0.045, "vol": 0.13 },
+      { "type": "note", "inst": "strings", "notes": [65, 72, 76], "len": 0.9, "vol": 0.1, "at": 0.05 },
+      { "type": "fm", "note": 89, "ratio": 2, "index": 1.2, "len": 0.6, "vol": 0.05, "at": 0.3 } ] },
+    erlynMeadow: { name: "Erlyn · Wildflower Meadow (a warm breeze)", layers: [
+      { "type": "noise", "len": 1.3, "vol": 0.16, "freq": 600, "q": 0.9, "filter": "bandpass", "sweep": 1500, "attack": 0.5, "lfo": 2.5, "lfoDepth": 300 },
+      { "type": "note", "inst": "flute", "notes": [72, 74, 77, 79], "gap": 0.16, "len": 0.3, "vol": 0.14, "at": 0.08 } ] },
+    erlynMeadowBloom: { name: "Erlyn · Wildflower Meadow (flowers bloom)", layers: [
+      { "type": "note", "inst": "kalimba", "notes": [77, 81, 84, 83, 89], "gap": 0.11, "vol": 0.13 },
+      { "type": "note", "inst": "harp", "notes": [53, 60, 65, 69], "gap": 0.06, "vol": 0.1, "at": 0.02 },
+      { "type": "note", "inst": "strings", "notes": [65, 69, 72, 76], "len": 1.3, "vol": 0.09, "at": 0.06 },
+      { "type": "crackle", "n": 6, "spread": 0.8, "freq": 6000, "filter": "highpass", "len": 0.015, "vol": 0.03, "at": 0.2 } ] },
+    erlynHealingWind: { name: "Erlyn · Healing Wind (the wind rises)", duck: 2.6, layers: [
+      { "type": "noise", "len": 1.5, "vol": 0.26, "freq": 500, "q": 1, "filter": "bandpass", "sweep": 2400, "attack": 0.7, "lfo": 3, "lfoDepth": 500 },
+      { "type": "note", "inst": "strings", "notes": [53, 60, 65, 69], "len": 1.6, "vol": 0.13, "at": 0.05 },
+      { "type": "note", "inst": "choir", "notes": [65, 69, 72], "len": 1.1, "vol": 0.08, "at": 0.35 },
+      { "type": "note", "inst": "harp", "notes": [60, 65, 69, 71, 72, 77], "gap": 0.07, "vol": 0.1, "at": 0.3 } ] },
+    erlynHealingBloom: { name: "Erlyn · Healing Wind (everything blooms)", duck: 1.6, layers: [
+      { "type": "note", "inst": "harp", "notes": [65, 69, 71, 72, 76, 77, 81, 83, 84, 89], "gap": 0.035, "vol": 0.13 },
+      { "type": "note", "inst": "strings", "notes": [53, 65, 69, 72, 77], "len": 1.4, "vol": 0.13, "at": 0.02 },
+      { "type": "note", "inst": "glock", "notes": [84, 88, 91, 96], "gap": 0.08, "vol": 0.06, "at": 0.25 },
+      { "type": "fm", "note": 77, "ratio": 2, "index": 1.5, "len": 1, "vol": 0.07, "at": 0.05 },
+      { "type": "noise", "len": 0.8, "vol": 0.1, "freq": 1200, "q": 1, "filter": "bandpass", "sweep": 400, "lfo": 5, "lfoDepth": 300 } ] },
+    erlynTailwind: { name: "Erlyn · Tailwind (the whole team goes)", layers: [
+      { "type": "noise", "len": 0.42, "vol": 0.32, "freq": 800, "q": 1.3, "filter": "bandpass", "sweep": 5200, "attack": 0.15 },
+      { "type": "note", "inst": "panflute", "notes": [72, 77, 79, 84], "gap": 0.05, "len": 0.14, "vol": 0.15, "at": 0.06 },
+      { "type": "note", "inst": "harp", "notes": [77, 81, 84, 89], "gap": 0.04, "vol": 0.08, "at": 0.12 } ] },
     // ---- Knotanother (E minor: E G B, MIDI 40 / 43 / 47 / 52 / 55 / 59 …): fists and earth, no magic: whooshes, taiko and tom thumps,
     //      cracks, rubble, a cartoon "bonk", low brass ----
     knotHeadbuttSwing: { name: "Knot · Headbutt (charge)", layers: [

@@ -497,7 +497,7 @@
       if (ev.weak) a.play("weakCrack");
     }
     else if (ev.type === "fx" && ev.style === "ratExplosion") { if (!(FG.fx && FG.fx.sounds("jelloRatBoom").hit)) a.play("squeak"); }   // the painted explosion squeaks on its own
-    else if (ev.type === "heal") a.play("heal");
+    else if (ev.type === "heal") { if (!(FG.fx && FG.fx.covers && cards[ev.targetId] && FG.fx.covers(cards[ev.targetId]))) a.play("heal"); }   // a painted heal plays its own sound
     else if (ev.type === "effect" && ev.kind === "gain" && !ev.stackId && FG.fx && FG.fx.covers && cards[ev.targetId] && FG.fx.covers(cards[ev.targetId])) return;   // the cast's own sound already covers this buff (Oarebt's moves)
     else if (ev.type === "effect" && ev.kind === "gain") a.play(ev.stackId === "rats" ? (FG.fx && FG.fx.sounds("jelloRatPop").cast ? null : "squeak") : ev.stackId ? "stack" : ev.good ? "buff" : "debuff");
     else if (ev.type === "summon") a.play("summon");
@@ -582,7 +582,7 @@
         const aheadIds = [];
         for (let j = ix + 1; j < events.length && events[j].type !== "act"; j++) {
           const e = events[j];
-          if ((e.type === "damage" || (e.type === "effect" && e.kind === "gain")) && cards[e.targetId] && !aheadIds.includes(e.targetId)) aheadIds.push(e.targetId);
+          if ((e.type === "damage" || e.type === "heal" || (e.type === "effect" && e.kind === "gain")) && cards[e.targetId] && !aheadIds.includes(e.targetId)) aheadIds.push(e.targetId);
         }
         actCtx = { caster, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color };
         if (ev.ult && units[ev.casterId]) { FG.vfx.cutIn(units[ev.casterId], ev.name); await sleep(1150); }
@@ -622,7 +622,8 @@
       } else if (ev.type === "heal" && card) {
         view.hp[ev.targetId] = ev.hpAfter;
         FG.updateCard(card, unit, view);
-        FG.floatText(card, `+${ev.amount}`, "heal"); FG.vfx.heal(card);
+        FG.floatText(card, `+${ev.amount}`, "heal");
+        if (!(FG.fx && FG.fx.covers && FG.fx.covers(card))) FG.vfx.heal(card);   // a painted heal (Erlyn's moves) already shows on this card
         chatSay({ sub: true, cls: "heal", unit, text: `Recovers <b>+${ev.amount}</b> HP` });
         await sleep(350);
       } else if (ev.type === "skip" && card) {   // a sleeping unit loses its turn
