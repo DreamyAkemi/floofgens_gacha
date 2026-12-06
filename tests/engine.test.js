@@ -1287,6 +1287,18 @@ test("[Paralyzed] is generic: an enemy move can give it to an ally, who may then
   assert.ok(s.events.slice(mark).some(e => e.type === "skip" && e.targetId === mlem.id && e.reason === "paralyzed"), "Mlem lost his turn");
 });
 
+test("Mlem's Scratch.exe hits 3x harder (60% ATK) on a target carrying an implanted weakness", () => {
+  const s = manual([char("Mlem"), char("DRLa"), char("Knotanother")], FG.encounters.cavern, 1);
+  const mlem = s.allies[0], foe = s.enemies[0], scratch = mlem.kit.basic;
+  assert.strictEqual(scratch.name, "Scratch.exe");
+  foe.effects = [];
+  const plain = FG.calcDamage(mlem, scratch, foe).amount;
+  foe.effects.push({ type: "implant", element: "Fire", turns: 2, buffKey: "implant", name: "Fire Weakness", good: false });   // an implant of another element still counts
+  const boosted = FG.calcDamage(mlem, scratch, foe).amount;
+  assert.ok(Math.abs(boosted - plain * 3) <= 2, `${plain} -> ${boosted}`);
+  assert.ok(scratch.description.includes("(60% ATK, Single)"));
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

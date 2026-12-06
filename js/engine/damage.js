@@ -50,7 +50,9 @@ FG.calcDamage = (caster, ability, target) => {
       + (target.effects.some(e => e.type === "implant" && e.element === element) ? FG.IMPLANT.takenBonus : 0));   // Mlem's implant: the element also hurts more
   const weak = FG.isWeaknessHit(target, element);
 
-  const base = (ability.power / 100) * attack * (FG.BATTLE.defScale / (FG.BATTLE.defScale + defence));
+  // `implantedPower`: a different power against a target carrying an implanted weakness (Mlem's Scratch.exe)
+  const power = ability.implantedPower !== undefined && target.effects.some(e => e.type === "implant") ? ability.implantedPower : ability.power;
+  const base = (power / 100) * attack * (FG.BATTLE.defScale / (FG.BATTLE.defScale + defence));
   const amount = Math.max(1, Math.round(base * dealt * taken * FG.weaknessMultiplier(target, element, caster)));
   return { amount, weak, element };
 };

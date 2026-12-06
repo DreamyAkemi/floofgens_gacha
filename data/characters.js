@@ -299,9 +299,10 @@ FG.characters = [
     "basic": {
       "name": "Scratch.exe",
       "vfx": "mlemScratch",
-      "description": "Claws one enemy, dealing (20% ATK, Single) Cosmic Physical damage.",
+      "description": "Claws one enemy, dealing (20% ATK, Single) Cosmic Physical damage, or (60% ATK, Single) if the target carries an implanted [Weakness].",
       "damageType": "physical",
       "power": 20,
+      "implantedPower": 60,
       "target": "enemy",
       "spGain": 1
     },

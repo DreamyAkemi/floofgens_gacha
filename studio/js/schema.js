@@ -41,6 +41,7 @@ FG.Studio = FG.Studio || {};
       { key: "energy", label: "Energy gained", type: "number", optional: true, help: "Overrides the usual energy gain for using this ability" },
       { key: "damageType", label: "Damage", type: "select", options: [{ value: "physical", label: "Physical (ATK vs DEF)" }, { value: "magic", label: "Magic (MATK vs MDEF)" }], optional: true, blank: "None" },
       { key: "power", label: "Power", type: "number", unit: "%", optional: true, show: damaging },
+      { key: "implantedPower", label: "Power vs implanted", type: "number", unit: "%", optional: true, show: damaging, help: "Used instead of Power when the target carries an implanted [Weakness] (Mlem)" },
       { key: "scale", label: "Scales with", type: "select", options: ["atk", "matk", "def", "mdef"], optional: true, blank: "(ATK / MATK)", show: damaging },
       { key: "element", label: "Element", type: "select", options: () => [...elements(), "None"], optional: true, blank: "(caster's own)", show: damaging },
       { key: "aoe", label: "Area shape", type: "select", options: [{ value: "split", label: "Split (power shared)" }, { value: "blast", label: "Blast (neighbours hit less)" }], optional: true, blank: "Full", show: damaging },
