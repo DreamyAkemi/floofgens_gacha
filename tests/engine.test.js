@@ -356,6 +356,17 @@ const sweep = { name: "Sweep", damageType: "physical", power: 30, target: "allEn
 // make every enemy use `move`, aimed at the given ally ids
 const aim = (s, move, ...ids) => s.enemies.forEach((e, i) => { e.moves = [move]; e.intent = { move, targetIds: [ids[i % ids.length]] }; });
 
+test("auto-player: a heavy (telegraphed) hit's target gets Cover first, not just the lowest-HP ally", () => {
+  const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
+  s.sp = 5;
+  s.allies[2].hp = Math.round(s.allies[2].maxHp * 0.5);        // the stand-in is the lowest...
+  aim(s, smack, s.allies[2].id);
+  s.enemies[0].intent = { move: { ...smack, name: "Eruption", power: 320, heavy: true }, targetIds: [s.allies[1].id] };   // ...but Mlem is about to eat the big one
+  const pick = FG.autoChoose(s);
+  const ab = FG.getActions(s).find(a => a.key === pick.key).ability;
+  if ((ab.effects || []).some(x => x.type === "cover")) assert.strictEqual(pick.targetId, s.allies[1].id);
+  else assert.fail(`expected Cover, got ${ab.name}`);
+});
 test("Knot: Cover is one at a time, never on himself, and single-target attacks hit Knot instead", () => {
   const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
   assert.ok(!FG.validTargets(s, s.allies[0], s.allies[0].kit.moves[0]).includes(s.allies[0]));

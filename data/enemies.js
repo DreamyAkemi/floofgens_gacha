@@ -4,13 +4,17 @@
 // moves carry the element. Enemies never use or are weak to Cosmic.
 // Move targets are relative to the enemy: "enemy" = a player character, "allEnemies" = the whole team.
 // Moves repeat in order (a cycle).
+// `heavy: true` marks a telegraphed big hit (Eruption, Void Nova): the board shows its intent in red with the share of the
+// target's HP it will take, and lights up the target. It should hurt (about half a damage dealer's HP) and always have an
+// answer: Cover, a Shield, a DEF / MDEF buff, a heal ready, or killing / hiding from the one about to swing.
 FG.enemies = {
   mossling: {
     name: "Mossling", weaknesses: ["Fire", "Wind"],
     stats: { hp: 810, atk: 131, matk: 126, def: 120, mdef: 90, spd: 95 },
-    // Meadow Scuffle roles: the debuffer. Cycle: Spore Puff (light AoE), Vine Lash, Drowsy Spores (can put an ally to sleep).
+    // Meadow Scuffle roles: the debuffer. Cycle: Spore Shot, Vine Lash, Drowsy Spores (can put an ally to sleep).
+    // Meadow is the first fight: one area attack in it at most (the Wisp's Whirlwind).
     moves: [
-      { name: "Spore Puff", damageType: "magic", power: 40, element: "Earth", target: "allEnemies" },
+      { name: "Spore Shot", damageType: "magic", power: 70, element: "Earth", target: "enemy" },
       { name: "Vine Lash", damageType: "physical", power: 75, element: "Earth", target: "enemy" },
       { name: "Drowsy Spores", damageType: "magic", power: 60, element: "Earth", target: "enemy",
         effects: [{ type: "buff", id: "asleep", duration: 1, chance: 30 }] },
@@ -57,11 +61,11 @@ FG.enemies = {
   boltBeetle: {
     name: "Bolt Beetle", weaknesses: ["Earth", "Fire"],
     stats: { hp: 710, atk: 147, matk: 104, def: 170, mdef: 90, spd: 100 },
-    // Meadow Scuffle roles: the buffer. Cycle: Shock Ram, Rally Hum (all enemies deal more damage), Static Field (light AoE).
+    // Meadow Scuffle roles: the buffer. Cycle: Shock Ram, Rally Hum (all enemies deal more damage), Static Jolt.
     moves: [
       { name: "Shock Ram", damageType: "physical", power: 70, element: "Thunder", target: "enemy" },
       { name: "Rally Hum", target: "self", effects: [{ type: "damageDealt", value: 0.25, duration: 2, to: "allies" }] },
-      { name: "Static Field", damageType: "magic", power: 35, element: "Thunder", target: "allEnemies" },
+      { name: "Static Jolt", damageType: "magic", power: 65, element: "Thunder", target: "enemy" },
     ],
   },
   voidTitan: {
@@ -70,12 +74,12 @@ FG.enemies = {
     // Five-move cycle with a telegraph: Crushing Blow, Withering Pulse (weakens DEF/MDEF), Crushing Blow,
     // Gather Void (the Titan is exposed but about to hit hard), Void Nova (the big AoE).
     moves: [
-      { name: "Crushing Blow", damageType: "physical", power: 95, element: "Dark", target: "enemy" },
-      { name: "Withering Pulse", damageType: "magic", power: 40, element: "Dark", target: "allEnemies",
+      { name: "Crushing Blow", damageType: "physical", power: 85, element: "Dark", target: "enemy" },
+      { name: "Withering Pulse", damageType: "magic", power: 35, element: "Dark", target: "allEnemies",
         effects: [{ type: "statMod", stat: "def", value: -0.15, duration: 3 }, { type: "statMod", stat: "mdef", value: -0.15, duration: 3 }] },
-      { name: "Crushing Blow", damageType: "physical", power: 95, element: "Dark", target: "enemy" },
+      { name: "Crushing Blow", damageType: "physical", power: 85, element: "Dark", target: "enemy" },
       { name: "Gather Void", target: "self", effects: [{ type: "damageDealt", value: 0.65, duration: 1, to: "self" }, { type: "damageTaken", value: 0.3, duration: 1, to: "self" }] },
-      { name: "Void Nova", damageType: "magic", power: 85, element: "Dark", target: "allEnemies" },
+      { name: "Void Nova", damageType: "magic", power: 100, element: "Dark", target: "allEnemies", heavy: true },
     ],
   },
   voidSpawn: {
@@ -113,18 +117,18 @@ FG.enemies.duneTyrant = {
   name: "Dune Tyrant", boss: true, weaknesses: ["Water", "Light"],
   stats: { hp: 2190, atk: 150, matk: 125, def: 200, mdef: 160, spd: 92 },
   moves: [
-    { name: "Crushing Bite", damageType: "physical", power: 100, element: "Earth", target: "enemy" },
-    { name: "Tail Sweep", damageType: "physical", power: 50, element: "Earth", target: "allEnemies" },
+    { name: "Crushing Bite", damageType: "physical", power: 85, element: "Earth", target: "enemy" },
+    { name: "Tail Sweep", damageType: "physical", power: 40, element: "Earth", target: "allEnemies" },
     { name: "Burrow", target: "self", effects: [{ type: "burrow" }], alone: { name: "Sand Slam", damageType: "physical", power: 90, element: "Earth", target: "enemy" } },
-    { name: "Eruption", damageType: "physical", power: 190, element: "Earth", target: "enemy" },
+    { name: "Eruption", damageType: "physical", power: 320, element: "Earth", target: "enemy", heavy: true },
   ],
   enrage: { at: 0.5, say: "The Dune Tyrant is enraged!",
     effects: [{ type: "statMod", stat: "spd", value: 0.2 }, { type: "damageDealt", value: 0.15 }],
     moves: [
-      { name: "Sandstorm", damageType: "magic", power: 60, element: "Earth", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.15, duration: 2 }] },
-      { name: "Crushing Bite", damageType: "physical", power: 110, element: "Earth", target: "enemy" },
+      { name: "Sandstorm", damageType: "magic", power: 50, element: "Earth", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.15, duration: 2 }] },
+      { name: "Crushing Bite", damageType: "physical", power: 95, element: "Earth", target: "enemy" },
       { name: "Burrow", target: "self", effects: [{ type: "burrow" }], alone: { name: "Sand Slam", damageType: "physical", power: 100, element: "Earth", target: "enemy" } },
-      { name: "Eruption", damageType: "physical", power: 210, element: "Earth", target: "enemy" },
+      { name: "Eruption", damageType: "physical", power: 350, element: "Earth", target: "enemy", heavy: true },
     ] },
 };
 // Wave 2, right: the Mirage Cobra. Heat Haze (announced) halves the damage it takes until its next turn: hit something else then.
@@ -175,24 +179,24 @@ FG.encounters = {
 // its own par, blurb and extra tips. Built by FG.buildHardFights() below; scores, logs and replays treat it as its own fight.
 FG.HARD_FIGHTS = {
   alphaEasy: {
-    scale: { hp: 1.6, atk: 1.5, def: 1.15, spd: 1.05 }, par: 42,
-    blurb: "The meadow fights back: tougher monsters, spores that slow you, a Beetle whose Static Field can paralyze, and a Wisp that shreds your whole party's DEF.",
-    tips: ["Hard: Rally Hum is +40% now and lasts 3 turns. The Beetle has to go first.", "Hard: Tattering Gale hits everyone. Shields and Brace before it lands."],
+    scale: { hp: 1.6, atk: 1.6, def: 1.15, spd: 1.05 }, par: 42,
+    blurb: "The meadow fights back: tougher monsters, spores that slow you, a Beetle whose Static Jolt can paralyze, and a Wisp that shreds DEF.",
+    tips: ["Hard: Rally Hum is +40% now and lasts 3 turns. The Beetle has to go first.", "Hard: Tattering Gale lowers DEF by 20%. Cover or Shield whoever it targets."],
     enemies: {
-      mossling: { hardNote: "Spore Puff slows you; Drowsy Spores puts to sleep half the time.", moves: [
-        { name: "Spore Puff", damageType: "magic", power: 45, element: "Earth", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.15, duration: 2 }] },
+      mossling: { hardNote: "Spore Shot slows; Drowsy Spores puts to sleep half the time.", moves: [
+        { name: "Spore Shot", damageType: "magic", power: 80, element: "Earth", target: "enemy", effects: [{ type: "statMod", stat: "spd", value: -0.15, duration: 2 }] },
         { name: "Vine Lash", damageType: "physical", power: 85, element: "Earth", target: "enemy" },
         { name: "Drowsy Spores", damageType: "magic", power: 60, element: "Earth", target: "enemy", effects: [{ type: "buff", id: "asleep", duration: 1, chance: 50 }] },
       ] },
-      galeWisp: { hardNote: "Tattering Gale hits the whole party.", moves: [
+      galeWisp: { hardNote: "Tattering Gale hits harder and lowers DEF.", moves: [
         { name: "Cutting Gust", damageType: "magic", power: 95, element: "Wind", target: "enemy" },
         { name: "Whirlwind", damageType: "magic", power: 45, element: "Wind", target: "allEnemies" },
-        { name: "Tattering Gale", damageType: "magic", power: 50, element: "Wind", target: "allEnemies", effects: [{ type: "statMod", stat: "def", value: -0.2, duration: 2 }] },
+        { name: "Tattering Gale", damageType: "magic", power: 75, element: "Wind", target: "enemy", effects: [{ type: "statMod", stat: "def", value: -0.2, duration: 2 }] },
       ] },
-      boltBeetle: { hardNote: "Rally Hum is stronger and longer; Static Field can paralyze.", moves: [
+      boltBeetle: { hardNote: "Rally Hum is stronger and longer; Static Jolt can paralyze.", moves: [
         { name: "Shock Ram", damageType: "physical", power: 80, element: "Thunder", target: "enemy" },
         { name: "Rally Hum", target: "self", effects: [{ type: "damageDealt", value: 0.4, duration: 3, to: "allies" }] },
-        { name: "Static Field", damageType: "magic", power: 40, element: "Thunder", target: "allEnemies", effects: [{ type: "buff", id: "paralyzed", duration: 1, chance: 25 }] },
+        { name: "Static Jolt", damageType: "magic", power: 70, element: "Thunder", target: "enemy", effects: [{ type: "buff", id: "paralyzed", duration: 1, chance: 35 }] },
       ] },
     },
   },
@@ -210,16 +214,16 @@ FG.HARD_FIGHTS = {
       ] },
       voidSpawnGuard: { hardNote: "Void Ward also shields the Titan.", moves: [
         { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy" },
-        { name: "Void Ward", target: "self", effects: [{ type: "statMod", stat: "def", value: 0.2, duration: 2, to: "allies" }, { type: "statMod", stat: "mdef", value: 0.2, duration: 2, to: "allies" }, { type: "shield", power: 250, scale: "def", to: "boss" }] },
+        { name: "Void Ward", target: "self", effects: [{ type: "statMod", stat: "def", value: 0.2, duration: 2, to: "allies" }, { type: "statMod", stat: "mdef", value: 0.2, duration: 2, to: "allies" }, { type: "shield", power: 110, scale: "def", to: "boss" }] },
       ] },
       voidTitan: { hardNote: "Enrages below 40% HP: faster, stronger, Void Nova twice a cycle.",
         enrage: { at: 0.4, say: "The Void Titan is enraged!",
           effects: [{ type: "statMod", stat: "spd", value: 0.15 }, { type: "damageDealt", value: 0.15 }],
           moves: [
             { name: "Gather Void", target: "self", effects: [{ type: "damageDealt", value: 0.5, duration: 1, to: "self" }, { type: "damageTaken", value: 0.3, duration: 1, to: "self" }] },
-            { name: "Void Nova", damageType: "magic", power: 80, element: "Dark", target: "allEnemies" },
-            { name: "Crushing Blow", damageType: "physical", power: 105, element: "Dark", target: "enemy" },
-            { name: "Void Nova", damageType: "magic", power: 70, element: "Dark", target: "allEnemies" },
+            { name: "Void Nova", damageType: "magic", power: 95, element: "Dark", target: "allEnemies", heavy: true },
+            { name: "Crushing Blow", damageType: "physical", power: 95, element: "Dark", target: "enemy" },
+            { name: "Void Nova", damageType: "magic", power: 85, element: "Dark", target: "allEnemies", heavy: true },
           ] } },
     },
   },
@@ -246,11 +250,11 @@ FG.HARD_FIGHTS = {
         enrage: { at: 0.6, say: "The Dune Tyrant is enraged!",
           effects: [{ type: "statMod", stat: "spd", value: 0.2 }, { type: "damageDealt", value: 0.15 }],
           moves: [
-            { name: "Sandstorm", damageType: "magic", power: 60, element: "Earth", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.15, duration: 2 }] },
-            { name: "Crushing Bite", damageType: "physical", power: 115, element: "Earth", target: "enemy" },
-            { name: "Venom Sweep", damageType: "physical", power: 45, element: "Earth", target: "allEnemies", effects: [{ type: "venom", power: 90, duration: 2 }] },
+            { name: "Sandstorm", damageType: "magic", power: 50, element: "Earth", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.15, duration: 2 }] },
+            { name: "Crushing Bite", damageType: "physical", power: 100, element: "Earth", target: "enemy" },
+            { name: "Venom Sweep", damageType: "physical", power: 40, element: "Earth", target: "allEnemies", effects: [{ type: "venom", power: 90, duration: 2 }] },
             { name: "Burrow", target: "self", effects: [{ type: "burrow" }], alone: { name: "Sand Slam", damageType: "physical", power: 105, element: "Earth", target: "enemy" } },
-            { name: "Eruption", damageType: "physical", power: 220, element: "Earth", target: "enemy" },
+            { name: "Eruption", damageType: "physical", power: 380, element: "Earth", target: "enemy", heavy: true },
           ] } },
     },
   },
@@ -286,7 +290,7 @@ FG.ENCOUNTER_GUIDE = {
   alphaHard: {
     tips: [
       "Read the Titan's intent. Gather Void means it takes +30% damage until its next turn: spend your burst and ultimates then.",
-      "Void Nova comes right after Gather Void and hits everyone hard (nearly half the damage you will take). Brace or Shield before it lands.",
+      "Void Nova comes right after Gather Void and hits everyone hard. Its intent turns red and shows how much HP it will take: Brace or Shield before it lands.",
       "The left Void Spawn can put allies to sleep, and the right one hardens the others' DEF and MDEF. Clear them early if the Titan is not exposed.",
       "The Titan is weak to Water and Earth; the Void Spawn to Light and Fire.",
     ],
@@ -299,7 +303,7 @@ FG.ENCOUNTER_GUIDE = {
   desert: {
     tips: [
       "Venom does nothing at first and bursts 2 turns later. Kill the scorpion that stung you and the Venom fades; a Shield soaks the burst.",
-      "When the Dune Tyrant burrows, you cannot touch it. Hit the others, and protect whoever its Eruption names: it is the biggest hit of the fight.",
+      "When the Dune Tyrant burrows, you cannot touch it. Hit the others, and protect whoever its Eruption names: it is the biggest hit of the fight. The red intent shows how much of their HP it will take, and their card glows red. Cover, Shield or heal them first.",
       "Mirage Cobra's Heat Haze halves the damage it takes until its next turn. Hit something else then.",
       "Sand Scarab keeps shielding the Tyrant. Kill it first, or burst through the shield.",
       "Below half HP the Tyrant gets enraged: faster and harder hitting, with a Sandstorm that hits everyone. Keep your ultimates for that phase.",

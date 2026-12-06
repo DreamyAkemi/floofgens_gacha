@@ -83,6 +83,15 @@
 .intent.danger{background:#8a2f22}
 .enemy-slot:has(.boss) .intent{width:calc(var(--cw)*1.2)}
 .intent:empty{visibility:hidden}
+/* a heavy hit (move.heavy): a red, pulsing intent with the HP share it will take, and a red glow on whoever it targets */
+.intent.heavy{background:#a3261a;animation:heavyPulse 1.1s ease-in-out infinite}
+.intent .i-heavy{display:inline-block;margin-left:4px;padding:0 4px;border-radius:3px;background:#2a0b06;color:#ffd0c2;font-weight:800;white-space:nowrap}
+.has-button .intent.heavy{color:#7a1208;background:none}
+.has-button .intent.heavy:before{filter:sepia(.6) saturate(3.2) hue-rotate(-30deg) drop-shadow(0 0 6px #ff3b1f)}
+.fcard.heavy-target{animation:heavyTarget 1.1s ease-in-out infinite}
+@keyframes heavyPulse{0%,100%{filter:none}50%{filter:brightness(1.25) drop-shadow(0 0 6px #ff4a2a)}}
+@keyframes heavyTargetGlow{0%,100%{filter:drop-shadow(0 0 4px #ff3b1f) drop-shadow(0 0 1px #ff3b1f)}50%{filter:drop-shadow(0 0 12px #ff3b1f) drop-shadow(0 0 3px #ff6a3d)}}
+@keyframes heavyTarget{0%,100%{box-shadow:0 0 0 2px #d8371f88,0 0 10px #ff3b1f44}50%{box-shadow:0 0 0 3px #ff4a2a,0 0 22px #ff3b1fbb}}
 
 /* the ribbon across the middle: skill points, whose turn it is, last event */
 .mat{display:grid;grid-template-columns:230px minmax(0,1fr) 230px;gap:14px;align-items:center;

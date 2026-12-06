@@ -66,7 +66,11 @@ FG.autoChoose = function (state) {
   const unit = state.allies[state.active];
   const enemies = FG.targetableEnemies(state);
   const allies = state.allies.filter(a => a.alive);
-  const lowest = list => list.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+  // Allies named by a heavy (telegraphed) single-target hit: protect them first. Taunt and cover already redirect it.
+  const taunter = FG.findTaunter(state);
+  const heavyIds = new Set(taunter ? [] : state.enemies.filter(e => e.alive && e.intent && e.intent.move.heavy && e.intent.move.target !== "allEnemies")
+    .flatMap(e => e.intent.targetIds).filter(id => allies.some(a => a.id === id && !a.effects.some(x => x.type === "cover"))));
+  const lowest = list => { const h = list.filter(a => heavyIds.has(a.id)); return (h.length ? h : list).slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]; };
   let best = null;
 
   for (const { key, ability, usable, cost } of FG.getActions(state)) {
@@ -131,10 +135,10 @@ FG.autoChoose = function (state) {
         score += allies.reduce((n, a) => n + Math.min(per * (e.duration || 3), a.maxHp - a.hp + per), 0) * 0.6;
       } else if (e.type === "shield") {   // worth the extra absorb it adds (nothing for allies already shielded as much)
         const v = FG.estimateEffect(unit, e), who = ability.target === "allAllies" ? allies : [lowest(allies)];
-        score += who.reduce((n, a) => n + Math.max(0, v - FG.shieldTotal(a)), 0) * 0.7 + 20;
+        score += who.reduce((n, a) => n + Math.max(0, v - FG.shieldTotal(a)) * (heavyIds.has(a.id) ? 1.4 : 1), 0) * 0.7 + 20;
       }
       else if (e.type === "taunt") score += 120;
-      else if (e.type === "cover") score += (e.all ? 150 : 110) * (allies.length > 1 ? 1 : 0.2);
+      else if (e.type === "cover") score += (e.all ? 150 : 110) * (allies.length > 1 ? 1 : 0.2) + ([...heavyIds].some(id => id !== unit.id) ? 120 : 0);
       else if (BUFFISH.has(e.type) || e.type === "batonPass") {
         if (e.to === "self") score += buffValue(state, unit, e, enemies);
         else if (ability.target === "allAllies") score += allies.reduce((n, a) => n + buffValue(state, a, e, enemies), 0);

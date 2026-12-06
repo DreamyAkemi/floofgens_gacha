@@ -237,7 +237,15 @@
     return e.intent.targetIds.map(id => S.allies.concat(S.summons).find(a => a.id === id)).filter(t => t && t.alive);   // the original target: a cover is shown on the cards, not by changing the name here
   };
 
+  // A heavy hit (move.heavy): how much of its target's HP it would take now, on whoever really gets hit (the protector, if covered)
+  const heavyShare = (e, targets) => {
+    const { move } = e.intent;
+    const hit = (targets ? FG.coverRedirect(S, targets) : S.allies.filter(a => a.alive));
+    return { hit, share: Math.max(0, ...hit.map(t => FG.calcDamage(e, move, t).amount / t.maxHp)) };
+  };
+  const warnedHeavy = new Set();   // heavy intents already announced in the chat (enemy, cycle position, wave)
   const drawIntents = () => {
+    for (const a of S.allies) if (cards[a.id]) cards[a.id].classList.remove("heavy-target");
     for (const e of shownEnemies) {
       const box = cards[e.id].parentElement.querySelector(".intent");
       if (!e.alive || !e.intent || !S.enemies.includes(e)  ) { box.innerHTML = ""; continue; }
@@ -245,8 +253,16 @@
       const targets = intentTargets(e);
       const who = move.target === "self" ? (move.effects || []).some(x => x.to === "allies") ? "allies" : "itself" : !targets ? "all" : targets.length ? targets.map(t => t.isSummon ? `${t.name} (${S.allies.find(a => a.id === t.hostId).name})` : t.name).join(", ") : "?";
       const danger = move.damageType && targets && FG.coverRedirect(S, targets).some(t => t.weakness === move.element);   // the warning is about whoever really gets hit
-      box.className = `intent ${danger ? "danger" : ""}`;
-      box.innerHTML = `<span class="i-el">${FG.elementIcon(move.element)}</span><span class="i-txt"><b>${FG.escapeText(move.name)}</b> → ${FG.escapeText(who)}${danger ? " ⚠" : ""}</span>`;
+      const heavy = move.heavy && move.damageType ? heavyShare(e, targets) : null;
+      box.className = `intent ${danger ? "danger" : ""} ${heavy ? "heavy" : ""}`;
+      const pct = heavy ? ` <span class="i-heavy">${targets ? "" : "up to "}−${Math.round(heavy.share * 100)}% HP</span>` : "";
+      box.innerHTML = `<span class="i-el">${FG.elementIcon(move.element)}</span><span class="i-txt">${heavy ? "⚠ " : ""}<b>${FG.escapeText(move.name)}</b> → ${FG.escapeText(who)}${danger && !heavy ? " ⚠" : ""}${pct}</span>`;
+      if (heavy) {
+        for (const t of heavy.hit) if (cards[t.id]) cards[t.id].classList.add("heavy-target");
+        const key = `${e.id}:${e.moveIndex}:${S.waveIndex}`;
+        if (!warnedHeavy.has(key)) { warnedHeavy.add(key);
+          chatSay({ unit: e, text: `⚠ Winds up <b>${FG.escapeText(move.name)}</b> on ${FG.escapeText(who === "all" ? "everyone" : who)}: about ${Math.round(heavy.share * 100)}% of ${targets ? "their" : "your"} HP. Cover, shield or brace!` }); }
+      }
     }
   };
 
