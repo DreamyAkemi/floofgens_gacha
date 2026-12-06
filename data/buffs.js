@@ -38,6 +38,8 @@ FG.CHARGE_TYPES = {
   // display "number": no beads, the count is written on the icon's bottom-left corner (for big maxes)
   pocketRats: { name: "Pocket Rats", good: true, unique: true, max: 9, display: "number", icon: "assets/unique/pocket-rats.webp",
     line: "Max 9 stacks. Gains 1 stack each time [Rats] detonate (however many stacks go off). Set to 3 at the start of each wave" },
+  tailwind: { name: "Tailwind", good: true, unique: true, max: 100, display: "fraction", icon: "assets/unique/tailwind.svg",
+    line: "Max 100. Erlyn gains Tailwind from the HP his healing actually restores (healing a full-HP ally gives none). At 100, every ally takes an extra turn right away, before the enemies act: these turns do not count as actions. Once per wave (a full gauge waits for the next wave)" },
   luckySeven: { name: "Lucky Seven", good: true, unique: true, max: 7, display: "fraction", icon: "assets/unique/lucky-seven.webp",
     line: "Max 7 stacks. Gains 3 stacks at the start of each wave, 1 stack whenever an ally is hit by an attack, and 1 stack per action Soloko takes. At 7 stacks, all stacks are spent on Jackpot" },
 };
@@ -118,6 +120,18 @@ FG.NAMED_BUFFS = {
     effects: [{ type: "statMod", stat: "spd", value: 0.1 }, { type: "weaknessMod", value: 1.7 }],
   },
   // Baton Pass: on the ally who was passed the baton, for their next turn only.
+  // Erlyn's Wildflower Meadow: heals a little at the end of each of the holder's turns (a % of Erlyn's max HP)
+  wildflowerMeadow: {
+    name: "Wildflower Meadow", good: true, icon: "regen",
+    description: "Heals 5% of Erlyn's Max HP at the end of each of its turns",
+    effects: [{ type: "regen", value: 0.05 }],
+  },
+  // Erlyn's [Tailwind] going off: this turn is an extra one (free: it does not count as an action)
+  tailwindTurn: {
+    name: "Tailwind", good: true, icon: "spd",
+    description: "An extra turn from Erlyn's [Tailwind]: it does not count as an action",
+    effects: [{ type: "freeAction" }],
+  },
   firedUp: {
     name: "Fired Up", good: true, icon: "dmg",
     effects: [{ type: "ignoreDef", value: 0.15 }, { type: "skillDiscount", value: 1 }, { type: "freeAction" }],

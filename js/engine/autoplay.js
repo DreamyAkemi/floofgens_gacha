@@ -111,11 +111,24 @@ FG.autoChoose = function (state) {
         score += (e.count + (e.adjacent || 0) * 2) * (e.chance === undefined ? 1 : e.chance / 100) * per * 0.8;
       } else if (e.type === "summon") score += (e.fill ? 3 - rats : Math.min(e.count, 3 - rats)) * 70 + 20;
       else if (e.type === "summonBoost") score += 100;
-      else if (e.type === "heal") {
-        const t = lowest(allies);
-        const missing = allies.reduce((s, a) => s + a.maxHp - a.hp, 0);
-        score += Math.min(e.power / 100 * unit.stats.matk * (ability.target === "allAllies" ? allies.length : 1), missing) * 0.9;
-        targetId = t.id;
+      else if (e.type === "heal") {   // worth the HP it would really restore (more when someone is in danger)
+        const amount = e.power / 100 * (e.scale === "maxhp" ? unit.maxHp : FG.currentStat(unit, e.scale || "matk"));
+        const gap = a => a.maxHp - a.hp, danger = a => (a.hp / a.maxHp < 0.4 ? 1.6 : 1);
+        if (ability.target === "allAllies") score += allies.reduce((n, a) => n + Math.min(amount, gap(a)) * danger(a), 0) * 0.9;
+        else {
+          const t = lowest(allies);
+          score += Math.min(amount, gap(t)) * danger(t) * 0.9;
+          if (e.to !== "lowestAlly") targetId = t.id;
+        }
+      } else if (e.type === "cleanse") {   // a debuff on someone: Venom is worth roughly its burst
+        const hurt = allies.map(a => ({ a, n: a.effects.filter(x => !x.good && !x.aura && x.turns !== Infinity).length, venom: a.effects.some(x => x.type === "venom") }))
+          .sort((x, y) => (y.venom - x.venom) || (y.n - x.n))[0];
+        if (hurt && hurt.n) { score += hurt.venom ? 160 : 50; if (ability.target === "ally") targetId = hurt.a.id; }
+      } else if (e.type === "energy") {
+        score += allies.filter(a => a !== unit && a.kit && a.kit.ultimate && a.energy < FG.ultCost(a)).length * 30;
+      } else if (e.type === "buff" && FG.NAMED_BUFFS[e.id] && FG.NAMED_BUFFS[e.id].effects.some(x => x.type === "regen")) {   // healing over time: what it would restore
+        const per = FG.NAMED_BUFFS[e.id].effects.find(x => x.type === "regen").value * unit.maxHp;
+        score += allies.reduce((n, a) => n + Math.min(per * (e.duration || 3), a.maxHp - a.hp + per), 0) * 0.6;
       } else if (e.type === "shield") {   // worth the extra absorb it adds (nothing for allies already shielded as much)
         const v = FG.estimateEffect(unit, e), who = ability.target === "allAllies" ? allies : [lowest(allies)];
         score += who.reduce((n, a) => n + Math.max(0, v - FG.shieldTotal(a)), 0) * 0.7 + 20;

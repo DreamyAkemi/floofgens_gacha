@@ -182,3 +182,27 @@ FG.PASSIVES.waitForIt = {
     FG.engine.gainEnergy(owner, p.energy);
   },
 };
+
+// Erlyn: [Tailwind] (0 to 100) fills from the HP his healing actually restores, as a share of the party's total max HP
+// (`perTeamHp`: points for healing 100% of it). At 100, after the action in progress, every living ally takes an extra turn
+// before anyone else ([Tailwind] buff: free, not counted as an action, nobody loses their place). Once per wave: a full
+// gauge waits for the next wave and goes off when it starts.
+//   perTeamHp  Tailwind gained for healing the whole party's max HP once
+FG.PASSIVES.tailwind = {
+  healDone(state, owner, caster, target, healed, p) {
+    if (caster !== owner || !owner.stack) return;
+    const teamHp = state.allies.reduce((n, a) => n + a.maxHp, 0);
+    owner.tailGauge = Math.min(owner.stack.max, (owner.tailGauge ?? owner.stack.count) + healed / teamHp * p.perTeamHp);
+    if (Math.floor(owner.tailGauge) !== owner.stack.count) FG.engine.setCharge(state, owner, Math.floor(owner.tailGauge));
+  },
+  allyActionEnd(state, owner, caster, ability, hits, p) { FG.PASSIVES.tailwind.release(state, owner, p); },
+  waveStart(state, owner, p) { FG.PASSIVES.tailwind.release(state, owner, p); },
+  release(state, owner, p) {
+    if (!owner.alive || !owner.stack || owner.stack.count < owner.stack.max || owner.tailWave === state.waveIndex) return;
+    owner.tailWave = state.waveIndex; owner.tailGauge = 0;
+    FG.engine.setCharge(state, owner, 0);
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Tailwind", cost: 0, spGain: 0, passive: true, cast: true, vfx: p.vfx, approach: "ranged", say: "Tailwind! Everyone, go!" });
+    FG.engine.log(state, `${owner.name}: Tailwind (the whole team acts)`);
+    FG.engine.teamTurn(state, "tailwindTurn");
+  },
+};

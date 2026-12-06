@@ -114,6 +114,7 @@ const partText = p => ({
   ignoreDef: () => `Ignores ${Math.round(p.value * 100)}% of the target's DEF and MDEF`,
   skillDiscount: () => `Damaging skills cost ${p.value} SP less`,
   freeAction: () => "This turn does not count as an action",
+  regen: () => `Heals ${Math.round(p.value * 100)}% of the giver's Max HP at the end of each of its turns`,
   doubleCounter: () => "Counters twice per hit",
   noSpCost: () => "Abilities cost no SP",
   paralyze: () => `${p.chance}% chance to lose each turn`,
@@ -197,7 +198,9 @@ FG.describeAbility = (a, side = "ally", element = null) => {
   };
   const generic = new Map();   // generic buffs / debuffs given to the same targets read as one sentence: "Grants ATK +20% for 3T and MATK +20% for 3T to ..."
   for (const e of a.effects || []) {
-    if (e.type === "heal") parts.push(`Heals ${who} for (${e.power}% ${(e.scale || "matk").toUpperCase()})`);
+    if (e.type === "heal") parts.push(`Heals ${e.to === "lowestAlly" ? "the ally with the lowest HP" : who} for (${e.power}% ${e.scale === "maxhp" ? "Max HP" : (e.scale || "matk").toUpperCase()})`);
+    else if (e.type === "cleanse") parts.push(`Removes ${e.count || 1} debuff${(e.count || 1) > 1 ? "s" : ""} from ${who}`);
+    else if (e.type === "energy") parts.push(`${e.othersOnly ? "Every other ally" : who} gains ${e.value} energy`);
     else if (e.type === "shield") parts.push(apply(e, `(Shield ${e.power}% ${(e.scale || "def").toUpperCase()})`, true));
     else if (["statMod", "damageDealt", "damageTaken", "taunt"].includes(e.type)) {
       const good = FG.buffSpec(e).good, key = `${e.to || ""}|${good}|${e.chance}`, one = `${partText(e)} for ${e.duration}T`;

@@ -1299,6 +1299,58 @@ test("Mlem's Scratch.exe hits 3x harder (60% ATK) on a target carrying an implan
   assert.ok(scratch.description.includes("(60% ATK, Single)"));
 });
 
+test("Erlyn: heals scale off his Max HP, Gentle Breeze cleanses Venom, the Meadow regenerates, Healing Wind gives others energy", () => {
+  const s = manual([char("Erlyn"), char("DRLa"), char("Knotanother")], FG.encounters.cavern, 1);
+  const [erlyn, drla, knot] = s.allies;
+  s.current = erlyn; s.active = 0; s.phase = "player"; s.sp = 5;
+  drla.hp = 100; drla.effects.push({ type: "venom", power: 150, turns: 2, buffKey: "venom", name: "Venom", good: false, sourceId: s.enemies[0].id });
+  FG.act(s, "move0", drla.id);
+  assert.strictEqual(drla.hp, 100 + Math.round(0.16 * erlyn.maxHp), "16% of Erlyn's max HP");
+  assert.ok(!drla.effects.some(e => e.type === "venom"), "Venom cleansed");
+  // the meadow: every ally heals 5% of Erlyn's max HP at the end of each of their turns
+  const meadow = FG.characters.find(c => c.name === "Erlyn").moves[1];
+  knot.hp = 500;
+  FG.engine.applyEffect(s, erlyn, knot, meadow.effects[0]);
+  s.current = knot; s.active = 2; s.phase = "player";
+  FG.act(s, "basic", s.enemies[0].id);
+  assert.ok(knot.hp >= 500 + Math.round(0.05 * erlyn.maxHp) - 1 || !knot.alive || knot.hp === knot.maxHp, `regen ticked (${knot.hp})`);
+  // Healing Wind: +30 energy to the others, not to Erlyn
+  drla.energy = 0; erlyn.energy = FG.ultCost(erlyn);
+  s.current = erlyn; s.active = 0; s.phase = "player";
+  FG.act(s, "ultimate", erlyn.id);
+  assert.strictEqual(drla.energy, 30); assert.strictEqual(erlyn.energy, 0);
+});
+
+test("Erlyn's [Tailwind]: fills from real healing, then every ally takes a free extra turn before the enemies; once per wave", () => {
+  const s = manual([char("Erlyn"), char("DRLa"), char("Knotanother")], FG.encounters.cavern, 1);
+  const [erlyn, drla] = s.allies;
+  s.current = erlyn; s.active = 0; s.phase = "player"; s.sp = 5;
+  drla.hp = drla.maxHp; erlyn.stack.count = 99; erlyn.tailGauge = 99;
+  FG.act(s, "move0", drla.id);   // DRLa is at full HP: no healing, no Tailwind
+  assert.strictEqual(erlyn.stack.count, 99);
+  // now a real heal fills it
+  for (const a of s.allies) a.dist = FG.BATTLE.turnDistance;
+  s.current = erlyn; s.active = 0; s.phase = "player"; drla.hp = 100;
+  const before = s.actionCount;
+  FG.act(s, "move0", drla.id);
+  assert.strictEqual(erlyn.stack.count, 0, "spent");
+  assert.strictEqual(s.actionCount, before + 1, "only Erlyn's own heal counted");
+  const order = [];
+  for (let i = 0; i < 3; i++) {
+    assert.strictEqual(s.phase, "player", "an ally acts, not an enemy");
+    const u = s.allies[s.active]; order.push(u.name);
+    assert.ok(u.effects.some(e => e.type === "freeAction"), `${u.name}'s turn is free`);
+    FG.act(s, "basic", s.enemies.find(e => e.alive).id);
+  }
+  assert.deepStrictEqual(order.sort(), ["DRLa", "Erlyn", "Knotanother"]);
+  assert.strictEqual(s.actionCount, before + 1, "the three Tailwind turns do not count");
+  // once per wave: a full gauge waits
+  erlyn.stack.count = 100; erlyn.tailGauge = 100;
+  const n = s.events.filter(e => e.type === "act" && e.name === "Tailwind").length;
+  FG.PASSIVES.tailwind.release(s, erlyn, erlyn.kit.passive);
+  assert.strictEqual(s.events.filter(e => e.type === "act" && e.name === "Tailwind").length, n, "not twice in one wave");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

@@ -34,7 +34,7 @@ FG.UI_ASSETS = {
     dmg: "assets/ui/status-dmg.svg", taunt: "assets/ui/status-taunt.svg", shield: "assets/ui/status-shield.svg",
     venom: "assets/ui/status-venom.svg", burrow: "assets/ui/status-burrow.svg",
     guard: "assets/ui/status-guard.svg", vuln: "assets/ui/status-vuln.svg", rat: "assets/ui/status-rat.svg", sleep: "assets/ui/status-sleep.svg",
-    spd: "assets/ui/status-spd.svg", paralyze: "assets/ui/status-paralyze.svg", mark: "assets/ui/status-mark.svg",
+    spd: "assets/ui/status-spd.svg", regen: "assets/ui/status-regen.svg", paralyze: "assets/ui/status-paralyze.svg", mark: "assets/ui/status-mark.svg",
   },
   enemyIcon: "assets/ui/icon-enemy.svg",   // stands in for enemies in the chat log
   roleIcons: {
