@@ -99,7 +99,7 @@ FG.PASSIVES.cheerleader = {
 };
 
 // Soloko: [Lucky Seven] (his own resource, FG.CHARGE_TYPES.luckySeven) fills up and pays out.
-//   +1 whenever an ally is hit by an enemy attack (each ally an area attack hits counts), +1 per action he takes, +`waveGain` at each wave start.
+//   +1 whenever an enemy attack takes HP from an ally (each ally an area attack hurts counts; a hit a Shield fully soaks does not), +1 per action he takes, +`waveGain` at each wave start.
 //   At 7 (checked when his action or an enemy's turn ends): all stacks go, "Jackpot" hits every enemy (`payday`: Split, % of DEF)
 //   and every ally gets the `shield` again. When an enemy hits him and he is still standing, `paralyzeChance`% to give it [Paralyzed] 1T.
 const soloko = {

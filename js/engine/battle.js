@@ -306,7 +306,7 @@ const applyCover = (state, caster, target, effect) => {
 //   damageDealt(caster, target)  an ally just dealt damage to `target` (before it is removed if that was lethal)
 //   allyActionEnd(caster, ability, hits)  an ally's action just finished; `hits` lists the living enemies it damaged (once each). Follow-ups (DRLa) react here
 //   waveStart()            a wave of enemies just appeared (wave 1 included)
-//   allyHit(target, attacker)  an enemy's attack is about to hit an ally (Soloko)
+//   allyHit(target, attacker)  an enemy's attack gets past an ally's shield and is about to take HP (Soloko)
 //   debuffApplied(caster, target)  a debuff (or implanted weakness) was just put on `target` by `caster`
 // Add a new hook point here when a kit first needs one.
 const runHooks = (state, name, ...args) => {
@@ -430,7 +430,6 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   const boost = caster.side === "ally" && target.side === "enemy" ? supportBoost(state, caster, ability, target, amount, mult) : null;
   if (mult !== 1) amount = Math.max(1, Math.round(amount * mult));
   let remaining = amount, shielded = null;
-  if (target.side === "ally" && !target.isSummon && caster.side === "enemy") runHooks(state, "allyHit", target, caster);   // Soloko's [Lucky Seven]
   for (const e of target.effects.filter(e => e.type === "shield")) {
     const soaked = Math.min(e.value, remaining);
     if (soaked > 0 && e.sourceId) (shielded = shielded || {})[e.sourceId] = (shielded[e.sourceId] || 0) + soaked;
@@ -438,6 +437,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
     remaining -= soaked;
   }
   target.effects = target.effects.filter(e => e.type !== "shield" || e.value > 0);
+  if (remaining > 0 && target.side === "ally" && !target.isSummon && caster.side === "enemy") runHooks(state, "allyHit", target, caster);   // Soloko's [Lucky Seven]: only hits that get past the shield
   if (opts.nonLethal) remaining = Math.min(remaining, Math.max(0, target.hp - 1));
   target.hp = Math.max(0, target.hp - remaining);
   log(state, `  ${target.name} takes ${remaining} ${element} damage${weak ? " (weakness!)" : ""}`);
