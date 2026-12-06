@@ -77,7 +77,7 @@ FG.AUDIO = {
       { "type": "noise", "len": 0.22, "vol": 0.743, "freq": 2300, "q": 1.1, "filter": "bandpass", "sweep": 420, "at": 0.01 },
       { "type": "bubbles", "n": 4, "spread": 0.15, "lo": 700, "hi": 1500, "vol": 0.198, "at": 0.04 } ] },
     elFire: { name: "Element · Fire (whoomph and crackle)", vary: 0.8, layers: [
-      { "type": "noise", "len": 0.18, "vol": 1.6, "freq": 400, "q": 0.7, "filter": "lowpass", "sweep": 2600, "attack": 0.03, "drive": 0.3 },
+      { "type": "noise", "len": 0.18, "vol": 1.0, "freq": 400, "q": 0.7, "filter": "lowpass", "sweep": 2600, "attack": 0.03, "drive": 0.65 },
       { "type": "crackle", "n": 8, "spread": 0.3, "freq": 3500, "filter": "highpass", "vol": 0.896, "at": 0.03 },
       { "type": "noise", "len": 0.3, "vol": 0.64, "freq": 900, "q": 0.8, "filter": "bandpass", "lfo": 22, "lfoDepth": 500, "at": 0.05 } ] },
     elEarth: { name: "Element · Earth (crunch and pebbles)", vary: 0.8, layers: [
@@ -85,25 +85,30 @@ FG.AUDIO = {
       { "type": "crackle", "n": 6, "spread": 0.22, "freq": 1800, "len": 0.02, "vol": 0.23, "at": 0.02 },
       { "type": "thump", "f": 90, "to": 35, "drop": 0.06, "len": 0.25, "vol": 0.36 } ] },
     elWind: { name: "Element · Wind (swish)", vary: 1, layers: [
-      { "type": "noise", "len": 0.16, "vol": 2.275, "freq": 1200, "q": 2, "filter": "bandpass", "sweep": 5000, "attack": 0.04 },
-      { "type": "noise", "len": 0.14, "vol": 1.365, "freq": 5000, "q": 2, "filter": "bandpass", "sweep": 1500, "at": 0.1 } ] },
+      { "type": "noise", "len": 0.16, "vol": 1.2, "freq": 1200, "q": 1.1, "filter": "bandpass", "sweep": 5000, "attack": 0.04, "drive": 0.3 },
+      { "type": "noise", "len": 0.14, "vol": 1.0, "freq": 5000, "q": 1.2, "filter": "bandpass", "sweep": 1500, "at": 0.1 } ] },
     elThunder: { name: "Element · Thunder (zap and buzz)", vary: 0.8, layers: [
       { "type": "tone", "f": 2400, "to": 140, "len": 0.14, "vol": 0.258, "wave": "sawtooth", "drive": 0.8 },
       { "type": "noise", "len": 0.22, "vol": 0.322, "freq": 3000, "q": 0.8, "filter": "highpass", "lfo": 55, "lfoDepth": 2500 },
       { "type": "crackle", "n": 6, "spread": 0.12, "freq": 6000, "filter": "highpass", "vol": 0.276 } ] },
-    elLight: { name: "Element · Light (shing and sparkle)", vary: 0.8, layers: [
-      { "type": "fm", "f": 2900, "ratio": 1.41, "index": 2, "len": 0.22, "vol": 0.209 },
-      { "type": "noise", "len": 0.18, "vol": 0.475, "freq": 7000, "q": 0.8, "filter": "highpass", "sweep": 11000, "attack": 0.02 },
-      { "type": "tone", "f": 1200, "to": 2400, "len": 0.08, "vol": 0.19, "wave": "sine" } ] },
-    elDark: { name: "Element · Dark (low vwomp)", vary: 0.8, layers: [
-      { "type": "tone", "f": 260, "to": 55, "len": 0.3, "vol": 0.194, "wave": "sine", "drive": 0.5 },
-      { "type": "noise", "len": 0.35, "vol": 0.185, "freq": 700, "q": 0.8, "filter": "lowpass", "lfo": 14, "lfoDepth": 400 },
-      { "type": "noise", "len": 0.3, "vol": 0.139, "freq": 300, "q": 1, "filter": "bandpass", "sweep": 90 } ] },
-    elCosmic: { name: "Element · Cosmic (phasing warp)", vary: 0.8, layers: [
-      { "type": "tone", "f": 1800, "to": 300, "len": 0.25, "vol": 0.216, "wave": "sine" },
-      { "type": "tone", "f": 1830, "to": 290, "len": 0.25, "vol": 0.216, "wave": "sine" },
-      { "type": "fm", "f": 600, "ratio": 2.76, "index": 5, "len": 0.35, "vol": 0.144 },
-      { "type": "noise", "len": 0.25, "vol": 0.18, "freq": 5000, "q": 0.8, "filter": "highpass", "lfo": 30, "lfoDepth": 3000 } ] },
+    elLight: { name: "Element · Light (radiant flare: airy rush, rising fifth, glitter)", vary: 0.6, layers: [
+      { "type": "noise", "len": 0.26, "vol": 0.55, "freq": 2500, "q": 0.7, "filter": "highpass", "sweep": 12000, "attack": 0.05 },
+      { "type": "tone", "f": 880, "to": 1760, "len": 0.2, "vol": 0.22, "wave": "triangle", "drive": 0.3 },
+      { "type": "tone", "f": 1320, "to": 2640, "len": 0.2, "vol": 0.16, "wave": "triangle", "at": 0.02 },
+      { "type": "crackle", "n": 10, "spread": 0.35, "freq": 9000, "filter": "highpass", "vol": 0.22, "at": 0.05 },
+      { "type": "thump", "f": 420, "to": 210, "drop": 0.03, "len": 0.15, "vol": 0.3 } ] },
+    elDark: { name: "Element · Dark (implosion, detuned growl, eerie undertone)", vary: 0.6, layers: [
+      { "type": "noise", "len": 0.35, "vol": 0.55, "freq": 3000, "q": 1, "filter": "bandpass", "sweep": 150 },
+      { "type": "tone", "f": 110, "to": 52, "len": 0.42, "vol": 0.3, "wave": "sawtooth", "drive": 0.8 },
+      { "type": "tone", "f": 117, "to": 55, "len": 0.42, "vol": 0.25, "wave": "sawtooth", "drive": 0.8 },
+      { "type": "fm", "f": 233, "ratio": 1.414, "index": 6, "len": 0.5, "vol": 0.15 },
+      { "type": "noise", "len": 0.4, "vol": 0.3, "freq": 500, "q": 0.8, "filter": "lowpass", "lfo": 9, "lfoDepth": 350, "at": 0.04 } ] },
+    elCosmic: { name: "Element · Cosmic (warp drop, alien ring, phaser, stars)", vary: 0.6, layers: [
+      { "type": "tone", "f": 3000, "to": 150, "len": 0.3, "vol": 0.25, "wave": "sine" },
+      { "type": "tone", "f": 1500, "to": 75, "len": 0.3, "vol": 0.08, "wave": "square", "drive": 0.4 },
+      { "type": "fm", "f": 440, "ratio": 3.73, "index": 8, "bright": 0.8, "len": 0.6, "vol": 0.12 },
+      { "type": "noise", "len": 0.4, "vol": 0.35, "freq": 800, "q": 4, "filter": "bandpass", "sweep": 6000, "lfo": 7, "lfoDepth": 600 },
+      { "type": "crackle", "n": 6, "spread": 0.4, "freq": 7000, "filter": "highpass", "vol": 0.16, "at": 0.1 } ] },
     click: { name: "Click", layers: [
       { "type": "tone", "f": 660, "len": 0.06, "vol": 0.25, "wave": "triangle", "to": 880 } ] },
     select: { name: "Select", layers: [
@@ -115,30 +120,9 @@ FG.AUDIO = {
     swingPhys: { name: "Physical swing", layers: [
       { "type": "noise", "len": 0.14, "vol": 0.9, "freq": 5500, "q": 1.2, "filter": "bandpass", "sweep": 1100 },
       { "type": "tone", "f": 900, "len": 0.12, "vol": 0.2, "wave": "sawtooth", "to": 250 } ] },
-    hitPhys: { name: "Physical hit", layers: [
-      { "type": "tone", "f": 130, "len": 0.22, "vol": 0.75, "wave": "sine", "to": 38 },
-      { "type": "noise", "len": 0.09, "vol": 0.7, "freq": 3200, "q": 0.9, "filter": "highpass" },
-      { "type": "noise", "len": 0.12, "vol": 0.5, "freq": 900, "q": 0.8, "filter": "lowpass" },
-      { "type": "tone", "f": 2100, "len": 0.1, "vol": 0.2, "wave": "square", "to": 1200 } ] },
     chargeMagic: { name: "Magic charge", layers: [
       { "type": "tone", "f": 420, "len": 0.22, "vol": 0.2, "wave": "sine", "to": 1500, "attack": 0.04 },
       { "type": "tone", "f": 630, "len": 0.22, "vol": 0.12, "wave": "triangle", "to": 2200, "attack": 0.04 } ] },
-    hitMagic: { name: "Magic hit", layers: [
-      { "type": "tone", "f": 1900, "len": 0.14, "vol": 0.35, "wave": "sawtooth", "to": 260 },
-      { "type": "tone", "f": 1905, "len": 0.14, "vol": 0.2, "wave": "square", "to": 270 },
-      { "type": "tone", "f": 2093, "len": 0.16, "vol": 0.16, "wave": "sine", "at": 0.02 },
-      { "type": "tone", "f": 2637, "len": 0.16, "vol": 0.16, "wave": "sine", "at": 0.065 },
-      { "type": "tone", "f": 3136, "len": 0.16, "vol": 0.16, "wave": "sine", "at": 0.11 },
-      { "type": "noise", "len": 0.1, "vol": 0.3, "freq": 4500, "q": 1, "filter": "highpass" } ] },
-    hit: { name: "Plain hit", layers: [
-      { "type": "noise", "len": 0.1, "vol": 0.7, "freq": 1500, "q": 0.7, "filter": "bandpass" },
-      { "type": "tone", "f": 170, "len": 0.15, "vol": 0.6, "wave": "square", "to": 60 } ] },
-    weakPing: { name: "Weakness ping", layers: [
-      { "type": "tone", "f": 1320, "len": 0.22, "vol": 0.28, "wave": "triangle", "at": 0.03 },
-      { "type": "tone", "f": 1760, "len": 0.3, "vol": 0.26, "wave": "triangle", "at": 0.1 } ] },
-    block: { name: "Block", layers: [
-      { "type": "tone", "f": 900, "len": 0.1, "vol": 0.3, "wave": "square", "to": 500 },
-      { "type": "noise", "len": 0.05, "vol": 0.3, "freq": 4000, "q": 1, "filter": "highpass" } ] },
     heal: { name: "Heal", layers: [
       { "type": "run", "notes": [72,76,79,84], "gap": 0.07, "len": 0.3, "vol": 0.3, "wave": "triangle" } ] },
     buff: { name: "Buff", layers: [

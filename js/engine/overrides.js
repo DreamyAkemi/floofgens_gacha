@@ -25,7 +25,7 @@ FG.overrideTargets = () => ({
   roleStats: FG.ROLE_STATS,
   uiAssets: FG.UI_ASSETS,   // which file fills each art slot of the battle screen
   ui: FG.UI_META,           // { version }: cache-busting number for assets/ui
-  vfx: FG.VFX,              // animation presets (data/vfx-data.js)
+  vfx: FG.VFX,              // the VFX library (FG.VFX.fx, data/fx-*.js)
   audio: FG.AUDIO,          // sound effects and songs (data/audio-data.js)
   enemies: FG.enemies,
   encounters: FG.encounters,

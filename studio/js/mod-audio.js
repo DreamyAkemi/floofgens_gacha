@@ -3,7 +3,7 @@ FG.Studio = FG.Studio || {};
 FG.Studio.modules = FG.Studio.modules || {};
 (() => {
   const S = FG.Studio, { h } = S;
-  const sel = { kind: "sfx", id: "hitPhys" };   // survives switching tabs
+  const sel = { kind: "sfx", id: "impactMed" };   // survives switching tabs
   const pv = { replay: true, lastLen: 2 };
   const iconBtn = (text, title, fn, extra = "") => h("button", { class: `icon-btn ${extra}`, title, onclick: e => { e.preventDefault(); e.stopPropagation(); fn(); } }, text);
   const swap = (arr, i, j) => { if (j < 0 || j >= arr.length) return false; [arr[i], arr[j]] = [arr[j], arr[i]]; return true; };

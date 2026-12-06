@@ -13,8 +13,7 @@ FG.Studio = FG.Studio || {};
     { value: "allAllies", label: "All allies" }, { value: "self", label: "Self" }];
 
   S.vfxNames = () => {
-    const known = ["cheese", "can", "swarm", "matrix", "ratCall", "bite", "headbutt", "fortress", "cover", "claws", "glitchCast", "sparkle", "rallyingCheer", "batonPass", "pepTalk",
-      ...Object.keys((FG.VFX && FG.VFX.impact) || {}), ...Object.keys((FG.VFX && FG.VFX.cast) || {}), ...Object.keys((FG.VFX && FG.VFX.fx) || {})];
+    const known = Object.keys((FG.VFX && FG.VFX.fx) || {});   // the VFX library (VFX Studio)
     const used = FG.characters.flatMap(c => [c.basic, c.ultimate, c.passive, ...(c.moves || [])]).filter(a => a && a.vfx).map(a => a.vfx);
     return [...new Set([...known, ...used])].sort();
   };
@@ -98,145 +97,10 @@ FG.Studio = FG.Studio || {};
   ];
 })();
 
-// ---- animation layers (data/vfx-data.js) ----
+// ---- which abilities use a VFX library effect (data/fx-*.js) ----
 FG.Studio = FG.Studio || {};
 (() => {
   const S = FG.Studio;
-  const colorOpt = { key: "color", label: "Colour", type: "color" };
-  const delay = { key: "delay", label: "Starts after", type: "number", unit: "s", min: 0, optional: true, step: 0.01 };
-  const SHAPES = ["circle", "soft", "square", "streak", "plus", "chev", "text", "tear"];
-  const num = (key, label, extra = {}) => Object.assign({ key, label, type: "number", step: "any" }, extra);
-  // type -> { label, fields, make(), span(layer) -> [start, end] seconds (for the timeline) }
-  const CLASSIC = {
-    ring: { label: "Ring", make: () => ({ type: "ring", r0: 10, r1: 100, life: 0.45, w0: 8, color: "$color" }),
-      fields: [num("r0", "Starts at radius", { unit: "px" }), num("r1", "Grows to radius", { unit: "px" }), num("life", "Lasts", { unit: "s", min: 0.05 }), num("w0", "Thickness", { unit: "px" }), colorOpt, delay, num("alpha", "Opacity", { optional: true, min: 0, max: 1 })],
-      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.45)] },
-    flash: { label: "Flash", make: () => ({ type: "flash", r: 100, life: 0.25, color: "#ffb22e" }),
-      fields: [num("r", "Size", { unit: "px" }), num("life", "Lasts", { unit: "s", min: 0.05 }), colorOpt, delay], span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.25)] },
-    slash: { label: "Slash", make: () => ({ type: "slash", angle: [-0.9, -0.4], len: 160, w: 9, color: "$color" }),
-      fields: [{ key: "angle", label: "Angle", type: "pair", help: "Radians: 0 points right, -1.57 up. Two different numbers = random in between." }, num("len", "Length", { unit: "px" }), num("w", "Thickness", { unit: "px" }), colorOpt, num("life", "Lasts", { unit: "s", optional: true, min: 0.05 }), delay],
-      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.3)] },
-    fang: { label: "Jaws (bite)", make: () => ({ type: "fang", up: true, size: 60, color: "#fff4e6" }),
-      fields: [{ key: "up", label: "Closes from above", type: "bool", help: "Off: closes from below" }, num("size", "Size", { unit: "px" }), colorOpt, num("life", "Lasts", { unit: "s", optional: true, min: 0.05 }), delay], span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.4)] },
-    burst: { label: "Particle burst", make: () => ({ type: "burst", n: 10, speed: [60, 200], life: [0.4, 0.8], size: [4, 8], shape: "circle", color: "$color" }),
-      fields: [num("n", "How many", { min: 1 }), { key: "speed", label: "Speed", type: "pair", unit: "px/s" }, { key: "life", label: "Lifetime", type: "pair", unit: "s" }, { key: "size", label: "Size", type: "pair", unit: "px" },
-        { key: "shape", label: "Shape", type: "select", options: SHAPES }, colorOpt, num("g", "Gravity", { optional: true, help: "Positive falls, negative floats up" }), num("drag", "Slow-down", { optional: true, min: 0, max: 1, help: "1 = never slows, 0.9 = slows quickly" }),
-        num("alpha", "Opacity", { optional: true, min: 0, max: 1 }), { key: "add", label: "Glowing (adds light)", type: "bool", optional: true }, num("grow", "Grows by", { optional: true, help: "e.g. 1.7 = ends 1.7 times bigger" }),
-        { key: "angle", label: "Aim", type: "pair", optional: true, help: "Radians. Empty = in every direction" }, num("spread", "Spread", { optional: true, help: "Width of the cone when aimed (radians)" }),
-        delay, num("stagger", "Spread out over", { unit: "s", optional: true, min: 0 }), { key: "text", label: "Character", type: "text", optional: true, show: L => L.shape === "text" }],
-      span: L => [L.delay || 0, (L.delay || 0) + (L.stagger || 0) + ((L.life || [0.5, 0.5])[1])] },
-    sparks: { label: "Sparks", make: () => ({ type: "sparks", n: 10, color: "$color" }),
-      fields: [num("n", "How many", { min: 1 }), { key: "speed", label: "Speed", type: "pair", optional: true, unit: "px/s", help: "Empty: 80 to 240" }, colorOpt], span: () => [0, 0.55] },
-    cheerLines: { label: "Radiating lines", make: () => ({ type: "cheerLines", n: 12, r0: 30, r1: 120, life: 0.5, w: 5 }),
-      fields: [num("n", "How many", { min: 1 }), num("r0", "Inner radius", { unit: "px" }), num("r1", "Outer radius", { unit: "px" }), num("life", "Lasts", { unit: "s", min: 0.05 }), num("w", "Thickness", { unit: "px" }), { key: "color", label: "Colour", type: "color", optional: true, element: false }, delay],
-      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.5)] },
-    stars: { label: "Stars", make: () => ({ type: "stars", n: 6, speed: [60, 190], size: [12, 20] }),
-      fields: [num("n", "How many", { min: 1 }), { key: "speed", label: "Speed", type: "pair", optional: true }, { key: "life", label: "Lifetime", type: "pair", optional: true, unit: "s" }, { key: "size", label: "Size", type: "pair", optional: true, unit: "px" }, num("g", "Gravity", { optional: true }),
-        delay, num("stagger", "Spread out over", { unit: "s", optional: true, min: 0 }), num("angle", "Aim", { optional: true, help: "Radians" }), num("spread", "Spread", { optional: true })],
-      span: L => [L.delay || 0, (L.delay || 0) + (L.n ?? 6) * (L.stagger ?? 0.1) + ((L.life || [0.6, 1.1])[1])] },
-    sparkles: { label: "Sparkles", make: () => ({ type: "sparkles", n: 8 }),
-      fields: [num("n", "How many", { min: 1 }), { key: "speed", label: "Speed", type: "pair", optional: true }, delay], span: L => [L.delay || 0, (L.delay || 0) + (L.n ?? 6) * 0.12 + 0.8] },
-    cheer: { label: "Cheer (combo)", make: () => ({ type: "cheer", big: 1 }),
-      fields: [num("big", "Size", { help: "1 = normal, 0.8 = small" }), delay], span: L => [L.delay || 0, (L.delay || 0) + 0.85] },
-    rise: { label: "Rising marks", make: () => ({ type: "rise", n: 8, shape: "chev", color: "#8de7ff" }),
-      fields: [num("n", "How many", { min: 1 }), { key: "shape", label: "Shape", type: "select", options: ["plus", "chev", "circle", "square"] }, colorOpt], span: () => [0, 1.65] },
-    projectile: { label: "Thrown object", make: () => ({ type: "projectile", shape: "orb", color: "$color", life: 0.4, arc: 80 }),
-      fields: [{ key: "shape", label: "Object", type: "select", options: ["orb", "cheese", "can", "baton"] }, colorOpt, num("life", "Flight time", { unit: "s", min: 0.05 }), num("arc", "Arc height", { unit: "px" }), delay],
-      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.4)] },
-    glitch: { label: "Glitch", make: () => ({ type: "glitch", color: "$color" }), fields: [colorOpt], span: () => [0, 0.6] },
-  };
-  const fx = { key: "img", label: "Picture", type: "asset", folder: "fx", help: "A picture or a sprite sheet (frames side by side / in a grid) from the Assets tab, “Effect art”" };
-  const trackHelp = "Curves over time: drag the dots in the keyframe boxes below";
-  S.EASES = [["linear", "Straight"], ["in", "Slow start"], ["out", "Slow end"], ["inOut", "Slow both"], ["back", "Overshoot"], ["bounce", "Bounce"], ["step", "Jump"]];
-  // which properties can be keyframed, with the value range their curve boxes show
-  S.VFX_TRACKS = {
-    x: { label: "Move right", unit: "px", def: 0, range: [-150, 150] }, y: { label: "Move down", unit: "px", def: 0, range: [-150, 150] },
-    scale: { label: "Scale", unit: "×", def: 1, range: [0, 2] }, alpha: { label: "Opacity", unit: "", def: 1, range: [0, 1] }, rot: { label: "Rotation", unit: "°", def: 0, range: [-360, 360] },
-    p: { label: "Travel caster → target", unit: "0 to 1", def: 0, range: [0, 1], needsBoth: true },
-  };
-  const lifeF = (d) => num("life", "Lasts", { unit: "s", min: 0.05, help: d });
-  const SHAPE2 = ["circle", "ring", "rect", "line", "star", "diamond", "heart", "soft", "text"];
-  const actorSpan = L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.6)];
-  const KEYS = (x = 0.6, ys) => ({ alpha: [[0, 0], [0.06, 1, "out"], [x - 0.15, 1], [x, 0, "in"]], scale: [[0, 0.6], [x, 1.2, "out"]], ...(ys || {}) });
-  Object.assign(S.VFX_LAYERS = {}, {
-    sprite: { label: "★ Picture / frame animation", tracks: true, make: () => ({ type: "sprite", img: "", frames: 1, cols: 1, fps: 12, anim: "loop", size: 96, life: 0.6, add: false, keys: KEYS(0.6) }),
-      fields: [fx, num("size", "Width on screen", { unit: "px", min: 4 }), lifeF(),
-        num("frames", "Frames in the sheet", { min: 1, help: "1 = a single picture" }), num("cols", "Frames per row", { min: 1, help: "A sheet laid out in one row: same as the frame count" }), num("fps", "Frames per second", { min: 1 }),
-        { key: "anim", label: "Plays", type: "select", options: [{ value: "loop", label: "Over and over" }, { value: "once", label: "Once, then holds the last frame" }, { value: "fit", label: "Once, spread over its lifetime" }] },
-        { key: "add", label: "Glowing (adds light)", type: "bool", optional: true }, { key: "flip", label: "Mirrored", type: "bool", optional: true },
-        num("rot0", "Starting angle", { unit: "°", optional: true }), num("alpha", "Overall opacity", { optional: true, min: 0, max: 1, step: 0.05 }), delay],
-      span: actorSpan },
-    shape: { label: "★ Drawn shape / text", tracks: true, make: () => ({ type: "shape", shape: "star", size: 40, life: 0.6, color: "$color", keys: KEYS(0.6) }),
-      fields: [{ key: "shape", label: "Shape", type: "select", options: SHAPE2 }, num("size", "Size", { unit: "px", min: 2 }), lifeF(), colorOpt, { key: "color2", label: "Fades to colour", type: "color", optional: true },
-        { key: "text", label: "Text or emoji", type: "text", optional: true, show: L => L.shape === "text" }, { key: "outline", label: "Text outline", type: "color", optional: true, show: L => L.shape === "text" },
-        num("lineW", "Line thickness", { unit: "px", optional: true, min: 1 }), num("glow", "Glow", { unit: "px", optional: true, min: 0 }), { key: "add", label: "Glowing (adds light)", type: "bool", optional: true },
-        num("rot0", "Starting angle", { unit: "°", optional: true }), num("alpha", "Overall opacity", { optional: true, min: 0, max: 1, step: 0.05 }), delay],
-      span: actorSpan },
-    emitter: { label: "★ Particle emitter", make: () => ({ type: "emitter", n: 24, over: 0.2, shape: "soft", color: "$color", color2: "#ffffff", size0: [14, 22], size1: 0, alpha0: 1, alpha1: 0, speed: [60, 200], life: [0.4, 0.8], dir: [0, 360], gravity: 0, drag: 0.94, add: true }),
-      fields: [num("n", "How many", { min: 1 }), num("over", "Spread out over", { unit: "s", optional: true, min: 0, help: "0 = all at once" }), { key: "shape", label: "Shape", type: "select", options: [...SHAPE2.filter(x => x !== "line"), "streak", "image"] },
-        { key: "img", label: "Picture (for “image”)", type: "asset", folder: "fx", optional: true, show: L => L.shape === "image" }, colorOpt, { key: "color2", label: "Ends as colour", type: "color", optional: true },
-        { key: "size0", label: "Size at the start", type: "pair", unit: "px" }, { key: "size1", label: "Size at the end", type: "pair", unit: "px" }, num("alpha0", "Opacity at the start", { min: 0, max: 1, step: 0.05 }), num("alpha1", "Opacity at the end", { min: 0, max: 1, step: 0.05 }),
-        { key: "speed", label: "Speed", type: "pair", unit: "px/s" }, { key: "life", label: "Lifetime", type: "pair", unit: "s" }, { key: "dir", label: "Direction", type: "pair", unit: "°", help: "0 = right, 90 = down, -90 = up; two different numbers = any direction in between (0 to 360 = all around)" },
-        num("radius", "Starts spread over radius", { unit: "px", optional: true, min: 0 }), num("gravity", "Gravity", { optional: true, help: "Positive falls, negative floats up" }), num("drag", "Slows down", { optional: true, min: 0.5, max: 1, step: 0.01, help: "1 = never, 0.9 = quickly" }),
-        num("spin", "Spin", { unit: "°/s", optional: true }), { key: "add", label: "Glowing (adds light)", type: "bool", optional: true }, delay],
-      span: L => [L.delay || 0, (L.delay || 0) + (L.over || 0) + ((Array.isArray(L.life) ? L.life[1] : L.life) || 0.8)] },
-    blade: { label: "★ Water blade (thin sharp cuts)", make: () => ({ type: "blade", r: 105, a0: -160, a1: -20, thick: 14, claws: 1, life: 0.28, color: "$color" }),
-      fields: [{ key: "kind", label: "Shape", type: "select", options: [{ value: "arc", label: "Arc (a swing)" }, { value: "line", label: "Line (a thrown needle or a straight cut)" }], optional: true, blank: "Arc" },
-        num("r", "Arc radius", { unit: "px", optional: true, show: L => L.kind !== "line" }), num("a0", "Starts at angle", { unit: "°", optional: true, show: L => L.kind !== "line" }), num("a1", "Sweeps to angle", { unit: "°", optional: true, show: L => L.kind !== "line" }),
-        num("squash", "Squash (height)", { optional: true, min: 0.2, max: 1.5, step: 0.05, show: L => L.kind !== "line" }), num("tilt", "Tilt", { unit: "°", optional: true, show: L => L.kind !== "line" }),
-        { key: "aim", label: "Fly from the caster to the target", type: "bool", optional: true, show: L => L.kind === "line" }, num("dir", "Direction", { unit: "°", optional: true, show: L => L.kind === "line" && !L.aim }), num("len", "Length", { unit: "px", optional: true, show: L => L.kind === "line" && !L.aim }),
-        num("thick", "Thickest point", { unit: "px", help: "Keep it small for sharp, claw-like cuts" }), num("claws", "Parallel claw strokes", { min: 1, max: 5, optional: true }), num("gap", "Gap between strokes", { unit: "px", optional: true }), num("drops", "Flung droplets", { optional: true, min: 0 }),
-        colorOpt, { key: "color2", label: "Lit side colour", type: "color", optional: true }, num("grow", "Grow phase", { optional: true, min: 0.1, max: 1, step: 0.05, help: "Share of its life spent drawing out" }), lifeF(), delay],
-      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.3)] },
-    wave: { label: "★ Water wave (illustrated crescent with tongues)", make: () => ({ type: "wave", r: 120, a0: 160, a1: 20, thick: 30, tongues: 6, under: 2, drops: 6, life: 0.4, color: "$color" }),
-      fields: [{ key: "kind", label: "Shape", type: "select", options: [{ value: "arc", label: "Arc (a sweeping crescent)" }, { value: "line", label: "Line (a thrust or a thrown spear)" }], optional: true, blank: "Arc" },
-        num("r", "Arc radius", { unit: "px", optional: true, show: L => L.kind !== "line" }), num("a0", "Starts at angle", { unit: "°", optional: true, show: L => L.kind !== "line", help: "0 = right, 90 = down. 160 to 20 sweeps a smile left to right" }), num("a1", "Sweeps to angle", { unit: "°", optional: true, show: L => L.kind !== "line", help: "More than 360° apart makes a whirl" }),
-        { key: "aim", label: "Fly from the caster to the target", type: "bool", optional: true, show: L => L.kind === "line" }, num("dir", "Direction", { unit: "°", optional: true, show: L => L.kind === "line" && !L.aim }), num("len", "Length", { unit: "px", optional: true, show: L => L.kind === "line" && !L.aim }),
-        num("back", "Share behind the target", { optional: true, min: 0, max: 1, step: 0.05, show: L => L.kind === "line" && !L.aim }), num("bend", "Bend", { unit: "px", optional: true, show: L => L.kind === "line" }),
-        num("squash", "Squash (height)", { optional: true, min: 0.2, max: 1.5, step: 0.05 }), num("tilt", "Tilt", { unit: "°", optional: true }), { key: "flip", label: "Crest on the other side", type: "bool", optional: true },
-        num("thick", "Thickest point", { unit: "px" }), num("peak", "Where it is thickest", { optional: true, min: 0.3, max: 0.95, step: 0.05, help: "0.7 = near the head" }), num("thin", "Thins as it goes", { optional: true, min: 0, max: 1, step: 0.05 }),
-        num("tongues", "Crest tongues", { optional: true, min: 0, help: "Flame-like licks trailing off the pale side" }), num("under", "Belly tongues", { optional: true, min: 0 }), num("tlen", "Tongue length", { optional: true, min: 0.2, step: 0.1, help: "× the thickness" }), num("tw", "Tongue width", { optional: true, min: 0.3, step: 0.1 }),
-        num("drops", "Flung droplets", { optional: true, min: 0 }), num("dropSize", "Droplet size", { optional: true, min: 0.3, step: 0.1 }),
-        colorOpt, { key: "color2", label: "Crest colour", type: "color", optional: true }, { key: "color3", label: "Belly colour", type: "color", optional: true, element: false },
-        num("grow", "Sweep phase", { optional: true, min: 0.1, max: 1, step: 0.05, help: "Share of its life the head spends travelling" }), num("hold", "Tail waits", { optional: true, min: 0, max: 0.9, step: 0.05 }), lifeF(), delay],
-      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.4) + 0.25] },
-    eyeMark: { label: "★ Eye mark (lock-on sigil)", make: () => ({ type: "eyeMark", size: 170, life: 1, color: "$color" }), fields: [num("size", "Size", { unit: "px" }), colorOpt, lifeF(), delay], span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 1)] },
-    liquid: { label: "★ Liquid: gooey water", make: () => ({ type: "liquid", mode: "splash", n: 24, size: [6, 14], life: 0.7, color: "$color" }),
-      fields: [{ key: "mode", label: "Kind", type: "select", options: [{ value: "splash", label: "Splash (fountain)" }, { value: "wave", label: "Wave (sweeping crest)" }, { value: "burst", label: "Burst (splat with arms)" }, { value: "jet", label: "Jet (stream)" }] },
-        num("n", "Amount of water", { min: 4, help: "More blobs = a bigger, thicker body" }), { key: "size", label: "Blob size", type: "pair", unit: "px", optional: true }, colorOpt, { key: "color2", label: "Lit side colour", type: "color", optional: true }, { key: "color3", label: "Shadow side colour", type: "color", optional: true, element: false },
-        num("r", "Radius", { unit: "px", optional: true, help: "Splash: width of the base. Wave: radius of the arc." }), num("thick", "Wave thickness", { unit: "px", optional: true, show: L => L.mode === "wave" }),
-        num("a0", "Wave starts at angle", { unit: "°", optional: true, show: L => L.mode === "wave" }), num("a1", "Wave sweeps to angle", { unit: "°", optional: true, show: L => L.mode === "wave" }), num("sweep", "Wave sweep time", { unit: "s", optional: true, show: L => L.mode === "wave" }),
-        num("arms", "Arms", { optional: true, show: L => L.mode === "burst" }), { key: "speed", label: "Speed", type: "pair", unit: "px/s", optional: true }, num("spread", "Spread", { unit: "°", optional: true }), num("dir", "Direction", { unit: "°", optional: true, help: "-90 = up" }),
-        num("g", "Gravity", { optional: true }), num("squash", "Squash (height)", { optional: true, min: 0.2, max: 1.5, step: 0.05 }), num("shade", "Shading width", { optional: true, min: 2, help: "Thickness of the light and shadow bands" }), num("box", "Drawing area", { unit: "px", optional: true, help: "Half-size of the square the water is drawn in; raise it for huge effects" }), lifeF(), delay],
-      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.7)] },
-    swoosh: { label: "★ Cel: sweeping crescent", make: () => ({ type: "swoosh", r: 100, thick: 30, a0: -150, a1: -30, color: "$color", life: 0.28 }),
-      fields: [num("r", "Arc radius", { unit: "px" }), num("thick", "Thickest point", { unit: "px" }), num("a0", "Starts at angle", { unit: "°", help: "0 = right, 90 = down, -90 = up. The arc is drawn around the layer's position (use Shift to move the centre)." }), num("a1", "Sweeps to angle", { unit: "°", help: "More than 360° apart makes a spin" }),
-        colorOpt, { key: "color2", label: "Light side colour", type: "color", optional: true }, { key: "ink", label: "Outline colour", type: "color", optional: true, element: false },
-        num("squash", "Squash (height)", { optional: true, min: 0.2, max: 1.5, step: 0.05, help: "0.7 = a flatter, perspective ellipse" }), num("tilt", "Tilt", { unit: "°", optional: true }), lifeF(), delay],
-      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.28)] },
-    crown: { label: "★ Cel: splash crown", make: () => ({ type: "crown", n: 7, h: 70, w: 22, r: 34, color: "$color", life: 0.55 }),
-      fields: [num("n", "Spikes", { min: 3 }), num("h", "Height", { unit: "px" }), num("w", "Spike width", { unit: "px" }), num("r", "Ring radius", { unit: "px" }), num("spread", "Fan width", { unit: "°", optional: true }), colorOpt, { key: "color2", label: "Light side colour", type: "color", optional: true }, lifeF(), delay],
-      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.55)] },
-    ripple: { label: "★ Cel: ground ripple", make: () => ({ type: "ripple", r0: 10, r1: 110, w: 12, color: "$color", life: 0.5 }),
-      fields: [num("r0", "Starts at radius", { unit: "px" }), num("r1", "Grows to radius", { unit: "px" }), num("w", "Thickness", { unit: "px" }), num("squash", "Squash (height)", { optional: true, min: 0.1, max: 1, step: 0.05 }), colorOpt, lifeF(), delay],
-      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.5)] },
-    speedlines: { label: "★ Cel: speed lines", make: () => ({ type: "speedlines", n: 12, r0: 30, r1: 150, w: 7, life: 0.28, color: "#ffffff" }),
-      fields: [num("n", "How many", { min: 2 }), num("r0", "Inner radius", { unit: "px" }), num("r1", "Outer radius", { unit: "px" }), num("w", "Thickness", { unit: "px" }), { key: "dir", label: "Stream direction", type: "number", unit: "°", optional: true, help: "Empty = radiating outward. Set an angle for parallel lines streaming that way." }, colorOpt, lifeF(), delay],
-      span: L => [L.delay || 0, (L.delay || 0) + (L.life ?? 0.28)] },
-    hitstop: { label: "★ Hit-stop (freeze frames)", make: () => ({ type: "hitstop", ms: 70 }), fields: [num("ms", "Freezes for", { unit: "ms", min: 10 }), delay], span: L => [L.delay || 0, (L.delay || 0) + (L.ms || 70) / 1000] },
-    punch: { label: "★ Zoom punch", make: () => ({ type: "punch", amp: 0.03, life: 0.22 }), fields: [num("amp", "Zoom amount", { step: 0.005, help: "0.03 = 3% bigger at the peak" }), lifeF(), delay], span: actorSpan },
-    shake: { label: "★ Screen shake", make: () => ({ type: "shake", amp: 8, life: 0.3 }), fields: [num("amp", "Strength", { unit: "px", min: 0 }), lifeF(), delay], span: actorSpan },
-    tint: { label: "★ Screen flash / tint", make: () => ({ type: "tint", color: "#ffffff", alpha: 0.35, life: 0.4 }), fields: [colorOpt, num("alpha", "Strongest at", { min: 0, max: 1, step: 0.05 }), lifeF("Fades in and out"), delay], span: actorSpan },
-    sound: { label: "★ Play a sound", make: () => ({ type: "sound", name: "hitPhys" }), fields: [{ key: "name", label: "Sound", type: "select", options: () => Object.keys(FG.AUDIO.sfx) }, delay], span: L => [L.delay || 0, (L.delay || 0) + 0.15] },
-  });
-  Object.assign(S.VFX_LAYERS, CLASSIC);
-  S.LAYER_PLACE = [
-    { key: "at", label: "Placed on", type: "select", options: [{ value: "target", label: "The target" }, { value: "caster", label: "The caster" }, { value: "row", label: "The middle of the whole enemy row (area attacks)" }], optional: true, blank: "The target" },
-    { key: "ox", label: "Shift right", type: "number", unit: "px", optional: true, step: "any" }, { key: "oy", label: "Shift down", type: "number", unit: "px", optional: true, step: "any" },
-    { key: "once", label: "Once per area attack", type: "bool", optional: true, help: "Area attacks hit several enemies and play the hit look on each; tick this for a wide effect that should only play once" },
-    { key: "oyf", label: "Shift down", type: "number", unit: "× card height", optional: true, step: "any", help: "0.2 = a fifth of the card's height lower" },
-  ];
-  // Which abilities use an animation name
   S.vfxUsers = name => FG.characters.flatMap(c => [["Basic", c.basic], ["Ultimate", c.ultimate], ...(c.moves || []).map(m => ["Move", m]), ["Passive", c.passive]].filter(([, a]) => a && a.vfx === name).map(([k, a]) => `${c.name}: ${a.name}`));
 })();
 

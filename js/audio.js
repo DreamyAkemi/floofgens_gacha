@@ -1,5 +1,5 @@
 // Sound for the whole game, made in the browser with the Web Audio API: no audio files.
-// FG.audio.play("hitPhys")  one-shot sound effects (names in FG.AUDIO.sfx, data/audio-data.js)
+// FG.audio.play("impactMed")  one-shot sound effects (names in FG.AUDIO.sfx, data/audio-data.js)
 // FG.audio.music("battle")  looping background music (names in FG.AUDIO.songs, data/audio-data.js); music(null) stops it
 // FG.audio.toggle()         mute / unmute (remembered in localStorage)
 // FG.audio.setLevel("music" | "sfx", 0..1)   the player's own volume for music and for sound effects (the Options panel; remembered)

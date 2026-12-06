@@ -386,7 +386,7 @@ if (require.main === module) {
 Object.assign(FG.VFX.fx, {\n${body}\n});
 // each element's paint for the default hits and weakness marks: [main, light, dark]
 FG.FX_PAINT = ${JSON.stringify(ELEMENT_PAINT)};
-// which library effect the battle plays for each generic moment (js/vfx.js); the classic presets in data/vfx-data.js are the fallback
+// which library effect the battle plays for each generic moment (js/vfx.js)
 FG.FX_GENERIC = ${JSON.stringify(GENERIC)};
 `);
   for (const [id, def] of Object.entries(out)) fs.writeFileSync(`${process.env.FXOUT || "/tmp"}/${id}.json`, JSON.stringify(def));
