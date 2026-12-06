@@ -124,7 +124,7 @@ FG.characters = [
     "moves": [
       {
         "name": "Gentle Breeze",
-        "description": "Heals one ally for (16% of Erlyn's Max HP) and removes 1 debuff from them (Venom included).",
+        "description": "Heals one ally for (16% of Erlyn's Max HP) and removes 1 debuff from them.",
         "target": "ally",
         "cost": 1,
         "vfx": "erlynGentleBreeze",
@@ -149,7 +149,7 @@ FG.characters = [
     },
     "passive": {
       "name": "Second Wind",
-      "description": "Erlyn's healing fills [Tailwind]. At 100, the whole team takes an extra turn right away, before the enemies act; these turns do not count as actions. Once per wave.",
+      "description": "The HP Erlyn's healing restores fills [Tailwind]. At 100, a fresh wind carries the whole team forward.",
       "hook": "tailwind",
       "charge": "tailwind",
       "chargeStart": 0,
