@@ -39,7 +39,7 @@ FG.CHARGE_TYPES = {
   pocketRats: { name: "Pocket Rats", good: true, unique: true, max: 9, display: "number", icon: "assets/unique/pocket-rats.webp",
     line: "Max 9 stacks. Gains 1 stack each time [Rats] detonate (however many stacks go off). Set to 3 at the start of each wave" },
   tailwind: { name: "Tailwind", good: true, unique: true, max: 100, display: "fraction", icon: "assets/unique/tailwind.webp",
-    line: "Max 100. Erlyn gains Tailwind from the HP his healing actually restores (healing a full-HP ally gives none). At 100, every ally takes an extra turn right away, before the enemies act: these turns do not count as actions, and their hits ignore 20% of the target's DEF / MDEF. Once per wave (a full gauge waits for the next wave)" },
+    line: "Max 100. Erlyn gains Tailwind from the HP his healing actually restores (healing a full-HP ally gives none). At 100, every ally takes an extra turn right away, before the enemies act: these turns do not count as actions, and their hits ignore 20% of the target's DEF / MDEF." },
   luckySeven: { name: "Lucky Seven", good: true, unique: true, max: 7, display: "fraction", icon: "assets/unique/lucky-seven.webp",
     line: "Max 7 stacks. Gains 3 stacks at the start of each wave, 1 stack whenever an ally is hit by an attack, and 1 stack per action Soloko takes. At 7 stacks, all stacks are spent on Jackpot" },
 };
@@ -123,8 +123,8 @@ FG.NAMED_BUFFS = {
   // Erlyn's Wildflower Meadow: heals a little at the end of each of the holder's turns (a % of Erlyn's max HP)
   wildflowerMeadow: {
     name: "Wildflower Meadow", good: true, icon: "regen",
-    description: "Heals 5% of Erlyn's Max HP at the end of each of its turns",
-    effects: [{ type: "regen", value: 0.05 }],
+    description: "Heals 3% of Erlyn's Max HP at the end of each of its turns",
+    effects: [{ type: "regen", value: 0.03 }],
   },
   // Erlyn's [Tailwind] going off: this turn is an extra one (free: it does not count as an action)
   tailwindTurn: {

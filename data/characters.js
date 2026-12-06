@@ -113,22 +113,22 @@ FG.characters = [
     "stats": { "hp": 1300, "atk": 50, "matk": 90, "def": 70, "mdef": 85, "spd": 100 },
     "basic": {
       "name": "Leaf Gust",
-      "description": "Sends a gust of leaves at one enemy, dealing (25% MATK, Single) Wind Magic damage. Heals the ally with the lowest HP for (5% of Erlyn's Max HP).",
+      "description": "Sends a gust of leaves at one enemy, dealing (25% MATK, Single) Wind Magic damage. Heals the ally with the lowest HP for (4% of Erlyn's Max HP).",
       "damageType": "magic",
       "power": 25,
       "target": "enemy",
       "spGain": 1,
       "vfx": "erlynLeafGust",
-      "effects": [{ "type": "heal", "power": 5, "scale": "maxhp", "to": "lowestAlly" }]
+      "effects": [{ "type": "heal", "power": 4, "scale": "maxhp", "to": "lowestAlly" }]
     },
     "moves": [
       {
         "name": "Gentle Breeze",
-        "description": "Heals one ally for (16% of Erlyn's Max HP) and removes 1 debuff from them.",
+        "description": "Heals one ally for (12% of Erlyn's Max HP) and removes 1 debuff from them.",
         "target": "ally",
         "cost": 1,
         "vfx": "erlynGentleBreeze",
-        "effects": [{ "type": "heal", "power": 16, "scale": "maxhp" }, { "type": "cleanse", "count": 1 }]
+        "effects": [{ "type": "heal", "power": 12, "scale": "maxhp" }, { "type": "cleanse", "count": 1 }]
       },
       {
         "name": "Wildflower Meadow",
@@ -141,11 +141,11 @@ FG.characters = [
     ],
     "ultimate": {
       "name": "Healing Wind",
-      "description": "A great healing wind sweeps over the team: heals every ally for (14% of Erlyn's Max HP), and every other ally gains 30 energy.",
+      "description": "A great healing wind sweeps over the team: heals every ally for (11% of Erlyn's Max HP), and every other ally gains 30 energy.",
       "target": "allAllies",
       "energyCost": 110,
       "vfx": "erlynHealingWind",
-      "effects": [{ "type": "heal", "power": 14, "scale": "maxhp" }, { "type": "energy", "value": 30, "othersOnly": true }]
+      "effects": [{ "type": "heal", "power": 11, "scale": "maxhp" }, { "type": "energy", "value": 30, "othersOnly": true }]
     },
     "passive": {
       "name": "Wind at Your Back",

@@ -198,8 +198,8 @@ FG.PASSIVES.tailwind = {
   allyActionEnd(state, owner, caster, ability, hits, p) { FG.PASSIVES.tailwind.release(state, owner, p); },
   waveStart(state, owner, p) { FG.PASSIVES.tailwind.release(state, owner, p); },
   release(state, owner, p) {
-    if (!owner.alive || !owner.stack || owner.stack.count < owner.stack.max || owner.tailWave === state.waveIndex) return;
-    owner.tailWave = state.waveIndex; owner.tailGauge = 0;
+    if (!owner.alive || !owner.stack || owner.stack.count < owner.stack.max) return;
+    owner.tailGauge = 0;
     FG.engine.setCharge(state, owner, 0);
     FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Tailwind", cost: 0, spGain: 0, passive: true, cast: true, vfx: p.vfx, approach: "ranged", say: "Tailwind! Everyone, go!" });
     FG.engine.log(state, `${owner.name}: Tailwind (the whole team acts)`);
