@@ -148,7 +148,7 @@ FG.characters = [
       "effects": [{ "type": "heal", "power": 14, "scale": "maxhp" }, { "type": "energy", "value": 30, "othersOnly": true }]
     },
     "passive": {
-      "name": "Second Wind",
+      "name": "Wind at Your Back",
       "description": "The HP Erlyn's healing restores fills [Tailwind]. At 100, a fresh wind carries the whole team forward.",
       "hook": "tailwind",
       "charge": "tailwind",
