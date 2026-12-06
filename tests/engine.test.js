@@ -446,6 +446,7 @@ test("Knot's Unyielding (ult): a buff on Knot only, every ally takes 50% less da
   knot.energy = FG.ultCost(knot);
   assert.strictEqual(FG.ultCost(knot), 90);
   const foeHp = s.enemies.map(e => e.hp), spBefore = s.sp;
+  knot.effects = knot.effects.filter(e => e.buffKey !== "braced");      // (wave-start Braced guards the team too; measure without it)
   const before = FG.calcDamage(s.enemies[0], smack, mlem).amount;
   FG.act(s, "ultimate");
   assert.deepStrictEqual(s.enemies.map(e => e.hp), foeHp, "no damage");
@@ -457,12 +458,13 @@ test("Knot's Unyielding (ult): a buff on Knot only, every ally takes 50% less da
   for (const a of s.allies) {
     const hit = FG.calcDamage(s.enemies[0], smack, a).amount;
     const plain = FG.calcDamage(s.enemies[0], smack, { ...a, squad: [], effects: a.effects.filter(e => e.type !== "allyGuard") }).amount;
-    assert.ok(Math.abs(hit / plain - 0.5) < 0.06 || a === knot && hit < plain, `${a.name} takes about half (${hit} vs ${plain})`);
+    assert.ok(Math.abs(hit / plain - 0.35) < 0.06 || a === knot && hit < plain, `${a.name} takes about a third (${hit} vs ${plain}): Unyielding -50%, and the ult's Braced -15% for everyone`);
   }
   assert.ok(FG.calcDamage(s.enemies[0], smack, mlem).amount < before);
   s.active = 0; s.phase = "player";
   FG.act(s, "basic", "enemy1");                                  // Knot's next turn ends: Unyielding is over
   assert.ok(!knot.effects.some(e => e.buffKey === "unyielding"));
+  knot.effects = knot.effects.filter(e => e.buffKey !== "braced");      // (the ult's Braced lasts 2 turns and guards the team 15% on its own)
   assert.strictEqual(FG.calcDamage(s.enemies[0], smack, mlem).amount, before, "damage is back to normal");
 });
 
@@ -509,10 +511,27 @@ test("every character's basic attack gives +1 SP", () => {
   for (const c of FG.characters) assert.strictEqual(FG.getKit(c).basic.spGain, 1, c.name);
 });
 
+test("Hard tier: every alpha fight has a Hard twin with the same layout, tougher stats and its own enemies", () => {
+  for (const id of ["alphaEasy", "alphaHard", "desert"]) {
+    const easy = FG.encounters[id], hard = FG.encounters[`${id}Hard`];
+    assert.ok(hard && hard.hardOf === id && hard.difficulty === "Hard" && easy.difficulty === "Easy", id);
+    assert.strictEqual(hard.waves.map(w => w.length).join(), easy.waves.map(w => w.length).join());
+    for (const k of ["hp", "atk"]) assert.ok(hard.scale[k] > (easy.scale[k] || 1), `${id} ${k}`);
+    for (const [i, w] of hard.waves.entries()) for (const [j, eid] of w.entries()) {
+      const e = FG.enemies[eid]; assert.ok(e, eid);
+      if (e.hard) assert.ok(e.easyId === easy.waves[i][j] && e.hardNote, eid);
+    }
+    const s = FG.startBattle([char("DRLa"), char("Jello"), char("Soloko")], hard, 1), base = FG.startBattle([char("DRLa"), char("Jello"), char("Soloko")], easy, 1);
+    assert.ok(s.enemies.every((e, i) => e.maxHp > base.enemies[i].maxHp && e.stats.def >= base.enemies[i].stats.def && e.stats.spd >= base.enemies[i].stats.spd), `${id}: stronger`);
+  }
+  assert.ok(FG.enemies.voidTitanHard.enrage && !FG.enemies.voidTitan.enrage, "the Hard Titan enrages");
+  assert.strictEqual(FG.enemies.duneTyrantHard.enrage.at, 0.6);
+});
+
 test("alpha: the playable characters and both fights exist and are laid out as designed", () => {
   for (const n of FG.ALPHA.characters) assert.ok(char(n), n);
-  const alpha = Object.entries(FG.encounters).filter(([, e]) => e.alpha).map(([id]) => id);
-  assert.deepStrictEqual(alpha, ["alphaEasy", "alphaHard", "desert"]);
+  const alpha = Object.entries(FG.encounters).filter(([, e]) => e.alpha && !e.hardOf).map(([id]) => id);
+  assert.strictEqual(alpha.join(), "alphaEasy,alphaHard,desert");
   const easy = FG.encounters.alphaEasy, hard = FG.encounters.alphaHard, desert = FG.encounters.desert;
   assert.strictEqual(easy.waves.length, 1);
   assert.strictEqual(easy.waves[0].length, 3);

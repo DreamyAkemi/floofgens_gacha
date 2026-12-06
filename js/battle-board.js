@@ -211,7 +211,7 @@
   const refreshAll = () => {
     const playing = S.phase === "player";
     FG.$("wave-label").textContent =
-      `Wave ${S.waveIndex + 1} of ${encounter.waves.length}`;
+      `Wave ${S.waveIndex + 1} of ${encounter.waves.length}${encounter.hardOf ? " · Hard" : ""}`;
     for (const u of [...S.allies, ...shownEnemies]) {
       FG.updateCard(cards[u.id], u, view);
       cards[u.id].classList.toggle("active", playing && u === S.allies[S.active]);
@@ -684,7 +684,7 @@
     const sc = won ? FG.battleScore(S, st) : null;
     let best = 0, newBest = false;
     if (sc) {
-      const key = `fq-best-${encounter.name}`;
+      const key = `fq-best-${encounter.name}${encounter.hardOf ? " (Hard)" : ""}`;
       try { best = Number(localStorage.getItem(key)) || 0; if (sc.total > best) { newBest = best > 0; best = sc.total; localStorage.setItem(key, String(best)); } } catch (e) { best = 0; }
     }
     const box = FG.$("result");

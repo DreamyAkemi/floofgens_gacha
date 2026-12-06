@@ -68,7 +68,8 @@ FG.NAMED_BUFFS = {
   },
   braced: {
     name: "Braced", good: true, icon: "guard",
-    effects: [{ type: "damageTaken", value: -0.3 }, { type: "counterBoost", value: 0.5 }],
+    description: "Takes 30% less damage, counters 50% harder, and every ally takes 15% less damage",
+    effects: [{ type: "damageTaken", value: -0.3 }, { type: "counterBoost", value: 0.5 }, { type: "allyGuard", value: -0.15 }],
   },
   // Paralyzed: a generic debuff, not tied to any character: any ability or passive (ally or enemy) can give it with { type: "buff", id: "paralyzed" }.
   // At the start of each of the holder's turns, `chance`% to lose that turn (see nextTurn in js/engine/battle.js).

@@ -123,7 +123,7 @@ const soloko = {
 };
 FG.PASSIVES.houseAlwaysWins = {
   waveStart(state, owner, p) { soloko.gain(state, owner, p.waveGain || 0); },
-  allyHit(state, owner, target, attacker, p) { soloko.gain(state, owner, 1); },
+  allyHit(state, owner, target, attacker, amount, p) { if (amount > 0 || !p.onlyHurt) soloko.gain(state, owner, 1); },
   unitHit(state, owner, target, attacker, amount, p) {
     if (target !== owner || !attacker.alive || state.rng.next() * 100 >= p.paralyzeChance) return;
     FG.engine.applyEffect(state, owner, attacker, { type: "buff", id: "paralyzed", duration: 1, skipTick: true });   // the turn it is given on does not count: it is up for the attacker's next turn

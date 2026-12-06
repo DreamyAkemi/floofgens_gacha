@@ -160,13 +160,112 @@ FG.enemies.voidSpawnGuard = { ...FG.enemies.voidSpawn, stats: { ...FG.enemies.vo
 FG.encounters = {
   // Alpha test fights (v0.1)
   alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 28, scale: { hp: 1.4, atk: 1.45 }, background: "assets/stages/forest.webp", blurb: "Three monsters in one wave: one that puts you to sleep, one that hits hard and one that rallies the others. A good first fight.", waves: [["mossling", "galeWisp", "boltBeetle"]] },
-  alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Medium", par: 60, scale: { hp: 1.25, atk: 1.15 }, background: "assets/stages/cavern.webp", blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
-  desert: { name: "Sunscorched Dunes", alpha: true, difficulty: "Medium", par: 45, scale: { hp: 0.95, atk: 0.95 }, background: "assets/stages/desert.webp", blurb: "Two waves in the sand. Dust Scorpions leave Venom that bursts later (a Shield soaks it, and it fades if the scorpion falls). Then the Dune Tyrant: it burrows out of reach and erupts on whoever it names, its Sand Scarab shields it, and below half HP it gets angry. Everything here is weak to Water and Light.", waves: [["dustScorpion", "dustScorpion"], ["sandScarab", "duneTyrant", "mirageCobra"]] },
+  alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Easy", par: 60, scale: { hp: 1.25, atk: 1.15 }, background: "assets/stages/cavern.webp", blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
+  desert: { name: "Sunscorched Dunes", alpha: true, difficulty: "Easy", par: 45, scale: { hp: 0.95, atk: 0.95 }, background: "assets/stages/desert.webp", blurb: "Two waves in the sand. Dust Scorpions leave Venom that bursts later (a Shield soaks it, and it fades if the scorpion falls). Then the Dune Tyrant: it burrows out of reach and erupts on whoever it names, its Sand Scarab shields it, and below half HP it gets angry. Everything here is weak to Water and Light.", waves: [["dustScorpion", "dustScorpion"], ["sandScarab", "duneTyrant", "mirageCobra"]] },
   meadow:  { name: "Meadow Skirmish", waves: [["mossling", "galeWisp"]] },
   cavern:  { name: "Crystal Cavern",  waves: [["emberImp", "stoneGolem", "boltBeetle"], ["shadeWraith", "mossling", "galeWisp"]] },
   titan:   { name: "Void Titan (old)", waves: [["voidTitan"]] },
   swarm:   { name: "Wild Swarm",      waves: [["mossling", "galeWisp", "emberImp", "boltBeetle", "shadeWraith"]] },
 };
+
+// ---- Hard tier ----
+// Every alpha fight has a Hard twin, `<id>Hard` (`hardOf: <id>`), picked with the Easy / Hard switch on the fight briefing.
+// Hard = the Easy fight's waves with each enemy swapped for its `<enemy>Hard` version (`enemies`: changes on top of the Easy
+// enemy, with a `hardNote` shown on the briefing), a stronger `scale` (hp, atk = ATK and MATK, def = DEF and MDEF, spd) and
+// its own par, blurb and extra tips. Built by FG.buildHardFights() below; scores, logs and replays treat it as its own fight.
+FG.HARD_FIGHTS = {
+  alphaEasy: {
+    scale: { hp: 1.6, atk: 1.5, def: 1.15, spd: 1.05 }, par: 32,
+    blurb: "The meadow fights back: tougher monsters, spores that slow you, a Beetle whose Static Field can paralyze, and a Wisp that shreds your whole party's DEF.",
+    tips: ["Hard: Rally Hum is +40% now and lasts 3 turns. The Beetle has to go first.", "Hard: Tattering Gale hits everyone. Shields and Brace before it lands."],
+    enemies: {
+      mossling: { hardNote: "Spore Puff slows you; Drowsy Spores puts to sleep half the time.", moves: [
+        { name: "Spore Puff", damageType: "magic", power: 45, element: "Earth", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.15, duration: 2 }] },
+        { name: "Vine Lash", damageType: "physical", power: 85, element: "Earth", target: "enemy" },
+        { name: "Drowsy Spores", damageType: "magic", power: 60, element: "Earth", target: "enemy", effects: [{ type: "buff", id: "asleep", duration: 1, chance: 50 }] },
+      ] },
+      galeWisp: { hardNote: "Tattering Gale hits the whole party.", moves: [
+        { name: "Cutting Gust", damageType: "magic", power: 95, element: "Wind", target: "enemy" },
+        { name: "Whirlwind", damageType: "magic", power: 45, element: "Wind", target: "allEnemies" },
+        { name: "Tattering Gale", damageType: "magic", power: 50, element: "Wind", target: "allEnemies", effects: [{ type: "statMod", stat: "def", value: -0.2, duration: 2 }] },
+      ] },
+      boltBeetle: { hardNote: "Rally Hum is stronger and longer; Static Field can paralyze.", moves: [
+        { name: "Shock Ram", damageType: "physical", power: 80, element: "Thunder", target: "enemy" },
+        { name: "Rally Hum", target: "self", effects: [{ type: "damageDealt", value: 0.4, duration: 3, to: "allies" }] },
+        { name: "Static Field", damageType: "magic", power: 40, element: "Thunder", target: "allEnemies", effects: [{ type: "buff", id: "paralyzed", duration: 1, chance: 25 }] },
+      ] },
+    },
+  },
+  alphaHard: {
+    scale: { hp: 1.5, atk: 1.4, def: 1.15, spd: 1.05 }, par: 66,
+    blurb: "The Titan wakes up properly: Siphons that weaken, a Ward that shields the Titan, and below 40% HP it enrages and fires Void Nova twice a cycle.",
+    tips: ["Hard: below 40% HP the Titan enrages. Void Nova comes twice per cycle: keep a Brace, Unyielding or Shield ready for each.", "Hard: Void Ward also shields the Titan. Kill the right Void Spawn early."],
+    enemies: {
+      voidSpawn: { hardNote: "Siphon also lowers ATK and MATK.", moves: [
+        { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy", effects: [{ type: "statMod", stat: "atk", value: -0.1, duration: 2 }, { type: "statMod", stat: "matk", value: -0.1, duration: 2 }] },
+      ] },
+      voidSpawnTide: { hardNote: "Lulling Siphon puts to sleep more often.", moves: [
+        { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy", effects: [{ type: "statMod", stat: "atk", value: -0.1, duration: 2 }, { type: "statMod", stat: "matk", value: -0.1, duration: 2 }] },
+        { name: "Lulling Siphon", damageType: "magic", power: 60, element: "Dark", target: "enemy", effects: [{ type: "buff", id: "asleep", duration: 1, chance: 50 }] },
+      ] },
+      voidSpawnGuard: { hardNote: "Void Ward also shields the Titan.", moves: [
+        { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy" },
+        { name: "Void Ward", target: "self", effects: [{ type: "statMod", stat: "def", value: 0.2, duration: 2, to: "allies" }, { type: "statMod", stat: "mdef", value: 0.2, duration: 2, to: "allies" }, { type: "shield", power: 250, scale: "def", to: "boss" }] },
+      ] },
+      voidTitan: { hardNote: "Enrages below 40% HP: faster, stronger, Void Nova twice a cycle.",
+        enrage: { at: 0.4, say: "The Void Titan is enraged!",
+          effects: [{ type: "statMod", stat: "spd", value: 0.15 }, { type: "damageDealt", value: 0.15 }],
+          moves: [
+            { name: "Gather Void", target: "self", effects: [{ type: "damageDealt", value: 0.5, duration: 1, to: "self" }, { type: "damageTaken", value: 0.3, duration: 1, to: "self" }] },
+            { name: "Void Nova", damageType: "magic", power: 80, element: "Dark", target: "allEnemies" },
+            { name: "Crushing Blow", damageType: "physical", power: 105, element: "Dark", target: "enemy" },
+            { name: "Void Nova", damageType: "magic", power: 70, element: "Dark", target: "allEnemies" },
+          ] } },
+    },
+  },
+  desert: {
+    scale: { hp: 1.25, atk: 1.1, def: 1.1, spd: 1.05 }, par: 50,
+    blurb: "The dunes at full heat: nastier Venom, a Scarab whose shield is thicker, a Cobra that bites harder out of its haze, and a Tyrant that enrages earlier.",
+    tips: ["Hard: the Tyrant enrages at 60% HP, and its enraged Tail Sweep leaves Venom on everyone.", "Hard: Heat Haze also makes the Cobra hit 30% harder on its next move."],
+    enemies: {
+      dustScorpion: { hardNote: "Venom bursts harder.", moves: [
+        { name: "Pincer", damageType: "physical", power: 90, element: "Earth", target: "enemy" },
+        { name: "Venom Sting", damageType: "magic", power: 35, element: "Earth", target: "enemy", effects: [{ type: "venom", power: 150, duration: 2 }] },
+      ] },
+      sandScarab: { hardNote: "Carapace is thicker; Sand Spray slows.", moves: [
+        { name: "Horn Charge", damageType: "physical", power: 90, element: "Earth", target: "enemy" },
+        { name: "Carapace", target: "self", effects: [{ type: "shield", power: 400, scale: "def", to: "boss" }] },
+        { name: "Sand Spray", damageType: "magic", power: 50, element: "Earth", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.15, duration: 2 }] },
+      ] },
+      mirageCobra: { hardNote: "Heat Haze also powers up its next move; its Venom bursts harder.", moves: [
+        { name: "Searing Fang", damageType: "magic", power: 100, element: "Fire", target: "enemy" },
+        { name: "Heat Haze", target: "self", effects: [{ type: "damageTaken", value: -0.5, duration: 1, to: "self" }, { type: "damageDealt", value: 0.3, duration: 1, to: "self" }] },
+        { name: "Venom Spit", damageType: "magic", power: 50, element: "Fire", target: "enemy", effects: [{ type: "venom", power: 150, duration: 2, element: "Fire" }] },
+      ] },
+      duneTyrant: { hardNote: "Enrages at 60% HP; its enraged Tail Sweep leaves Venom on everyone.",
+        enrage: { at: 0.6, say: "The Dune Tyrant is enraged!",
+          effects: [{ type: "statMod", stat: "spd", value: 0.2 }, { type: "damageDealt", value: 0.15 }],
+          moves: [
+            { name: "Sandstorm", damageType: "magic", power: 60, element: "Earth", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.15, duration: 2 }] },
+            { name: "Crushing Bite", damageType: "physical", power: 115, element: "Earth", target: "enemy" },
+            { name: "Venom Sweep", damageType: "physical", power: 45, element: "Earth", target: "allEnemies", effects: [{ type: "venom", power: 90, duration: 2 }] },
+            { name: "Burrow", target: "self", effects: [{ type: "burrow" }], alone: { name: "Sand Slam", damageType: "physical", power: 105, element: "Earth", target: "enemy" } },
+            { name: "Eruption", damageType: "physical", power: 220, element: "Earth", target: "enemy" },
+          ] } },
+    },
+  },
+};
+FG.buildHardFights = () => {
+  for (const [id, h] of Object.entries(FG.HARD_FIGHTS)) {
+    const base = FG.encounters[id];
+    if (!base) continue;
+    for (const [eid, change] of Object.entries(h.enemies || {})) FG.enemies[`${eid}Hard`] = { ...FG.enemies[eid], ...change, hard: true, easyId: eid };
+    const swap = eid => (h.enemies || {})[eid] ? `${eid}Hard` : eid;
+    FG.encounters[`${id}Hard`] = { ...base, hardOf: id, difficulty: "Hard", par: h.par || base.par, scale: h.scale, blurb: h.blurb || base.blurb,
+      hardTips: h.tips || [], waves: base.waves.map(w => w.map(swap)) };
+  }
+};
+FG.buildHardFights();
 
 // Briefing on the fight screen: tips (how to win) and a recommended team (names from FG.characters, with why).
 // The picks come from simulating every 3-character team on each fight (a tank, Knotanother or Soloko, is close to required;

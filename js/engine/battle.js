@@ -42,11 +42,16 @@ FG.energyGain = (key, ability) =>
 const gainEnergy = (unit, n) => { unit.energy = cap(unit.energy + n, FG.ultCost(unit)); };
 
 // Ids are `enemy<slot>` in wave 1 and `enemy<slot>w<wave>` after, so a new wave never reuses an id.
-// scale: an encounter's { hp, atk } multipliers (atk covers MATK too), so a fight can be tuned without changing monsters other fights share
+// scale: an encounter's { hp, atk, def, spd } multipliers (atk covers MATK too, def covers MDEF), so a fight can be tuned without changing monsters other fights share
 FG.createEnemy = (id, slot, wave = 0, scale = null) => {
   const def = FG.enemies[id];
   const stats = Object.assign({}, def.stats);
-  if (scale) { stats.hp = Math.round(stats.hp * (scale.hp || 1)); for (const k of ["atk", "matk"]) stats[k] = Math.round(stats[k] * (scale.atk || 1)); }
+  if (scale) {   // { hp, atk (ATK and MATK), def (DEF and MDEF), spd }
+    stats.hp = Math.round(stats.hp * (scale.hp || 1));
+    for (const k of ["atk", "matk"]) stats[k] = Math.round(stats[k] * (scale.atk || 1));
+    for (const k of ["def", "mdef"]) stats[k] = Math.round(stats[k] * (scale.def || 1));
+    stats.spd = Math.round(stats.spd * (scale.spd || 1));
+  }
   return {
     id: wave === 0 ? `enemy${slot}` : `enemy${slot}w${wave}`, side: "enemy", name: def.name, slot, defId: id,
     weaknesses: def.weaknesses.slice(), role: "Enemy", boss: !!def.boss,
@@ -306,7 +311,7 @@ const applyCover = (state, caster, target, effect) => {
 //   damageDealt(caster, target)  an ally just dealt damage to `target` (before it is removed if that was lethal)
 //   allyActionEnd(caster, ability, hits)  an ally's action just finished; `hits` lists the living enemies it damaged (once each). Follow-ups (DRLa) react here
 //   waveStart()            a wave of enemies just appeared (wave 1 included)
-//   allyHit(target, attacker)  an enemy's attack gets past an ally's shield and is about to take HP (Soloko)
+//   allyHit(target, attacker, amount)  an enemy's attack hits an ally; `amount` is what gets past its shield (Soloko)
 //   debuffApplied(caster, target)  a debuff (or implanted weakness) was just put on `target` by `caster`
 // Add a new hook point here when a kit first needs one.
 const runHooks = (state, name, ...args) => {
@@ -437,7 +442,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
     remaining -= soaked;
   }
   target.effects = target.effects.filter(e => e.type !== "shield" || e.value > 0);
-  if (remaining > 0 && target.side === "ally" && !target.isSummon && caster.side === "enemy") runHooks(state, "allyHit", target, caster);   // Soloko's [Lucky Seven]: only hits that get past the shield
+  if (target.side === "ally" && !target.isSummon && caster.side === "enemy") runHooks(state, "allyHit", target, caster, remaining);   // Soloko's [Lucky Seven] (remaining: what got past the shield)
   if (opts.nonLethal) remaining = Math.min(remaining, Math.max(0, target.hp - 1));
   target.hp = Math.max(0, target.hp - remaining);
   log(state, `  ${target.name} takes ${remaining} ${element} damage${weak ? " (weakness!)" : ""}`);
