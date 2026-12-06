@@ -175,7 +175,7 @@ FG.encounters = {
 // its own par, blurb and extra tips. Built by FG.buildHardFights() below; scores, logs and replays treat it as its own fight.
 FG.HARD_FIGHTS = {
   alphaEasy: {
-    scale: { hp: 1.6, atk: 1.5, def: 1.15, spd: 1.05 }, par: 32,
+    scale: { hp: 1.6, atk: 1.5, def: 1.15, spd: 1.05 }, par: 42,
     blurb: "The meadow fights back: tougher monsters, spores that slow you, a Beetle whose Static Field can paralyze, and a Wisp that shreds your whole party's DEF.",
     tips: ["Hard: Rally Hum is +40% now and lasts 3 turns. The Beetle has to go first.", "Hard: Tattering Gale hits everyone. Shields and Brace before it lands."],
     enemies: {
@@ -224,7 +224,7 @@ FG.HARD_FIGHTS = {
     },
   },
   desert: {
-    scale: { hp: 1.25, atk: 1.1, def: 1.1, spd: 1.05 }, par: 50,
+    scale: { hp: 1.25, atk: 1.1, def: 1.1, spd: 1.05 }, par: 68,
     blurb: "The dunes at full heat: nastier Venom, a Scarab whose shield is thicker, a Cobra that bites harder out of its haze, and a Tyrant that enrages earlier.",
     tips: ["Hard: the Tyrant enrages at 60% HP, and its enraged Tail Sweep leaves Venom on everyone.", "Hard: Heat Haze also makes the Cobra hit 30% harder on its next move."],
     enemies: {
@@ -278,9 +278,9 @@ FG.ENCOUNTER_GUIDE = {
       "Gale Wisp and Bolt Beetle are both weak to Earth: Knotanother hits both weaknesses.",
     ],
     team: [
-      { name: "Knotanother", why: "Earth hits two weaknesses, and he covers your squishies." },
-      { name: "Jello", why: "Rats spread damage over all three at once." },
-      { name: "DRLa", why: "Steady single-target damage to finish the Beetle." },
+      { name: "DRLa", why: "Your damage: Undertow and Monsoon Reap take a monster down per turn or two." },
+      { name: "Oarebt", why: "Pep Talk and Baton Pass on DRLa: more turns for him means fewer turns for them." },
+      { name: "Knotanother", why: "Earth hits two weaknesses; Cover keeps Oarebt alive." },
     ],
   },
   alphaHard: {
@@ -291,9 +291,9 @@ FG.ENCOUNTER_GUIDE = {
       "The Titan is weak to Water and Earth; the Void Spawn to Light and Fire.",
     ],
     team: [
-      { name: "Knotanother", why: "Earth hits the Titan's weakness; Brace soaks Void Nova." },
-      { name: "DRLa", why: "Water hits the Titan's weakness; Marked lowers its DEF for everyone." },
+      { name: "DRLa", why: "Water hits the Titan's weakness; save Undertow and Monsoon Reap for when it Gathers Void." },
       { name: "Oarebt", why: "Pep Talk and Baton Pass on DRLa: well played, she more than doubles his damage." },
+      { name: "Soloko", why: "Chip In and Jackpot shields take the sting out of Void Nova." },
     ],
   },
   desert: {
@@ -306,10 +306,10 @@ FG.ENCOUNTER_GUIDE = {
       "Everything here is weak to Water and Light, and hits mostly with Earth (Mlem is weak to Earth).",
     ],
     team: [
-      { name: "Soloko", why: "Shields soak Venom bursts and Eruptions; he takes Earth hits well." },
       { name: "DRLa", why: "Water hits every enemy's weakness." },
-      { name: "Jello", why: "Light hits every weakness too, and rats keep working while the Tyrant hides." },
+      { name: "Oarebt", why: "Pep Talk and Baton Pass on DRLa: kill the scorpions before their Venom bursts." },
+      { name: "Knotanother", why: "Braced guards the whole team, and Cover takes the Eruption for whoever it names. (Soloko works too: his Shields soak Venom.)" },
     ],
   },
 };
-FG.ENCOUNTER_GUIDE_NOTE = "Bring a tank (Knotanother or Soloko). Oarebt and Mlem make others hit harder rather than hitting hard themselves: pair them with DRLa or Jello. A team with no damage dealer to boost struggles.";
+FG.ENCOUNTER_GUIDE_NOTE = "Recommended teams are the ones that reach S most often on Hard, with good play. Bring a tank (Knotanother or Soloko). Oarebt and Mlem make others hit harder rather than hitting hard themselves: pair them with DRLa or Jello. A team with no damage dealer to boost struggles.";
