@@ -71,7 +71,7 @@ FG.NAMED_BUFFS = {
   braced: {
     name: "Braced", good: true, icon: "guard",
     description: "Takes 30% less damage, counters 50% harder, and every ally takes 15% less damage",
-    effects: [{ type: "damageTaken", value: -0.3 }, { type: "counterBoost", value: 0.5 }, { type: "allyGuard", value: -0.15 }],
+    effects: [{ type: "dmgReduction", value: 0.3 }, { type: "counterBoost", value: 0.5 }, { type: "allyGuard", value: 0.15 }],
   },
   // Paralyzed: a generic debuff, not tied to any character: any ability or passive (ally or enemy) can give it with { type: "buff", id: "paralyzed" }.
   // At the start of each of the holder's turns, `chance`% to lose that turn (see nextTurn in js/engine/battle.js).
@@ -105,7 +105,7 @@ FG.NAMED_BUFFS = {
   unyielding: {
     name: "Unyielding", good: true, icon: "guard", tickOn: "source", aura: true, uniqueIcon: "assets/unique/unyielding.webp",
     description: "All allies take 50% less damage and Knotanother counters twice per hit, until Knotanother's next turn",
-    effects: [{ type: "allyGuard", value: -0.5 }, { type: "doubleCounter" }],
+    effects: [{ type: "allyGuard", value: 0.5 }, { type: "doubleCounter" }],
   },
   // Oarebt's UNIQUE EFFECT (aura: no buff slot, shown as her unique icon): her passive gives it after any action she takes, unless it
   // was already up, so it is up every other action. While it is up her abilities cost no SP.
@@ -120,11 +120,11 @@ FG.NAMED_BUFFS = {
     effects: [{ type: "statMod", stat: "spd", value: 0.1 }, { type: "weaknessMod", value: 1.7 }],
   },
   // Baton Pass: on the ally who was passed the baton, for their next turn only.
-  // Erlyn's Wildflower Meadow: heals a little at the end of each of the holder's turns (a % of Erlyn's max HP)
+  // Erlyn's Wildflower Meadow: takes a bit less damage, and heals a little at the end of each of the holder's turns (a % of Erlyn's max HP)
   wildflowerMeadow: {
     name: "Wildflower Meadow", good: true, icon: "regen",
-    description: "Heals 3% of Erlyn's Max HP at the end of each of its turns",
-    effects: [{ type: "regen", value: 0.03 }],
+    description: "Takes 15% less damage, and heals 3% of Erlyn's Max HP at the end of each of its turns",
+    effects: [{ type: "dmgReduction", value: 0.15 }, { type: "regen", value: 0.03 }],
   },
   // Erlyn's [Tailwind] going off: this turn is an extra one (free: it does not count as an action)
   tailwindTurn: {

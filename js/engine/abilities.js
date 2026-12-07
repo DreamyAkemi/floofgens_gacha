@@ -13,7 +13,8 @@
 //     shield       { power, scale }              scale defaults to "def"; lasts until broken
 //     statMod      { stat, value, duration }     value is additive, e.g. 0.3 = +30%, -0.2 = -20%
 //     damageDealt  { value, duration }
-//     damageTaken  { value, duration, element? } negative = takes less (optionally only from one element)
+//     damageTaken  { value, duration, element? } vulnerability: takes more (optionally only from one element)
+//     dmgReduction { value, duration }          DMG RED: takes less, its own multiplier (see FG.damageReduction)
 //     taunt        { duration }                  single-target enemy attacks must hit this unit
 //     buff         { id, duration }              a NAMED buff from data/buffs.js (can do several things at once)
 //
@@ -67,7 +68,7 @@ FG.PLACEHOLDER_KITS = {
     basic: { name: "Shield Bash", damageType: "physical", power: 90, target: "enemy", spGain: 1 },
     moves: [
       { name: "Provoke", target: "self", cost: 1,
-        effects: [{ type: "taunt", duration: 2 }, { type: "damageTaken", value: -0.3, duration: 2 }] },
+        effects: [{ type: "taunt", duration: 2 }, { type: "dmgReduction", value: 0.3, duration: 2 }] },
       { name: "Crushing Blow", damageType: "physical", power: 150, target: "enemy", cost: 1 },
     ],
     ultimate: { name: "Bulwark", target: "allAllies",
@@ -107,12 +108,12 @@ const partText = p => ({
   damageDealt: () => `${p.element ? p.element + " " : ""}DMG ${signed(p.value)}`,
   damageTaken: () => `${p.element ? p.element + " " : ""}DMG Taken ${signed(p.value)}`,
   taunt: () => "Taunt",
-  allyGuard: () => `Allies DMG Taken ${signed(p.value)}`,
+  allyGuard: () => `Allies DMG RED ${signed(p.value)}`,
+  dmgReduction: () => `DMG RED ${signed(p.value)}`,
   sleep: () => "Skips its next turn",
   counterBoost: () => `Counter DMG ${signed(p.value)}`,
   weaknessMod: () => `Weakness DMG x${p.value}`,
   ignoreDef: () => `Ignores ${Math.round(p.value * 100)}% of the target's DEF and MDEF`,
-  resist: () => `${p.element ? p.element + " " : p.dtype === "physical" ? "Physical " : p.dtype === "magic" ? "Magic " : ""}RES ${signed(p.value)}`,
   skillDiscount: () => `Damaging skills cost ${p.value} SP less`,
   freeAction: () => "This turn does not count as an action",
   regen: () => `Heals ${Math.round(p.value * 100)}% of the giver's Max HP at the end of each of its turns`,
@@ -203,7 +204,7 @@ FG.describeAbility = (a, side = "ally", element = null) => {
     else if (e.type === "cleanse") parts.push(`Removes ${e.count || 1} debuff${(e.count || 1) > 1 ? "s" : ""} from ${who}`);
     else if (e.type === "energy") parts.push(`${e.othersOnly ? "Every other ally" : who} gains ${e.value} energy`);
     else if (e.type === "shield") parts.push(apply(e, `(Shield ${e.power}% ${(e.scale || "def").toUpperCase()})`, true));
-    else if (["statMod", "damageDealt", "damageTaken", "taunt"].includes(e.type)) {
+    else if (["statMod", "damageDealt", "damageTaken", "dmgReduction", "taunt"].includes(e.type)) {
       const good = FG.buffSpec(e).good, key = `${e.to || ""}|${good}|${e.chance}`, one = `${partText(e)} for ${e.duration}T`;
       if (generic.has(key)) { const g = generic.get(key); g.texts.push(one); parts[g.at] = apply(g.first, g.texts.join(" and "), good); }
       else { generic.set(key, { first: e, texts: [one], at: parts.length }); parts.push(apply(e, one, good)); }

@@ -43,10 +43,13 @@ FG.effectiveDefence = (caster, target, stat) => {
   const shred = Math.min(FG.BATTLE.shredCap, Math.max(0, down + (caster ? FG.effectSum(caster, "ignoreDef") : 0)));
   return target.stats[stat] * (1 + up) * (1 - shred);
 };
-// Resistance: its own bucket, after DEF. "resist" effects on the target, each for one element, one damage type
-// (physical / magic) or everything; capped at BATTLE.resistCap. A Fire resist kit is the answer to a Fire spammer.
-FG.resistance = (target, element, dtype) =>
-  Math.min(FG.BATTLE.resistCap, FG.effectSum(target, "resist", e => (!e.element || e.element === element) && (!e.dtype || e.dtype === dtype)));
+// DMG RED (damage reduction): its own bucket, after DEF. Every "dmgReduction" on the target plus every party-wide
+// "allyGuard" on a living teammate (Knot's [Braced] and Unyielding) add up; capped at BATTLE.reductionCap.
+// It is the mirror of DMG Up: a flat multiplier, separate from DEF / MDEF Up (those change a stat).
+FG.damageReduction = target => {
+  const squad = (target.squad || []).filter(a => a.alive).reduce((n, a) => n + FG.effectSum(a, "allyGuard"), 0);
+  return Math.min(FG.BATTLE.reductionCap, Math.max(0, FG.effectSum(target, "dmgReduction") + squad));
+};
 
 // Expected damage of an attack ability, before shields.
 FG.calcDamage = (caster, ability, target) => {
@@ -56,17 +59,15 @@ FG.calcDamage = (caster, ability, target) => {
   const element = FG.abilityElement(caster, ability);
 
   const dealt = Math.max(FG.BATTLE.dealtFloor, 1 + FG.effectSum(caster, "damageDealt", e => !e.element || e.element === element));
-  // party-wide guards (Knot's Unyielding) sit on the protector but help every living ally
-  const squadGuard = (target.squad || []).filter(a => a.alive).reduce((n, a) => n + FG.effectSum(a, "allyGuard"), 0);
-  const taken = Math.max(FG.BATTLE.takenFloor,
-    1 + squadGuard + FG.effectSum(target, "damageTaken", e => !e.element || e.element === element)
+  const taken = Math.max(FG.BATTLE.takenFloor,   // vulnerability (DMG Taken Up); damage reduction is its own bucket below
+    1 + FG.effectSum(target, "damageTaken", e => !e.element || e.element === element)
       + (target.effects.some(e => e.type === "implant" && e.element === element) ? FG.IMPLANT.takenBonus : 0));   // Mlem's implant: the element also hurts more
   const weak = FG.isWeaknessHit(target, element);
-  const resist = FG.resistance(target, element, ability.damageType);
+  const reduction = FG.damageReduction(target);
 
   // `implantedPower`: a different power against a target carrying an implanted weakness (Mlem's Scratch.exe)
   const power = ability.implantedPower !== undefined && target.effects.some(e => e.type === "implant") ? ability.implantedPower : ability.power;
   const base = (power / 100) * attack * (FG.BATTLE.defScale / (FG.BATTLE.defScale + defence));
-  const amount = Math.max(1, Math.round(base * dealt * taken * (1 - resist) * FG.weaknessMultiplier(target, element, caster)));
+  const amount = Math.max(1, Math.round(base * dealt * taken * (1 - reduction) * FG.weaknessMultiplier(target, element, caster)));
   return { amount, weak, element };
 };

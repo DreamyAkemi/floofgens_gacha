@@ -89,7 +89,7 @@ FG.TUTORIALS = [
         <li><b>Basic attacks</b> hit lightly, <b>skills</b> hit moderately, <b>ultimates</b> hit the hardest.</li>
         <li>Enemies have a lot more health than your characters, so a fight is a marathon of good turns, not one big hit.</li>
         <li>Enemies carry a lot of DEF / MDEF, so <b>shred</b> is the strongest damage boost: every DEF Down on the target and every "ignores DEF" on the attacker add up into one pool, and each extra bit is worth more than the last (40% shred on a ${200} DEF boss: ×${(300 / (100 + 120)).toFixed(2)} damage).</li>
-        <li>Other buffs and debuffs add up inside their own group (stats, damage dealt, damage taken, resistance) and the groups multiply with each other.</li>
+        <li>Other buffs and debuffs add up inside their own group (stats, DMG Up, DMG Taken Up, DMG RED) and the groups multiply with each other.</li>
       </ul>`;
     } },
 

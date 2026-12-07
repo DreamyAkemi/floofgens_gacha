@@ -11,19 +11,21 @@ Each line is its own bucket. Inside a bucket the effects add up; the buckets mul
 damage = power% x attack stat                          (ATK, MATK, or DEF for Knot / Soloko's hits)
        x 100 / (100 + DEF x (1 + DEF Up) x (1 - shred))   the DEF bucket (MDEF for magic)
        x (1 + DMG Up)                                 the DMG% bucket   (FG.BATTLE.dealtFloor keeps it above 0.2)
-       x (1 + DMG Taken Up)                           vulnerability     (implants, Knot's guard as a minus)
-       x (1 - RES)                                    resistance        (capped at FG.BATTLE.resistCap = 80%)
+       x (1 + DMG Taken Up)                           vulnerability     (implants, Soaked, Gather Void)
+       x (1 - DMG RED)                                damage reduction  (capped at FG.BATTLE.reductionCap = 90%)
        x 1.5 on a weakness hit                        (Rallying Cheer raises it)
 ```
 
 - **Shred** = every DEF Down on the target + every DEF ignore on the attacker, in **one additive pool**
   (DRLa's Marked 30% + Oarebt's Fired Up 15% + Tailwind 20% = 65% of the DEF gone). Capped at 100% (`shredCap`).
 - **DEF Up** multiplies the base on its own, so a shred is never wasted against a buffed enemy.
-- **RES** ("resist" effects) is per element (`element: "Fire"`), per damage type (`dtype: "magic"`) or everything.
-  It reads "Fire RES +30%". Enemies can have it too.
+- **DMG RED** (damage reduction, `dmgReduction` effects) is the mirror of DMG Up: a flat "takes X% less damage", its own
+  multiplier, separate from DEF / MDEF Up (those change a stat, so they do more on a unit that already has DEF).
+  It reads "DMG RED +15%". Party-wide versions (`allyGuard`, Knot's [Braced] and Unyielding) sit on the giver and count
+  for every living ally. Enemies can have it too (Heat Haze). No per-element resistance: too niche.
 - ATK / MATK buffs stay in the stat (they add with each other inside the stat).
 
-Code: `FG.calcDamage`, `FG.effectiveDefence` and `FG.resistance` in js/engine/damage.js.
+Code: `FG.calcDamage`, `FG.effectiveDefence` and `FG.damageReduction` in js/engine/damage.js.
 
 ## Why shred is the strongest
 Enemies carry a lot of DEF (below), so DEF is the biggest number between a hit and their HP. Shred removes part of it,
@@ -56,7 +58,7 @@ a wisp: the opposite). The split is what makes physical or magic teams the bette
 - HP is set **after** DEF: a team without shred should still clear a fight close to its par.
 - Hard multiplies DEF / MDEF by `scale.def` (1.1-1.15); do not raise base DEF for Hard.
 - Enemy shields that scale off DEF (Carapace) need small powers (about 100%), because DEF is high.
-- Moves should lean on one element and one damage type per enemy, so RES / MDEF kits have a target.
+- Moves should lean on one element and one damage type per enemy, so DEF / MDEF kits have a target.
 
 Current enemies (Normal, before the Hard scale):
 
@@ -89,6 +91,7 @@ A sustain slot is either a healer (less damage, keeps the team up) or a tank / b
 ## Defensive counters
 Defence should be a real answer, not a side note:
 - DEF / MDEF Up buffs: 30-50%. They do more on characters who already have DEF (a tank), as they should.
-- RES: 20-40% against one element or one damage type, from the kits built for it.
-- An enemy that spams one element or magic hard should make the matching RES or MDEF kit the default pick for that fight.
+- DMG RED: 15-30% on a buff, up to 50% on a big, short window (Knot's ultimate). It works on everyone the same way.
+- An enemy that hits one damage type hard (heavy magic, heavy physical) should make the matching DEF / MDEF kit the
+  default pick for that fight; DMG RED is the general answer to big hits.
 - Healing scales from Max HP; Shields from DEF or Max HP.

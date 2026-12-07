@@ -137,7 +137,7 @@ FG.enemies.mirageCobra = {
   stats: { hp: 790, atk: 90, matk: 190, def: 100, mdef: 170, spd: 112 },
   moves: [
     { name: "Searing Fang", damageType: "magic", power: 95, element: "Fire", target: "enemy" },
-    { name: "Heat Haze", target: "self", effects: [{ type: "damageTaken", value: -0.5, duration: 1, to: "self" }] },
+    { name: "Heat Haze", target: "self", effects: [{ type: "dmgReduction", value: 0.5, duration: 1, to: "self" }] },
     { name: "Venom Spit", damageType: "magic", power: 45, element: "Fire", target: "enemy", effects: [{ type: "venom", power: 100, duration: 2, element: "Fire" }] },
   ],
 };
@@ -243,7 +243,7 @@ FG.HARD_FIGHTS = {
       ] },
       mirageCobra: { hardNote: "Heat Haze also powers up its next move; its Venom bursts harder.", moves: [
         { name: "Searing Fang", damageType: "magic", power: 100, element: "Fire", target: "enemy" },
-        { name: "Heat Haze", target: "self", effects: [{ type: "damageTaken", value: -0.5, duration: 1, to: "self" }, { type: "damageDealt", value: 0.3, duration: 1, to: "self" }] },
+        { name: "Heat Haze", target: "self", effects: [{ type: "dmgReduction", value: 0.5, duration: 1, to: "self" }, { type: "damageDealt", value: 0.3, duration: 1, to: "self" }] },
         { name: "Venom Spit", damageType: "magic", power: 50, element: "Fire", target: "enemy", effects: [{ type: "venom", power: 150, duration: 2, element: "Fire" }] },
       ] },
       duneTyrant: { hardNote: "Enrages at 60% HP; its enraged Tail Sweep leaves Venom on everyone.",

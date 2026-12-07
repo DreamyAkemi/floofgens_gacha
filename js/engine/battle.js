@@ -522,6 +522,7 @@ FG.buffSpec = effect => {
   let name, good, icon;
   if (effect.type === "statMod") { name = `${STAT_NAME[effect.stat]} ${v > 0 ? "Up" : "Down"}`; good = v > 0; icon = effect.stat; }
   else if (effect.type === "damageDealt") { name = `Damage ${v > 0 ? "Up" : "Down"}`; good = v > 0; icon = "dmg"; }
+  else if (effect.type === "dmgReduction") { name = "Guard"; good = true; icon = "guard"; }
   else if (effect.type === "damageTaken") { name = v < 0 ? `Guard${el}` : `Vulnerable${el}`; good = v < 0; icon = v < 0 ? "guard" : "vuln"; }
   else if (effect.type === "summonBoost") { name = "Summon Damage Up"; good = true; icon = "dmg"; }
   else if (effect.type === "taunt") { name = "Taunt"; good = true; icon = "taunt"; }

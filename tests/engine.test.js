@@ -1363,7 +1363,7 @@ test("Erlyn's [Tailwind]: fills from real healing, then every ally takes a free 
   assert.strictEqual(s.events.filter(e => e.type === "act" && e.name === "Tailwind").length, n + 1, "goes off again in the same wave");
 });
 
-test("DEF shred is one additive pool (DEF Down + ignore), DEF Up multiplies on its own; resist is its own bucket", () => {
+test("DEF shred is one additive pool (DEF Down + ignore), DEF Up multiplies on its own; DMG RED is its own bucket", () => {
   const s = manual(jelloTeam(), FG.encounters.cavern, 1);
   const caster = s.allies[0], foe = s.enemies[0];
   foe.stats.def = 200; foe.effects = [];
@@ -1375,14 +1375,14 @@ test("DEF shred is one additive pool (DEF Down + ignore), DEF Up multiplies on i
   assert.strictEqual(FG.effectiveDefence(caster, foe, "def"), 150, "DEF Up scales the base: 200 x 1.5 x 0.5");
   foe.effects.push({ type: "statMod", stat: "def", value: -2 });
   assert.strictEqual(FG.effectiveDefence(caster, foe, "def"), 0, "shred past 100% strips it all, no further");
-  caster.effects = []; foe.effects = [{ type: "resist", element: "Fire", value: 0.3 }, { type: "resist", dtype: "magic", value: 0.2 }];
-  assert.ok(Math.abs(FG.resistance(foe, "Fire", "magic") - 0.5) < 1e-9);
-  assert.ok(Math.abs(FG.resistance(foe, "Water", "magic") - 0.2) < 1e-9);
-  assert.strictEqual(FG.resistance(foe, "Water", "physical"), 0);
+  caster.effects = []; foe.effects = [{ type: "dmgReduction", value: 0.3 }, { type: "damageTaken", value: 0.2 }];
+  assert.ok(Math.abs(FG.damageReduction(foe) - 0.3) < 1e-9);
   const hit = { name: "Hit", damageType: "magic", element: "Fire", power: 100, target: "enemy" };
   const full = (() => { const keep = foe.effects; foe.effects = []; const n = FG.calcDamage(caster, hit, foe).amount; foe.effects = keep; return n; })();
-  assert.ok(Math.abs(FG.calcDamage(caster, hit, foe).amount - full * 0.5) <= 1, "50% resist halves the hit");
-  assert.strictEqual(FG.partText({ type: "resist", element: "Fire", value: 0.3 }), "Fire RES +30%");
+  assert.ok(Math.abs(FG.calcDamage(caster, hit, foe).amount - full * 1.2 * 0.7) <= 1, "DMG RED multiplies with vulnerability (x1.2 x0.7), it does not cancel it");
+  foe.effects = [{ type: "dmgReduction", value: 0.6 }, { type: "dmgReduction", value: 0.6 }];
+  assert.strictEqual(FG.damageReduction(foe), FG.BATTLE.reductionCap, "DMG RED stops at the cap");
+  assert.strictEqual(FG.partText({ type: "dmgReduction", value: 0.15 }), "DMG RED +15%");
 });
 
 let failed = 0;

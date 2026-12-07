@@ -16,7 +16,7 @@ const withParts = (unit, effect, fn) => {
   unit.effects = saved.concat(parts.map(p => ({ ...p, turns: 99 })));
   try { return fn(); } finally { unit.effects = saved; }
 };
-const BUFFISH = new Set(["statMod", "buff", "damageDealt", "damageTaken"]);
+const BUFFISH = new Set(["statMod", "buff", "damageDealt", "damageTaken", "dmgReduction"]);
 // Damage an ally deals per action: what they have really done this fight (after 2 actions), else an estimate that
 // also counts damage that does not come from their own ability power (Jello's rats blow up with his MATK).
 const dpaCache = new WeakMap();
