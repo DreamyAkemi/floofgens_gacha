@@ -19,7 +19,7 @@ Pick 3 characters ──► Round 1 ──► choose 1 of 3 items (1 reroll) ─
 ### Between rounds
 - **Item pick:** 3 items are offered and the player keeps 1. They can **reroll once** per pick, which replaces all 3.
 - **Health: decided, HP carries over** from round to round, with no free healing in between (only items heal between rounds).
-- **Fallen allies (decide):** stay down for the rest of the run unless an item revives them, or come back with 1 HP next round?
+- **Fallen allies: decided, they stay down** for the rest of the run, unless an item revives them.
 - **Energy** carries over (ultimates charged at the end of a round stay charged). SP resets to the normal start.
 - Buffs and debuffs clear.
 
@@ -57,7 +57,7 @@ The numbers get tuned with the simulator, like the existing fights, once items e
 ## Bosses
 
 **Decided:** at least 5 bosses, mixed and matched for later rounds, sometimes two at once. We have 2 already
-(the Void Titan and the Dune Tyrant), so we need at least 3 new ones. Below are 8 ideas to pick from.
+(the Void Titan and the Dune Tyrant). **Decided:** the 6 new bosses below are approved, for 8 in all.
 
 Each boss follows the rules the current ones do: one **mechanic** that defines it, a **heavy hit** that's telegraphed in red, an
 **answer** the player can find, and an **enraged** phase below half HP. Each one also needs a portrait and a few minions of its own.
@@ -69,15 +69,13 @@ Each boss follows the rules the current ones do: one **mechanic** that defines i
 | 3 | **The Crystal Hoarder**, a geode crab | Cavern | Its shell **reflects one element**, shown on the card, and the element changes every turn. Hitting it with that element hurts you instead | Read the card, then switch who attacks. Rewards a team with several elements |
 | 4 | **Sol & Luna**, twin moths (a 2-in-1 boss) | any | Two bosses at once. If one falls, the other **revives it at full HP** after 2 turns unless it dies too | Split damage evenly and finish both close together. Area attacks shine |
 | 5 | **Thunderkite**, a storm bird | Snowfield / any | Very fast: acts **twice per round**. Marks the fastest ally with **Static**, and the heavy hit lands on them next | SPD Down slows it. Cover or Shield the marked ally, or hold off fast moves |
-| 6 | **The Mimic**, a treasure chest | Cavern | Copies the **last ability an ally used** and uses it on the party (a heal heals it, a debuff hits you) | Think about what you leave for it: open with weak moves, save the big ones |
-| 7 | **Bog Witch**, a swamp hag | Meadow / any | Hexes **one of your items**: the item stops working for 2 turns (greyed out on the bar). Spreads Corrupted | Endless-only, since it plays with your items. Kill her fast, or cleanse |
-| 8 | **The Hollow King**, a void knight | Cavern | Gets **stronger every time an enemy dies** (+10% damage per fallen ally of his), so the queue fuels him | Burst him down early, or leave his minions alive (a real dilemma) |
+| 6 | **The Hollow King**, a void knight | Cavern | Gets **stronger every time an enemy dies** (+10% damage per fallen ally of his), so the queue fuels him | Burst him down early, or leave his minions alive (a real dilemma) |
 
-**Double-boss pairings for R8–10** (they combo): Bloomthorn + Frostmaw (healing behind an armored wall), Crystal Hoarder + Mimic
-(read both every turn), Hollow King + any boss (the second one feeding him when it falls), Sol & Luna as their own pair.
+**Double-boss pairings for R8–10** (they combo): Bloomthorn + Frostmaw (healing behind an armored wall), Crystal Hoarder + Thunderkite
+(read the shell while dodging the fast one), Hollow King + any boss (the second one feeding him when it falls), Sol & Luna as their own pair.
 
 **New minions needed:** a Snowfield set of 3–4 (for example a Frost Pup that's fast and fragile, an Ice Golem that's tanky and
-shields others, and a Snow Owl that debuffs), plus 1–2 minions tied to each new boss (Seedlings, crystal shards…).
+shields others, and a Snow Owl that debuffs), plus 1–2 minions tied to each new boss (Seedlings, crystal shards, void squires…).
 **Art:** each new boss and minion needs a portrait, like the current enemies.
 
 ## Items
@@ -91,8 +89,8 @@ Some items are **stackable** (taking it again makes it stronger); most can only 
 
 **The item bar** on the right shows the items taken. A long tap or hover shows what each item does and, where it counts
 something, its counter ("12 / 20 kills"). Items that trigger light up for a moment.
-- **(decide)** The bar has 6 slots, and a run to R10 offers 9 picks. Either the bar grows to 9–10 slots, or it stays at 6 and
-  a 7th item means **swapping one out** (a real choice every pick, roguelike style).
+- **Decided:** the bar has **10 slots in two columns of 5** (a run to R10 offers 9 picks, so every pick fits).
+- **Decided: items can never be tampered with.** No enemy, boss or effect can disable, steal, hex or remove an item.
 
 ### Plain power (Common, stackable)
 | Item | Effect |
