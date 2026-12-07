@@ -1333,6 +1333,18 @@ test("Erlyn: heals scale off his Max HP, Gentle Breeze cleanses Venom, the Meado
   assert.strictEqual(drla.energy, 30); assert.strictEqual(erlyn.energy, 0);
 });
 
+test("turn order bar: every turn keeps its key while it waits, so the bar can slide it instead of redrawing it", () => {
+  const s = manual([char("Erlyn"), char("Jello"), char("Knotanother")], FG.encounters.desert, 1);
+  s.autoEnemies = true; while (s.phase === "enemy") FG.stepEnemy(s);
+  const before = FG.turnOrder(s, 10).list.map(t => t.key);
+  assert.strictEqual(new Set(before).size, before.length, "no two turns share a key");
+  FG.act(s, "basic", s.enemies[0].id); while (s.phase === "enemy") FG.stepEnemy(s);
+  const after = FG.turnOrder(s, 10).list.map(t => t.key);
+  assert.ok(!after.includes(before[0]), "the turn just played is gone");
+  const kept = before.slice(1).filter(k => after.includes(k));
+  assert.ok(kept.length >= 5, "the waiting turns are still there under the same keys");
+  assert.strictEqual(kept.join(), after.filter(k => kept.includes(k)).join(), "and in the same order");
+});
 test("turn order bar: after [Tailwind] it shows the free turns, then the turns the team still has before the enemies", () => {
   const s = manual([char("Erlyn"), char("Jello"), char("Knotanother")], FG.encounters.desert, 1);
   for (const u of s.allies) u.stats.spd = 130; for (const e of s.enemies) e.stats.spd = 90; FG.resetTimeline(s);

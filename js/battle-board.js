@@ -191,19 +191,95 @@
 
   // ---- turn order bar ----
 
+  // Turns flow right to left: the turn just played slides out on the left, the rest slide over, new turns come in on the right.
+  // Each icon is one particular turn (FG.turnOrder's `key`), so turn manipulation shows as movement: a turn moved earlier
+  // (Baton Pass, SPD Up) hops forward over the others with a green flash, one pushed back (SPD Down, a delay) dips back
+  // with a red flash, and extra turns ([Tailwind]) drop in from above.
+  const toNodes = new Map();   // key -> icon element, in the order last drawn
+  const turnIcon = (el, t, cur) => {
+    const u = unitsById()[t.id];
+    el.className = `to-icon ${t.side === "enemy" ? "enemy" : ""} ${cur ? "cur" : ""} ${t.free ? "free" : ""}`;
+    el.title = `${u.name}${t.free ? " (extra turn: free)" : ""}`;
+    el.style.backgroundImage = t.side === "ally" ? `url('${u.char.image}')` : "";
+    el.innerHTML = t.side === "ally"
+      ? `<i class="let ally">${u.slot + 1}</i>${t.free ? `<i class="to-free">»</i>` : ""}`
+      : `<img src="${FG.asset(FG.UI_ASSETS.enemyIcon)}" alt=""><i class="let">${t.letter}</i>`;
+  };
+  // Which surviving turns changed place relative to the others: the ones outside the longest run that kept its order.
+  const movedKeys = (oldOrder, newOrder) => {
+    const rank = new Map(oldOrder.map((k, i) => [k, i]));
+    const seq = newOrder.filter(k => rank.has(k)).map(k => rank.get(k));
+    const len = [], prev = [];
+    seq.forEach((r, i) => { len[i] = 1; prev[i] = -1; for (let j = 0; j < i; j++) if (seq[j] < r && len[j] + 1 > len[i]) { len[i] = len[j] + 1; prev[i] = j; } });
+    const keep = new Set(); let i = len.indexOf(Math.max(0, ...len));
+    while (i >= 0) { keep.add(seq[i]); i = prev[i]; }
+    const moved = new Map(), keys = newOrder.filter(k => rank.has(k));
+    keys.forEach((k, at) => { if (!keep.has(rank.get(k))) moved.set(k, at < oldOrder.filter(x => keys.includes(x)).indexOf(k) ? "adv" : "delay"); });
+    return moved;
+  };
   const drawTurnOrder = () => {
+    const bar = FG.$("turn-order");
     const order = FG.turnOrder(S);
+    if (!order.list.length) { bar.innerHTML = ""; toNodes.clear(); return; }
+    let fresh = false;
+    if (!bar.querySelector(".to-track")) {
+      bar.innerHTML = `<span class="to-action"><small>ACTION</small><b></b></span><span class="to-track"></span>`;
+      toNodes.clear(); fresh = true;
+    }
+    const num = bar.querySelector(".to-action b");
+    if (num.textContent !== String(order.action)) { num.textContent = order.action; if (!fresh && num.animate) num.animate([{ transform: "scale(1.35)", color: "#ffe08a" }, { transform: "none" }], { duration: 350 }); }
+    const track = bar.querySelector(".to-track");
+    const motion = !fresh && track.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const ms = fast ? 260 : 480;
+    const before = new Map();
+    if (motion) for (const [k, el] of toNodes) before.set(k, el.getBoundingClientRect());
+    const oldOrder = [...toNodes.keys()];
     const units = unitsById();
-    const icon = (t, cur) => {
-      const u = units[t.id];
-      return t.side === "ally"
-        ? `<span class="to-icon ${cur ? "cur" : ""} ${t.free ? "free" : ""}" title="${FG.escapeText(u.name)}${t.free ? " (extra turn: free)" : ""}" style="background-image:url('${u.char.image}')"><i class="let ally">${u.slot + 1}</i>${t.free ? `<i class="to-free">»</i>` : ""}</span>`
-        : `<span class="to-icon enemy ${cur ? "cur" : ""}" title="${FG.escapeText(u.name)}"><img src="${FG.asset(FG.UI_ASSETS.enemyIcon)}" alt=""><i class="let">${t.letter}</i></span>`;
-    };
-    FG.$("turn-order").innerHTML = order.list.length
-      ? `<span class="to-action"><small>ACTION</small><b>${order.action}</b></span>` + order.list.map((t, i) =>
-          icon(t, i === 0)).join("")
-      : "";
+
+    const next = new Map();
+    order.list.forEach((t, i) => {
+      const el = toNodes.get(t.key) || document.createElement("span");
+      turnIcon(el, t, i === 0);
+      Object.assign(el.dataset, { unit: t.id, kind: t.free ? "f" : "n", no: t.key.split(":").pop().slice(1), wave: t.side === "enemy" ? S.waveIndex : "" });
+      next.set(t.key, el);
+    });
+    const leaving = [...toNodes].filter(([k]) => !next.has(k));
+    for (const g of track.querySelectorAll(".to-ghost")) g.remove();
+    track.replaceChildren(...next.values());
+    toNodes.clear(); for (const [k, el] of next) toNodes.set(k, el);
+    if (!motion) return;
+
+    const box = track.getBoundingClientRect();
+    const ease = "cubic-bezier(.22,.8,.24,1)";
+    const moved = movedKeys(oldOrder, [...next.keys()]);
+    [...next].forEach(([k, el], i) => {
+      const now = el.getBoundingClientRect(), was = before.get(k);
+      if (was) {
+        const dx = (was.left + was.width / 2) - (now.left + now.width / 2), sc = was.width / now.width;
+        const how = moved.get(k);
+        if (!dx && sc === 1 && !how) return;
+        const lift = how === "adv" ? -26 : how === "delay" ? 20 : 0;
+        el.animate([{ transform: `translate(${dx}px,0) scale(${sc})` }, { transform: `translate(${dx / 2}px,${lift}px) scale(${(sc + 1) / 2 * (how ? 1.15 : 1)})`, offset: 0.5 },
+          { transform: "none" }], { duration: how ? ms * 1.5 : ms, easing: how ? "ease-in-out" : ease });
+        if (how) { el.classList.add(how === "adv" ? "to-adv" : "to-delay"); setTimeout(() => el.classList.remove("to-adv", "to-delay"), ms * 2.4); }
+      } else if (el.classList.contains("free"))   // an extra turn: drops in from above
+        el.animate([{ transform: "translateY(-46px) scale(.4)", opacity: 0 }, { transform: "translateY(4px) scale(1.12)", opacity: 1, offset: 0.7 }, { transform: "none" }],
+          { duration: ms * 1.4, delay: i * 70, easing: "ease-out", fill: "backwards" });
+      else if (i >= next.size - 3)                // a new turn at the end of the line: comes in from the right
+        el.animate([{ transform: "translateX(48px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: ms, easing: ease });
+      else                                        // a turn that appeared in the middle (a big SPD change): pops in
+        el.animate([{ transform: "scale(0)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: ms, easing: "ease-out" });
+    });
+    // turns that are gone: played (out to the left), lost (a unit fell: poof) or pushed past the end (out to the right)
+    for (const [k, el] of leaving) {
+      const was = before.get(k); if (!was || !was.width) continue;
+      const u = el.dataset.wave !== "" && Number(el.dataset.wave) !== S.waveIndex ? null : units[el.dataset.unit], played = u && u.alive && (el.dataset.kind === "f" ? u.freeTurns || 0 : u.turnsTaken || 0) >= Number(el.dataset.no);
+      const ghost = el; ghost.classList.add("to-ghost"); ghost.classList.remove("cur");
+      Object.assign(ghost.style, { left: `${was.left - box.left}px`, top: `${was.top - box.top}px`, width: `${was.width}px`, height: `${was.height}px` });
+      track.append(ghost);
+      const to = !u || !u.alive ? "scale(.2) rotate(-25deg)" : played ? "translateX(-64px) scale(.7)" : "translateX(48px)";
+      ghost.animate([{ transform: "none", opacity: 1 }, { transform: to, opacity: 0 }], { duration: ms, easing: "ease-in", fill: "forwards" }).onfinish = () => ghost.remove();
+    }
   };
 
   // ---- drawing ----

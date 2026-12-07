@@ -778,6 +778,8 @@ const nextTurn = state => {
     else for (const u of timeline(state)) if (eta(u) < best - 1e-9) { actor = u; best = eta(u); }
     for (const u of timeline(state)) if (u !== actor) u.dist = Math.max(0, u.dist - best * SPD(u));
     actor.dist = 0;
+    if (actor.keepDist !== undefined) actor.freeTurns = (actor.freeTurns || 0) + 1;   // turn counters: the turn order bar keys
+    else actor.turnsTaken = (actor.turnsTaken || 0) + 1;                                 // each turn icon by them (FG.turnOrder)
     actor.onMovedTurn = Boolean(actor.movedPending);   // a turn that Baton Pass moved cannot be moved again (no endless chain)
     actor.movedPending = false;
     state.time += best;
@@ -941,8 +943,14 @@ FG.findTaunter = state => enemyTaunter(state);   // for the UI: who is forcing s
 FG.turnOrder = (state, count = 10) => {
   if (state.phase !== "player" && state.phase !== "enemy") return { action: state.actionCount + 1, list: [] };
   const units = timeline(state);
-  const sim = new Map(units.map(u => [u, { dist: u.dist, fx: u.effects.map(e => ({ ...e })), spd: 1, keepDist: u.keepDist, pending: !!u.extraTurnPending, nextUp: !!u.nextUp }]));
-  const entry = u => ({ id: u.id, side: u.side, letter: u.side === "enemy" ? String.fromCharCode(65 + u.slot) : "", free: sim.get(u).keepDist !== undefined });
+  const sim = new Map(units.map(u => [u, { dist: u.dist, fx: u.effects.map(e => ({ ...e })), spd: 1, keepDist: u.keepDist, pending: !!u.extraTurnPending, nextUp: !!u.nextUp, n: u.turnsTaken || 0, f: u.freeTurns || 0 }]));
+  // `key` names one particular turn (unit, normal or free, its number), so the bar can animate turns that move, appear or go
+  const entry = (u, counted = true) => {
+    const v = sim.get(u), free = v.keepDist !== undefined;
+    if (counted) { if (free) v.f += 1; else v.n += 1; }
+    const who = u.side === "enemy" ? `${u.id}@${state.waveIndex}` : u.id;
+    return { id: u.id, side: u.side, letter: u.side === "enemy" ? String.fromCharCode(65 + u.slot) : "", free, key: `${who}:${free ? "f" + v.f : "n" + v.n}` };
+  };
   const acted = u => {   // where the unit goes after its turn (same as the end of an action in the battle)
     const v = sim.get(u);
     v.dist = v.keepDist !== undefined ? v.keepDist : B().turnDistance; v.keepDist = undefined;
@@ -960,7 +968,7 @@ FG.turnOrder = (state, count = 10) => {
     refresh();
   };
   refresh();
-  const list = [entry(state.current)];
+  const list = [entry(state.current, false)];   // the turn being played now: already counted
   acted(state.current);
   tick(state.current);
   while (list.length < count && sim.size) {

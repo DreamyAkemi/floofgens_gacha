@@ -122,7 +122,7 @@ Before an attack's effect plays, the battle board can carry the attacker's portr
 - **Stacking:** same name + same values = never doubled, re-applying only refreshes the duration. Different name or different values stack.
 - **Limit:** 5 buffs and 5 debuffs per unit (`maxBuffs` / `maxDebuffs`). A new one pushes out the oldest of its kind (the bottom badge on the card).
 - **Character stacks:** a unit can carry `unit.stack = { name, count, max }`; its card shows beads in the middle under the portrait (the spot freed by the ultimate gauge, now bottom right). No character uses it yet.
-- **Turn order:** bar along the bottom with the action counter (one unit playing = one action), the next turns projected from current speeds. Enemies are lettered A, B, C... left to right. `FG.turnOrder(state)` feeds it, so turn manipulation can later just reorder what it returns.
+- **Turn order:** bar along the bottom with the action counter (one unit playing = one action), the next turns projected from current speeds. Enemies are lettered A, B, C... left to right. `FG.turnOrder(state)` feeds it, following the battle's own rules (extra turns, Baton Pass). Each entry has a `key` naming one particular turn (unit, normal or free, its number; counters `turnsTaken` / `freeTurns` on the unit), so the bar animates turns instead of redrawing them: turns flow right to left (the one played slides out on the left, new ones come in on the right), a turn moved earlier hops forward with a green flash, one pushed back dips with a red flash (the turns outside the longest run that kept its order), extra turns ([Tailwind], teal ring and ») drop in from above, and a turn lost to a fallen unit poofs.
 
 ## Speed and turn order (SPD)
 
