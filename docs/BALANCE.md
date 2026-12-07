@@ -68,8 +68,8 @@ Current enemies (Normal, before the Hard scale):
 | Mossling | Elite | 120 | 90 | Earth, mixed |
 | Gale Wisp | Minion | 80 | 150 | Wind magic |
 | Bolt Beetle | Elite | 170 | 90 | Thunder, physical |
-| Void Spawn (all kinds) | Minion | 90 | 90 | Dark magic |
-| Void Titan | Boss | 210 | 150 | Dark, both |
+| Void Spawn (all kinds) | Minion | 140 | 60 | Dark magic |
+| Void Titan | Boss | 270 | 110 | Dark, both |
 | Dust Scorpion | Minion | 130 | 80 | Earth, Venom |
 | Sand Scarab | Armored | 280 | 100 | Earth, shield |
 | Dune Tyrant | Boss | 200 | 160 | Earth, physical |

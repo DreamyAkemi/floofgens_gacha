@@ -69,8 +69,10 @@ FG.enemies = {
     ],
   },
   voidTitan: {
-    name: "Void Titan", boss: true, weaknesses: ["Water", "Earth"],
-    stats: { hp: 1950, atk: 135, matk: 202, def: 210, mdef: 150, spd: 90 },
+    // The Titan fight is built for magic teams: everything here has thick DEF and thin MDEF, and nothing is weak to Water
+    // or Light (Mlem's implant is how Light gets a weakness).
+    name: "Void Titan", boss: true, weaknesses: ["Earth", "Fire"],
+    stats: { hp: 1950, atk: 135, matk: 202, def: 270, mdef: 110, spd: 90 },
     // Five-move cycle with a telegraph: Crushing Blow, Withering Pulse (weakens DEF/MDEF), Crushing Blow,
     // Gather Void (the Titan is exposed but about to hit hard), Void Nova (the big AoE).
     moves: [
@@ -83,8 +85,8 @@ FG.enemies = {
     ],
   },
   voidSpawn: {
-    name: "Void Spawn", weaknesses: ["Light", "Fire"],
-    stats: { hp: 370, atk: 60, matk: 90, def: 90, mdef: 90, spd: 100 },
+    name: "Void Spawn", weaknesses: ["Fire", "Wind"],
+    stats: { hp: 370, atk: 60, matk: 90, def: 140, mdef: 60, spd: 100 },
     moves: [
       { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy" },
     ],
@@ -144,7 +146,7 @@ FG.enemies.mirageCobra = {
 
 // Same monster with a different weakness, so Mlem's implant has something to do in the boss fight (left Void Spawn).
 // Left Void Spawn of wave 2: can put an ally to sleep.
-FG.enemies.voidSpawnTide = { ...FG.enemies.voidSpawn, weaknesses: ["Water", "Fire"], stats: { ...FG.enemies.voidSpawn.stats, hp: 740 },
+FG.enemies.voidSpawnTide = { ...FG.enemies.voidSpawn, weaknesses: ["Fire", "Thunder"], stats: { ...FG.enemies.voidSpawn.stats, hp: 740 },
   moves: [
     { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy" },
     { name: "Lulling Siphon", damageType: "magic", power: 60, element: "Dark", target: "enemy", effects: [{ type: "buff", id: "asleep", duration: 1, chance: 30 }] },
@@ -164,7 +166,7 @@ FG.enemies.voidSpawnGuard = { ...FG.enemies.voidSpawn, stats: { ...FG.enemies.vo
 FG.encounters = {
   // Alpha test fights (v0.1)
   alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 28, scale: { hp: 1.4, atk: 1.45 }, background: "assets/stages/forest.webp", blurb: "Three monsters in one wave: one that puts you to sleep, one that hits hard and one that rallies the others. A good first fight.", waves: [["mossling", "galeWisp", "boltBeetle"]] },
-  alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Easy", par: 52, scale: { hp: 1.0, atk: 1.15 }, background: "assets/stages/cavern.webp", blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
+  alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Easy", par: 52, scale: { hp: 0.85, atk: 1.15 }, background: "assets/stages/cavern.webp", blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
   desert: { name: "Sunscorched Dunes", alpha: true, difficulty: "Easy", par: 45, scale: { hp: 0.95, atk: 0.95 }, background: "assets/stages/desert.webp", blurb: "Two waves in the sand. Dust Scorpions leave Venom that bursts later (a Shield soaks it, and it fades if the scorpion falls). Then the Dune Tyrant: it burrows out of reach and erupts on whoever it names, its Sand Scarab shields it, and below half HP it gets angry. Everything here is weak to Water and Light.", waves: [["dustScorpion", "dustScorpion"], ["sandScarab", "duneTyrant", "mirageCobra"]] },
   meadow:  { name: "Meadow Skirmish", waves: [["mossling", "galeWisp"]] },
   cavern:  { name: "Crystal Cavern",  waves: [["emberImp", "stoneGolem", "boltBeetle"], ["shadeWraith", "mossling", "galeWisp"]] },
@@ -201,7 +203,7 @@ FG.HARD_FIGHTS = {
     },
   },
   alphaHard: {
-    scale: { hp: 1.1, atk: 1.8, def: 1.15, spd: 1.05 }, par: 66,
+    scale: { hp: 0.95, atk: 1.7, def: 1.15, spd: 1.05 }, par: 66,
     blurb: "The Titan wakes up properly: Siphons that weaken, a Ward that shields the Titan, and below 40% HP it enrages and fires Void Nova twice a cycle.",
     tips: ["Hard: below 40% HP the Titan enrages. Void Nova comes twice per cycle: keep a Brace, Unyielding or Shield ready for each.", "Hard: Void Ward also shields the Titan. Kill the right Void Spawn early."],
     enemies: {
@@ -214,7 +216,7 @@ FG.HARD_FIGHTS = {
       ] },
       voidSpawnGuard: { hardNote: "Void Ward also shields the Titan.", moves: [
         { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy" },
-        { name: "Void Ward", target: "self", effects: [{ type: "statMod", stat: "def", value: 0.2, duration: 2, to: "allies" }, { type: "statMod", stat: "mdef", value: 0.2, duration: 2, to: "allies" }, { type: "shield", power: 110, scale: "def", to: "boss" }] },
+        { name: "Void Ward", target: "self", effects: [{ type: "statMod", stat: "def", value: 0.2, duration: 2, to: "allies" }, { type: "statMod", stat: "mdef", value: 0.2, duration: 2, to: "allies" }, { type: "shield", power: 75, scale: "def", to: "boss" }] },
       ] },
       voidTitan: { hardNote: "Enrages below 40% HP: faster, stronger, Void Nova twice a cycle.",
         enrage: { at: 0.4, say: "The Void Titan is enraged!",
@@ -292,12 +294,12 @@ FG.ENCOUNTER_GUIDE = {
       "Read the Titan's intent. Gather Void means it takes +30% damage until its next turn: spend your burst and ultimates then.",
       "Void Nova comes right after Gather Void and hits everyone hard. Its intent turns red and shows how much HP it will take: Brace or Shield before it lands.",
       "The left Void Spawn can put allies to sleep, and the right one hardens the others' DEF and MDEF. Clear them early if the Titan is not exposed.",
-      "The Titan is weak to Water and Earth; the Void Spawn to Light and Fire.",
+      "Everything here has thick DEF and thin MDEF: magic hits much harder than physical. The Titan is weak to Earth and Fire, the Void Spawn to Fire (and Wind or Thunder). Nothing is weak to Light or Water, unless Mlem implants it.",
     ],
     team: [
-      { name: "DRLa", why: "Water hits the Titan's weakness; save Undertow and Monsoon Reap for when it Gathers Void." },
-      { name: "Oarebt", why: "Pep Talk and Baton Pass on DRLa: well played, she more than doubles his damage." },
-      { name: "Soloko", why: "Chip In and Jackpot shields take the sting out of Void Nova." },
+      { name: "Jello", why: "Light magic goes straight through the Void's thin MDEF. Save his burst for when the Titan Gathers Void." },
+      { name: "Mlem", why: "His implant gives the Titan a Light weakness for Jello, and his Cosmic hits count against it too." },
+      { name: "Erlyn", why: "Wildflower Meadow and Gentle Breeze carry the team through Void Nova. (Knot or Soloko work too.)" },
     ],
   },
   desert: {
