@@ -714,10 +714,12 @@
       } else if (ev.type === "heal" && card) {
         view.hp[ev.targetId] = ev.hpAfter;
         FG.updateCard(card, unit, view);
-        FG.floatText(card, `+${ev.amount}`, "heal");
-        if (!(FG.fx && FG.fx.covers && FG.fx.covers(card))) FG.vfx.heal(card);   // a painted heal (Erlyn's moves) already shows on this card
-        chatSay({ sub: true, cls: "heal", unit, text: `Recovers <b>+${ev.amount}</b> HP` });
-        await sleep(350);
+        if (ev.amount) {   // a heal on someone already at full HP shows nothing
+          FG.floatText(card, `+${ev.amount}`, "heal");
+          if (!(FG.fx && FG.fx.covers && FG.fx.covers(card))) FG.vfx.heal(card);   // a painted heal (Erlyn's moves) already shows on this card
+          chatSay({ sub: true, cls: "heal", unit, text: `Recovers <b>+${ev.amount}</b> HP` });
+          await sleep(350);
+        }
       } else if (ev.type === "skip" && card) {   // a sleeping unit loses its turn
         const para = ev.reason === "paralyzed";
         FG.floatText(card, para ? "Paralyzed!" : "Zzz...", "bad");

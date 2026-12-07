@@ -454,7 +454,10 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   if (target.side === "ally" && !target.isSummon && caster.side === "enemy") runHooks(state, "allyHit", target, caster, remaining);   // Soloko's [Lucky Seven] (remaining: what got past the shield)
   if (opts.nonLethal) remaining = Math.min(remaining, Math.max(0, target.hp - 1));
   target.hp = Math.max(0, target.hp - remaining);
-  log(state, `  ${target.name} takes ${remaining} ${element} damage${weak ? " (weakness!)" : ""}`);
+  const soakedTotal = amount - remaining;
+  log(state, remaining > 0 || !soakedTotal
+    ? `  ${target.name} takes ${remaining} ${element} damage${weak ? " (weakness!)" : ""}${soakedTotal ? ` (shield absorbs ${soakedTotal})` : ""}`
+    : `  ${target.name}'s shield absorbs ${soakedTotal} ${element} damage`);
   emit(state, { type: "damage", targetId: target.id, amount: remaining, weak, element, dtype: ability.damageType, vfx: ability.vfx, hpAfter: target.hp,
     shieldAfter: FG.shieldTotal(target), fromId: opts.fromId, ...(boost && { boost }), ...(shielded && { shielded }) });
   if (target.side === "ally" && !target.isSummon) gainEnergy(target, B().energyOnHit);
@@ -658,7 +661,7 @@ const healUnit = (state, caster, target, amount) => {
   if (!target.alive) return 0;
   const healed = Math.max(0, Math.min(amount, target.maxHp - target.hp));
   target.hp += healed;
-  log(state, `  ${target.name} heals ${healed}`);
+  log(state, healed ? `  ${target.name} heals ${healed}` : `  ${target.name} is already at full HP`);
   emit(state, { type: "heal", targetId: target.id, amount: healed, hpAfter: target.hp, sourceId: caster.id });
   if (healed > 0) runHooks(state, "healDone", caster, target, healed);
   return healed;
