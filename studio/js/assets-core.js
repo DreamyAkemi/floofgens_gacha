@@ -6,6 +6,7 @@ FG.Studio = FG.Studio || {};
   // The folders shown in the library, with what the art in them is for.
   S.ASSET_FOLDERS = [
     { id: "portraits", path: "assets/portraits/", title: "Portraits", aspect: 1, size: 680, help: "Character art: square, 680 × 680 WebP." },
+    { id: "skins", path: "assets/portraits/skins/", title: "Skins", aspect: 1, size: 680, help: "Alternate portraits (skins): square, 680 × 680 transparent WebP. Give one to a character in the Data tab, “Skins” section." },
     { id: "ui", path: "assets/ui/", title: "Battle UI", aspect: null, help: "Frames, ribbons, buttons, icons and bars of the battle screen. Each file fills a slot (see UI slots)." },
     { id: "icons", path: "assets/icons/", title: "Element icons", aspect: 1, help: "The element badges (and the ultimate icon)." },
     { id: "fx", path: "assets/fx/", title: "Effect art", aspect: null, help: "Pictures and sprite sheets used by animations (Effects tab). A sheet is frames side by side or in a grid; tell the layer how many." },
@@ -13,7 +14,9 @@ FG.Studio = FG.Studio || {};
     { id: "stages", path: "assets/stages/", title: "Stage backgrounds", aspect: 16 / 9, size: 1600, help: "The battlefield behind the cards, one per fight (Encounters tab, “Battle background”): 1600 × 900 WebP, painted scenes." },
     { id: "unique", path: "assets/unique/", title: "Unique effects", aspect: 1, size: 60, help: "Icons of the characters' unique effects (shown at the bottom of their card): 60 × 60." },
   ];
-  S.folderOf = path => S.ASSET_FOLDERS.find(f => path.startsWith(f.path));
+  // A file belongs to the folder that holds it directly (assets/portraits/skins/x.webp is in Skins, not Portraits).
+  S.inFolder = (path, folder) => path.startsWith(folder.path) && !path.slice(folder.path.length).includes("/");
+  S.folderOf = path => S.ASSET_FOLDERS.find(f => S.inFolder(path, f));
   S.assetExt = path => (path.match(/\.([a-z0-9]+)$/i) || [, ""])[1].toLowerCase();
   S.slugify = s => s.toLowerCase().replace(/\.[a-z0-9]+$/i, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "image";
 
@@ -23,6 +26,7 @@ FG.Studio = FG.Studio || {};
     const out = [];
     for (const c of FG.characters) if (c.image === path) out.push({ kind: "character", label: `${c.name}'s portrait` });
     for (const [id, e] of Object.entries(FG.enemies)) if (e.image === path) out.push({ kind: "enemy", label: `${e.name || id} (enemy image)` });
+    for (const [name, list] of Object.entries(FG.SKINS || {})) for (const sk of list || []) if (sk.image === path) out.push({ kind: "skin", label: `${name}'s “${sk.name}” skin` });
     for (const [name, el] of Object.entries(FG.ELEMENTS)) if (el.icon === path) out.push({ kind: "element", label: `${name} element icon` });
     if (FG.ELEMENT_NONE && FG.ELEMENT_NONE.icon === path) out.push({ kind: "element", label: "Neutral (None) element icon" });
     const walk = (o, trail) => {

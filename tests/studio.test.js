@@ -45,7 +45,7 @@ test("diff: no edits gives an empty overrides object", () => {
   const FG = fresh();
   const snap = FG.Studio.snapshot();
   const d = FG.Studio.diff(snap, copy(snap));
-  assert.strictEqual(JSON.stringify(d), JSON.stringify({ characters: {}, enemies: {}, encounters: {}, relics: {}, battle: {}, roleStats: {}, uiAssets: {}, ui: {}, vfx: {}, audio: {} }));
+  assert.strictEqual(JSON.stringify(d), JSON.stringify({ characters: {}, enemies: {}, encounters: {}, relics: {}, battle: {}, roleStats: {}, uiAssets: {}, ui: {}, vfx: {}, audio: {}, skins: {} }));
   assert.strictEqual(FG.Studio.countEdits(d), 0);
 });
 
@@ -78,6 +78,19 @@ test("diff: changed numbers, new keys, whole arrays, additions and removals, the
   const FG2 = fresh();
   FG2.applyOverrides(JSON.parse(JSON.stringify(d)));
   assert.ok(FG2.Studio.deepEqual(FG2.Studio.snapshot(), now));
+});
+
+test("skins are editable data: adding, renaming and removing skins diff to the skins section and survive a reload", () => {
+  const FG = fresh();
+  const snap = FG.Studio.snapshot();
+  FG.SKINS.Mlem = [{ id: "beach", name: "Beach Day", image: "assets/portraits/skins/mlem-beach.webp" }];
+  FG.SKINS.Erlyn[0].name = "Lunar Night";
+  delete FG.SKINS.Jello;
+  const d = FG.Studio.diff(snap, FG.Studio.snapshot());
+  assert.ok(d.skins.Mlem && d.skins["Erlyn.0.name"] === "Lunar Night" && d.skins.Jello.$unset);
+  assert.ok(!d.characters.Mlem, "skins stay out of the character entries");
+  const FG2 = fresh(); FG2.applyOverrides(copy(d));
+  assert.strictEqual(JSON.stringify(FG2.SKINS), JSON.stringify(FG.SKINS));
 });
 
 test("diff: keys with a dot are refused (they cannot be saved as paths)", () => {

@@ -79,7 +79,7 @@ FG.Studio.modules = FG.Studio.modules || {};
     const pick = p => { modal.close(); resolve(p); };
     const draw = () => {
       S.clear(grid);
-      for (const e of A.list().filter(x => IMAGE_RE.test(x.path) && wanted.some(f => x.path.startsWith(f.path)) && A.state(x.path) !== "deleted" && x.path.toLowerCase().includes(q.value.toLowerCase())))
+      for (const e of A.list().filter(x => IMAGE_RE.test(x.path) && wanted.some(f => S.inFolder(x.path, f)) && A.state(x.path) !== "deleted" && x.path.toLowerCase().includes(q.value.toLowerCase())))
         grid.append(tile(e, { on: e.path === current, small: true, onclick: () => pick(e.path) }));
     };
     q.addEventListener("input", draw);
@@ -95,7 +95,7 @@ FG.Studio.modules = FG.Studio.modules || {};
       main.classList.add("three");
       const list = h("aside", { class: "list" }), center = h("section", { class: "center" }), side = h("aside", { class: "inspector" });
       main.append(list, center, side);
-      const folders = () => [...S.ASSET_FOLDERS.map(f => ({ id: f.id, title: f.title, count: A.list().filter(e => e.path.startsWith(f.path) && A.state(e.path) !== "deleted").length })),
+      const folders = () => [...S.ASSET_FOLDERS.map(f => ({ id: f.id, title: f.title, count: A.list().filter(e => S.inFolder(e.path, f) && A.state(e.path) !== "deleted").length })),
         { id: "slots", title: "UI slots", count: slots().length }, { id: "pending", title: "Pending changes", count: A.pendingCount() }];
 
       const drawList = () => {
@@ -118,7 +118,7 @@ FG.Studio.modules = FG.Studio.modules || {};
         center.append(grid);
         const drawGrid = () => {
           S.clear(grid);
-          for (const e of A.list().filter(x => x.path.startsWith(folder.path) && IMAGE_RE.test(x.path) && x.path.toLowerCase().includes(view.filter.toLowerCase())))
+          for (const e of A.list().filter(x => S.inFolder(x.path, folder) && IMAGE_RE.test(x.path) && x.path.toLowerCase().includes(view.filter.toLowerCase())))
             grid.append(tile(e, { on: view.selected === e.path, onclick: () => { view.selected = e.path; drawGrid(); drawSide(); } }));
         };
         drawGrid();

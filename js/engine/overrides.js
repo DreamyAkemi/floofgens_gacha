@@ -1,7 +1,7 @@
 // Applies FG.OVERRIDES (data/dev-overrides.js, plus this browser's unsaved dev/Studio edits) on top of the data files.
 //
 // Format (all parts optional):
-//   battle / roleStats / uiAssets / ui / vfx / audio    { "dotted.path": value }
+//   battle / roleStats / uiAssets / ui / vfx / audio / skins    { "dotted.path": value }
 //   characters / enemies / encounters / relics    { "<name or id>": { "dotted.path": value } }
 //   added                   { characters: [ fullCharacter ], enemies|encounters|relics: { id: fullEntry } }   whole entries that do not exist in the data files
 //   removed                 { characters: [ name ], enemies|encounters|relics: [ id ] }                        entries taken out of the game
@@ -27,6 +27,7 @@ FG.overrideTargets = () => ({
   ui: FG.UI_META,           // { version }: cache-busting number for assets/ui
   vfx: FG.VFX,              // the VFX library (FG.VFX.fx, data/fx-*.js)
   audio: FG.AUDIO,          // sound effects and songs (data/audio-data.js)
+  skins: FG.SKINS,          // portrait skins per character (data/skins.js)
   enemies: FG.enemies,
   encounters: FG.encounters,
   relics: FG.relics,
@@ -34,7 +35,7 @@ FG.overrideTargets = () => ({
 });
 
 const copy = o => JSON.parse(JSON.stringify(o));
-const FLAT = ["battle", "roleStats", "uiAssets", "ui", "vfx", "audio"];
+const FLAT = ["battle", "roleStats", "uiAssets", "ui", "vfx", "audio", "skins"];
 const MAPS = ["enemies", "encounters", "relics"];   // sections that are { id: entry } objects (characters are a list, keyed by name)   // sections that are one { "dotted.path": value } map
 const isUnset = v => v && typeof v === "object" && !Array.isArray(v) && v.$unset === true;
 
