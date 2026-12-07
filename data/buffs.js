@@ -18,12 +18,13 @@
 // Stacking rules (see applyBuff in js/engine/battle.js):
 //   * the same buff (same name and same values) is never doubled: applying it again only refreshes its duration
 //   * buffs with a different name or different values stack
-//   * a unit carries at most FG.BATTLE.maxBuffs buffs and FG.BATTLE.maxDebuffs debuffs; a new one pushes out the oldest
+//   * a unit carries at most FG.BATTLE.maxBuffs generic buffs and FG.BATTLE.maxDebuffs generic debuffs, plus FG.BATTLE.coreSlots
+//     core buffs and as many core debuffs; a new one pushes out the oldest of its own pool
 //   * CORE vs GENERIC: every named buff here is CORE (a character's signature effect: Marked, Soaked, Corrupted, Meadow…),
 //     unless it says generic: true (status effects anyone can give: Asleep, Paralyzed). Every STACK type, Mlem's implanted
 //     Weakness and Knot's Cover are core too. The plain +X% / -X% effects (statMod, damageDealt, Guard…) are generic.
-//     A core effect takes a slot but is never the one pushed out (the oldest generic one goes instead); on the card it sits
-//     in front with a bigger icon, the generic ones fan out behind it.
+//     Core and generic effects have separate slots, so a generic one never pushes out a core one. On the card the core ones
+//     are rounded squares on the card's edge; the generic ones are round, on the outer side, level with the gaps between them.
 // STACK debuffs (e.g. Jello's rats): a counter on a unit, shown as an icon with "x3". They count toward the
 // debuff limit, never expire by time, and are managed by the owner's passive (see js/engine/passives.js).
 //   name, icon, max (highest count), description (shown in tooltips; {n} is the current count)

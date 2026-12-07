@@ -449,7 +449,7 @@ test("a unique-effect buff (Unyielding) never pushes a buff out of a full bar, a
   const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1)), knot = s.allies[0];
   for (const st of ["atk", "matk", "def", "mdef", "spd"]) FG.addBuff(s, knot, { type: "statMod", stat: st, value: 0.1 }, 3);
   FG.addBuff(s, knot, { type: "buff", id: "unyielding" }, 1);
-  assert.strictEqual(FG.buffList(knot).length, 5, "all 5 slots still there");
+  assert.strictEqual(FG.buffList(knot).filter(b => !b.core).length, 5, "all 5 generic slots still there");
   FG.addBuff(s, knot, { type: "statMod", stat: "atk", value: 0.3 }, 3);   // a 6th buff pushes out the oldest stat buff, not Unyielding
   assert.ok(knot.effects.some(e => e.buffKey === "unyielding"));
 }));
@@ -740,25 +740,33 @@ test("at most 5 buffs and 5 debuffs: the oldest is dispelled first (with 5 slots
   assert.strictEqual(FG.buffList(t).filter(b => !b.good).length, 1);
 }));
 
-test("core debuffs (Rats, implanted Weakness, Marked) take a slot but are never pushed out by generic debuffs (with 5 slots)", () => capped(5, () => {
+test("core and generic debuffs have separate pools: generic ones never push out core ones, and each pool keeps its newest", () => {
   const s = start(team(), FG.encounters.meadow, 1);
   const e = s.enemies[0];
   e.effects = [];
   FG.addBuff(s, e, { type: "buff", id: "marked" }, 3);
   e.effects.push({ type: "stacks", id: "rats", count: 2, max: 5, turns: Infinity, buffKey: "stacks:rats", core: true, name: "Rats", good: false });
   e.effects.push({ type: "implant", element: "Fire", turns: 3, buffKey: "implant", core: true, name: "Fire Weakness", good: false });
-  for (let i = 1; i <= 6; i++) FG.addBuff(s, e, { type: "statMod", stat: "atk", value: -i / 100 }, 3);
-  const keys = FG.buffList(e).filter(b => !b.good).map(b => b.key);
-  assert.strictEqual(keys.length, 5);
-  for (const k of ["marked", "stacks:rats", "implant"]) assert.ok(keys.includes(k), k);
-  assert.ok(keys.includes("ATK Down:-0.06") && keys.includes("ATK Down:-0.05"), "the newest generic ones stay");
-}));
+  for (let i = 1; i <= FG.BATTLE.maxDebuffs + 2; i++) FG.addBuff(s, e, { type: "statMod", stat: "atk", value: -i / 100 }, 3);
+  let list = FG.buffList(e).filter(b => !b.good);
+  assert.strictEqual(list.filter(b => !b.core).length, FG.BATTLE.maxDebuffs);
+  for (const k of ["marked", "stacks:rats", "implant"]) assert.ok(list.some(b => b.key === k), k);
+  assert.ok(!list.some(b => b.key === "ATK Down:-0.01"), "the oldest generic one went");
+  for (const id of ["soaked", "corrupted", "paralyzed"]) FG.addBuff(s, e, { type: "buff", id }, 3);   // 2 more core: 5 core, full
+  FG.addBuff(s, e, { type: "buff", id: "marked" }, 3);   // refresh, no push
+  list = FG.buffList(e).filter(b => !b.good);
+  assert.strictEqual(list.filter(b => b.core).length, FG.BATTLE.coreSlots);
+  e.effects = e.effects.filter(x => x.buffKey !== "corrupted");
+  FG.engine && FG.addBuff(s, e, { type: "buff", id: "corrupted" }, 3);
+  assert.strictEqual(FG.buffList(e).filter(b => !b.good && b.core).length, FG.BATTLE.coreSlots);
+});
+
 
 test("core or generic: named character effects are core, Asleep / Paralyzed and plain +X% / -X% effects are generic", () => {
   for (const id of ["marked", "soaked", "corrupted", "riptide", "braced", "wildflowerMeadow", "rallyingCheer"]) assert.ok(FG.buffSpec({ type: "buff", id }).core, id);
   for (const id of ["asleep", "paralyzed"]) assert.ok(!FG.buffSpec({ type: "buff", id }).core, id);
   assert.ok(!FG.buffSpec({ type: "statMod", stat: "atk", value: -0.1 }).core);
-  assert.strictEqual(FG.BATTLE.maxBuffs, 10); assert.strictEqual(FG.BATTLE.maxDebuffs, 10);
+  assert.strictEqual(FG.BATTLE.maxBuffs, 5); assert.strictEqual(FG.BATTLE.maxDebuffs, 5); assert.strictEqual(FG.BATTLE.coreSlots, 5);
 });
 
 test("turn order counts actions and projects the next turns", () => {

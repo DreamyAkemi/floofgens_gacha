@@ -232,7 +232,7 @@ FG.Studio = FG.Studio || {};
     turnDistance: "Distance every unit runs before it acts; time to act = distance / SPD", maxSp: "Skill point cap (+1 while Oarebt is alive)", startSp: "SP at the start of a battle",
     energyDefaultUlt: "Ultimate cost when an ultimate has no energyCost", energyBasic: "Energy from a basic attack", energyOnHit: "Energy an ally gets when hit",
     weaknessEnemy: "Damage multiplier when allies hit an enemy weakness", weaknessAlly: "Damage multiplier when enemies hit an ally weakness",
-    defScale: "Damage x defScale / (defScale + DEF)", maxBuffs: "Buffs one unit can carry", maxDebuffs: "Debuffs one unit can carry",
+    defScale: "Damage x defScale / (defScale + DEF)", maxBuffs: "Generic buffs one unit can carry", maxDebuffs: "Generic debuffs one unit can carry", coreSlots: "Core buffs (and core debuffs) one unit can carry",
     statFloor: "A pile of stat debuffs cannot go below this multiplier", dealtFloor: "Floor for the damage-dealt bucket", takenFloor: "Floor for the damage-taken bucket",
     blastAdjacent: "Blast: neighbours take this share of the main hit", maxActions: "The simulator gives up after this many actions",
   };

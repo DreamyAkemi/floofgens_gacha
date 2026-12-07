@@ -252,7 +252,7 @@ const addStacks = (state, target, id, n, ownerId) => {
   if (!target.alive || n <= 0) return 0;
   let e = target.effects.find(x => x.type === "stacks" && x.id === id);
   if (!e) {
-    makeRoom(state, target, def.good);
+    makeRoom(state, target, def.good, true);
     e = { type: "stacks", id, count: 0, max: def.max, ownerId, turns: Infinity, buffKey: `stacks:${id}`, core: true,
       name: def.name, good: def.good, icon: def.icon, description: def.description.replace("{dmg}", def.damagePerStack) };
     target.effects.push(e);
@@ -298,7 +298,7 @@ const applyCover = (state, caster, target, effect) => {
   if (!target.alive || target === caster) return;
   if (!effect.all) for (const a of state.allies) a.effects = a.effects.filter(e => !(e.type === "cover" && e.sourceId === caster.id));
   target.effects = target.effects.filter(e => !(e.type === "cover" && e.sourceId === caster.id));
-  makeRoom(state, target, true);
+  makeRoom(state, target, true, true);
   target.effects.push({ type: "cover", turns: effect.duration, buffKey: `cover:${caster.id}`, core: true, name: FG.COVER.name, good: true, icon: "guard",
     sourceId: caster.id, tickOn: "source", skipTick: true, description: `Single-target attacks hit ${caster.name} instead (not area attacks)` });
   log(state, `  ${target.name}: ${FG.COVER.name} by ${caster.name}`);
@@ -547,13 +547,13 @@ FG.buffList = (unit, { auras = false } = {}) => {
 };
 
 // Make room for one more buff (or debuff): the oldest of that kind is dispelled when the unit is full.
-// A CORE effect (a character's named effect, Rats, an implanted Weakness, Cover: `core: true`; see data/buffs.js) takes a slot but is never the one pushed out:
-// the oldest generic one goes instead. If every slot holds a core effect, nothing is pushed out (the unit goes over the limit).
-const makeRoom = (state, target, good) => {
-  const same = FG.buffList(target).filter(b => b.good === good);
-  if (same.length < (good ? B().maxBuffs : B().maxDebuffs)) return;
-  const oldest = same.find(b => !b.core);
-  if (!oldest) return;
+// CORE effects (a character's named effect, Rats, an implanted Weakness, Cover: `core: true`; see data/buffs.js) and GENERIC ones
+// have separate slots on each side: coreSlots core ones, maxBuffs / maxDebuffs generic ones. A new one only ever pushes out the
+// oldest of its own pool, so a generic debuff can never knock off a core one.
+const makeRoom = (state, target, good, core = false) => {
+  const same = FG.buffList(target).filter(b => b.good === good && !!b.core === core);
+  if (same.length < (core ? B().coreSlots : good ? B().maxBuffs : B().maxDebuffs)) return;
+  const oldest = same[0];
   target.effects = target.effects.filter(e => e.buffKey !== oldest.key);
   log(state, `  ${target.name} loses ${oldest.name}`);
   emit(state, { type: "effect", targetId: target.id, label: `${oldest.name} dispelled`, kind: "dispel", name: oldest.name, good, shieldAfter: FG.shieldTotal(target) });
@@ -578,7 +578,7 @@ const applyBuff = (state, target, spec, duration, caster) => {
     if (!spec.good && caster) runHooks(state, "debuffApplied", caster, target);
     return;
   }
-  if (!spec.aura) makeRoom(state, target, spec.good);
+  if (!spec.aura) makeRoom(state, target, spec.good, !!spec.core);
   for (const part of spec.parts) {
     target.effects.push({ ...part, turns: duration, buffKey: spec.key, name: spec.name, good: spec.good, ...(spec.aura ? { aura: true } : {}),
       icon: spec.icon, description: spec.description, sourceId: caster && caster.id, ...(spec.core ? { core: true } : {}),
@@ -614,7 +614,7 @@ const implantWeakness = (state, caster, target, duration) => {
     return true;
   }
   const element = fresh[Math.floor(state.rng.next() * fresh.length)];
-  if (cur) target.effects = target.effects.filter(e => e !== cur); else makeRoom(state, target, false);
+  if (cur) target.effects = target.effects.filter(e => e !== cur); else makeRoom(state, target, false, true);
   const name = `${element} Weakness`;
   target.effects.push({ type: "implant", element, turns: duration, buffKey: "implant", core: true, name, good: false, icon: `el:${element}`,
     description: `Weak to ${element}: takes x${B().weaknessEnemy} damage from it and ${Math.round(FG.IMPLANT.takenBonus * 100)}% more`, sourceId: caster.id });
