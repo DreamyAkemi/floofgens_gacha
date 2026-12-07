@@ -218,7 +218,7 @@ Combat effects are moving to a library of composed, data-driven effects (`FG.VFX
 - **Support check** (damage race: 3 light-hitting training dummies or 1, same battle time, lookahead bot): DRLa + Oarebt + Knot out-damages DRLa + Jello + Knot by ~59% on one target and ~23% on three; DRLa + Jello + Oarebt is the top damage team (+66% over DRLa + Jello + Soloko). Mlem adds ~12-15% over Soloko in that slot with DRLa, ~31% with Jello (his implant hits one random party element, Corrupted is ultimate-only; much of his value is defensive: the ATK/MATK/SPD saps). Losing teams are the ones with no damage dealer to boost (Knot + Mlem + Oarebt, Soloko + Mlem + Oarebt).
 - Fights are tuned with the encounter's `scale: { hp, atk }` (ATK also scales MATK), so monsters other fights share keep their base stats.
 - **Meadow Scuffle** (`alphaEasy`, forest): one wave, Mossling + Gale Wisp + Bolt Beetle, `scale` 1.4 HP / 1.45 ATK. Simple bot ~91%.
-- **The Void Titan** (`alphaHard`): wave 1 = two Void Spawn (500 HP, fragile); wave 2 = Void Spawn (1000 HP), **Void Titan** (3000 HP, middle, weak to Earth + Fire since v0.4.5; left wave-2 Void Spawn Fire + Thunder; right one 1000 HP, Fire + Wind; all thick DEF, thin MDEF: see "The Void Titan is a magic fight"), Void Spawn. Titan cycle (5 moves): Crushing Blow (single), Withering Pulse (small Full AoE, DEF and MDEF -15% for 3T), Crushing Blow, **Gather Void** (telegraph: it deals +65% damage but takes +30% for 1T), **Void Nova** (big Full AoE). Cover cannot stop the AoEs, so Braced / Unyielding timing and burst during Gather Void matter. `scale` 1.25 HP / 1.15 ATK; simple bot ~76% (cavern). The team has no healing, so chip damage is permanent. Void Nova is ~44% of all damage the party takes here.
+- **The Void Titan** (`alphaHard`): wave 1 = two Void Spawn (500 HP, fragile); wave 2 = Void Spawn (1000 HP), **Void Titan** (3000 HP, middle, weak to Earth + Fire since v0.3.5; left wave-2 Void Spawn Fire + Thunder; right one 1000 HP, Fire + Wind; all thick DEF, thin MDEF: see "The Void Titan is a magic fight"), Void Spawn. Titan cycle (5 moves): Crushing Blow (single), Withering Pulse (small Full AoE, DEF and MDEF -15% for 3T), Crushing Blow, **Gather Void** (telegraph: it deals +65% damage but takes +30% for 1T), **Void Nova** (big Full AoE). Cover cannot stop the AoEs, so Braced / Unyielding timing and burst during Gather Void matter. `scale` 1.25 HP / 1.15 ATK; simple bot ~76% (cavern). The team has no healing, so chip damage is permanent. Void Nova is ~44% of all damage the party takes here.
 - **Sunscorched Dunes** (`desert`, Medium, desert): every enemy is weak to Water and Light, and most hits are Earth (so Mlem, weak to Earth, has a harder time). `scale` 0.95 / 0.95; simple bot ~77%.
   - Wave 1: two **Dust Scorpions** (Pincer / Venom Sting). **[Venom]** does nothing when applied; when it runs out (2 of the holder's turns) it bursts for 120% of the stinger's MATK. A Shield soaks the burst, and it fades if the stinger is defeated first (sims: ~60% burst, ~38% fade).
   - Wave 2: **Sand Scarab** (Horn Charge / **Carapace**: a Shield of 300% DEF on its boss, or itself if the boss is gone; `to: "boss"`) · **Dune Tyrant** (boss, 3400 HP) · **Mirage Cobra** (Searing Fang / **Heat Haze**: DMG taken -50% on itself until its next turn / Venom Spit).
@@ -236,13 +236,13 @@ Target damage split for a team: damage dealer ~70%, tank 20-30%, support low to 
 ### S rank on Hard and recommended teams (v0.3.2)
 All 20 teams simulated on each Hard fight (smart bot, 80-150 runs per team). With the old pars no team ever reached S on Meadow Hard (par 32) or Desert Hard (par 50), while the Titan (par 66) gave its best teams S in 16-23% of runs. New pars: Meadow Hard 42, Desert Hard 68 (Titan stays 66). Now the best team gets S in about 14-20% of good runs, weaker teams in 0-5%: S takes the right team and a tight rotation. Recommended teams (the guide's box, shared by Easy and Hard) are those best teams: Meadow and Desert DRLa + Oarebt + Knotanother, Titan DRLa + Oarebt + Soloko (Jello + Oarebt + DRLa reaches S slightly more on the Titan but loses 1 fight in 5). Note: DRLa + Oarebt is the core of every top team.
 
-### Stat bands and shred (v0.4.0)
+### Stat bands and shred (v0.3.5 step 1)
 Rules in docs/BALANCE.md. DEF Down and DEF ignore now share one additive shred pool (they used to multiply); DEF Up multiplies the base on its own; a new "resist" bucket (per element, per damage type or all; cap 80%) sits after DEF. Enemy DEF / MDEF moved to tier bands (minion ~90-130, elite ~150-170, boss ~200, armored 280 on one side), each enemy with a clear physical / magic split; enemy HP was cut by the average damage ratio so teams without shred clear at about the same speed (Void Titan 3000 -> 1950 HP at 210 / 150, Dune Tyrant 3400 -> 2190 at 200 / 160; Carapace 300 / 400% -> 90 / 120% DEF). Hard HP scale: Titan 1.5 -> 1.42, Desert 1.25 -> 1.2. Smart-bot sims (30-40 runs, 7 teams, all 6 fights) match the old grades and action counts within noise; the no-sustain team on Titan Hard loses a bit more (23% -> 45%). Shred matters more: on Titan Hard, DRLa + Oarebt + Knot without Marked's shred now wins 22 / 30 (it was 29 / 30); with it, 30 / 30 either way, in ~68 actions instead of ~90.
 
-### Threat pass (v0.4.1)
+### Threat pass (v0.3.5 step 2)
 From the user's Desert Hard logs with Erlyn: "a snoozefest", enemies were no threat. Erlyn healed 70-92% of all damage taken (Meadow alone ~585 HP per 2 SP), and the team ended at 82-89% HP. New sim metric: the team's LOWEST total HP during a fight. Targets (smart bot, Hard): a tank team with no healing wins ~90%+ dipping to 35-45%; a healer team dips to ~50-60% and heals ~80% of what it takes; no sustain wins well under half. Changes: Erlyn Gentle Breeze 16 -> 12%, Wildflower Meadow regen 5 -> 3%, Healing Wind 14 -> 11%, Leaf Gust 5 -> 4% Max HP; Titan Hard ATK scale 1.4 -> 1.5, Desert Hard 1.1 -> 1.35. Tailwind lost its once-per-wave limit (a refilled gauge sat full and looked bugged). Results: healer teams on Titan / Desert Hard dip to 52-67% (was 63-78%), tank teams win 87-100% at 35-45%, no sustain 27-43%. Open: Meadow Hard (area burst) is a tank fight; Jello + Oarebt + Erlyn wins only ~13% there.
 
-### Telegraphed heavy hits (v0.4.2)
+### Telegraphed heavy hits (v0.3.5 step 3)
 The user approved trying telegraphed big hits so tanks and healers have something to answer, rather than the whole fight being even chip damage.
 - A move with `heavy: true` (Void Nova, Eruption) shows its intent in red and pulsing, with the share of HP it will take now (`FG.calcDamage` on whoever really gets hit: the protector if covered; "up to" for an AoE). The targeted cards glow red, and the chat warns once per wind-up.
 - Powers: Titan Normal Crushing Blow 85 (x2), Withering Pulse 35, Void Nova 100; Titan Hard enraged Void Nova 95 / 85, Crushing Blow 95. Tyrant Eruption 320 / enraged 350 / Hard 380; its other hits got smaller (Bite 85-100, Tail Sweep 40). Void Ward 110 (it scales off the Guard's DEF, now 90).
@@ -250,7 +250,7 @@ The user approved trying telegraphed big hits so tanks and healers have somethin
 - Meadow is the first fight, so it has only one AoE (Whirlwind); Spore Shot and Static Jolt hit one target. Meadow Hard atk 1.6.
 - Sims (smart bot, Hard, win / lowest team HP): Desert: Knot team 100% / 45%, Erlyn + DRLa + Oarebt 93% / 59%, no sustain 0-53%. Titan: Knot 100% / 36%, Erlyn teams 100% / 35-68%, no sustain 0-87%. Meadow: Knot 100% / 53%, Erlyn + DRLa + Oarebt 93% / 46%; Jello + Oarebt + Erlyn is still weak there (20%: too slow, about 130 actions).
 
-### DMG Res replaces per-element RES (v0.4.3; first called DMG RED)
+### DMG Res replaces per-element RES (v0.3.5 step 4; first called DMG RED)
 The user found per-element resistance too niche and annoying. It is gone; instead **DMG Res** (`dmgReduction`, "DMG Res +15%")
 is a plain damage reduction, the mirror of DMG Up, in its own multiplier after DEF (`FG.damageReduction`, cap 90%: the old
 damage-taken floor, so Knot's numbers did not change). DMG Taken is now only for vulnerability. Knot's [Braced] (30% self,
@@ -258,27 +258,27 @@ damage-taken floor, so Knot's numbers did not change). DMG Taken is now only for
 now also gives DMG Res +15%. Sims (Hard, win / lowest team HP): Erlyn + DRLa + Oarebt 100% everywhere, lowest 51-61%
 (was 93-100%, 46-59%); Jello + Oarebt + Erlyn on Meadow 20% -> 47%; tank teams unchanged.
 
-### Pace and Meadow pass (v0.4.4)
+### Pace and Meadow pass (v0.3.5 step 5)
 From the user's Desert Hard run (Jello + Oarebt + Erlyn): 55 actions and the Tyrant not yet at half; the Carapace shield felt absurd on both tiers. Target: Hard fights take at most about 70-80 actions.
 - Measured (smart bot): Desert Hard took 72-111 actions (healer teams the slowest), Titan Hard 67-115; Meadow Hard was already 34-61. Jello is not the problem (240 damage per turn against DRLa's 261); a healer team has one damage dealer, and Jello was down more often.
 - Desert Hard scale hp 1.2 -> 1.0, atk 1.35 -> 1.5; Carapace 90 -> 50 (Normal), 120 -> 65 (Hard): a recast refills it to full. Titan Hard hp 1.42 -> 1.1, atk 1.5 -> 1.8 (shorter fights favour no-sustain teams, so the hits got harder); Titan Normal hp 1.25 -> 1.0 (it ran up to 78 actions, and Hard must stay tougher), par 60 -> 52.
 - Results (Hard, actions / lowest team HP): Desert: Erlyn teams 67-70 / 59-71%, Knot teams 53-60 / 31-50%, no sustain 58% wins. Titan: DRLa + Oarebt + Erlyn 63 / 61%, Knot 55-68, no sustain 17-67% wins; Jello + Oarebt + Erlyn is still about 88 there (DRLa hits the Titan's Water weakness, Jello does not).
 - Erlyn's [Wildflower Meadow] is now ONE buff on Erlyn (it counts his turns, so a fast dealer no longer burns it down) that covers the party: `allyGuard` 15% DMG Res and `allyRegen` 3% of his Max HP at the end of each ally's own turn (js/engine/battle.js tickEffects).
 
-### The Void Titan is a magic fight (v0.4.5)
+### The Void Titan is a magic fight (v0.3.5 step 6)
 The user felt Jello and Mlem were outshone by DRLa and Oarebt, and the Desert already favours DRLa (Water weakness everywhere). So the Titan fight now favours magic and Mlem:
 - Every enemy there has thick DEF and thin MDEF: Void Spawn 140 / 60 (was 90 / 90), the Titan 270 / 110 (was 210 / 150). Guard's Void Ward shield on Hard 110 -> 75 (it scales off the higher DEF).
 - No Water or Light weakness anywhere: Titan Earth + Fire, Void Spawn Fire + Wind, the Tide spawn Fire + Thunder. Light gets a weakness only through Mlem's implant (with Jello + Oarebt both Light, it is always Light), and his Cosmic hits count against it.
 - Scales: Normal hp 1.0 -> 0.85, Hard hp 1.1 -> 0.95, atk 1.8 -> 1.7.
 - Sims (actions / lowest team HP): Normal: Jello teams 33-55, DRLa + Oarebt + Erlyn 76. Hard: Jello + Mlem/Oarebt + Erlyn 67-70 / 56-58% (all A or better), Jello + Mlem + Knot 55, DRLa + Oarebt + Erlyn 86 (A 50%), DRLa + Oarebt + Knot 73 / 18%, no sustain 33-58% wins. The guide now recommends Jello, Mlem and Erlyn.
 
-### Core debuffs keep their slot (v0.4.6)
+### Core debuffs keep their slot (v0.3.5 step 7)
 A character's signature debuff is `core`: [Rats] (every stack type), Mlem's implanted Weakness and DRLa's [Marked]. It takes one of the 5 debuff slots but is never the one pushed out: a new debuff pushes out the oldest generic one instead, and if all 5 are core nothing is pushed (the unit goes over the limit). Found in a Hard Titan log (Jello / Erlyn / Mlem, won in 54 actions, A): the Titan's own Vulnerable from Gather Void pushed the implant off. A named buff opts in with `core: true` (data/buffs.js).
 
-### 10 slots, core in front (v0.4.7, a trial)
+### 10 slots, core in front (v0.3.5 step 8, a trial)
 Buff and debuff slots 5 -> 10 each. Core is now the default for every named effect in data/buffs.js (Soaked, Corrupted, Riptide, Braced, Meadow, Rallying Cheer…), plus stacks, the implant and Cover; generic = the plain +X% / -X% effects and the status effects anyone can give (`generic: true`: Asleep, Paralyzed). On the card each side shows core effects in front (bigger, gold ring) and the generic ones fanned out behind them, overlapping, each hoverable (it lifts on hover). Sims (smart bot, 20 fights, Titan Hard and Desert Hard, 5 teams): no measurable change from 5 slots.
 
-### 5 core + 5 generic slots, new card layout (v0.4.8)
+### 5 core + 5 generic slots, new card layout (v0.3.5 step 9)
 The 10-slot trial was too crowded. Each side now has two pools: 5 core slots (`coreSlots`) and 5 generic ones (`maxBuffs` / `maxDebuffs`); a new effect only pushes out the oldest of its own pool. Card layout: the role icon moved to the bottom-left corner (same size as the ultimate gauge), so the status columns start at the top. Core effects are rounded squares with a gold border, stacked and centred on the card's edge; generic ones are round, on the outer side, each level with the gap between two core icons (alone, they stack against the edge). Enemy buffs start lower so the letter badge stays clear.
 
 ## Fight logs (balancing from real play)
