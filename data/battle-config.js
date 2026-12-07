@@ -14,8 +14,8 @@ FG.BATTLE = {
   summonAoeTaken: 0.5,       // summons take this share of damage from enemy AoE moves
   blastAdjacent: 0.5,        // Blast AoE: adjacent enemies take this share of the main hit (unless the ability says)
 
-  maxBuffs: 5,               // a unit can carry this many buffs and this many debuffs at once;
-  maxDebuffs: 5,             // a new one pushes out the oldest of its kind (see data/buffs.js)
+  maxBuffs: 10,              // a unit can carry this many buffs and this many debuffs at once;
+  maxDebuffs: 10,            // a new one pushes out the oldest of its kind (see data/buffs.js)
 
   weaknessEnemy: 1.5,   // allies hitting an enemy weakness
   weaknessAlly: 1.25,   // enemies hitting an ally weakness

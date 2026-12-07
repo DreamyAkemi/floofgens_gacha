@@ -275,6 +275,9 @@ The user felt Jello and Mlem were outshone by DRLa and Oarebt, and the Desert al
 ### Core debuffs keep their slot (v0.4.6)
 A character's signature debuff is `core`: [Rats] (every stack type), Mlem's implanted Weakness and DRLa's [Marked]. It takes one of the 5 debuff slots but is never the one pushed out: a new debuff pushes out the oldest generic one instead, and if all 5 are core nothing is pushed (the unit goes over the limit). Found in a Hard Titan log (Jello / Erlyn / Mlem, won in 54 actions, A): the Titan's own Vulnerable from Gather Void pushed the implant off. A named buff opts in with `core: true` (data/buffs.js).
 
+### 10 slots, core in front (v0.4.7, a trial)
+Buff and debuff slots 5 -> 10 each. Core is now the default for every named effect in data/buffs.js (Soaked, Corrupted, Riptide, Braced, Meadow, Rallying Cheer…), plus stacks, the implant and Cover; generic = the plain +X% / -X% effects and the status effects anyone can give (`generic: true`: Asleep, Paralyzed). On the card each side shows core effects in front (bigger, gold ring) and the generic ones fanned out behind them, overlapping, each hoverable (it lifts on hover). Sims (smart bot, 20 fights, Titan Hard and Desert Hard, 5 teams): no measurable change from 5 slots.
+
 ## Fight logs (balancing from real play)
 - The result screen has **Export log**: a JSON file (`js/battle-log.js`) with the seed, the team, every player decision (who acted, the ability and target, which options were usable, think time, and the whole board at that moment: HP, energy, SP, buffs with turns left, stacks, enemy intents, burrowed/enraged), the final board, the result screen stats and score, and the full event stream and battle log.
 - The engine is deterministic, so `node tools/replay-log.js <file> [--steps]` replays the fight exactly and checks it ends the same way. After a balance change the same replay shows how those choices would play out now.

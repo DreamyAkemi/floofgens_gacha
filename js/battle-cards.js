@@ -89,7 +89,7 @@ FG.updateCard = (card, unit, view) => {
       : b.good ? FG.UI_ASSETS.icons.buff : FG.UI_ASSETS.icons.debuff;
     const stat = b.parts.length === 1 && ["statMod", "damageDealt", "summonBoost"].includes(b.parts[0].type);
     const arrow = stat ? (b.parts[0].value > 0 ? "up" : "down") : "";
-    return `<span class="st ${b.good ? "good" : "bad"}" data-tip-name="${FG.escapeText(b.name)}" data-tip-desc="${FG.escapeText(FG.describeBuff(b))}"><img src="${FG.asset(icon)}" alt="">${
+    return `<span class="st ${b.good ? "good" : "bad"}${b.core ? " core" : ""}" data-tip-name="${FG.escapeText(b.name)}" data-tip-desc="${FG.escapeText(FG.describeBuff(b))}"><img src="${FG.asset(icon)}" alt="">${
       arrow ? `<i class="ar ${arrow}">${arrow === "up" ? "▲" : "▼"}</i>` : ""}${
       b.count ? `<i class="cnt">x${b.count}</i>` : ""}</span>`;
   };
@@ -97,15 +97,20 @@ FG.updateCard = (card, unit, view) => {
   let list = FG.buffList(unit);
   for (const [id, count] of Object.entries((view.stacks && view.stacks[unit.id]) || {})) {
     const key = `stacks:${id}`, def = FG.STACK_TYPES[id], at = list.findIndex(b => b.key === key);
-    const shown = { key, name: def.name, good: def.good, icon: def.icon, turns: Infinity, count, parts: [{ type: "stacks", count }],
+    const shown = { key, core: true, name: def.name, good: def.good, icon: def.icon, turns: Infinity, count, parts: [{ type: "stacks", count }],
       description: def.description.replace("{dmg}", def.damagePerStack) };
     if (at >= 0) list = list.filter((b, i) => i !== at || count > 0).map(b => b.key === key ? { ...b, count } : b);
     else if (count > 0) list = [...list, shown];
   }
-  // buffs sit on the card's left edge, debuffs on the right edge
+  // buffs sit on the card's left edge, debuffs on the right edge. Core effects (a character's named ones) stand in front in a
+  // column of bigger icons; generic ones (+X% / -X%, Asleep…) fan out behind them, overlapping, and lift on hover.
   list.reverse();
-  card.querySelector(".fcard-status.buffs").innerHTML = down ? "" : list.filter(b => b.good).map(badge).join("");
-  card.querySelector(".fcard-status.debuffs").innerHTML = down ? "" : list.filter(b => !b.good).map(badge).join("");
+  const side = good => {
+    const l = list.filter(b => b.good === good), core = l.filter(b => b.core), gen = l.filter(b => !b.core);
+    return (core.length ? `<div class="st-core">${core.map(badge).join("")}</div>` : "") + (gen.length ? `<div class="st-gen${core.length ? "" : " alone"}">${gen.map(badge).join("")}</div>` : "");
+  };
+  card.querySelector(".fcard-status.buffs").innerHTML = down ? "" : side(true);
+  card.querySelector(".fcard-status.debuffs").innerHTML = down ? "" : side(false);
 
   // Character stacks (for kits with a stack mechanic): unit.stack = { name, count, max } shows as beads.
   const stacks = card.querySelector(".fcard-stacks");

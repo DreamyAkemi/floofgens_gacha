@@ -19,8 +19,11 @@
 //   * the same buff (same name and same values) is never doubled: applying it again only refreshes its duration
 //   * buffs with a different name or different values stack
 //   * a unit carries at most FG.BATTLE.maxBuffs buffs and FG.BATTLE.maxDebuffs debuffs; a new one pushes out the oldest
-//   * core: true marks a character's signature effect (DRLa's Marked; also every STACK type and Mlem's implanted Weakness):
-//     it takes a slot but is never the one pushed out (the oldest generic one goes instead)
+//   * CORE vs GENERIC: every named buff here is CORE (a character's signature effect: Marked, Soaked, Corrupted, Meadow…),
+//     unless it says generic: true (status effects anyone can give: Asleep, Paralyzed). Every STACK type, Mlem's implanted
+//     Weakness and Knot's Cover are core too. The plain +X% / -X% effects (statMod, damageDealt, Guard…) are generic.
+//     A core effect takes a slot but is never the one pushed out (the oldest generic one goes instead); on the card it sits
+//     in front with a bigger icon, the generic ones fan out behind it.
 // STACK debuffs (e.g. Jello's rats): a counter on a unit, shown as an icon with "x3". They count toward the
 // debuff limit, never expire by time, and are managed by the owner's passive (see js/engine/passives.js).
 //   name, icon, max (highest count), description (shown in tooltips; {n} is the current count)
@@ -56,7 +59,7 @@ FG.COVER = { name: "Covered", good: true, line: duration => `Single-target attac
 FG.NAMED_BUFFS = {
   // DRLa's Eyes on You: a debuff on ONE enemy per caster (marking another enemy moves it). His passive follows ally hits on it.
   marked: {
-    name: "Marked", good: false, icon: "mark", unique: true, core: true,
+    name: "Marked", good: false, icon: "mark", unique: true,
     description: "DEF -30%. DRLa follows up when an ally damages this enemy",
     effects: [{ type: "statMod", stat: "def", value: -0.3 }],
   },
@@ -78,13 +81,13 @@ FG.NAMED_BUFFS = {
   // Paralyzed: a generic debuff, not tied to any character: any ability or passive (ally or enemy) can give it with { type: "buff", id: "paralyzed" }.
   // At the start of each of the holder's turns, `chance`% to lose that turn (see nextTurn in js/engine/battle.js).
   paralyzed: {
-    name: "Paralyzed", good: false, icon: "paralyze",
+    name: "Paralyzed", good: false, icon: "paralyze", generic: true,
     description: "SPD -10% and a 40% chance to lose each turn",
     effects: [{ type: "statMod", stat: "spd", value: -0.1 }, { type: "paralyze", chance: 40 }],
   },
   // Asleep: skips its next turn (what else sleep should do is still to be decided)
   asleep: {
-    name: "Asleep", good: false, icon: "sleep",
+    name: "Asleep", good: false, icon: "sleep", generic: true,
     effects: [{ type: "sleep" }],
   },
   corrupted: {

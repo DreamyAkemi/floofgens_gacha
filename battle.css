@@ -130,8 +130,19 @@
 .weak-circle .element-icon{width:17px;height:17px}
 .weak-circle.n3 .element-icon{width:15px;height:15px}
 /* buff/debuff indicators: small round badges hanging on the card's right edge */
-.fcard-status{position:absolute;z-index:3;right:-12px;top:16%;max-height:76%;display:flex;flex-direction:column;flex-wrap:wrap-reverse;gap:3px;pointer-events:none}
-.fcard-status.buffs{right:auto;left:-12px;flex-wrap:wrap}
+.fcard-status{position:absolute;z-index:3;right:-14px;top:14%;display:flex;flex-direction:row;align-items:flex-start;pointer-events:none}
+.fcard-status.buffs{right:auto;left:-14px;flex-direction:row-reverse}
+/* core effects (a character's named ones) stand in front, bigger, with a gold ring; generic ones fan out behind, overlapping */
+.st-core,.st-gen{display:flex;flex-direction:column;position:relative}
+.st-core{z-index:2;gap:3px}
+.st-gen{z-index:1;margin-top:9px}
+.fcard-status.debuffs .st-gen:not(.alone){margin-left:-7px}
+.fcard-status.buffs .st-gen:not(.alone){margin-right:-7px}
+.st-gen.alone{margin-top:0}
+.fcard-status .st-core .st.core{width:31px;height:31px;padding:4px;border-color:#f2d48a;box-shadow:0 0 0 1.5px #2a1608,0 0 9px 1px #f2d48acc,1px 2px 3px #000a}
+.fcard-status .st-gen .st{width:22px;height:22px;padding:2px;transition:transform .12s}
+.fcard-status .st-gen .st + .st{margin-top:-6px}
+.fcard-status .st-gen .st:hover{z-index:5;transform:scale(1.35)}
 .fcard-status .st{position:relative;width:24px;height:24px;border-radius:50%;background:#4a2f1a;border:2px solid #d9b97a;box-sizing:border-box;padding:3px;box-shadow:1px 2px 2px #0008}
 .fcard-status .st.good{border-color:#5fcf7a;background:#1f4a2a}
 .fcard-status .st.bad{border-color:#d86a5a;background:#5a2420}

@@ -299,7 +299,7 @@ const applyCover = (state, caster, target, effect) => {
   if (!effect.all) for (const a of state.allies) a.effects = a.effects.filter(e => !(e.type === "cover" && e.sourceId === caster.id));
   target.effects = target.effects.filter(e => !(e.type === "cover" && e.sourceId === caster.id));
   makeRoom(state, target, true);
-  target.effects.push({ type: "cover", turns: effect.duration, buffKey: `cover:${caster.id}`, name: FG.COVER.name, good: true, icon: "guard",
+  target.effects.push({ type: "cover", turns: effect.duration, buffKey: `cover:${caster.id}`, core: true, name: FG.COVER.name, good: true, icon: "guard",
     sourceId: caster.id, tickOn: "source", skipTick: true, description: `Single-target attacks hit ${caster.name} instead (not area attacks)` });
   log(state, `  ${target.name}: ${FG.COVER.name} by ${caster.name}`);
   emit(state, { type: "effect", targetId: target.id, label: FG.COVER.name, kind: "gain", name: FG.COVER.name, good: true });
@@ -515,7 +515,7 @@ FG.buffSpec = effect => {
   if (effect.type === "buff") {
     const def = FG.NAMED_BUFFS[effect.id];
     if (!def) throw new Error(`Unknown named buff ${effect.id}`);
-    return { key: effect.id, name: def.name, good: def.good !== false, icon: def.icon, description: def.description, tickOn: def.tickOn, skipTick: effect.skipTick, unique: def.unique, aura: def.aura, core: def.core,
+    return { key: effect.id, name: def.name, good: def.good !== false, icon: def.icon, description: def.description, tickOn: def.tickOn, skipTick: effect.skipTick, unique: def.unique, aura: def.aura, core: !def.generic,
       parts: def.effects.map(p => ({ ...p })) };
   }
   const v = effect.value || 0, el = effect.element ? ` ${effect.element}` : "";
@@ -547,7 +547,7 @@ FG.buffList = (unit, { auras = false } = {}) => {
 };
 
 // Make room for one more buff (or debuff): the oldest of that kind is dispelled when the unit is full.
-// A character's CORE effect (Rats, an implanted Weakness, Marked: `core: true`) takes a slot but is never the one pushed out:
+// A CORE effect (a character's named effect, Rats, an implanted Weakness, Cover: `core: true`; see data/buffs.js) takes a slot but is never the one pushed out:
 // the oldest generic one goes instead. If every slot holds a core effect, nothing is pushed out (the unit goes over the limit).
 const makeRoom = (state, target, good) => {
   const same = FG.buffList(target).filter(b => b.good === good);

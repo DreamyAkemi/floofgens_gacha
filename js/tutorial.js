@@ -123,7 +123,7 @@ FG.TUTORIALS = [
       <ul>
         <li>${T.good("Buffs")} are green in ability text, ${T.bad("debuffs")} are red and ${T.unique("unique effects")} are purple.</li>
         <li><b>Durations</b> are in turns, written like <b>2T</b>. An effect counts down on its owner's own turns, so a 2T buff on yourself lasts through your next turn.</li>
-        <li>A unit can carry at most <b>${B().maxBuffs} buffs</b> and <b>${B().maxDebuffs} debuffs</b>. A new one pushes out the oldest of its kind, but never a character's signature debuff (Rats, an implanted Weakness, Marked).</li>
+        <li>A unit can carry at most <b>${B().maxBuffs} buffs</b> and <b>${B().maxDebuffs} debuffs</b>. A new one pushes out the oldest generic one (+X% / -X%, Asleep, Paralyzed), never a character's own named effect (Rats, Marked, Meadow…): those sit in front with a bigger icon.</li>
         <li>The same effect never doubles up, re-applying it just refreshes its duration.</li>
         <li>Effects written in <b>[Brackets]</b>, like ${T.good("[Braced]")}, are special: the ability text lists their exact rules on a line below.</li>
       </ul>

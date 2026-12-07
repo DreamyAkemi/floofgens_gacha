@@ -25,6 +25,9 @@ const enemy = (weaknesses, stats = {}) => {
 
 const strike = { damageType: "physical", power: 100, target: "enemy" };
 
+// run a slot-limit test with a given number of buff / debuff slots (the mechanism, whatever the current config says)
+const capped = (n, fn) => { const B = FG.BATTLE, old = [B.maxBuffs, B.maxDebuffs]; B.maxBuffs = B.maxDebuffs = n; try { fn(); } finally { [B.maxBuffs, B.maxDebuffs] = old; } };
+
 test("damage formula: power x ATK x 100/(100+DEF)", () => {
   const ally = FG.createAlly(char("DRLa"), 0); ally.stats.atk = 120;   // Fighter, pinned ATK
   const foe = enemy([], { def: 100 });
@@ -442,14 +445,14 @@ test("Knot: counter hits Earth Physical, gives extra energy, scales with Brace, 
   assert.strictEqual(foe.hp, foe.maxHp, "no counter from a defeated Knot");
 });
 
-test("a unique-effect buff (Unyielding) never pushes a buff out of a full bar, and is never pushed out", () => {
+test("a unique-effect buff (Unyielding) never pushes a buff out of a full bar, and is never pushed out (with 5 slots)", () => capped(5, () => {
   const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1)), knot = s.allies[0];
   for (const st of ["atk", "matk", "def", "mdef", "spd"]) FG.addBuff(s, knot, { type: "statMod", stat: st, value: 0.1 }, 3);
   FG.addBuff(s, knot, { type: "buff", id: "unyielding" }, 1);
   assert.strictEqual(FG.buffList(knot).length, 5, "all 5 slots still there");
   FG.addBuff(s, knot, { type: "statMod", stat: "atk", value: 0.3 }, 3);   // a 6th buff pushes out the oldest stat buff, not Unyielding
   assert.ok(knot.effects.some(e => e.buffKey === "unyielding"));
-});
+}));
 
 test("Knot's Unyielding (ult): a buff on Knot only, every ally takes 50% less damage until Knot's next turn, no damage dealt", () => {
   const s = knotTurn(manual(knotTeam(), FG.encounters.cavern, 1));
@@ -725,7 +728,7 @@ test("named buffs do several things at once and are unique by name", () => {
   assert.strictEqual(FG.statMultiplier(t, "mdef"), 1.5);
 });
 
-test("at most 5 buffs and 5 debuffs: the oldest is dispelled first", () => {
+test("at most 5 buffs and 5 debuffs: the oldest is dispelled first (with 5 slots)", () => capped(5, () => {
   const s = start(team(), FG.encounters.meadow, 1);
   const t = s.allies[1];
   for (let i = 1; i <= 6; i++) castOn(s, 0, t.id, rally(i / 100));
@@ -735,9 +738,9 @@ test("at most 5 buffs and 5 debuffs: the oldest is dispelled first", () => {
   castOn(s, 0, t.id, rally(-0.1));                       // a debuff does not count against the buff limit
   assert.strictEqual(FG.buffList(t).filter(b => b.good).length, 5);
   assert.strictEqual(FG.buffList(t).filter(b => !b.good).length, 1);
-});
+}));
 
-test("core debuffs (Rats, implanted Weakness, Marked) take a slot but are never pushed out by generic debuffs", () => {
+test("core debuffs (Rats, implanted Weakness, Marked) take a slot but are never pushed out by generic debuffs (with 5 slots)", () => capped(5, () => {
   const s = start(team(), FG.encounters.meadow, 1);
   const e = s.enemies[0];
   e.effects = [];
@@ -749,6 +752,13 @@ test("core debuffs (Rats, implanted Weakness, Marked) take a slot but are never 
   assert.strictEqual(keys.length, 5);
   for (const k of ["marked", "stacks:rats", "implant"]) assert.ok(keys.includes(k), k);
   assert.ok(keys.includes("ATK Down:-0.06") && keys.includes("ATK Down:-0.05"), "the newest generic ones stay");
+}));
+
+test("core or generic: named character effects are core, Asleep / Paralyzed and plain +X% / -X% effects are generic", () => {
+  for (const id of ["marked", "soaked", "corrupted", "riptide", "braced", "wildflowerMeadow", "rallyingCheer"]) assert.ok(FG.buffSpec({ type: "buff", id }).core, id);
+  for (const id of ["asleep", "paralyzed"]) assert.ok(!FG.buffSpec({ type: "buff", id }).core, id);
+  assert.ok(!FG.buffSpec({ type: "statMod", stat: "atk", value: -0.1 }).core);
+  assert.strictEqual(FG.BATTLE.maxBuffs, 10); assert.strictEqual(FG.BATTLE.maxDebuffs, 10);
 });
 
 test("turn order counts actions and projects the next turns", () => {
