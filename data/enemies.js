@@ -314,8 +314,8 @@ FG.ENCOUNTER_GUIDE = {
     team: [
       { name: "DRLa", why: "Water hits every enemy's weakness." },
       { name: "Oarebt", why: "Pep Talk and Baton Pass on DRLa: kill the scorpions before their Venom bursts." },
-      { name: "Knotanother", why: "Braced guards the whole team, and Cover takes the Eruption for whoever it names. (Soloko works too: his Shields soak Venom.)" },
+      { name: "Soloko", why: "His Shields soak the Venom bursts and take the sting out of the Eruption. (Knotanother works too: Cover takes the Eruption.)" },
     ],
   },
 };
-FG.ENCOUNTER_GUIDE_NOTE = "Recommended teams are the ones that reach S most often on Hard, with good play. Bring a tank (Knotanother or Soloko). Oarebt and Mlem make others hit harder rather than hitting hard themselves: pair them with DRLa or Jello. A team with no damage dealer to boost struggles.";
+FG.ENCOUNTER_GUIDE_NOTE = "Recommended teams are the ones that reach S most often on Hard, with good play. Bring sustain: a tank (Knotanother, Soloko) or a healer (Erlyn). Oarebt and Mlem make others hit harder rather than hitting hard themselves: pair them with DRLa or Jello. A team with no damage dealer to boost struggles.";
