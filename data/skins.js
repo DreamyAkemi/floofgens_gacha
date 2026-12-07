@@ -7,4 +7,7 @@ FG.SKINS = {
   Jello: [{ id: "christmas", name: "Reindeer Games", image: "assets/portraits/skins/jello-christmas.webp" }],
   Oarebt: [{ id: "lunar", name: "Lunar Festival", image: "assets/portraits/skins/oarebt-lunar.webp" }],
   Erlyn: [{ id: "lunar", name: "Lunar Festival", image: "assets/portraits/skins/erlyn-lunar.webp" }],
+  Mlem: [{ id: "pyjama", name: "Pyjama Party", image: "assets/portraits/skins/mlem-pyjama.webp" }],
+  Soloko: [{ id: "summer", name: "Summer Vibes", image: "assets/portraits/skins/soloko-summer.webp" }],
+  Knotanother: [{ id: "summer", name: "Summer Vibes", image: "assets/portraits/skins/knotanother-summer.webp" }],
 };
