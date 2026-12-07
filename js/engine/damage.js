@@ -43,7 +43,7 @@ FG.effectiveDefence = (caster, target, stat) => {
   const shred = Math.min(FG.BATTLE.shredCap, Math.max(0, down + (caster ? FG.effectSum(caster, "ignoreDef") : 0)));
   return target.stats[stat] * (1 + up) * (1 - shred);
 };
-// DMG RED (damage reduction): its own bucket, after DEF. Every "dmgReduction" on the target plus every party-wide
+// DMG Res (damage reduction): its own bucket, after DEF. Every "dmgReduction" on the target plus every party-wide
 // "allyGuard" on a living teammate (Knot's [Braced] and Unyielding) add up; capped at BATTLE.reductionCap.
 // It is the mirror of DMG Up: a flat multiplier, separate from DEF / MDEF Up (those change a stat).
 FG.damageReduction = target => {

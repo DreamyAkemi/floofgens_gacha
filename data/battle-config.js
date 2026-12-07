@@ -28,6 +28,6 @@ FG.BATTLE = {
 
   defScale: 100,        // damage multiplier = defScale / (defScale + DEF)
   shredCap: 1,          // DEF Down + DEF ignore add up in one pool; at 1 they can strip all of it (docs/BALANCE.md)
-  reductionCap: 0.9,    // DMG RED effects add up; a unit never takes less than 10% of a hit this way
+  reductionCap: 0.9,    // DMG Res effects add up; a unit never takes less than 10% of a hit this way
   maxActions: 400,      // simulator gives up after this many actions
 };

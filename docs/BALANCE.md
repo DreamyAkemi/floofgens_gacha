@@ -12,16 +12,16 @@ damage = power% x attack stat                          (ATK, MATK, or DEF for Kn
        x 100 / (100 + DEF x (1 + DEF Up) x (1 - shred))   the DEF bucket (MDEF for magic)
        x (1 + DMG Up)                                 the DMG% bucket   (FG.BATTLE.dealtFloor keeps it above 0.2)
        x (1 + DMG Taken Up)                           vulnerability     (implants, Soaked, Gather Void)
-       x (1 - DMG RED)                                damage reduction  (capped at FG.BATTLE.reductionCap = 90%)
+       x (1 - DMG Res)                                damage reduction  (capped at FG.BATTLE.reductionCap = 90%)
        x 1.5 on a weakness hit                        (Rallying Cheer raises it)
 ```
 
 - **Shred** = every DEF Down on the target + every DEF ignore on the attacker, in **one additive pool**
   (DRLa's Marked 30% + Oarebt's Fired Up 15% + Tailwind 20% = 65% of the DEF gone). Capped at 100% (`shredCap`).
 - **DEF Up** multiplies the base on its own, so a shred is never wasted against a buffed enemy.
-- **DMG RED** (damage reduction, `dmgReduction` effects) is the mirror of DMG Up: a flat "takes X% less damage", its own
+- **DMG Res** (damage reduction, `dmgReduction` effects) is the mirror of DMG Up: a flat "takes X% less damage", its own
   multiplier, separate from DEF / MDEF Up (those change a stat, so they do more on a unit that already has DEF).
-  It reads "DMG RED +15%". Party-wide versions (`allyGuard`, Knot's [Braced] and Unyielding) sit on the giver and count
+  It reads "DMG Res +15%". Party-wide versions (`allyGuard`, Knot's [Braced] and Unyielding) sit on the giver and count
   for every living ally. Enemies can have it too (Heat Haze). No per-element resistance: too niche.
 - ATK / MATK buffs stay in the stat (they add with each other inside the stat).
 
@@ -91,7 +91,7 @@ A sustain slot is either a healer (less damage, keeps the team up) or a tank / b
 ## Defensive counters
 Defence should be a real answer, not a side note:
 - DEF / MDEF Up buffs: 30-50%. They do more on characters who already have DEF (a tank), as they should.
-- DMG RED: 15-30% on a buff, up to 50% on a big, short window (Knot's ultimate). It works on everyone the same way.
+- DMG Res: 15-30% on a buff, up to 50% on a big, short window (Knot's ultimate). It works on everyone the same way.
 - An enemy that hits one damage type hard (heavy magic, heavy physical) should make the matching DEF / MDEF kit the
-  default pick for that fight; DMG RED is the general answer to big hits.
+  default pick for that fight; DMG Res is the general answer to big hits.
 - Healing scales from Max HP; Shields from DEF or Max HP.

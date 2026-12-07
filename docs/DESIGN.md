@@ -48,7 +48,7 @@ Base stats come from the role (data/stats.js); individual characters can overrid
 
 ## Damage
 - Each ability is Physical (ATK vs DEF) or Magic (MATK vs MDEF).
-- The full formula, the buckets (DEF with its shred pool, DMG%, vulnerability, DMG RED, weakness) and the stat bands for
+- The full formula, the buckets (DEF with its shred pool, DMG%, vulnerability, DMG Res, weakness) and the stat bands for
   allies and enemies are in docs/BALANCE.md. Follow it for every new kit and enemy.
 
 ## Battle rules
@@ -155,8 +155,8 @@ These are rules, not suggestions. `FG.describeAbility` generates text that follo
 ## Knotanother (Earth Tank, counter cover)
 - Stats: HP 1500, ATK 100, MATK 55, DEF 115, MDEF 95, SPD 84. **All his damage scales off DEF** (ability field `scale:"def"`; numbers unchanged). Basic Headbutt 50% DEF; Cover (1 SP); **Brawl & Brace** (1 SP, 130% DEF Earth Physical, Single, then gains [Braced] 2T); **Nobody Gets Hurt!** (90 energy, regenerates 1 SP, no damage: Knot gains [Unyielding] and [Braced] 2T).
 - **Cover** (`effect type "cover"`): one covered ally per caster. Every enemy **single-target** attack that would hit the covered ally hits the protector instead (`FG.coverRedirect`). **Area attacks are not stopped.** Cannot target self. Lasts N of the *protector's* own turns (`tickOn:"source"`, not ticked in the applying action). Ends when the protector is defeated.
-- **Nobody Gets Hurt!** (ultimate, 90 energy, +1 SP, no damage; also gives Knot [Braced] 2T): named buff `unyielding` on **Knot only** (effects `allyGuard` 50% DMG RED and `doubleCounter`). While it is up every living ally takes 50% less damage (`FG.calcDamage` adds the squad's `allyGuard` to the target's DMG Taken bucket; allies carry a `squad` reference set in `startBattle`) and Knot counters twice per hit. It is a `tickOn:"source"` buff, so 1T lasts until Knot's next turn: use it right before a big hit. It is Knot's **unique effect**: the buff has `aura: true` (no buff slot, never pushed out, left out of `FG.buffList` unless `{ auras: true }`), and his passive's `aura: "unyielding"` shows its icon at the card's bottom centre, lit while the buff is up and grey otherwise.
-- **Counter** passive (`FG.PASSIVES.counter`, hooks `unitHit`, `waveStart`): counters every hit he survives (each AoE hit too), Earth Physical `counterPower`% DEF, +`energy` energy per counter; **Braced** (`counterBoost` +50%, DMG RED +30%) scales it. He starts every wave with Braced (2T).
+- **Nobody Gets Hurt!** (ultimate, 90 energy, +1 SP, no damage; also gives Knot [Braced] 2T): named buff `unyielding` on **Knot only** (effects `allyGuard` 50% DMG Res and `doubleCounter`). While it is up every living ally takes 50% less damage (`FG.calcDamage` adds the squad's `allyGuard` to the target's DMG Taken bucket; allies carry a `squad` reference set in `startBattle`) and Knot counters twice per hit. It is a `tickOn:"source"` buff, so 1T lasts until Knot's next turn: use it right before a big hit. It is Knot's **unique effect**: the buff has `aura: true` (no buff slot, never pushed out, left out of `FG.buffList` unless `{ auras: true }`), and his passive's `aura: "unyielding"` shows its icon at the card's bottom centre, lit while the buff is up and grey otherwise.
+- **Counter** passive (`FG.PASSIVES.counter`, hooks `unitHit`, `waveStart`): counters every hit he survives (each AoE hit too), Earth Physical `counterPower`% DEF, +`energy` energy per counter; **Braced** (`counterBoost` +50%, DMG Res +30%) scales it. He starts every wave with Braced (2T).
 - Enemy AI targeting is uniform random (x1.5 weight for a weak ally); Knot being hit most often is Cover's redirect, not the AI.
 - Tests: "Knot: ..." in tests/engine.test.js.
 
@@ -247,12 +247,12 @@ The user approved trying telegraphed big hits so tanks and healers have somethin
 - Meadow is the first fight, so it has only one AoE (Whirlwind); Spore Shot and Static Jolt hit one target. Meadow Hard atk 1.6.
 - Sims (smart bot, Hard, win / lowest team HP): Desert: Knot team 100% / 45%, Erlyn + DRLa + Oarebt 93% / 59%, no sustain 0-53%. Titan: Knot 100% / 36%, Erlyn teams 100% / 35-68%, no sustain 0-87%. Meadow: Knot 100% / 53%, Erlyn + DRLa + Oarebt 93% / 46%; Jello + Oarebt + Erlyn is still weak there (20%: too slow, about 130 actions).
 
-### DMG RED replaces RES (v0.4.3)
-The user found per-element resistance too niche and annoying. It is gone; instead **DMG RED** (`dmgReduction`, "DMG RED +15%")
+### DMG Res replaces per-element RES (v0.4.3; first called DMG RED)
+The user found per-element resistance too niche and annoying. It is gone; instead **DMG Res** (`dmgReduction`, "DMG Res +15%")
 is a plain damage reduction, the mirror of DMG Up, in its own multiplier after DEF (`FG.damageReduction`, cap 90%: the old
 damage-taken floor, so Knot's numbers did not change). DMG Taken is now only for vulnerability. Knot's [Braced] (30% self,
 15% allies) and Unyielding (50% allies), Heat Haze and the Tank preset's Provoke moved onto it. Erlyn's [Wildflower Meadow]
-now also gives DMG RED +15%. Sims (Hard, win / lowest team HP): Erlyn + DRLa + Oarebt 100% everywhere, lowest 51-61%
+now also gives DMG Res +15%. Sims (Hard, win / lowest team HP): Erlyn + DRLa + Oarebt 100% everywhere, lowest 51-61%
 (was 93-100%, 46-59%); Jello + Oarebt + Erlyn on Meadow 20% -> 47%; tank teams unchanged.
 
 ## Fight logs (balancing from real play)

@@ -14,7 +14,7 @@
 //     statMod      { stat, value, duration }     value is additive, e.g. 0.3 = +30%, -0.2 = -20%
 //     damageDealt  { value, duration }
 //     damageTaken  { value, duration, element? } vulnerability: takes more (optionally only from one element)
-//     dmgReduction { value, duration }          DMG RED: takes less, its own multiplier (see FG.damageReduction)
+//     dmgReduction { value, duration }          DMG Res: takes less, its own multiplier (see FG.damageReduction)
 //     taunt        { duration }                  single-target enemy attacks must hit this unit
 //     buff         { id, duration }              a NAMED buff from data/buffs.js (can do several things at once)
 //
@@ -108,8 +108,8 @@ const partText = p => ({
   damageDealt: () => `${p.element ? p.element + " " : ""}DMG ${signed(p.value)}`,
   damageTaken: () => `${p.element ? p.element + " " : ""}DMG Taken ${signed(p.value)}`,
   taunt: () => "Taunt",
-  allyGuard: () => `Allies DMG RED ${signed(p.value)}`,
-  dmgReduction: () => `DMG RED ${signed(p.value)}`,
+  allyGuard: () => `Allies DMG Res ${signed(p.value)}`,
+  dmgReduction: () => `DMG Res ${signed(p.value)}`,
   sleep: () => "Skips its next turn",
   counterBoost: () => `Counter DMG ${signed(p.value)}`,
   weaknessMod: () => `Weakness DMG x${p.value}`,
