@@ -196,7 +196,7 @@ FG.Studio.modules = FG.Studio.modules || {};
         const file = files.find(f => /\.json$/i.test(f.name) || f.type === "application/json"), pics = files.filter(f => f !== file);
         if (!file) return S.toast("Pick the effect file (.fx.json), with its pictures if it has new ones.", "error");
         let data; try { data = JSON.parse(await file.text()); } catch (e) { return S.toast("That file is not valid JSON.", "error"); }
-        const def = data && data.format === "floofgens-fx" ? data.effect : data;
+        const def = data && (data.format === "floofquest-fx" || data.format === "floofgens-fx") ? data.effect : data;   // (floofgens-fx: files exported before the rename)
         if (!def || !Array.isArray(def.layers)) return S.toast("That file is not an effect exported from the VFX Studio.", "error");
         // pictures picked with it go where the effect expects them: matched by file name (tidal-slash.png -> assets/fx/tidal-slash.webp)
         const srcs = new Set(); for (const L of def.layers) for (const src of [L.sprite && L.sprite.src, L.particles && L.particles.src]) if (src) srcs.add(src);
@@ -212,7 +212,7 @@ FG.Studio.modules = FG.Studio.modules || {};
         if (probs.length) S.toast(`Imported, with ${probs.length} problem${probs.length === 1 ? "" : "s"} (see the list under the timeline).`, "info", 5000);
       };
       const duplicate = async () => { const d = cur(); const name = await S.prompt("Duplicate", "Name of the copy", `${d.name} copy`); if (!name) return; addEffect(Object.assign(S.copy(d), { name }), `Duplicate ${d.name}`); };
-      const exportFx = () => { const d = cur(); download(`${sel.id}.fx.json`, JSON.stringify({ format: "floofgens-fx", v: FG.FX_VERSION, id: sel.id, effect: d }, null, 1)); };
+      const exportFx = () => { const d = cur(); download(`${sel.id}.fx.json`, JSON.stringify({ format: "floofquest-fx", v: FG.FX_VERSION, id: sel.id, effect: d }, null, 1)); };
       const remove = async () => {
         const d = cur(), users = S.vfxUsers(sel.id);
         if (!await S.confirm("Delete", `Delete “${d.name}”?${users.length ? ` ${users.length} abilit${users.length === 1 ? "y uses" : "ies use"} it and will fall back to the default look.` : ""} You can undo it until you close the page.`, "Delete", true)) return;

@@ -18,12 +18,12 @@ Everything under **Implemented** is read by the player (`js/fx-player.js`) and t
 ### The export wrapper
 
 ```json
-{ "format": "floofgens-fx", "v": 1, "id": "waterSweep", "effect": { ...effect definition... } }
+{ "format": "floofquest-fx", "v": 1, "id": "waterSweep", "effect": { ...effect definition... } }
 ```
 
 | Field    | Meaning |
 |----------|---------|
-| `format` | Always `"floofgens-fx"`. |
+| `format` | Always `"floofquest-fx"` (files exported before the rename say `"floofgens-fx"`; both import). |
 | `v`      | Format version (currently `1`). |
 | `id`     | The effect's id when it was exported (informational only). |
 | `effect` | The effect definition (section 2). |
@@ -368,7 +368,7 @@ This is the exact file the Export button produces for the built-in `waterSweep` 
 
 ```json
 {
- "format": "floofgens-fx",
+ "format": "floofquest-fx",
  "v": 1,
  "id": "waterSweep",
  "effect": {

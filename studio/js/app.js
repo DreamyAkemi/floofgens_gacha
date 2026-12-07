@@ -60,8 +60,9 @@ FG.Studio = FG.Studio || {};
   };
 
   // ---- GitHub settings ----
-  const ghDefaults = { owner: "DreamyAkemi", repo: "floofgens_gacha", branch: "studio-edits", base: "main", token: "" };
-  app.ghSettings = () => { try { return Object.assign({}, ghDefaults, JSON.parse(ls.getItem(GH_KEY) || "{}")); } catch (e) { return Object.assign({}, ghDefaults); } };
+  const ghDefaults = { owner: "DreamyAkemi", repo: "FloofQuest", branch: "studio-edits", base: "main", token: "" };
+  // the repository was called floofgens_gacha before it was renamed: saved settings that still say so move to the new name
+  app.ghSettings = () => { try { const v = Object.assign({}, ghDefaults, JSON.parse(ls.getItem(GH_KEY) || "{}")); if (v.repo === "floofgens_gacha") v.repo = ghDefaults.repo; return v; } catch (e) { return Object.assign({}, ghDefaults); } };
   const saveGhSettings = v => { if (ls) ls.setItem(GH_KEY, JSON.stringify(v)); };
 
   const download = (name, text) => {
