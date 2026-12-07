@@ -1333,6 +1333,18 @@ test("Erlyn: heals scale off his Max HP, Gentle Breeze cleanses Venom, the Meado
   assert.strictEqual(drla.energy, 30); assert.strictEqual(erlyn.energy, 0);
 });
 
+test("turn order bar: after [Tailwind] it shows the free turns, then the turns the team still has before the enemies", () => {
+  const s = manual([char("Erlyn"), char("Jello"), char("Knotanother")], FG.encounters.desert, 1);
+  for (const u of s.allies) u.stats.spd = 130; for (const e of s.enemies) e.stats.spd = 90; FG.resetTimeline(s);
+  s.autoEnemies = true; while (s.phase === "enemy") FG.stepEnemy(s);
+  const erlyn = s.allies[0]; erlyn.tailGauge = 100; FG.engine.setCharge(s, erlyn, 100);
+  FG.act(s, "basic", s.enemies[0].id);                      // the action fills nothing, but the gauge is full: Tailwind goes off
+  const shown = FG.turnOrder(s, 8).list.map(t => t.id + (t.free ? "*" : ""));
+  const real = [], c = FG.cloneState(s); c.autoEnemies = false;
+  while (real.length < 8) { real.push(c.current.id + (c.current.keepDist !== undefined ? "*" : "")); if (c.phase === "player") FG.act(c, "basic", c.enemies.find(x => x.alive).id); else FG.stepEnemy(c); }
+  assert.strictEqual(JSON.stringify(shown), JSON.stringify(real));
+  assert.strictEqual(shown.slice(0, 5).join(" "), "ally0* ally1* ally2* ally1 ally2", "3 free turns, then Jello and Knot's own turns, still before the enemies");
+});
 test("Erlyn's [Tailwind]: fills from real healing, then every ally takes a free extra turn before the enemies; every time it fills", () => {
   const s = manual([char("Erlyn"), char("DRLa"), char("Knotanother")], FG.encounters.cavern, 1);
   const [erlyn, drla] = s.allies;

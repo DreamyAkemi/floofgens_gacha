@@ -936,11 +936,18 @@ FG.findTaunter = state => enemyTaunter(state);   // for the UI: who is forcing s
 // Turn order for display: the unit acting now, then the next turns projected from current speeds
 // (no side effects). The projection also counts buffs and debuffs down the way the battle will (end of each
 // simulated action), so a SPD buff that is about to run out already shifts the later turns.
+// Extra turns ([Tailwind]) follow the battle's rules too: after one, the unit goes back to where it was (keepDist), so its
+// own turn still comes; `free: true` marks an extra turn.
 FG.turnOrder = (state, count = 10) => {
   if (state.phase !== "player" && state.phase !== "enemy") return { action: state.actionCount + 1, list: [] };
-  const entry = u => ({ id: u.id, side: u.side, letter: u.side === "enemy" ? String.fromCharCode(65 + u.slot) : "" });
   const units = timeline(state);
-  const sim = new Map(units.map(u => [u, { dist: u.dist, fx: u.effects.map(e => ({ ...e })), spd: 1 }]));
+  const sim = new Map(units.map(u => [u, { dist: u.dist, fx: u.effects.map(e => ({ ...e })), spd: 1, keepDist: u.keepDist, pending: !!u.extraTurnPending, nextUp: !!u.nextUp }]));
+  const entry = u => ({ id: u.id, side: u.side, letter: u.side === "enemy" ? String.fromCharCode(65 + u.slot) : "", free: sim.get(u).keepDist !== undefined });
+  const acted = u => {   // where the unit goes after its turn (same as the end of an action in the battle)
+    const v = sim.get(u);
+    v.dist = v.keepDist !== undefined ? v.keepDist : B().turnDistance; v.keepDist = undefined;
+    if (v.pending) { v.pending = false; v.keepDist = B().turnDistance; v.dist = 0; }
+  };
   const speed = u => Math.max(1, FG.currentStat({ stats: u.stats, effects: sim.get(u).fx }, "spd"));
   const refresh = () => { for (const u of sim.keys()) sim.get(u).spd = speed(u); };
   // an action ends: same counting rules as tickEffects
@@ -954,14 +961,16 @@ FG.turnOrder = (state, count = 10) => {
   };
   refresh();
   const list = [entry(state.current)];
-  sim.get(state.current).dist = B().turnDistance;
+  acted(state.current);
   tick(state.current);
   while (list.length < count && sim.size) {
     let actor = null, best = Infinity;
-    for (const [u, v] of sim) if (v.dist / v.spd < best - 1e-9) { actor = u; best = v.dist / v.spd; }
+    const passed = [...sim.keys()].find(u => sim.get(u).nextUp);   // Baton Pass / Tailwind: goes first, like nextTurn
+    if (passed) { sim.get(passed).nextUp = false; actor = passed; best = sim.get(passed).dist / sim.get(passed).spd; }
+    else for (const [u, v] of sim) if (v.dist / v.spd < best - 1e-9) { actor = u; best = v.dist / v.spd; }
     for (const [u, v] of sim) if (u !== actor) v.dist = Math.max(0, v.dist - best * v.spd);
-    sim.get(actor).dist = B().turnDistance;
     list.push(entry(actor));
+    acted(actor);
     tick(actor);
   }
   return { action: state.actionCount + 1, list };

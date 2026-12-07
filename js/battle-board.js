@@ -197,7 +197,7 @@
     const icon = (t, cur) => {
       const u = units[t.id];
       return t.side === "ally"
-        ? `<span class="to-icon ${cur ? "cur" : ""}" title="${FG.escapeText(u.name)}" style="background-image:url('${u.char.image}')"><i class="let ally">${u.slot + 1}</i></span>`
+        ? `<span class="to-icon ${cur ? "cur" : ""} ${t.free ? "free" : ""}" title="${FG.escapeText(u.name)}${t.free ? " (extra turn: free)" : ""}" style="background-image:url('${u.char.image}')"><i class="let ally">${u.slot + 1}</i>${t.free ? `<i class="to-free">»</i>` : ""}</span>`
         : `<span class="to-icon enemy ${cur ? "cur" : ""}" title="${FG.escapeText(u.name)}"><img src="${FG.asset(FG.UI_ASSETS.enemyIcon)}" alt=""><i class="let">${t.letter}</i></span>`;
     };
     FG.$("turn-order").innerHTML = order.list.length

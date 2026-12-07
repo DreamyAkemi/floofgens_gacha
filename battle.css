@@ -438,6 +438,8 @@
 .to-icon.enemy img{width:22px;height:22px}
 .to-icon .let{position:absolute;right:-5px;bottom:-5px;min-width:16px;height:16px;border-radius:8px;background:#8a2a22;border:1.5px solid #f6e7bd;color:#fff;font:800 10px/13px var(--serif);text-align:center}
 .to-icon.cur{width:48px;height:48px;border-color:#f2c14e;box-shadow:0 0 0 2px #f2c14e,0 0 10px 2px #f2c14e88}
+.to-icon.free{border-color:#7fe0c8;box-shadow:0 0 0 2px #7fe0c8aa,0 0 9px 2px #5fd0b488}   /* an extra turn ([Tailwind]): free, not an action */
+.to-icon .to-free{position:absolute;left:-6px;top:-6px;min-width:16px;height:16px;border-radius:8px;background:#2f8f78;border:1.5px solid #e9fff8;color:#fff;font:900 12px/12px var(--serif);text-align:center;font-style:normal}
 .to-sep{width:2px;height:30px;margin:0 6px;background:#d9b97a88;border-radius:1px}
 .to-next .to-icon{opacity:.6;width:34px;height:34px}
 .to-next .to-icon.enemy img{width:18px;height:18px}
