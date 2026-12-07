@@ -738,6 +738,10 @@ const tickEffects = (state, unit) => {
     const src = state.allies.concat(state.enemies).find(u => u.id === e.sourceId) || unit;
     healUnit(state, src, unit, Math.round(e.value * src.maxHp));
   }
+  for (const giver of (unit.squad || []).filter(a => a.alive)) {   // party-wide healing over time on a teammate ([Wildflower Meadow] on Erlyn): each ally's own turns
+    const v = FG.effectSum(giver, "allyRegen");
+    if (v > 0) healUnit(state, giver, unit, Math.round(v * giver.maxHp));
+  }
   for (const e of unit.effects) if (e.tickOn !== "source") { if (e.skipTick) e.skipTick = false; else e.turns -= 1; }   // skipTick: gained during this very action
   const bursts = unit.effects.filter(e => e.type === "venom" && e.turns <= 0);
   unit.effects = unit.effects.filter(e => e.turns > 0);

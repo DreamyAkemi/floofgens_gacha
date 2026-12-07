@@ -107,7 +107,7 @@ FG.enemies.sandScarab = {
   stats: { hp: 900, atk: 105, matk: 110, def: 280, mdef: 100, spd: 90 },
   moves: [
     { name: "Horn Charge", damageType: "physical", power: 85, element: "Earth", target: "enemy" },
-    { name: "Carapace", target: "self", effects: [{ type: "shield", power: 90, scale: "def", to: "boss" }] },
+    { name: "Carapace", target: "self", effects: [{ type: "shield", power: 50, scale: "def", to: "boss" }] },
     { name: "Sand Spray", damageType: "magic", power: 45, element: "Earth", target: "allEnemies" },
   ],
 };
@@ -164,7 +164,7 @@ FG.enemies.voidSpawnGuard = { ...FG.enemies.voidSpawn, stats: { ...FG.enemies.vo
 FG.encounters = {
   // Alpha test fights (v0.1)
   alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 28, scale: { hp: 1.4, atk: 1.45 }, background: "assets/stages/forest.webp", blurb: "Three monsters in one wave: one that puts you to sleep, one that hits hard and one that rallies the others. A good first fight.", waves: [["mossling", "galeWisp", "boltBeetle"]] },
-  alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Easy", par: 60, scale: { hp: 1.25, atk: 1.15 }, background: "assets/stages/cavern.webp", blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
+  alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Easy", par: 52, scale: { hp: 1.0, atk: 1.15 }, background: "assets/stages/cavern.webp", blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
   desert: { name: "Sunscorched Dunes", alpha: true, difficulty: "Easy", par: 45, scale: { hp: 0.95, atk: 0.95 }, background: "assets/stages/desert.webp", blurb: "Two waves in the sand. Dust Scorpions leave Venom that bursts later (a Shield soaks it, and it fades if the scorpion falls). Then the Dune Tyrant: it burrows out of reach and erupts on whoever it names, its Sand Scarab shields it, and below half HP it gets angry. Everything here is weak to Water and Light.", waves: [["dustScorpion", "dustScorpion"], ["sandScarab", "duneTyrant", "mirageCobra"]] },
   meadow:  { name: "Meadow Skirmish", waves: [["mossling", "galeWisp"]] },
   cavern:  { name: "Crystal Cavern",  waves: [["emberImp", "stoneGolem", "boltBeetle"], ["shadeWraith", "mossling", "galeWisp"]] },
@@ -201,7 +201,7 @@ FG.HARD_FIGHTS = {
     },
   },
   alphaHard: {
-    scale: { hp: 1.42, atk: 1.5, def: 1.15, spd: 1.05 }, par: 66,
+    scale: { hp: 1.1, atk: 1.8, def: 1.15, spd: 1.05 }, par: 66,
     blurb: "The Titan wakes up properly: Siphons that weaken, a Ward that shields the Titan, and below 40% HP it enrages and fires Void Nova twice a cycle.",
     tips: ["Hard: below 40% HP the Titan enrages. Void Nova comes twice per cycle: keep a Brace, Unyielding or Shield ready for each.", "Hard: Void Ward also shields the Titan. Kill the right Void Spawn early."],
     enemies: {
@@ -228,7 +228,7 @@ FG.HARD_FIGHTS = {
     },
   },
   desert: {
-    scale: { hp: 1.2, atk: 1.35, def: 1.1, spd: 1.05 }, par: 68,
+    scale: { hp: 1.0, atk: 1.5, def: 1.1, spd: 1.05 }, par: 68,
     blurb: "The dunes at full heat: nastier Venom, a Scarab whose shield is thicker, a Cobra that bites harder out of its haze, and a Tyrant that enrages earlier.",
     tips: ["Hard: the Tyrant enrages at 60% HP, and its enraged Tail Sweep leaves Venom on everyone.", "Hard: Heat Haze also makes the Cobra hit 30% harder on its next move."],
     enemies: {
@@ -238,7 +238,7 @@ FG.HARD_FIGHTS = {
       ] },
       sandScarab: { hardNote: "Carapace is thicker; Sand Spray slows.", moves: [
         { name: "Horn Charge", damageType: "physical", power: 90, element: "Earth", target: "enemy" },
-        { name: "Carapace", target: "self", effects: [{ type: "shield", power: 120, scale: "def", to: "boss" }] },
+        { name: "Carapace", target: "self", effects: [{ type: "shield", power: 65, scale: "def", to: "boss" }] },
         { name: "Sand Spray", damageType: "magic", power: 50, element: "Earth", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.15, duration: 2 }] },
       ] },
       mirageCobra: { hardNote: "Heat Haze also powers up its next move; its Venom bursts harder.", moves: [

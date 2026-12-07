@@ -116,6 +116,7 @@ const partText = p => ({
   ignoreDef: () => `Ignores ${Math.round(p.value * 100)}% of the target's DEF and MDEF`,
   skillDiscount: () => `Damaging skills cost ${p.value} SP less`,
   freeAction: () => "This turn does not count as an action",
+  allyRegen: () => `Every ally heals ${Math.round(p.value * 100)}% of the giver's Max HP at the end of each of their turns`,
   regen: () => `Heals ${Math.round(p.value * 100)}% of the giver's Max HP at the end of each of its turns`,
   doubleCounter: () => "Counters twice per hit",
   noSpCost: () => "Abilities cost no SP",

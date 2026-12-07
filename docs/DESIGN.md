@@ -255,6 +255,13 @@ damage-taken floor, so Knot's numbers did not change). DMG Taken is now only for
 now also gives DMG Res +15%. Sims (Hard, win / lowest team HP): Erlyn + DRLa + Oarebt 100% everywhere, lowest 51-61%
 (was 93-100%, 46-59%); Jello + Oarebt + Erlyn on Meadow 20% -> 47%; tank teams unchanged.
 
+### Pace and Meadow pass (v0.4.4)
+From the user's Desert Hard run (Jello + Oarebt + Erlyn): 55 actions and the Tyrant not yet at half; the Carapace shield felt absurd on both tiers. Target: Hard fights take at most about 70-80 actions.
+- Measured (smart bot): Desert Hard took 72-111 actions (healer teams the slowest), Titan Hard 67-115; Meadow Hard was already 34-61. Jello is not the problem (240 damage per turn against DRLa's 261); a healer team has one damage dealer, and Jello was down more often.
+- Desert Hard scale hp 1.2 -> 1.0, atk 1.35 -> 1.5; Carapace 90 -> 50 (Normal), 120 -> 65 (Hard): a recast refills it to full. Titan Hard hp 1.42 -> 1.1, atk 1.5 -> 1.8 (shorter fights favour no-sustain teams, so the hits got harder); Titan Normal hp 1.25 -> 1.0 (it ran up to 78 actions, and Hard must stay tougher), par 60 -> 52.
+- Results (Hard, actions / lowest team HP): Desert: Erlyn teams 67-70 / 59-71%, Knot teams 53-60 / 31-50%, no sustain 58% wins. Titan: DRLa + Oarebt + Erlyn 63 / 61%, Knot 55-68, no sustain 17-67% wins; Jello + Oarebt + Erlyn is still about 88 there (DRLa hits the Titan's Water weakness, Jello does not).
+- Erlyn's [Wildflower Meadow] is now ONE buff on Erlyn (it counts his turns, so a fast dealer no longer burns it down) that covers the party: `allyGuard` 15% DMG Res and `allyRegen` 3% of his Max HP at the end of each ally's own turn (js/engine/battle.js tickEffects).
+
 ## Fight logs (balancing from real play)
 - The result screen has **Export log**: a JSON file (`js/battle-log.js`) with the seed, the team, every player decision (who acted, the ability and target, which options were usable, think time, and the whole board at that moment: HP, energy, SP, buffs with turns left, stacks, enemy intents, burrowed/enraged), the final board, the result screen stats and score, and the full event stream and battle log.
 - The engine is deterministic, so `node tools/replay-log.js <file> [--steps]` replays the fight exactly and checks it ends the same way. After a balance change the same replay shows how those choices would play out now.

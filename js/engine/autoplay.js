@@ -130,8 +130,8 @@ FG.autoChoose = function (state) {
         if (hurt && hurt.n) { score += hurt.venom ? 160 : 50; if (ability.target === "ally") targetId = hurt.a.id; }
       } else if (e.type === "energy") {
         score += allies.filter(a => a !== unit && a.kit && a.kit.ultimate && a.energy < FG.ultCost(a)).length * 30;
-      } else if (e.type === "buff" && FG.NAMED_BUFFS[e.id] && FG.NAMED_BUFFS[e.id].effects.some(x => x.type === "regen")) {   // healing over time: what it would restore
-        const per = FG.NAMED_BUFFS[e.id].effects.find(x => x.type === "regen").value * unit.maxHp;
+      } else if (e.type === "buff" && FG.NAMED_BUFFS[e.id] && FG.NAMED_BUFFS[e.id].effects.some(x => x.type === "regen" || x.type === "allyRegen")) {   // healing over time: what it would restore
+        const per = FG.NAMED_BUFFS[e.id].effects.find(x => x.type === "regen" || x.type === "allyRegen").value * unit.maxHp;
         score += allies.reduce((n, a) => n + Math.min(per * (e.duration || 3), a.maxHp - a.hp + per), 0) * 0.6;
       } else if (e.type === "shield") {   // worth the extra absorb it adds (nothing for allies already shielded as much)
         const v = FG.estimateEffect(unit, e), who = ability.target === "allAllies" ? allies : [lowest(allies)];

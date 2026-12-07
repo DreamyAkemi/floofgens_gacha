@@ -120,11 +120,12 @@ FG.NAMED_BUFFS = {
     effects: [{ type: "statMod", stat: "spd", value: 0.1 }, { type: "weaknessMod", value: 1.7 }],
   },
   // Baton Pass: on the ally who was passed the baton, for their next turn only.
-  // Erlyn's Wildflower Meadow: takes a bit less damage, and heals a little at the end of each of the holder's turns (a % of Erlyn's max HP)
+  // Erlyn's Wildflower Meadow: ONE buff on Erlyn (it counts his turns) that covers the whole party while it is up:
+  // every ally takes a bit less damage and heals a little at the end of each of their own turns (a % of Erlyn's max HP)
   wildflowerMeadow: {
     name: "Wildflower Meadow", good: true, icon: "regen",
-    description: "Takes 15% less damage, and heals 3% of Erlyn's Max HP at the end of each of its turns",
-    effects: [{ type: "dmgReduction", value: 0.15 }, { type: "regen", value: 0.03 }],
+    description: "While it is up, every ally takes 15% less damage and heals 3% of Erlyn's Max HP at the end of each of their turns",
+    effects: [{ type: "allyGuard", value: 0.15 }, { type: "allyRegen", value: 0.03 }],
   },
   // Erlyn's [Tailwind] going off: this turn is an extra one (free: it does not count as an action)
   tailwindTurn: {

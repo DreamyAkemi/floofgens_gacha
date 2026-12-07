@@ -132,11 +132,11 @@ FG.characters = [
       },
       {
         "name": "Wildflower Meadow",
-        "description": "A windy flower meadow blooms across the field: every ally gains [Wildflower Meadow] for 3T.",
+        "description": "A windy flower meadow blooms across the field: Erlyn gains [Wildflower Meadow] for 3T, and it covers the whole party.",
         "target": "allAllies",
         "cost": 2,
         "vfx": "erlynMeadow",
-        "effects": [{ "type": "buff", "id": "wildflowerMeadow", "duration": 3 }]
+        "effects": [{ "type": "buff", "id": "wildflowerMeadow", "duration": 3, "to": "self" }]
       }
     ],
     "ultimate": {

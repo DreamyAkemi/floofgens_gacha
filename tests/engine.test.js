@@ -1319,13 +1319,17 @@ test("Erlyn: heals scale off his Max HP, Gentle Breeze cleanses Venom, the Meado
   FG.act(s, "move0", drla.id);
   assert.strictEqual(drla.hp, 100 + Math.round(0.12 * erlyn.maxHp), "12% of Erlyn's max HP");
   assert.ok(!drla.effects.some(e => e.type === "venom"), "Venom cleansed");
-  // the meadow: every ally heals 3% of Erlyn's max HP at the end of each of their turns
-  const meadow = FG.characters.find(c => c.name === "Erlyn").moves[1];
-  knot.hp = 500;
-  FG.engine.applyEffect(s, erlyn, knot, meadow.effects[0]);
-  s.current = knot; s.active = 2; s.phase = "player";
-  FG.act(s, "basic", s.enemies[0].id);
-  assert.ok(knot.hp >= 500 + Math.round(0.03 * erlyn.maxHp) - 1 || !knot.alive || knot.hp === knot.maxHp, `regen ticked (${knot.hp})`);
+  // the meadow: ONE buff on Erlyn (his turns); while it is up every ally takes 15% less damage and heals 3% of his max HP each of their turns
+  const resBefore = FG.damageReduction(knot);
+  s.current = erlyn; s.active = 0; s.phase = "player"; s.sp = 5;
+  FG.act(s, "move1");
+  assert.ok(erlyn.effects.some(e => e.key === "wildflowerMeadow" || e.name === "Wildflower Meadow"), "Erlyn holds it");
+  assert.ok(!knot.effects.some(e => e.name === "Wildflower Meadow") && !drla.effects.some(e => e.name === "Wildflower Meadow"), "the others hold nothing");
+  assert.ok(Math.abs(FG.damageReduction(knot) - resBefore - 0.15) < 1e-9, "DMG Res +15% for the party");
+  const hpRun = (u, fn) => { u.hp = 500; fn(); return u.hp; };
+  const healed = hpRun(knot, () => { s.current = knot; s.active = 2; s.phase = "player"; s.enemies.forEach(e => e.intent = null); s.autoEnemies = false; FG.act(s, "basic", s.enemies[0].id); });
+  assert.ok(healed >= 500 + Math.round(0.03 * erlyn.maxHp), `Knot healed at the end of his own turn (${healed})`);
+  assert.strictEqual(FG.partText({ type: "allyRegen", value: 0.03 }), "Every ally heals 3% of the giver's Max HP at the end of each of their turns");
   // Healing Wind: +30 energy to the others, not to Erlyn
   drla.energy = 0; erlyn.energy = FG.ultCost(erlyn);
   s.current = erlyn; s.active = 0; s.phase = "player";

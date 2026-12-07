@@ -57,7 +57,8 @@ a wisp: the opposite). The split is what makes physical or magic teams the bette
 
 - HP is set **after** DEF: a team without shred should still clear a fight close to its par.
 - Hard multiplies DEF / MDEF by `scale.def` (1.1-1.15); do not raise base DEF for Hard.
-- Enemy shields that scale off DEF (Carapace) need small powers (about 100%), because DEF is high.
+- Enemy shields that scale off DEF (Carapace) need small powers (50-65%), because DEF is high and a recast refills the Shield to full.
+- Hard fights: at most about 70-80 actions for a team with a healer, about 50-65 with a tank (the user's pace target).
 - Moves should lean on one element and one damage type per enemy, so DEF / MDEF kits have a target.
 
 Current enemies (Normal, before the Hard scale):
