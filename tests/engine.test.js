@@ -737,6 +737,20 @@ test("at most 5 buffs and 5 debuffs: the oldest is dispelled first", () => {
   assert.strictEqual(FG.buffList(t).filter(b => !b.good).length, 1);
 });
 
+test("core debuffs (Rats, implanted Weakness, Marked) take a slot but are never pushed out by generic debuffs", () => {
+  const s = start(team(), FG.encounters.meadow, 1);
+  const e = s.enemies[0];
+  e.effects = [];
+  FG.addBuff(s, e, { type: "buff", id: "marked" }, 3);
+  e.effects.push({ type: "stacks", id: "rats", count: 2, max: 5, turns: Infinity, buffKey: "stacks:rats", core: true, name: "Rats", good: false });
+  e.effects.push({ type: "implant", element: "Fire", turns: 3, buffKey: "implant", core: true, name: "Fire Weakness", good: false });
+  for (let i = 1; i <= 6; i++) FG.addBuff(s, e, { type: "statMod", stat: "atk", value: -i / 100 }, 3);
+  const keys = FG.buffList(e).filter(b => !b.good).map(b => b.key);
+  assert.strictEqual(keys.length, 5);
+  for (const k of ["marked", "stacks:rats", "implant"]) assert.ok(keys.includes(k), k);
+  assert.ok(keys.includes("ATK Down:-0.06") && keys.includes("ATK Down:-0.05"), "the newest generic ones stay");
+});
+
 test("turn order counts actions and projects the next turns", () => {
   const s = start(team(), FG.encounters.meadow, 1);
   let o = FG.turnOrder(s, 8);

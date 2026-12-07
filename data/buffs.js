@@ -19,6 +19,8 @@
 //   * the same buff (same name and same values) is never doubled: applying it again only refreshes its duration
 //   * buffs with a different name or different values stack
 //   * a unit carries at most FG.BATTLE.maxBuffs buffs and FG.BATTLE.maxDebuffs debuffs; a new one pushes out the oldest
+//   * core: true marks a character's signature effect (DRLa's Marked; also every STACK type and Mlem's implanted Weakness):
+//     it takes a slot but is never the one pushed out (the oldest generic one goes instead)
 // STACK debuffs (e.g. Jello's rats): a counter on a unit, shown as an icon with "x3". They count toward the
 // debuff limit, never expire by time, and are managed by the owner's passive (see js/engine/passives.js).
 //   name, icon, max (highest count), description (shown in tooltips; {n} is the current count)
@@ -54,7 +56,7 @@ FG.COVER = { name: "Covered", good: true, line: duration => `Single-target attac
 FG.NAMED_BUFFS = {
   // DRLa's Eyes on You: a debuff on ONE enemy per caster (marking another enemy moves it). His passive follows ally hits on it.
   marked: {
-    name: "Marked", good: false, icon: "mark", unique: true,
+    name: "Marked", good: false, icon: "mark", unique: true, core: true,
     description: "DEF -30%. DRLa follows up when an ally damages this enemy",
     effects: [{ type: "statMod", stat: "def", value: -0.3 }],
   },

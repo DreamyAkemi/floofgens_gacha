@@ -272,6 +272,9 @@ The user felt Jello and Mlem were outshone by DRLa and Oarebt, and the Desert al
 - Scales: Normal hp 1.0 -> 0.85, Hard hp 1.1 -> 0.95, atk 1.8 -> 1.7.
 - Sims (actions / lowest team HP): Normal: Jello teams 33-55, DRLa + Oarebt + Erlyn 76. Hard: Jello + Mlem/Oarebt + Erlyn 67-70 / 56-58% (all A or better), Jello + Mlem + Knot 55, DRLa + Oarebt + Erlyn 86 (A 50%), DRLa + Oarebt + Knot 73 / 18%, no sustain 33-58% wins. The guide now recommends Jello, Mlem and Erlyn.
 
+### Core debuffs keep their slot (v0.4.6)
+A character's signature debuff is `core`: [Rats] (every stack type), Mlem's implanted Weakness and DRLa's [Marked]. It takes one of the 5 debuff slots but is never the one pushed out: a new debuff pushes out the oldest generic one instead, and if all 5 are core nothing is pushed (the unit goes over the limit). Found in a Hard Titan log (Jello / Erlyn / Mlem, won in 54 actions, A): the Titan's own Vulnerable from Gather Void pushed the implant off. A named buff opts in with `core: true` (data/buffs.js).
+
 ## Fight logs (balancing from real play)
 - The result screen has **Export log**: a JSON file (`js/battle-log.js`) with the seed, the team, every player decision (who acted, the ability and target, which options were usable, think time, and the whole board at that moment: HP, energy, SP, buffs with turns left, stacks, enemy intents, burrowed/enraged), the final board, the result screen stats and score, and the full event stream and battle log.
 - The engine is deterministic, so `node tools/replay-log.js <file> [--steps]` replays the fight exactly and checks it ends the same way. After a balance change the same replay shows how those choices would play out now.
