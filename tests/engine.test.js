@@ -1361,6 +1361,9 @@ test("Erlyn: heals scale off his Max HP, Gentle Breeze cleanses Venom, the Meado
   const hpRun = (u, fn) => { u.hp = 500; fn(); return u.hp; };
   const healed = hpRun(knot, () => { s.current = knot; s.active = 2; s.phase = "player"; s.enemies.forEach(e => e.intent = null); s.autoEnemies = false; FG.act(s, "basic", s.enemies[0].id); });
   assert.ok(healed >= 500 + Math.round(0.03 * erlyn.maxHp), `Knot healed at the end of his own turn (${healed})`);
+  const st = FG.battleStats(s), row = id => st.list.find(r => r.id === id);
+  assert.strictEqual(row(knot.id).healed, 0, "the scoreboard credits the Meadow's heal on Knot's turn to Erlyn, not Knot");
+  assert.ok(row(erlyn.id).healed > 0);
   assert.strictEqual(FG.partText({ type: "allyRegen", value: 0.03 }), "Every ally heals 3% of the giver's Max HP at the end of each of their turns");
   // Healing Wind: +30 energy to the others, not to Erlyn
   drla.energy = 0; erlyn.energy = FG.ultCost(erlyn);
