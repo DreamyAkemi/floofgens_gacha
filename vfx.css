@@ -30,10 +30,10 @@
 .fcard:nth-child(2n) .fglow{animation-delay:-1.2s}.fcard:nth-child(3n) .fglow{animation-delay:-2.3s}
 .fcard.down .fglow{display:none}
 @keyframes frameGlow{0%,100%{opacity:.25;box-shadow:0 0 8px 2px var(--glow,#ffd27a)}50%{opacity:.8;box-shadow:0 0 18px 6px var(--glow,#ffd27a)}}
-.fcard{transition:transform .18s,filter .3s,translate .16s ease-out}
-.fcard.dashing{z-index:8;transition:transform .18s,filter .3s,translate var(--dash-ms,.14s) cubic-bezier(.2,.7,.3,1)}
-.fcard.dashing.slamming{transition:transform .18s,filter .3s,translate var(--dash-ms,.17s) cubic-bezier(.6,0,1,.9)}
-.fcard:not(.dashing){transition:transform .18s,filter .3s,translate .26s ease-in-out}
+.fcard{transition:margin .3s ease,transform .18s,filter .3s,translate .16s ease-out}
+.fcard.dashing{z-index:8;transition:margin .3s ease,transform .18s,filter .3s,translate var(--dash-ms,.14s) cubic-bezier(.2,.7,.3,1)}
+.fcard.dashing.slamming{transition:margin .3s ease,transform .18s,filter .3s,translate var(--dash-ms,.17s) cubic-bezier(.6,0,1,.9)}
+.fcard:not(.dashing){transition:margin .3s ease,transform .18s,filter .3s,translate .26s ease-in-out}
 .fcard.flash .fcard-inner{animation:hitFlash .32s ease-out}
 @keyframes hitFlash{0%{filter:brightness(2.4) saturate(.6)}40%{filter:brightness(1.5) sepia(.4) hue-rotate(-30deg)}100%{filter:none}}
 

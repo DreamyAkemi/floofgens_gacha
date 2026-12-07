@@ -47,6 +47,8 @@ FG.cardExtras = unit => {
     ${bars}<div class="fcard-summons"></div>`;
 };
 
+FG.CARD_GAP = 32;   // the row gap in battle.css (.row gap), used to make room for buff / debuff icons
+
 FG.makeCard = unit => {
   const card = document.createElement("div");
   card.className = `fcard ${unit.side}`;
@@ -111,6 +113,16 @@ FG.updateCard = (card, unit, view) => {
   };
   card.querySelector(".fcard-status.buffs").innerHTML = down ? "" : side(true);
   card.querySelector(".fcard-status.debuffs").innerHTML = down ? "" : side(false);
+  // Make room: how far each side's icons stick out past the card's edge (core column 13px, generic beside it +20px,
+  // generic alone 13px). Past half the row gap, the card takes that much extra margin so neighbours slide apart.
+  const reach = good => {
+    if (down) return 0;
+    const l = list.filter(b => b.good === good), core = l.some(b => b.core), gen = l.some(b => !b.core);
+    return core && gen ? 33 : core || gen ? 13 : 0;
+  };
+  const room = r => `${Math.max(0, r + 4 - FG.CARD_GAP / 2)}px`;
+  card.style.marginLeft = room(reach(true));
+  card.style.marginRight = room(reach(false));
 
   // Character stacks (for kits with a stack mechanic): unit.stack = { name, count, max } shows as beads.
   const stacks = card.querySelector(".fcard-stacks");

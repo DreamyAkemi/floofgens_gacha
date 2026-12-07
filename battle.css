@@ -109,7 +109,7 @@
 /* ---------- cards: one flat parchment frame for everyone ---------- */
 .fcard{position:relative;margin-bottom:24px;width:var(--cw);aspect-ratio:.76;flex:none;padding:5px;border-radius:3px;
   background:var(--paper-3);border:3px solid var(--brown-2);
-  box-shadow:inset 0 0 0 2px var(--paper),3px 4px 0 #3b261466;transition:transform .18s,filter .3s;user-select:none}
+  box-shadow:inset 0 0 0 2px var(--paper),3px 4px 0 #3b261466;transition:margin .3s ease,transform .18s,filter .3s;user-select:none}
 .fcard.boss{width:calc(var(--cw)*1.2)}
 .fcard-inner{position:relative;width:100%;height:100%;overflow:hidden;border:2px solid var(--brown-dark);background:var(--paper-2)}
 .fcard-art{position:absolute;inset:0;
