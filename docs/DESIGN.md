@@ -1,6 +1,6 @@
 # FloofQuest: Design Doc (draft)
 
-Browser-based, free, turn-based RPG built on the FloofGens character archive.
+Browser-based, free, turn-based RPG built on the FloofQuest character archive.
 Inspired by Honkai: Star Rail (weaknesses, shared skill points) and Pokemon Masters (3-ally teams, move variety).
 No backend and no accounts: progress lives in the browser (localStorage) with export/import save codes.
 
