@@ -83,12 +83,12 @@ test("diff: changed numbers, new keys, whole arrays, additions and removals, the
 test("skins are editable data: adding, renaming and removing skins diff to the skins section and survive a reload", () => {
   const FG = fresh();
   const snap = FG.Studio.snapshot();
-  FG.SKINS.Mlem = [{ id: "beach", name: "Beach Day", image: "assets/portraits/skins/mlem-beach.webp" }];
+  FG.SKINS.Bob = [{ id: "beach", name: "Beach Day", image: "assets/portraits/skins/bob-beach.webp" }];
   FG.SKINS.Erlyn[0].name = "Lunar Night";
   delete FG.SKINS.Jello;
   const d = FG.Studio.diff(snap, FG.Studio.snapshot());
-  assert.ok(d.skins.Mlem && d.skins["Erlyn.0.name"] === "Lunar Night" && d.skins.Jello.$unset);
-  assert.ok(!d.characters.Mlem, "skins stay out of the character entries");
+  assert.ok(d.skins.Bob && d.skins["Erlyn.0.name"] === "Lunar Night" && d.skins.Jello.$unset);
+  assert.ok(!d.characters.Bob, "skins stay out of the character entries");
   const FG2 = fresh(); FG2.applyOverrides(copy(d));
   assert.strictEqual(JSON.stringify(FG2.SKINS), JSON.stringify(FG.SKINS));
 });
