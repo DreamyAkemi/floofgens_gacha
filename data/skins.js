@@ -4,6 +4,8 @@
 FG.SKINS = {
   DRLa:  [{ id: "christmas", name: "Candy Cane", image: "assets/portraits/skins/drla-christmas.webp" }],
   Jello: [{ id: "christmas", name: "Reindeer Games", image: "assets/portraits/skins/jello-christmas.webp" }],
+  Oarebt: [{ id: "lunar", name: "Lunar Festival", image: "assets/portraits/skins/oarebt-lunar.webp" }],
+  Erlyn: [{ id: "lunar", name: "Lunar Festival", image: "assets/portraits/skins/erlyn-lunar.webp" }],
 };
 (() => {
   const KEY = "floofquest-skins";
