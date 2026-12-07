@@ -34,23 +34,40 @@ FG.weaknessMultiplier = (target, element, caster) =>
     : target.side === "enemy" ? Math.max(FG.BATTLE.weaknessEnemy, ...(caster ? caster.effects : []).filter(e => e.type === "weaknessMod").map(e => e.value))
     : FG.BATTLE.weaknessAlly;
 
+// The DEF (or MDEF) an attack has to get through. Shred is one additive pool: every DEF Down on the target plus every
+// "ignoreDef" on the attacker ([Fired Up], [Tailwind]), capped at BATTLE.shredCap. DEF Up buffs multiply the base on their own.
+// Since enemy DEF is high (see docs/BALANCE.md), shred is the strongest damage multiplier, and stacking it pays more and more.
+FG.effectiveDefence = (caster, target, stat) => {
+  const up = FG.effectSum(target, "statMod", e => e.stat === stat && e.value > 0);
+  const down = -FG.effectSum(target, "statMod", e => e.stat === stat && e.value < 0);
+  const shred = Math.min(FG.BATTLE.shredCap, Math.max(0, down + (caster ? FG.effectSum(caster, "ignoreDef") : 0)));
+  return target.stats[stat] * (1 + up) * (1 - shred);
+};
+// DMG Res (damage reduction): its own bucket, after DEF. Every "dmgReduction" on the target plus every party-wide
+// "allyGuard" on a living teammate (Knot's [Braced] and Unyielding) add up; capped at BATTLE.reductionCap.
+// It is the mirror of DMG Up: a flat multiplier, separate from DEF / MDEF Up (those change a stat).
+FG.damageReduction = target => {
+  const squad = (target.squad || []).filter(a => a.alive).reduce((n, a) => n + FG.effectSum(a, "allyGuard"), 0);
+  return Math.min(FG.BATTLE.reductionCap, Math.max(0, FG.effectSum(target, "dmgReduction") + squad));
+};
+
 // Expected damage of an attack ability, before shields.
 FG.calcDamage = (caster, ability, target) => {
   const magic = ability.damageType === "magic";
   const attack = FG.currentStat(caster, ability.scale || (magic ? "matk" : "atk"));   // `scale` lets a kit scale off another stat (Knot: DEF)
-  const pierce = Math.min(1, Math.max(0, FG.effectSum(caster, "ignoreDef")));   // [Fired Up]: ignores part of the target's DEF / MDEF
-  const defence = FG.currentStat(target, magic ? "mdef" : "def") * (1 - pierce);
+  const defence = FG.effectiveDefence(caster, target, magic ? "mdef" : "def");
   const element = FG.abilityElement(caster, ability);
 
   const dealt = Math.max(FG.BATTLE.dealtFloor, 1 + FG.effectSum(caster, "damageDealt", e => !e.element || e.element === element));
-  // party-wide guards (Knot's Unyielding) sit on the protector but help every living ally
-  const squadGuard = (target.squad || []).filter(a => a.alive).reduce((n, a) => n + FG.effectSum(a, "allyGuard"), 0);
-  const taken = Math.max(FG.BATTLE.takenFloor,
-    1 + squadGuard + FG.effectSum(target, "damageTaken", e => !e.element || e.element === element)
+  const taken = Math.max(FG.BATTLE.takenFloor,   // vulnerability (DMG Taken Up); damage reduction is its own bucket below
+    1 + FG.effectSum(target, "damageTaken", e => !e.element || e.element === element)
       + (target.effects.some(e => e.type === "implant" && e.element === element) ? FG.IMPLANT.takenBonus : 0));   // Mlem's implant: the element also hurts more
   const weak = FG.isWeaknessHit(target, element);
+  const reduction = FG.damageReduction(target);
 
-  const base = (ability.power / 100) * attack * (FG.BATTLE.defScale / (FG.BATTLE.defScale + defence));
-  const amount = Math.max(1, Math.round(base * dealt * taken * FG.weaknessMultiplier(target, element, caster)));
+  // `implantedPower`: a different power against a target carrying an implanted weakness (Mlem's Scratch.exe)
+  const power = ability.implantedPower !== undefined && target.effects.some(e => e.type === "implant") ? ability.implantedPower : ability.power;
+  const base = (power / 100) * attack * (FG.BATTLE.defScale / (FG.BATTLE.defScale + defence));
+  const amount = Math.max(1, Math.round(base * dealt * taken * (1 - reduction) * FG.weaknessMultiplier(target, element, caster)));
   return { amount, weak, element };
 };

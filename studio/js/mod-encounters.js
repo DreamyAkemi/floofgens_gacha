@@ -131,7 +131,7 @@ FG.Studio.modules = FG.Studio.modules || {};
           { key: "description", label: "Description", type: "long", rows: 3, optional: true, help: "Leave empty to use the generated text." }], r, c),
           h("div", { class: "row" }, h("button", { class: "btn small", onclick: () => { r.description = FG.describeRelic(Object.assign({}, r, { description: "" })); ctx.changed(`${r.name}: generate description`); drawCenter(true); } }, "Generate description"), h("span", { class: "muted" }, "As the player sees it:")), preview], { id: `${id}|relic` }));
         root.append(S.section("Effects on the whole party", [h("p", { class: "muted" }, "These last the whole fight (durations are ignored). Each one uses one of a unit's buff slots (a unit can carry 5)."),
-          S.effectsEditor(r.effects || [], Object.assign({}, c, { where: `${r.name} / effects` }), r, { types: ["statMod", "damageDealt", "damageTaken", "buff"], hide: ["duration", "to", "chance"] })], { id: `${id}|effects` }));
+          S.effectsEditor(r.effects || [], Object.assign({}, c, { where: `${r.name} / effects` }), r, { types: ["statMod", "damageDealt", "damageTaken", "dmgReduction", "buff"], hide: ["duration", "to", "chance"] })], { id: `${id}|effects` }));
         refresh();
         return root;
       };

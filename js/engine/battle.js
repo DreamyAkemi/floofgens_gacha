@@ -42,11 +42,16 @@ FG.energyGain = (key, ability) =>
 const gainEnergy = (unit, n) => { unit.energy = cap(unit.energy + n, FG.ultCost(unit)); };
 
 // Ids are `enemy<slot>` in wave 1 and `enemy<slot>w<wave>` after, so a new wave never reuses an id.
-// scale: an encounter's { hp, atk } multipliers (atk covers MATK too), so a fight can be tuned without changing monsters other fights share
+// scale: an encounter's { hp, atk, def, spd } multipliers (atk covers MATK too, def covers MDEF), so a fight can be tuned without changing monsters other fights share
 FG.createEnemy = (id, slot, wave = 0, scale = null) => {
   const def = FG.enemies[id];
   const stats = Object.assign({}, def.stats);
-  if (scale) { stats.hp = Math.round(stats.hp * (scale.hp || 1)); for (const k of ["atk", "matk"]) stats[k] = Math.round(stats[k] * (scale.atk || 1)); }
+  if (scale) {   // { hp, atk (ATK and MATK), def (DEF and MDEF), spd }
+    stats.hp = Math.round(stats.hp * (scale.hp || 1));
+    for (const k of ["atk", "matk"]) stats[k] = Math.round(stats[k] * (scale.atk || 1));
+    for (const k of ["def", "mdef"]) stats[k] = Math.round(stats[k] * (scale.def || 1));
+    stats.spd = Math.round(stats.spd * (scale.spd || 1));
+  }
   return {
     id: wave === 0 ? `enemy${slot}` : `enemy${slot}w${wave}`, side: "enemy", name: def.name, slot, defId: id,
     weaknesses: def.weaknesses.slice(), role: "Enemy", boss: !!def.boss,
@@ -123,6 +128,7 @@ FG.act = (state, key, targetId) => {
   const targets = resolveTargets(state, unit, entry.ability, targetId);
   if (!targets.length) throw new Error("No valid target");
 
+  state.actingUnit = unit;
   if (!unit.effects.some(e => e.type === "freeAction")) state.actionCount += 1;   // a turn given by Baton Pass ([Fired Up]) does not count as an action
   state.sp = cap(state.sp - FG.abilityCost(unit, entry.ability) + (entry.ability.spGain || 0), FG.maxSp(state));
   if (key === "ultimate") unit.energy = 0;
@@ -136,6 +142,9 @@ FG.act = (state, key, targetId) => {
   else if (unit.casts) unit.casts = {};   // using anything else starts every cost cycle over
   tickEffects(state, unit);
   unit.dist = B().turnDistance;
+  if (unit.keepDist !== undefined) { unit.dist = unit.keepDist; delete unit.keepDist; }   // an extra turn ([Tailwind]): its own next turn comes when it would have anyway
+  if (unit.extraTurnPending) { delete unit.extraTurnPending; unit.keepDist = B().turnDistance; unit.dist = 0; }
+  state.actingUnit = null;
   unit.onMovedTurn = false;
   if (unit.advancePending) { unit.advancePending = false; advanceBeforeEnemy(state, unit); }   // Baton Pass: her next turn slips in before the next enemy
   afterAction(state);
@@ -243,8 +252,8 @@ const addStacks = (state, target, id, n, ownerId) => {
   if (!target.alive || n <= 0) return 0;
   let e = target.effects.find(x => x.type === "stacks" && x.id === id);
   if (!e) {
-    makeRoom(state, target, def.good);
-    e = { type: "stacks", id, count: 0, max: def.max, ownerId, turns: Infinity, buffKey: `stacks:${id}`,
+    makeRoom(state, target, def.good, true);
+    e = { type: "stacks", id, count: 0, max: def.max, ownerId, turns: Infinity, buffKey: `stacks:${id}`, core: true,
       name: def.name, good: def.good, icon: def.icon, description: def.description.replace("{dmg}", def.damagePerStack) };
     target.effects.push(e);
   }
@@ -289,8 +298,8 @@ const applyCover = (state, caster, target, effect) => {
   if (!target.alive || target === caster) return;
   if (!effect.all) for (const a of state.allies) a.effects = a.effects.filter(e => !(e.type === "cover" && e.sourceId === caster.id));
   target.effects = target.effects.filter(e => !(e.type === "cover" && e.sourceId === caster.id));
-  makeRoom(state, target, true);
-  target.effects.push({ type: "cover", turns: effect.duration, buffKey: `cover:${caster.id}`, name: FG.COVER.name, good: true, icon: "guard",
+  makeRoom(state, target, true, true);
+  target.effects.push({ type: "cover", turns: effect.duration, buffKey: `cover:${caster.id}`, core: true, name: FG.COVER.name, good: true, icon: "guard",
     sourceId: caster.id, tickOn: "source", skipTick: true, description: `Single-target attacks hit ${caster.name} instead (not area attacks)` });
   log(state, `  ${target.name}: ${FG.COVER.name} by ${caster.name}`);
   emit(state, { type: "effect", targetId: target.id, label: FG.COVER.name, kind: "gain", name: FG.COVER.name, good: true });
@@ -306,8 +315,9 @@ const applyCover = (state, caster, target, effect) => {
 //   damageDealt(caster, target)  an ally just dealt damage to `target` (before it is removed if that was lethal)
 //   allyActionEnd(caster, ability, hits)  an ally's action just finished; `hits` lists the living enemies it damaged (once each). Follow-ups (DRLa) react here
 //   waveStart()            a wave of enemies just appeared (wave 1 included)
-//   allyHit(target, attacker)  an enemy's attack is about to hit an ally (Soloko)
+//   allyHit(target, attacker, amount)  an enemy's attack hits an ally; `amount` is what gets past its shield (Soloko)
 //   debuffApplied(caster, target)  a debuff (or implanted weakness) was just put on `target` by `caster`
+//   healDone(caster, target, healed)  `caster` just restored `healed` HP to `target` (only what was actually missing; Erlyn's [Tailwind])
 // Add a new hook point here when a kit first needs one.
 const runHooks = (state, name, ...args) => {
   for (const owner of living(state.allies)) {
@@ -351,7 +361,7 @@ const useAbility = (state, caster, ability, targets) => {
 const useAbilityNow = (state, caster, ability, targets) => {
   log(state, `${caster.name} uses ${ability.name}`);
   emit(state, { type: "act", casterId: caster.id, name: ability.name, cost: FG.abilityCost(caster, ability), spGain: ability.spGain || 0, dtype: ability.damageType, vfx: ability.vfx, element: FG.abilityElement(caster, ability),
-    ...(ability.vfxOpt ? { vfxOpt: ability.vfxOpt } : {}), ult: Boolean(caster.kit && caster.kit.ultimate === ability) });
+    ...(ability.approach ? { approach: ability.approach } : {}), ...(ability.vfxOpt ? { vfxOpt: ability.vfxOpt } : {}), ult: Boolean(caster.kit && caster.kit.ultimate === ability) });
   const host = targets[0] || caster;
   const fx = ability.effects || [];
   for (const effect of fx.filter(e => e.type === "summon")) addSummons(state, caster, host, effect);
@@ -381,13 +391,17 @@ const useAbilityNow = (state, caster, ability, targets) => {
   if (caster.side === "enemy" && ability.target !== "allEnemies") effectTargets = [...new Set(effectTargets.map(u => FG.coverRedirect(state, [u])[0]))];   // single-target debuffs go to the protector too
   for (const target of effectTargets) {
     for (const effect of fx) {
-      if (effect.type === "summon" || effect.to === "self" || effect.to === "allies" || effect.to === "boss") continue;
+      if (effect.type === "summon" || effect.to === "self" || effect.to === "allies" || effect.to === "boss" || effect.to === "lowestAlly") continue;
       if (effect.to === "target" && target !== targets[0]) continue;   // main target only (not the neighbours of a Blast)
       applyEffect(state, caster, target, effect);
     }
   }
   for (const effect of fx.filter(e => e.to === "self" && e.type !== "summon")) applyEffect(state, caster, caster, effect);
   for (const effect of fx.filter(e => e.to === "allies")) for (const ally of living(sideOf(state, caster))) applyEffect(state, caster, ally, effect);
+  for (const effect of fx.filter(e => e.to === "lowestAlly")) {   // the caster's ally with the lowest HP % (Erlyn's Leaf Gust)
+    const pick = living(sideOf(state, caster)).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+    if (pick) applyEffect(state, caster, pick, effect);
+  }
   for (const effect of fx.filter(e => e.to === "boss")) {   // the Sand Scarab's Carapace: on its side's boss (or itself if there is none left)
     const boss = living(sideOf(state, caster)).find(u => u.boss) || caster;
     applyEffect(state, caster, boss, effect);
@@ -430,7 +444,6 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   const boost = caster.side === "ally" && target.side === "enemy" ? supportBoost(state, caster, ability, target, amount, mult) : null;
   if (mult !== 1) amount = Math.max(1, Math.round(amount * mult));
   let remaining = amount, shielded = null;
-  if (target.side === "ally" && !target.isSummon && caster.side === "enemy") runHooks(state, "allyHit", target, caster);   // Soloko's [Lucky Seven]
   for (const e of target.effects.filter(e => e.type === "shield")) {
     const soaked = Math.min(e.value, remaining);
     if (soaked > 0 && e.sourceId) (shielded = shielded || {})[e.sourceId] = (shielded[e.sourceId] || 0) + soaked;
@@ -438,6 +451,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
     remaining -= soaked;
   }
   target.effects = target.effects.filter(e => e.type !== "shield" || e.value > 0);
+  if (target.side === "ally" && !target.isSummon && caster.side === "enemy") runHooks(state, "allyHit", target, caster, remaining);   // Soloko's [Lucky Seven] (remaining: what got past the shield)
   if (opts.nonLethal) remaining = Math.min(remaining, Math.max(0, target.hp - 1));
   target.hp = Math.max(0, target.hp - remaining);
   log(state, `  ${target.name} takes ${remaining} ${element} damage${weak ? " (weakness!)" : ""}`);
@@ -501,13 +515,14 @@ FG.buffSpec = effect => {
   if (effect.type === "buff") {
     const def = FG.NAMED_BUFFS[effect.id];
     if (!def) throw new Error(`Unknown named buff ${effect.id}`);
-    return { key: effect.id, name: def.name, good: def.good !== false, icon: def.icon, description: def.description, tickOn: def.tickOn, skipTick: effect.skipTick, unique: def.unique, aura: def.aura,
+    return { key: effect.id, name: def.name, good: def.good !== false, icon: def.icon, description: def.description, tickOn: def.tickOn, skipTick: effect.skipTick, unique: def.unique, aura: def.aura, core: !def.generic,
       parts: def.effects.map(p => ({ ...p })) };
   }
   const v = effect.value || 0, el = effect.element ? ` ${effect.element}` : "";
   let name, good, icon;
   if (effect.type === "statMod") { name = `${STAT_NAME[effect.stat]} ${v > 0 ? "Up" : "Down"}`; good = v > 0; icon = effect.stat; }
   else if (effect.type === "damageDealt") { name = `Damage ${v > 0 ? "Up" : "Down"}`; good = v > 0; icon = "dmg"; }
+  else if (effect.type === "dmgReduction") { name = "Guard"; good = true; icon = "guard"; }
   else if (effect.type === "damageTaken") { name = v < 0 ? `Guard${el}` : `Vulnerable${el}`; good = v < 0; icon = v < 0 ? "guard" : "vuln"; }
   else if (effect.type === "summonBoost") { name = "Summon Damage Up"; good = true; icon = "dmg"; }
   else if (effect.type === "taunt") { name = "Taunt"; good = true; icon = "taunt"; }
@@ -524,7 +539,7 @@ FG.buffList = (unit, { auras = false } = {}) => {
   for (const e of unit.effects) {
     if (e.type === "shield" || (e.aura && !auras)) continue;
     if (!out.has(e.buffKey)) out.set(e.buffKey, { key: e.buffKey, name: e.name, good: e.good, icon: e.icon,
-      description: e.description, turns: e.turns, parts: [] });
+      description: e.description, turns: e.turns, parts: [], ...(e.core ? { core: true } : {}) });
     if (e.type === "stacks") out.get(e.buffKey).count = e.count;
     out.get(e.buffKey).parts.push(e);
   }
@@ -532,9 +547,12 @@ FG.buffList = (unit, { auras = false } = {}) => {
 };
 
 // Make room for one more buff (or debuff): the oldest of that kind is dispelled when the unit is full.
-const makeRoom = (state, target, good) => {
-  const same = FG.buffList(target).filter(b => b.good === good);
-  if (same.length < (good ? B().maxBuffs : B().maxDebuffs)) return;
+// CORE effects (a character's named effect, Rats, an implanted Weakness, Cover: `core: true`; see data/buffs.js) and GENERIC ones
+// have separate slots on each side: coreSlots core ones, maxBuffs / maxDebuffs generic ones. A new one only ever pushes out the
+// oldest of its own pool, so a generic debuff can never knock off a core one.
+const makeRoom = (state, target, good, core = false) => {
+  const same = FG.buffList(target).filter(b => b.good === good && !!b.core === core);
+  if (same.length < (core ? B().coreSlots : good ? B().maxBuffs : B().maxDebuffs)) return;
   const oldest = same[0];
   target.effects = target.effects.filter(e => e.buffKey !== oldest.key);
   log(state, `  ${target.name} loses ${oldest.name}`);
@@ -560,10 +578,10 @@ const applyBuff = (state, target, spec, duration, caster) => {
     if (!spec.good && caster) runHooks(state, "debuffApplied", caster, target);
     return;
   }
-  if (!spec.aura) makeRoom(state, target, spec.good);
+  if (!spec.aura) makeRoom(state, target, spec.good, !!spec.core);
   for (const part of spec.parts) {
     target.effects.push({ ...part, turns: duration, buffKey: spec.key, name: spec.name, good: spec.good, ...(spec.aura ? { aura: true } : {}),
-      icon: spec.icon, description: spec.description, sourceId: caster && caster.id,
+      icon: spec.icon, description: spec.description, sourceId: caster && caster.id, ...(spec.core ? { core: true } : {}),
       ...(spec.tickOn === "source" || skip ? { skipTick: true } : {}), ...(spec.tickOn === "source" ? { tickOn: "source" } : {}) });
   }
   log(state, `  ${target.name}: ${spec.name}`);
@@ -596,9 +614,9 @@ const implantWeakness = (state, caster, target, duration) => {
     return true;
   }
   const element = fresh[Math.floor(state.rng.next() * fresh.length)];
-  if (cur) target.effects = target.effects.filter(e => e !== cur); else makeRoom(state, target, false);
+  if (cur) target.effects = target.effects.filter(e => e !== cur); else makeRoom(state, target, false, true);
   const name = `${element} Weakness`;
-  target.effects.push({ type: "implant", element, turns: duration, buffKey: "implant", name, good: false, icon: `el:${element}`,
+  target.effects.push({ type: "implant", element, turns: duration, buffKey: "implant", core: true, name, good: false, icon: `el:${element}`,
     description: `Weak to ${element}: takes x${B().weaknessEnemy} damage from it and ${Math.round(FG.IMPLANT.takenBonus * 100)}% more`, sourceId: caster.id });
   log(state, `  ${target.name}: ${name}`);
   emit(state, { type: "effect", targetId: target.id, label: name, kind: "gain", name, good: false });
@@ -634,8 +652,21 @@ const releaseCharge = (state, caster, target, stackId) => {
   setCharge(state, caster, left);
 };
 
+// Healing: `scale` is a stat, or "maxhp" (the healer's own max HP, Erlyn). Only what is actually restored counts (healDone hook).
+const healStat = (caster, scale) => scale === "maxhp" ? caster.maxHp : FG.currentStat(caster, scale || "matk");
+const healUnit = (state, caster, target, amount) => {
+  if (!target.alive) return 0;
+  const healed = Math.max(0, Math.min(amount, target.maxHp - target.hp));
+  target.hp += healed;
+  log(state, `  ${target.name} heals ${healed}`);
+  emit(state, { type: "heal", targetId: target.id, amount: healed, hpAfter: target.hp, sourceId: caster.id });
+  if (healed > 0) runHooks(state, "healDone", caster, target, healed);
+  return healed;
+};
+
 const applyEffect = (state, caster, target, effect) => {
   if (!target.alive) return;
+  if (effect.othersOnly && target === caster) return;
   if (effect.chance !== undefined && effect.type !== "stacks" && state.rng.next() * 100 >= effect.chance) return;   // (stacks roll their own chance)
   if (effect.type === "cover") {
     applyCover(state, caster, target, effect);
@@ -673,12 +704,20 @@ const applyEffect = (state, caster, target, effect) => {
     addStacks(state, target, effect.id, effect.count, caster.id);
     for (const next of neighbours(state, target)) addStacks(state, next, effect.id, effect.adjacent || 0, caster.id);
   } else if (effect.type === "heal") {
-    const scale = effect.scale || "matk";
-    const amount = Math.round(effect.power / 100 * FG.currentStat(caster, scale));
-    const healed = Math.min(amount, target.maxHp - target.hp);
-    target.hp += healed;
-    log(state, `  ${target.name} heals ${healed}`);
-    emit(state, { type: "heal", targetId: target.id, amount: healed, hpAfter: target.hp });
+    healUnit(state, caster, target, Math.round(effect.power / 100 * healStat(caster, effect.scale)));
+  } else if (effect.type === "cleanse") {   // removes the newest debuffs (Venom included), `count` of them
+    for (let i = 0; i < (effect.count || 1); i++) {
+      const bad = target.effects.filter(e => !e.good && !e.aura && e.turns !== Infinity && e.type !== "implant");
+      if (!bad.length) break;
+      const key = bad[bad.length - 1].buffKey, name = bad[bad.length - 1].name;
+      target.effects = target.effects.filter(e => !(e.buffKey === key && !e.good));
+      log(state, `  ${target.name}: ${name} cleansed`);
+      emit(state, { type: "effect", targetId: target.id, label: `${name} cleansed`, kind: "dispel", name, good: false });
+    }
+  } else if (effect.type === "energy") {   // energy toward the target's ultimate (Erlyn's Healing Wind; othersOnly: not the caster)
+    if (!target.kit || !target.kit.ultimate) return;
+    gainEnergy(target, effect.value);
+    emit(state, { type: "effect", targetId: target.id, label: `+${effect.value} Energy`, kind: "gain", name: "Energy", good: true });
   } else if (effect.type === "shield") {
     const scale = effect.scale || "def";
     const value = Math.round(effect.power / 100 * FG.currentStat(caster, scale));
@@ -698,6 +737,14 @@ const applyEffect = (state, caster, target, effect) => {
 // Effects a unit put on others with tickOn:"source" (Knot's cover) count the SOURCE's turns instead, and do not
 // lose a turn in the action that applied them (so "1T" lasts until the source's next turn).
 const tickEffects = (state, unit) => {
+  for (const e of unit.effects.filter(x => x.type === "regen")) {   // healing over time ([Wildflower Meadow]): a % of the giver's max HP, each of the holder's turns
+    const src = state.allies.concat(state.enemies).find(u => u.id === e.sourceId) || unit;
+    healUnit(state, src, unit, Math.round(e.value * src.maxHp));
+  }
+  for (const giver of (unit.squad || []).filter(a => a.alive)) {   // party-wide healing over time on a teammate ([Wildflower Meadow] on Erlyn): each ally's own turns
+    const v = FG.effectSum(giver, "allyRegen");
+    if (v > 0) healUnit(state, giver, unit, Math.round(v * giver.maxHp));
+  }
   for (const e of unit.effects) if (e.tickOn !== "source") { if (e.skipTick) e.skipTick = false; else e.turns -= 1; }   // skipTick: gained during this very action
   const bursts = unit.effects.filter(e => e.type === "venom" && e.turns <= 0);
   unit.effects = unit.effects.filter(e => e.turns > 0);
@@ -738,6 +785,8 @@ const nextTurn = state => {
     else for (const u of timeline(state)) if (eta(u) < best - 1e-9) { actor = u; best = eta(u); }
     for (const u of timeline(state)) if (u !== actor) u.dist = Math.max(0, u.dist - best * SPD(u));
     actor.dist = 0;
+    if (actor.keepDist !== undefined) actor.freeTurns = (actor.freeTurns || 0) + 1;   // turn counters: the turn order bar keys
+    else actor.turnsTaken = (actor.turnsTaken || 0) + 1;                                 // each turn icon by them (FG.turnOrder)
     actor.onMovedTurn = Boolean(actor.movedPending);   // a turn that Baton Pass moved cannot be moved again (no endless chain)
     actor.movedPending = false;
     state.time += best;
@@ -782,6 +831,17 @@ FG.shiftTurn = (unit, percent) => {
 };
 
 // An ally acting outside their turn (Knot's counter): its hits are tracked like an action's, then the allies react to it (DRLa's follow-up).
+// Every living ally takes an extra turn, one after another, before anyone else (Erlyn's [Tailwind]). The turns are free
+// (they do not count as actions) and nobody loses their place on the timeline.
+const teamTurn = (state, buffId) => {
+  for (const u of living(state.allies)) {
+    const acting = state.actingUnit === u;   // the one acting right now: its extra turn comes right after this one
+    if (acting) u.extraTurnPending = true; else { u.keepDist = u.dist; u.dist = 0; }
+    u.nextUp = true;
+    applyBuff(state, u, FG.buffSpec({ type: "buff", id: buffId, skipTick: acting }), 1, null);
+  }
+};
+
 const allyReaction = (state, unit, ability, fn) => {
   if (state.actionHits) { fn(); return; }   // already inside an action: its hits count toward that one
   state.actionHits = [];
@@ -885,11 +945,24 @@ FG.findTaunter = state => enemyTaunter(state);   // for the UI: who is forcing s
 // Turn order for display: the unit acting now, then the next turns projected from current speeds
 // (no side effects). The projection also counts buffs and debuffs down the way the battle will (end of each
 // simulated action), so a SPD buff that is about to run out already shifts the later turns.
+// Extra turns ([Tailwind]) follow the battle's rules too: after one, the unit goes back to where it was (keepDist), so its
+// own turn still comes; `free: true` marks an extra turn.
 FG.turnOrder = (state, count = 10) => {
   if (state.phase !== "player" && state.phase !== "enemy") return { action: state.actionCount + 1, list: [] };
-  const entry = u => ({ id: u.id, side: u.side, letter: u.side === "enemy" ? String.fromCharCode(65 + u.slot) : "" });
   const units = timeline(state);
-  const sim = new Map(units.map(u => [u, { dist: u.dist, fx: u.effects.map(e => ({ ...e })), spd: 1 }]));
+  const sim = new Map(units.map(u => [u, { dist: u.dist, fx: u.effects.map(e => ({ ...e })), spd: 1, keepDist: u.keepDist, pending: !!u.extraTurnPending, nextUp: !!u.nextUp, n: u.turnsTaken || 0, f: u.freeTurns || 0 }]));
+  // `key` names one particular turn (unit, normal or free, its number), so the bar can animate turns that move, appear or go
+  const entry = (u, counted = true) => {
+    const v = sim.get(u), free = v.keepDist !== undefined;
+    if (counted) { if (free) v.f += 1; else v.n += 1; }
+    const who = u.side === "enemy" ? `${u.id}@${state.waveIndex}` : u.id;
+    return { id: u.id, side: u.side, letter: u.side === "enemy" ? String.fromCharCode(65 + u.slot) : "", free, key: `${who}:${free ? "f" + v.f : "n" + v.n}` };
+  };
+  const acted = u => {   // where the unit goes after its turn (same as the end of an action in the battle)
+    const v = sim.get(u);
+    v.dist = v.keepDist !== undefined ? v.keepDist : B().turnDistance; v.keepDist = undefined;
+    if (v.pending) { v.pending = false; v.keepDist = B().turnDistance; v.dist = 0; }
+  };
   const speed = u => Math.max(1, FG.currentStat({ stats: u.stats, effects: sim.get(u).fx }, "spd"));
   const refresh = () => { for (const u of sim.keys()) sim.get(u).spd = speed(u); };
   // an action ends: same counting rules as tickEffects
@@ -902,19 +975,21 @@ FG.turnOrder = (state, count = 10) => {
     refresh();
   };
   refresh();
-  const list = [entry(state.current)];
-  sim.get(state.current).dist = B().turnDistance;
+  const list = [entry(state.current, false)];   // the turn being played now: already counted
+  acted(state.current);
   tick(state.current);
   while (list.length < count && sim.size) {
     let actor = null, best = Infinity;
-    for (const [u, v] of sim) if (v.dist / v.spd < best - 1e-9) { actor = u; best = v.dist / v.spd; }
+    const passed = [...sim.keys()].find(u => sim.get(u).nextUp);   // Baton Pass / Tailwind: goes first, like nextTurn
+    if (passed) { sim.get(passed).nextUp = false; actor = passed; best = sim.get(passed).dist / sim.get(passed).spd; }
+    else for (const [u, v] of sim) if (v.dist / v.spd < best - 1e-9) { actor = u; best = v.dist / v.spd; }
     for (const [u, v] of sim) if (u !== actor) v.dist = Math.max(0, v.dist - best * v.spd);
-    sim.get(actor).dist = B().turnDistance;
     list.push(entry(actor));
+    acted(actor);
     tick(actor);
   }
   return { action: state.actionCount + 1, list };
 };
 
 // Internals for FG.PASSIVES handlers (js/engine/passives.js).
-FG.engine = { reachable, allyReaction, setCharge, applyEffect, implantWeakness, emitAoeFx, dealDamage, expandHits, emit, log, gainEnergy, living, addStacks, takeStacks, neighbours };
+FG.engine = { reachable, teamTurn, healUnit, allyReaction, setCharge, applyEffect, implantWeakness, emitAoeFx, dealDamage, expandHits, emit, log, gainEnergy, living, addStacks, takeStacks, neighbours };

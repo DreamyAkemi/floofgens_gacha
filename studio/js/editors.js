@@ -125,12 +125,46 @@ FG.Studio = FG.Studio || {};
     passive: () => ({ name: "New Passive", description: "" }),
   };
 
+  // Portrait skins (FG.SKINS, data/skins.js): alternate art the player picks on the character's profile. Cosmetic only.
+  const skinsSection = (c, ctx) => {
+    const list = FG.SKINS[c.name] || [];
+    const save = label => { if (list.length) FG.SKINS[c.name] = list; else delete FG.SKINS[c.name]; ctx.changed(`${c.name}: ${label}`); ctx.rerender(); };
+    const pic = path => h("div", { class: "thumb checker small" }, path ? h("img", { src: S.assets.url(path), alt: "" }) : h("span", { class: "muted" }, "none"));
+    const rows = list.map((sk, i) => h("div", { class: "slot" }, pic(sk.image),
+      h("div", { class: "slot-info" },
+        h("input", { class: "text", value: sk.name, title: "The name players see under the skin", oninput: e => { sk.name = e.target.value || sk.id; ctx.changed(`${c.name}: skin name`, true); } }),
+        h("code", null, sk.image || "(no picture yet)")),
+      h("div", { class: "slot-actions" },
+        h("button", { class: "btn small", onclick: async () => { const p = await S.pickAsset({ folder: "skins", current: sk.image, title: `Picture for ${c.name}'s “${sk.name}” skin` }); if (p) { sk.image = p; save("skin picture"); } } }, "Change picture…"),
+        iconBtn("✕", "Remove this skin", async () => { if (await S.confirm("Remove skin", `Remove the “${sk.name}” skin from ${c.name}? (The picture stays in the Skins folder.)`, "Remove", true)) { list.splice(i, 1); save("remove skin"); } }, "danger"))));
+    const add = async () => {
+      const name = await S.prompt("New skin", `Name of ${c.name}'s new skin (players see it on the profile)`, "");
+      if (!name) return;
+      let id = S.slugify(name), n = 2;
+      while (id === "default" || list.some(s => s.id === id)) id = `${S.slugify(name)}-${n++}`;
+      const image = await S.pickAsset({ folder: "skins", title: `Picture for ${c.name}'s “${name}” skin (or upload one)` });
+      if (!image) return S.toast("No picture chosen: the skin was not added.", "info");
+      list.push({ id, name, image });
+      save(`add skin ${name}`);
+    };
+    return S.section("Skins", [h("p", { class: "muted" }, "Alternate portraits the player picks on the character's profile (cosmetic only). Pictures live in the Skins image folder: square, 680 × 680, transparent WebP."),
+      rows.length ? h("div", { class: "slots" }, rows) : h("p", { class: "muted" }, "No skins yet."),
+      h("button", { class: "btn", onclick: add }, "+ Add skin")], { id: `${c.name}|skins` });
+  };
+
   S.characterEditor = (c, ctx0) => {
     const root = h("div", { class: "editor" });
     const ctx = Object.assign({}, ctx0, { entity: c.name, where: c.name });
     const kit = FG.getKit(c);
 
-    root.append(S.section("Profile", S.fields(S.characterFields(), c, sub(ctx, "profile")), { id: `${c.name}|profile` }));
+    // skins are keyed by the character's name (data/skins.js): a rename carries them along
+    let skinName = c.name;
+    const profileCtx = Object.assign(sub(ctx, "profile"), { changed: (label, merge) => {
+      if (c.name !== skinName && c.name && !FG.SKINS[c.name] && FG.SKINS[skinName]) { FG.SKINS[c.name] = FG.SKINS[skinName]; delete FG.SKINS[skinName]; }
+      skinName = c.name;
+      ctx.changed(label, merge);
+    } });
+    root.append(S.section("Profile", S.fields(S.characterFields(), c, profileCtx), { id: `${c.name}|profile` }));
 
     // stats (blank = the role's preset)
     const eff = FG.getStats(c), role = FG.ROLE_STATS[c.role] || {};
@@ -141,6 +175,7 @@ FG.Studio = FG.Studio || {};
       return h("label", { class: "fld" }, h("span", { class: "fld-label" }, label, h("em", null, ` role ${role[k] ?? "-"}`)), input,
         h("button", { class: "link", title: "Use the role's number again", onclick: e => { e.preventDefault(); if (c.stats) { delete c.stats[k]; if (!Object.keys(c.stats).length) delete c.stats; } ctx.changed(`${c.name}: ${label} back to role`); ctx.rerender(); } }, "reset"));
     }));
+    root.append(skinsSection(c, ctx));
     root.append(S.section("Stats", [h("p", { class: "muted" }, `Highlighted numbers are this character's own; the others come from the ${c.role} role preset (Game numbers → Role stats).`), statBox], { id: `${c.name}|stats` }));
 
     const create = key => () => {
@@ -197,7 +232,7 @@ FG.Studio = FG.Studio || {};
     turnDistance: "Distance every unit runs before it acts; time to act = distance / SPD", maxSp: "Skill point cap (+1 while Oarebt is alive)", startSp: "SP at the start of a battle",
     energyDefaultUlt: "Ultimate cost when an ultimate has no energyCost", energyBasic: "Energy from a basic attack", energyOnHit: "Energy an ally gets when hit",
     weaknessEnemy: "Damage multiplier when allies hit an enemy weakness", weaknessAlly: "Damage multiplier when enemies hit an ally weakness",
-    defScale: "Damage x defScale / (defScale + DEF)", maxBuffs: "Buffs one unit can carry", maxDebuffs: "Debuffs one unit can carry",
+    defScale: "Damage x defScale / (defScale + DEF)", maxBuffs: "Generic buffs one unit can carry", maxDebuffs: "Generic debuffs one unit can carry", coreSlots: "Core buffs (and core debuffs) one unit can carry",
     statFloor: "A pile of stat debuffs cannot go below this multiplier", dealtFloor: "Floor for the damage-dealt bucket", takenFloor: "Floor for the damage-taken bucket",
     blastAdjacent: "Blast: neighbours take this share of the main hit", maxActions: "The simulator gives up after this many actions",
   };

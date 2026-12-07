@@ -45,7 +45,7 @@ test("diff: no edits gives an empty overrides object", () => {
   const FG = fresh();
   const snap = FG.Studio.snapshot();
   const d = FG.Studio.diff(snap, copy(snap));
-  assert.strictEqual(JSON.stringify(d), JSON.stringify({ characters: {}, enemies: {}, encounters: {}, relics: {}, battle: {}, roleStats: {}, uiAssets: {}, ui: {}, vfx: {}, audio: {} }));
+  assert.strictEqual(JSON.stringify(d), JSON.stringify({ characters: {}, enemies: {}, encounters: {}, relics: {}, battle: {}, roleStats: {}, uiAssets: {}, ui: {}, vfx: {}, audio: {}, skins: {} }));
   assert.strictEqual(FG.Studio.countEdits(d), 0);
 });
 
@@ -78,6 +78,19 @@ test("diff: changed numbers, new keys, whole arrays, additions and removals, the
   const FG2 = fresh();
   FG2.applyOverrides(JSON.parse(JSON.stringify(d)));
   assert.ok(FG2.Studio.deepEqual(FG2.Studio.snapshot(), now));
+});
+
+test("skins are editable data: adding, renaming and removing skins diff to the skins section and survive a reload", () => {
+  const FG = fresh();
+  const snap = FG.Studio.snapshot();
+  FG.SKINS.Mlem = [{ id: "beach", name: "Beach Day", image: "assets/portraits/skins/mlem-beach.webp" }];
+  FG.SKINS.Erlyn[0].name = "Lunar Night";
+  delete FG.SKINS.Jello;
+  const d = FG.Studio.diff(snap, FG.Studio.snapshot());
+  assert.ok(d.skins.Mlem && d.skins["Erlyn.0.name"] === "Lunar Night" && d.skins.Jello.$unset);
+  assert.ok(!d.characters.Mlem, "skins stay out of the character entries");
+  const FG2 = fresh(); FG2.applyOverrides(copy(d));
+  assert.strictEqual(JSON.stringify(FG2.SKINS), JSON.stringify(FG.SKINS));
 });
 
 test("diff: keys with a dot are refused (they cannot be saved as paths)", () => {
@@ -260,20 +273,18 @@ test("encounters and relics are edited, added and removed like enemies, and roun
   assert.strictEqual(FG.Studio.countEdits(d), 2 + 1 + 1 + 1 + 1);
 });
 
-test("animation presets (vfx) are editable data: edits diff to small paths, new ones are added, and every layer type has a form", () => {
+test("VFX library effects are editable data: edits diff to small paths and survive a reload; the classic presets are gone", () => {
   const FG = fresh();
   const pristine = FG.Studio.snapshot();
-  FG.VFX.impact.slash.layers[0].len = 300;
-  FG.VFX.impact.mine = { name: "Mine", layers: [{ type: "ring", r0: 1, r1: 50, life: 0.3, w0: 4, color: "$color" }] };
-  FG.VFX.cast.can.ms = 600;
+  const id = Object.keys(FG.VFX.fx)[0];
+  FG.VFX.fx[id].name = "Renamed";
+  FG.VFX.fx.mine = { v: 1, name: "Mine", markers: [{ t: 0.1, type: "impact" }, { t: 0.5, type: "end" }], layers: [] };
   const d = FG.Studio.diff(pristine, FG.Studio.snapshot());
-  assert.strictEqual(d.vfx["impact.slash.layers.0.len"], 300);
-  assert.strictEqual(d.vfx["cast.can.ms"], 600);
-  assert.ok(d.vfx["impact.mine"] && d.vfx["impact.mine"].layers.length === 1);
+  assert.strictEqual(d.vfx[`fx.${id}.name`], "Renamed");
+  assert.ok(d.vfx["fx.mine"]);
   const FG2 = fresh(); FG2.applyOverrides(JSON.parse(JSON.stringify(d)));
   assert.ok(FG2.Studio.deepEqual(FG2.Studio.snapshot(), FG.Studio.snapshot()));
-  for (const [k, kind] of Object.entries(FG.VFX)) if (k !== "fx") for (const p of Object.values(kind)) for (const L of p.layers) assert.ok(FG.Studio.VFX_LAYERS[L.type], `no form for layer type ${L.type}`);
-  for (const def of Object.values(FG.Studio.VFX_LAYERS)) { const L = def.make(); assert.ok(def.span(L).length === 2); }
+  assert.strictEqual(Object.keys(FG.VFX).join(), "fx", "only the library is left");
 });
 
 test("audio is editable data and the melody writer is deterministic, in range and fills every bar", () => {

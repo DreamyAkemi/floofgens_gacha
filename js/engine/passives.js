@@ -99,7 +99,7 @@ FG.PASSIVES.cheerleader = {
 };
 
 // Soloko: [Lucky Seven] (his own resource, FG.CHARGE_TYPES.luckySeven) fills up and pays out.
-//   +1 whenever an ally is hit by an enemy attack (each ally an area attack hits counts), +1 per action he takes, +`waveGain` at each wave start.
+//   +1 whenever an enemy attack takes HP from an ally (each ally an area attack hurts counts; a hit a Shield fully soaks does not), +1 per action he takes, +`waveGain` at each wave start.
 //   At 7 (checked when his action or an enemy's turn ends): all stacks go, "Jackpot" hits every enemy (`payday`: Split, % of DEF)
 //   and every ally gets the `shield` again. When an enemy hits him and he is still standing, `paralyzeChance`% to give it [Paralyzed] 1T.
 const soloko = {
@@ -109,7 +109,7 @@ const soloko = {
     FG.engine.setCharge(state, owner, 0);
     const foes = FG.engine.reachable(state.enemies);   // (a burrowed enemy is out of reach)
     const hit = { name: p.payday.name, damageType: "physical", element: "Thunder", power: p.payday.power, scale: "def", target: "allEnemies", aoe: "split", vfx: p.payday.vfx, payday: true };
-    FG.engine.emit(state, { type: "act", casterId: owner.id, name: hit.name, cost: 0, spGain: 0, passive: true, cast: true, vfx: hit.vfx, element: "Thunder", dtype: "physical", say: "*snap* Jackpot!" });
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: hit.name, cost: 0, spGain: 0, passive: true, cast: true, vfx: hit.vfx, element: "Thunder", dtype: "physical", approach: p.payday.approach, say: "*snap* Jackpot!" });
     FG.engine.log(state, `${owner.name}: ${hit.name}`);
     FG.engine.allyReaction(state, owner, hit, () => {
       if (foes.length) {
@@ -123,7 +123,7 @@ const soloko = {
 };
 FG.PASSIVES.houseAlwaysWins = {
   waveStart(state, owner, p) { soloko.gain(state, owner, p.waveGain || 0); },
-  allyHit(state, owner, target, attacker, p) { soloko.gain(state, owner, 1); },
+  allyHit(state, owner, target, attacker, amount, p) { if (amount > 0 || !p.onlyHurt) soloko.gain(state, owner, 1); },
   unitHit(state, owner, target, attacker, amount, p) {
     if (target !== owner || !attacker.alive || state.rng.next() * 100 >= p.paralyzeChance) return;
     FG.engine.applyEffect(state, owner, attacker, { type: "buff", id: "paralyzed", duration: 1, skipTick: true });   // the turn it is given on does not count: it is up for the attacker's next turn
@@ -150,7 +150,7 @@ FG.PASSIVES.counter = {
     const power = Math.round(p.counterPower * Math.max(0, 1 + FG.effectSum(owner, "counterBoost")));
     const times = owner.effects.some(e => e.type === "doubleCounter") ? 2 : 1;   // [Unyielding]: twice per hit
     for (let i = 0; i < times && attacker.alive; i++) {
-      FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Counter", cost: 0, spGain: 0, passive: true, counter: true, vfx: p.vfx || "counter", element: "Earth", dtype: "physical", say: `${owner.name} counters!` });
+      FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Counter", cost: 0, spGain: 0, passive: true, counter: true, vfx: p.vfx || "counter", element: "Earth", dtype: "physical", approach: p.approach, say: `${owner.name} counters!` });
       FG.engine.log(state, `${owner.name}: Counter`);
       const counter = { name: "Counter", damageType: "physical", element: "Earth", power, scale: p.scale, target: "enemy", vfx: p.vfx || "counter" };
       FG.engine.allyReaction(state, owner, counter, () => FG.engine.dealDamage(state, owner, counter, attacker, {}));   // a counter is an ally action: DRLa can follow it up
@@ -176,9 +176,33 @@ FG.PASSIVES.waitForIt = {
     const marked = hits.find(u => u.alive && u.effects.some(e => e.buffKey === "marked" && e.sourceId === owner.id));
     if (!marked) return;
     FG.engine.setCharge(state, owner, owner.stack.count - 1);
-    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Wait For It", cost: 0, spGain: 0, passive: true, cast: true, vfx: p.vfx || "followUp", element: "Water", dtype: "physical", say: "Wait for it..." });
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Wait For It", cost: 0, spGain: 0, passive: true, cast: true, vfx: p.vfx || "followUp", element: "Water", dtype: "physical", approach: p.approach, say: "Wait for it..." });
     FG.engine.log(state, `${owner.name}: Wait For It (follow-up on ${marked.name})`);
     FG.engine.dealDamage(state, owner, { name: "Wait For It", damageType: "physical", element: "Water", power: p.power, target: "enemy", vfx: p.vfx || "followUp" }, marked, {});
     FG.engine.gainEnergy(owner, p.energy);
+  },
+};
+
+// Erlyn: [Tailwind] (0 to 100) fills from the HP his healing actually restores, as a share of the party's total max HP
+// (`perTeamHp`: points for healing 100% of it). At 100, after the action in progress, every living ally takes an extra turn
+// before anyone else ([Tailwind] buff: free, not counted as an action, nobody loses their place). Once per wave: a full
+// gauge waits for the next wave and goes off when it starts.
+//   perTeamHp  Tailwind gained for healing the whole party's max HP once
+FG.PASSIVES.tailwind = {
+  healDone(state, owner, caster, target, healed, p) {
+    if (caster !== owner || !owner.stack) return;
+    const teamHp = state.allies.reduce((n, a) => n + a.maxHp, 0);
+    owner.tailGauge = Math.min(owner.stack.max, (owner.tailGauge ?? owner.stack.count) + healed / teamHp * p.perTeamHp);
+    if (Math.floor(owner.tailGauge) !== owner.stack.count) FG.engine.setCharge(state, owner, Math.floor(owner.tailGauge));
+  },
+  allyActionEnd(state, owner, caster, ability, hits, p) { FG.PASSIVES.tailwind.release(state, owner, p); },
+  waveStart(state, owner, p) { FG.PASSIVES.tailwind.release(state, owner, p); },
+  release(state, owner, p) {
+    if (!owner.alive || !owner.stack || owner.stack.count < owner.stack.max) return;
+    owner.tailGauge = 0;
+    FG.engine.setCharge(state, owner, 0);
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Tailwind", cost: 0, spGain: 0, passive: true, cast: true, vfx: p.vfx, approach: "ranged", say: "Tailwind! Everyone, go!" });
+    FG.engine.log(state, `${owner.name}: Tailwind (the whole team acts)`);
+    FG.engine.teamTurn(state, "tailwindTurn");
   },
 };

@@ -22,6 +22,23 @@
 <div id="detail">
 </div>
 </dialog>
+<script>
+// Any script error shows up in a small box at the bottom of the screen (so a "frozen" page tells us why). Click it to close.
+(() => {
+  const show = msg => {
+    if (!document.body) return addEventListener("DOMContentLoaded", () => show(msg), { once: true });
+    let box = document.getElementById("err-box");
+    if (!box) {
+      box = document.createElement("div"); box.id = "err-box"; box.title = "Click to close";
+      box.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;max-height:40vh;overflow:auto;background:#3a0d0dee;color:#ffd9d9;font:12px/1.4 monospace;padding:8px 10px;border:1px solid #c55;border-radius:6px;white-space:pre-wrap;cursor:pointer";
+      box.onclick = () => box.remove(); document.body.appendChild(box);
+    }
+    box.textContent += (box.textContent ? "\n" : "Something went wrong (please send this to the dev):\n") + msg;
+  };
+  addEventListener("error", e => show(`${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno}:${e.colno})${e.error && e.error.stack ? "\n" + e.error.stack : ""}`));
+  addEventListener("unhandledrejection", e => show(`Unhandled: ${e.reason && (e.reason.stack || e.reason.message) || e.reason}`));
+})();
+</script>
 <script src="data/constants.js"></script>
 <script src="data/characters.js"></script>
 <script src="data/skins.js"></script>
@@ -38,6 +55,7 @@
 <script src="data/fx-common.js"></script>
 <script src="data/fx-jello.js"></script>
 <script src="data/fx-oarebt.js"></script>
+<script src="data/fx-erlyn.js"></script>
 <script src="data/fx-knot.js"></script>
 <script src="data/fx-mlem.js"></script>
 <script src="data/fx-soloko.js"></script>
@@ -57,6 +75,7 @@
 <script src="js/engine/lint.js"></script>
 <script src="js/engine/relics.js"></script>
 <script src="js/engine/overrides.js"></script>
+<script src="js/skins.js"></script>
 <script src="js/engine/battle.js"></script>
 <script src="js/engine/passives.js"></script>
 <script src="js/engine/autoplay.js"></script>

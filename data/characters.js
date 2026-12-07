@@ -10,6 +10,11 @@
 //
 // Ability object: { "name": "", "description": "", "cost": 0 }
 //   cost = skill points spent (moves only). Basic attacks gain +1 point, ultimates cost none.
+//   approach (optional) how the portrait moves before the effect plays:
+//     "melee"  steps up to the main target (the middle of the targets for Blast/AoE), then the effect plays
+//     "slam"   rams into the main target (a hard collision; the effect starts on contact)
+//     "ranged" stays home and attacks from a distance
+//     Unset: Physical damage is "melee", anything else "ranged".
 FG.characters = [
   {
     "name": "Bob",
@@ -90,6 +95,7 @@ FG.characters = [
       "description": "Each wave starts with [Marked] on a random enemy, or on the boss if there is one. Whenever an ally damages the [Marked] enemy, DRLa spends 1 [Tidal Charge] to follow up with (140% ATK, Single) Water Physical damage on it and gains 8 energy. Triggers once per ally action. DRLa starts each fight with 1 stack.",
       "hook": "waitForIt",
       "vfx": "drlaNeedle",
+      "approach": "ranged",
       "power": 140,
       "energy": 8,
       "charge": "tidalCharge",
@@ -104,10 +110,53 @@ FG.characters = [
     "role": "Support",
     "weakness": "Water",
     "lore": "",
-    "basic": null,
-    "moves": [],
-    "ultimate": null,
-    "passive": null
+    "stats": { "hp": 1300, "atk": 50, "matk": 90, "def": 70, "mdef": 85, "spd": 100 },
+    "basic": {
+      "name": "Leaf Gust",
+      "description": "Sends a gust of leaves at one enemy, dealing (25% MATK, Single) Wind Magic damage. Heals the ally with the lowest HP for (4% of Erlyn's Max HP).",
+      "damageType": "magic",
+      "power": 25,
+      "target": "enemy",
+      "spGain": 1,
+      "vfx": "erlynLeafGust",
+      "effects": [{ "type": "heal", "power": 4, "scale": "maxhp", "to": "lowestAlly" }]
+    },
+    "moves": [
+      {
+        "name": "Gentle Breeze",
+        "description": "Heals one ally for (12% of Erlyn's Max HP) and removes 1 debuff from them.",
+        "target": "ally",
+        "cost": 1,
+        "vfx": "erlynGentleBreeze",
+        "effects": [{ "type": "heal", "power": 12, "scale": "maxhp" }, { "type": "cleanse", "count": 1 }]
+      },
+      {
+        "name": "Wildflower Meadow",
+        "description": "A windy flower meadow blooms across the field: Erlyn gains [Wildflower Meadow] for 3T, and it covers the whole party.",
+        "target": "allAllies",
+        "cost": 2,
+        "vfx": "erlynMeadow",
+        "effects": [{ "type": "buff", "id": "wildflowerMeadow", "duration": 3, "to": "self" }]
+      }
+    ],
+    "ultimate": {
+      "name": "Healing Wind",
+      "description": "A great healing wind sweeps over the team: heals every ally for (11% of Erlyn's Max HP), and every other ally gains 30 energy.",
+      "target": "allAllies",
+      "energyCost": 110,
+      "vfx": "erlynHealingWind",
+      "effects": [{ "type": "heal", "power": 11, "scale": "maxhp" }, { "type": "energy", "value": 30, "othersOnly": true }]
+    },
+    "passive": {
+      "name": "Wind at Your Back",
+      "description": "The HP Erlyn's healing restores fills [Tailwind]. At 100, a fresh wind carries the whole team forward.",
+      "hook": "tailwind",
+      "charge": "tailwind",
+      "chargeStart": 0,
+      "perTeamHp": 250,
+      "vfx": "erlynTailwind",
+      "definitions": [{ "charge": "tailwind" }]
+    }
   },
   {
     "name": "Flynn",
@@ -216,10 +265,10 @@ FG.characters = [
     "basic": {
       "name": "Headbutt",
       "vfx": "knotHeadbutt",
-      "description": "Headbutts one enemy, dealing (25% DEF, Single) Earth Physical damage.",
+      "description": "Headbutts one enemy, dealing (50% DEF, Single) Earth Physical damage.",
       "damageType": "physical",
       "scale": "def",
-      "power": 25,
+      "power": 50,
       "target": "enemy",
       "spGain": 1
     },
@@ -235,10 +284,10 @@ FG.characters = [
       {
         "name": "Brawl & Brace",
         "vfx": "knotBrawl",
-        "description": "Deals (60% DEF, Single) Earth Physical damage to one enemy target. Gains [Braced].",
+        "description": "Deals (130% DEF, Single) Earth Physical damage to one enemy target. Gains [Braced].",
         "damageType": "physical",
         "scale": "def",
-        "power": 60,
+        "power": 130,
         "element": "Earth",
         "target": "enemy",
         "cost": 1,
@@ -259,12 +308,13 @@ FG.characters = [
     },
     "passive": {
       "name": "Counter",
-      "description": "Whenever Knotanother is hit by an attack and survives, he counters, dealing (40% DEF, Single) Earth Physical damage to the enemy target that hit him. Knotanother gains 5 energy per counter. At the start of each wave, Knotanother gains [Braced].",
+      "description": "Whenever Knotanother is hit by an attack and survives, he counters, dealing (60% DEF, Single) Earth Physical damage to the enemy target that hit him. Knotanother gains 5 energy per counter. At the start of each wave, Knotanother gains [Braced].",
       "hook": "counter",
       "aura": "unyielding",
       "vfx": "knotCounter",
+      "approach": "slam",
       "scale": "def",
-      "counterPower": 40,
+      "counterPower": 60,
       "energy": 5,
       "definitions": [{ "buff": "braced", "duration": 2 }]
     }
@@ -292,9 +342,10 @@ FG.characters = [
     "basic": {
       "name": "Scratch.exe",
       "vfx": "mlemScratch",
-      "description": "Claws one enemy, dealing (20% ATK, Single) Cosmic Physical damage.",
+      "description": "Claws one enemy, dealing (20% ATK, Single) Cosmic Physical damage, or (60% ATK, Single) if the target carries an implanted [Weakness].",
       "damageType": "physical",
       "power": 20,
+      "implantedPower": 60,
       "target": "enemy",
       "spGain": 1
     },
@@ -479,10 +530,10 @@ FG.characters = [
     "basic": {
       "name": "Batter Up",
       "vfx": "solokoBat",
-      "description": "Swings a baseball bat at one enemy, dealing (20% DEF, Single) Thunder Physical damage.",
+      "description": "Swings a baseball bat at one enemy, dealing (26% DEF, Single) Thunder Physical damage.",
       "damageType": "physical",
       "scale": "def",
-      "power": 20,
+      "power": 26,
       "element": "Thunder",
       "target": "enemy",
       "spGain": 1
@@ -491,10 +542,11 @@ FG.characters = [
       {
         "name": "Gold Chain Lariat",
         "vfx": "solokoLariat",
-        "description": "Clotheslines one enemy, dealing (45% DEF, Single) Thunder Physical damage. Soloko gains DEF +30% for 3T.",
+        "approach": "ranged",
+        "description": "Clotheslines one enemy, dealing (60% DEF, Single) Thunder Physical damage. Soloko gains DEF +30% for 3T.",
         "damageType": "physical",
         "scale": "def",
-        "power": 45,
+        "power": 60,
         "element": "Thunder",
         "target": "enemy",
         "cost": 1,
@@ -512,10 +564,11 @@ FG.characters = [
     "ultimate": {
       "name": "Roulette Spin",
       "vfx": "solokoRoulette",
-      "description": "Spins the roulette on one enemy, dealing (150% DEF, Single) Thunder Physical damage. Inflicts ATK -20% for 3T on the target.",
+      "approach": "ranged",
+      "description": "Spins the roulette on one enemy, dealing (195% DEF, Single) Thunder Physical damage. Inflicts ATK -20% for 3T on the target.",
       "damageType": "physical",
       "scale": "def",
-      "power": 150,
+      "power": 195,
       "element": "Thunder",
       "target": "enemy",
       "energyCost": 60,
@@ -523,14 +576,15 @@ FG.characters = [
     },
     "passive": {
       "name": "The House Always Wins",
-      "description": "Soloko gains 3 [Lucky Seven] stacks at the start of each wave, and 1 stack whenever an ally is hit by an attack or Soloko takes an action. At 7 stacks he cashes them all in for Jackpot: he snaps his fingers and gold coins rain down, dealing (80% DEF, Split) Thunder Physical damage to all enemy targets and granting each ally target a Shield worth (60% DEF) that lasts until it breaks. Whenever an enemy hits Soloko, it has a 35% chance to be inflicted with [Paralyzed] for 1T.",
+      "description": "Soloko gains 3 [Lucky Seven] stacks at the start of each wave, and 1 stack whenever an attack gets through an ally's Shield (or hits an unshielded ally) or Soloko takes an action. At 7 stacks he cashes them all in for Jackpot: he snaps his fingers and gold coins rain down, dealing (105% DEF, Split) Thunder Physical damage to all enemy targets and granting each ally target a Shield worth (45% DEF) that lasts until it breaks. Whenever an enemy hits Soloko, it has a 35% chance to be inflicted with [Paralyzed] for 1T.",
       "hook": "houseAlwaysWins",
       "charge": "luckySeven",
       "chargeStart": 0,
       "waveGain": 3,
+      "onlyHurt": true,
       "paralyzeChance": 35,
-      "payday": { "name": "Jackpot", "power": 80, "vfx": "solokoJackpot" },
-      "shield": { "type": "shield", "power": 60, "scale": "def" },
+      "payday": { "name": "Jackpot", "power": 105, "vfx": "solokoJackpot", "approach": "ranged" },
+      "shield": { "type": "shield", "power": 45, "scale": "def" },
       "definitions": [{ "charge": "luckySeven" }, { "buff": "paralyzed", "duration": 1 }]
     }
   },

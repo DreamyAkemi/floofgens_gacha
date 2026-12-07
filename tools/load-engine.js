@@ -4,8 +4,8 @@ const path = require("path");
 const vm = require("vm");
 
 const FILES = [
-  "data/constants.js", "data/characters.js", "data/battle-config.js", "data/buffs.js", "data/stats.js", "data/enemies.js", "data/alpha.js", "data/ui-assets.js", "data/relics.js", "data/vfx-data.js", "data/fx-library.js", "data/fx-drla.js", "data/fx-common.js", "data/fx-jello.js", "data/fx-oarebt.js", "data/fx-knot.js", "data/fx-mlem.js", "data/fx-soloko.js", "js/fx-core.js", "data/audio-data.js",
-  "js/engine/rng.js", "js/engine/damage.js", "js/engine/abilities.js", "js/engine/lint.js", "js/engine/relics.js", "data/dev-overrides.js", "js/engine/overrides.js",
+  "data/constants.js", "data/characters.js", "data/battle-config.js", "data/buffs.js", "data/stats.js", "data/enemies.js", "data/alpha.js", "data/ui-assets.js", "data/relics.js", "data/vfx-data.js", "data/fx-library.js", "data/fx-drla.js", "data/fx-common.js", "data/fx-jello.js", "data/fx-oarebt.js", "data/fx-erlyn.js", "data/fx-knot.js", "data/fx-mlem.js", "data/fx-soloko.js", "js/fx-core.js", "data/audio-data.js",
+  "js/engine/rng.js", "js/engine/damage.js", "js/engine/abilities.js", "js/engine/lint.js", "js/engine/relics.js", "data/skins.js", "data/dev-overrides.js", "js/engine/overrides.js",
   "js/engine/battle.js", "js/engine/passives.js", "js/engine/autoplay.js", "js/engine/lab.js", "js/engine/stats.js", "studio/js/core.js", "studio/js/github.js", "studio/js/assets-core.js", "studio/js/schema.js", "studio/js/music-core.js",
 ];
 

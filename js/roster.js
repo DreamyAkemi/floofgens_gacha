@@ -1,12 +1,21 @@
 // Characters screen: browse the roster; click a card for the profile.
-FG.charFilters = { q: "", element: "", role: "", sort: "name" };
+FG.charFilters = { q: "", element: "", role: "", sort: "available" };
+// Sort orders for the grid; ties always fall back to the name (A-Z)
+const SORTS = {
+  available: { label: "Available first", key: c => (FG.isPlayable(c) ? 0 : 1) },
+  name: { label: "Name (A-Z)", key: () => 0 },
+  nameDesc: { label: "Name (Z-A)", key: () => 0, desc: true },
+  element: { label: "Element", key: c => Object.keys(FG.ELEMENTS).indexOf(c.element) },
+  role: { label: "Role", key: c => Object.keys(FG.ROLES).indexOf(c.role) },
+};
 
 const visibleCharacters = () => {
   const f = FG.charFilters;
   const list = FG.characters.filter(c =>
     c.name.toLowerCase().includes(f.q.toLowerCase()) &&
     (!f.element || c.element === f.element) && (!f.role || c.role === f.role));
-  list.sort((a, b) => a.name.localeCompare(b.name));
+  const s = SORTS[f.sort] || SORTS.available;
+  list.sort((a, b) => (s.key(a) - s.key(b)) || (s.desc ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name)));
   return list;
 };
 
@@ -21,6 +30,7 @@ FG.renderCharacters = () => {
         <input id="c-search" type="search" placeholder="Search characters…" value="${FG.escapeText(f.q)}">
         <select id="c-element">${opts(FG.ELEMENTS, f.element, "All elements")}</select>
         <select id="c-role">${opts(FG.ROLES, f.role, "All roles")}</select>
+        <label class="c-sort">Sort <select id="c-sort">${Object.entries(SORTS).map(([k, s]) => `<option value="${k}" ${k === f.sort ? "selected" : ""}>${s.label}</option>`).join("")}</select></label>
       </div>
       <div class="muted" id="c-count" style="margin-bottom:10px"></div>
       <div class="char-grid" id="c-grid"></div>
@@ -29,6 +39,7 @@ FG.renderCharacters = () => {
   FG.$("c-search").oninput = e => { f.q = e.target.value; drawGrid(); };
   FG.$("c-element").onchange = e => { f.element = e.target.value; drawGrid(); };
   FG.$("c-role").onchange = e => { f.role = e.target.value; drawGrid(); };
+  FG.$("c-sort").onchange = e => { f.sort = e.target.value; drawGrid(); };
   drawGrid();
 };
 

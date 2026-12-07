@@ -14,8 +14,9 @@ FG.BATTLE = {
   summonAoeTaken: 0.5,       // summons take this share of damage from enemy AoE moves
   blastAdjacent: 0.5,        // Blast AoE: adjacent enemies take this share of the main hit (unless the ability says)
 
-  maxBuffs: 5,               // a unit can carry this many buffs and this many debuffs at once;
-  maxDebuffs: 5,             // a new one pushes out the oldest of its kind (see data/buffs.js)
+  maxBuffs: 5,               // GENERIC slots: a unit can carry this many generic buffs and this many generic debuffs;
+  maxDebuffs: 5,             // a new one pushes out the oldest generic one of its kind (see data/buffs.js)
+  coreSlots: 5,              // CORE slots, apart from those: 5 core buffs and 5 core debuffs (a new one pushes out the oldest core one)
 
   weaknessEnemy: 1.5,   // allies hitting an enemy weakness
   weaknessAlly: 1.25,   // enemies hitting an ally weakness
@@ -27,5 +28,7 @@ FG.BATTLE = {
   takenFloor: 0.1,
 
   defScale: 100,        // damage multiplier = defScale / (defScale + DEF)
+  shredCap: 1,          // DEF Down + DEF ignore add up in one pool; at 1 they can strip all of it (docs/BALANCE.md)
+  reductionCap: 0.9,    // DMG Res effects add up; a unit never takes less than 10% of a hit this way
   maxActions: 400,      // simulator gives up after this many actions
 };

@@ -90,7 +90,8 @@ dialog::backdrop{background:#0b0603cc}
 /* characters */
 .char-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
 .char-filters input,.char-filters select{background:var(--paper-2);border:2px solid var(--brown-2);color:var(--ink);border-radius:3px;padding:7px 10px}
-.char-filters input{flex:1;min-width:180px}
+.char-filters input{flex:0 1 220px;min-width:150px}
+.char-filters .c-sort{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink)}
 .char-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
 .ccard{position:relative;aspect-ratio:.76;padding:0;overflow:hidden;border-radius:3px;border:3px solid var(--brown-2);background:var(--paper-2);box-shadow:3px 4px 0 #0005;color:var(--ink);text-align:left}
 .ccard:hover{transform:translateY(-3px);box-shadow:3px 8px 0 #0005}
@@ -193,6 +194,14 @@ dialog::backdrop{background:#0b0603cc}
 .diff{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:9px;font:700 12px var(--sans,sans-serif);letter-spacing:.5px;vertical-align:middle;color:#fff;border:1px solid #0005}
 .diff.easy{background:#3f9a4a}
 .diff.medium{background:#e0882a}
+.diff.hard{background:#a8323a}
+.tier-switch{display:inline-flex;margin:4px 0 8px;border:2px solid #f5d79a;border-radius:20px;overflow:hidden;box-shadow:0 2px 6px #0007}
+.tier-switch .tier{padding:5px 18px;border:0;background:#2a1a0ecc;color:#f5d79a;font:small-caps 800 16px var(--display);letter-spacing:1px;cursor:pointer}
+.tier-switch .tier.easy.on{background:#3f9a4a;color:#fff}
+.tier-switch .tier.hard.on{background:#a8323a;color:#fff}
+.bf-hardnote{margin:4px 0 2px;padding:3px 8px;border-left:3px solid #a8323a;background:#a8323a14;font-size:13px}
+.bf-hardnote b{color:#a8323a}
+.bf-tips li.hard-tip{color:#8a2d2d;font-weight:600}
 .enc .diff{margin:3px 0;align-self:flex-start;margin-left:0}
 
 #mute-btn{position:fixed;right:10px;bottom:10px;z-index:50;width:38px;height:38px;border-radius:50%;border:2px solid #e2c27a;background:#3b2614cc;color:#fff3cf;font-size:18px;line-height:1;cursor:pointer;padding:0;display:grid;place-items:center}

@@ -18,7 +18,13 @@
 // Stacking rules (see applyBuff in js/engine/battle.js):
 //   * the same buff (same name and same values) is never doubled: applying it again only refreshes its duration
 //   * buffs with a different name or different values stack
-//   * a unit carries at most FG.BATTLE.maxBuffs buffs and FG.BATTLE.maxDebuffs debuffs; a new one pushes out the oldest
+//   * a unit carries at most FG.BATTLE.maxBuffs generic buffs and FG.BATTLE.maxDebuffs generic debuffs, plus FG.BATTLE.coreSlots
+//     core buffs and as many core debuffs; a new one pushes out the oldest of its own pool
+//   * CORE vs GENERIC: every named buff here is CORE (a character's signature effect: Marked, Soaked, Corrupted, Meadow…),
+//     unless it says generic: true (status effects anyone can give: Asleep, Paralyzed). Every STACK type, Mlem's implanted
+//     Weakness and Knot's Cover are core too. The plain +X% / -X% effects (statMod, damageDealt, Guard…) are generic.
+//     Core and generic effects have separate slots, so a generic one never pushes out a core one. On the card the core ones
+//     are rounded squares on the card's edge; the generic ones are round, on the outer side, level with the gaps between them.
 // STACK debuffs (e.g. Jello's rats): a counter on a unit, shown as an icon with "x3". They count toward the
 // debuff limit, never expire by time, and are managed by the owner's passive (see js/engine/passives.js).
 //   name, icon, max (highest count), description (shown in tooltips; {n} is the current count)
@@ -38,6 +44,8 @@ FG.CHARGE_TYPES = {
   // display "number": no beads, the count is written on the icon's bottom-left corner (for big maxes)
   pocketRats: { name: "Pocket Rats", good: true, unique: true, max: 9, display: "number", icon: "assets/unique/pocket-rats.webp",
     line: "Max 9 stacks. Gains 1 stack each time [Rats] detonate (however many stacks go off). Set to 3 at the start of each wave" },
+  tailwind: { name: "Tailwind", good: true, unique: true, max: 100, display: "fraction", icon: "assets/unique/tailwind.webp",
+    line: "Max 100. Erlyn gains Tailwind from the HP his healing actually restores (healing a full-HP ally gives none). At 100, every ally takes an extra turn right away, before the enemies act: these turns do not count as actions, and their hits ignore 20% of the target's DEF / MDEF." },
   luckySeven: { name: "Lucky Seven", good: true, unique: true, max: 7, display: "fraction", icon: "assets/unique/lucky-seven.webp",
     line: "Max 7 stacks. Gains 3 stacks at the start of each wave, 1 stack whenever an ally is hit by an attack, and 1 stack per action Soloko takes. At 7 stacks, all stacks are spent on Jackpot" },
 };
@@ -68,18 +76,19 @@ FG.NAMED_BUFFS = {
   },
   braced: {
     name: "Braced", good: true, icon: "guard",
-    effects: [{ type: "damageTaken", value: -0.3 }, { type: "counterBoost", value: 0.5 }],
+    description: "Takes 30% less damage, counters 50% harder, and every ally takes 15% less damage",
+    effects: [{ type: "dmgReduction", value: 0.3 }, { type: "counterBoost", value: 0.5 }, { type: "allyGuard", value: 0.15 }],
   },
   // Paralyzed: a generic debuff, not tied to any character: any ability or passive (ally or enemy) can give it with { type: "buff", id: "paralyzed" }.
   // At the start of each of the holder's turns, `chance`% to lose that turn (see nextTurn in js/engine/battle.js).
   paralyzed: {
-    name: "Paralyzed", good: false, icon: "paralyze",
+    name: "Paralyzed", good: false, icon: "paralyze", generic: true,
     description: "SPD -10% and a 40% chance to lose each turn",
     effects: [{ type: "statMod", stat: "spd", value: -0.1 }, { type: "paralyze", chance: 40 }],
   },
   // Asleep: skips its next turn (what else sleep should do is still to be decided)
   asleep: {
-    name: "Asleep", good: false, icon: "sleep",
+    name: "Asleep", good: false, icon: "sleep", generic: true,
     effects: [{ type: "sleep" }],
   },
   corrupted: {
@@ -102,7 +111,7 @@ FG.NAMED_BUFFS = {
   unyielding: {
     name: "Unyielding", good: true, icon: "guard", tickOn: "source", aura: true, uniqueIcon: "assets/unique/unyielding.webp",
     description: "All allies take 50% less damage and Knotanother counters twice per hit, until Knotanother's next turn",
-    effects: [{ type: "allyGuard", value: -0.5 }, { type: "doubleCounter" }],
+    effects: [{ type: "allyGuard", value: 0.5 }, { type: "doubleCounter" }],
   },
   // Oarebt's UNIQUE EFFECT (aura: no buff slot, shown as her unique icon): her passive gives it after any action she takes, unless it
   // was already up, so it is up every other action. While it is up her abilities cost no SP.
@@ -117,6 +126,19 @@ FG.NAMED_BUFFS = {
     effects: [{ type: "statMod", stat: "spd", value: 0.1 }, { type: "weaknessMod", value: 1.7 }],
   },
   // Baton Pass: on the ally who was passed the baton, for their next turn only.
+  // Erlyn's Wildflower Meadow: ONE buff on Erlyn (it counts his turns) that covers the whole party while it is up:
+  // every ally takes a bit less damage and heals a little at the end of each of their own turns (a % of Erlyn's max HP)
+  wildflowerMeadow: {
+    name: "Wildflower Meadow", good: true, icon: "regen",
+    description: "While it is up, every ally takes 15% less damage and heals 3% of Erlyn's Max HP at the end of each of their turns",
+    effects: [{ type: "allyGuard", value: 0.15 }, { type: "allyRegen", value: 0.03 }],
+  },
+  // Erlyn's [Tailwind] going off: this turn is an extra one (free: it does not count as an action)
+  tailwindTurn: {
+    name: "Tailwind", good: true, icon: "spd",
+    description: "An extra turn from Erlyn's [Tailwind]: it does not count as an action, and its hits ignore 20% of the target's DEF / MDEF",
+    effects: [{ type: "freeAction" }, { type: "ignoreDef", value: 0.2 }],
+  },
   firedUp: {
     name: "Fired Up", good: true, icon: "dmg",
     effects: [{ type: "ignoreDef", value: 0.15 }, { type: "skillDiscount", value: 1 }, { type: "freeAction" }],

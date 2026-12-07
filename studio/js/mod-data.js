@@ -6,9 +6,11 @@ FG.Studio.modules = FG.Studio.modules || {};
   const sel = { kind: "character", id: null, filter: "" };   // survives switching modules
 
   const img = src => S.assets.url(src);
+  // skin edits of one character: the paths of the flat skins section that start with its name
+  const skinEdits = (o, name) => Object.fromEntries(Object.entries(o.skins || {}).filter(([k]) => k === name || k.startsWith(name + ".")));
   const edited = (app, kind, id) => {
     const o = app.overrides, a = o.added || {};
-    if (kind === "character") return !!(o.characters[id] || (a.characters || []).some(c => c.name === id));
+    if (kind === "character") return !!(o.characters[id] || (a.characters || []).some(c => c.name === id) || Object.keys(skinEdits(o, id)).length);
     if (kind === "enemy") return !!(o.enemies[id] || (a.enemies || {})[id]);
     if (kind === "battle") return Object.keys(o.battle).length > 0;
     return Object.keys(o.roleStats).length > 0;
@@ -131,6 +133,8 @@ FG.Studio.modules = FG.Studio.modules || {};
           const pv = FG.getPath(p.enemies[sel.id], path); pv === undefined ? FG.unsetPath(FG.enemies[sel.id], path) : FG.setPath(FG.enemies[sel.id], path, S.copy(pv)); });
         else if (sel.kind === "battle") group("Compared with the data files", o.battle, p.battle, path => { const pv = FG.getPath(p.battle, path); pv === undefined ? FG.unsetPath(FG.BATTLE, path) : FG.setPath(FG.BATTLE, path, S.copy(pv)); });
         else group("Compared with the data files", o.roleStats, p.roleStats, path => { const pv = FG.getPath(p.roleStats, path); pv === undefined ? FG.unsetPath(FG.ROLE_STATS, path) : FG.setPath(FG.ROLE_STATS, path, S.copy(pv)); });
+        if (sel.kind === "character") group("Skins", skinEdits(o, sel.id), p.skins || {}, path => {
+          const pv = FG.getPath(p.skins || {}, path); pv === undefined ? FG.unsetPath(FG.SKINS, path) : FG.setPath(FG.SKINS, path, S.copy(pv)); });
         if (!side.querySelector(".changes") && !addedHere) side.append(h("p", { class: "muted" }, "Nothing changed here."));
         if (sel.kind === "character") {
           const probs = FG.lintCharacters().filter(x => x.where.startsWith(sel.id + " / "));

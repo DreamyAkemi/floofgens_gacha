@@ -1,5 +1,5 @@
 // Sound for the whole game, made in the browser with the Web Audio API: no audio files.
-// FG.audio.play("hitPhys")  one-shot sound effects (names in FG.AUDIO.sfx, data/audio-data.js)
+// FG.audio.play("impactMed")  one-shot sound effects (names in FG.AUDIO.sfx, data/audio-data.js)
 // FG.audio.music("battle")  looping background music (names in FG.AUDIO.songs, data/audio-data.js); music(null) stops it
 // FG.audio.toggle()         mute / unmute (remembered in localStorage)
 // FG.audio.setLevel("music" | "sfx", 0..1)   the player's own volume for music and for sound effects (the Options panel; remembered)
@@ -333,6 +333,34 @@
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
     s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t, Math.random() * 0.5); s.stop(t + len + 0.05);
   };
+  // thump: the punch of an impact, a sine that starts high and drops fast (like a kick drum), then rings out low
+  const thump = (L, t0) => {
+    const t = t0 + (L.at || 0), len = L.len ?? 0.25, f = (L.f ?? 150) * pk, to = (L.to ?? 45) * pk, drop = Math.min(L.drop ?? 0.045, len * 0.9);
+    const o = osc("sine", f), g = ctx.createGain();
+    o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + drop);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(L.vol ?? 0.8, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + len + 0.05);
+  };
+  // crackle: `n` tiny noise ticks scattered over `spread` seconds (fire crackle, flying debris, electric sparks)
+  const crackle = (L, t0) => {
+    const n = L.n ?? 6, spread = L.spread ?? 0.2, fade = L.fade ?? 0.6;
+    for (let i = 0; i < n; i++) {
+      const u = n > 1 ? i / (n - 1) : 0, t = t0 + (L.at || 0) + spread * Math.random();
+      noise(sfxBus, t, (L.len ?? 0.014) * (0.6 + Math.random() * 0.8), (L.vol ?? 0.25) * (1 - fade * u) * (0.6 + Math.random() * 0.4),
+        (L.freq ?? 3000) * pk * (0.7 + Math.random() * 0.6), L.q ?? 1, L.filter || "bandpass");
+    }
+  };
+  // drive: any layer with `drive` (0 to 1) goes through a saturator first: grit, crunch, punch (0.3 warm, 0.6 crunchy, 1 fuzzy)
+  const curves = {};
+  const driveInto = (bus, amount) => {
+    // tanh(k x) / k: quiet parts pass at about their own level, loud peaks round off into grit (so `vol` still sets the loudness)
+    const k = 1 + amount * 12, key = Math.round(amount * 100);
+    if (!curves[key]) { const c = new Float32Array(1024); for (let i = 0; i < c.length; i++) c[i] = Math.tanh(k * (i / 511.5 - 1)) / k; curves[key] = c; }
+    const sh = ctx.createWaveShaper(), g = ctx.createGain();
+    sh.curve = curves[key]; sh.oversample = "2x"; g.gain.value = 1 + amount * 1.5;   // a little make-up gain for what the rounding took off
+    sh.connect(g); g.connect(bus);   // (freed by the browser once the layer's sources stop)
+    return sh;
+  };
   // the music steps back for a moment (big hits), then comes back
   const duck = (secs, t) => { if (!secs || !musicBus) return; const gn = musicBus.gain, base = musicBus.base ?? VOL.music; gn.cancelScheduledValues(t); gn.setValueAtTime(gn.value, t); gn.linearRampToValueAtTime(base * 0.2, t + 0.03); gn.setValueAtTime(base * 0.2, t + secs); gn.linearRampToValueAtTime(base, t + secs + 0.45); };
   const LAYER = {
@@ -341,14 +369,22 @@
     run: (L, t0) => (L.notes || []).forEach((m, i) => tone(sfxBus, hz(m) * pk, t0 + (L.at || 0) + i * L.gap, L.len ?? 0.16, L.vol, L.wave || "triangle")),
     note: instNote, fm, bubbles,
     play: (L, t0) => playSfx(L.name, t0 + (L.at || 0), 12 * Math.log2(pk)),   // scheduled on the audio clock (exact, and right in offline renders)
-    squeak, squeakSwarm,
+    squeak, squeakSwarm, thump, crackle,
   };
   // pitch: semitones up for this play (Jello's chained rat explosions climb)
   const playSfx = (name, t0 = ctx.currentTime, pitch = 0) => {
     const snd = sfxList()[name];
     if (!snd) return;
     const keep = pk; pk = (snd.vary ? Math.pow(2, (Math.random() * 2 - 1) * snd.vary / 12) : 1) * Math.pow(2, (pitch || 0) / 12);
-    try { for (const L of snd.layers || []) if (LAYER[L.type]) LAYER[L.type](L, t0); if (snd.duck) duck(snd.duck, t0); }
+    try {
+      for (const L of snd.layers || []) {
+        if (!LAYER[L.type]) continue;
+        const bus = sfxBus;
+        if (L.drive > 0) sfxBus = driveInto(bus, Math.min(1, L.drive));
+        try { LAYER[L.type](L, t0); } finally { sfxBus = bus; }
+      }
+      if (snd.duck) duck(snd.duck, t0);
+    }
     finally { pk = keep; }
   };
 

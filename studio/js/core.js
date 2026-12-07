@@ -20,10 +20,11 @@ FG.Studio = FG.Studio || {};
   };
 
   // ---- snapshots of the game data ----
-  S.SECTIONS = ["characters", "enemies", "encounters", "relics", "battle", "roleStats", "uiAssets", "ui", "vfx", "audio"];
+  S.SECTIONS = ["characters", "enemies", "encounters", "relics", "battle", "roleStats", "uiAssets", "ui", "vfx", "audio", "skins"];
   S.MAPS = ["enemies", "encounters", "relics"];   // { id: entry } sections
-  S.FLAT = ["battle", "roleStats", "uiAssets", "ui", "vfx", "audio"];
-  S.snapshot = () => copy({ characters: FG.characters, enemies: FG.enemies, encounters: FG.encounters, relics: FG.relics, battle: FG.BATTLE, roleStats: FG.ROLE_STATS, uiAssets: FG.UI_ASSETS, ui: FG.UI_META, vfx: FG.VFX, audio: FG.AUDIO });
+  S.FLAT = ["battle", "roleStats", "uiAssets", "ui", "vfx", "audio", "skins"];
+  FG.SKINS = FG.SKINS || {};   // data/skins.js (portrait skins per character)
+  S.snapshot = () => copy({ characters: FG.characters, enemies: FG.enemies, encounters: FG.encounters, relics: FG.relics, battle: FG.BATTLE, roleStats: FG.ROLE_STATS, uiAssets: FG.UI_ASSETS, ui: FG.UI_META, vfx: FG.VFX, audio: FG.AUDIO, skins: FG.SKINS });
 
   const replaceObject = (target, source) => {   // keep the same object (other scripts hold it), swap its contents
     for (const k of Object.keys(target)) delete target[k];
@@ -40,6 +41,7 @@ FG.Studio = FG.Studio || {};
     replaceObject(FG.UI_META, snap.ui);
     replaceObject(FG.VFX, snap.vfx);
     replaceObject(FG.AUDIO, snap.audio);
+    replaceObject(FG.SKINS, snap.skins || {});
   };
 
   // ---- diff: pristine data -> overrides ----
@@ -147,7 +149,7 @@ FG.Studio = FG.Studio || {};
   // The text written to data/dev-overrides.js.
   S.OVERRIDES_HEADER = `// Edits made in FloofStudio (/studio/) or the in-game dev panel (?dev). Do not hand-edit: save from Studio instead.
 // tools/fold-overrides.js merges these edits into the data files and resets this file.
-//   battle / roleStats / enemies : { "dotted.path": value }        e.g. "energySkill.2": 25
+//   battle / roleStats / skins…  : { "dotted.path": value }        e.g. "energySkill.2": 25
 //   characters                   : { "Jello": { "basic.power": 90 } }
 //   added / removed              : whole characters or enemies added to / taken out of the game
 //   { "$unset": true }           : deletes that key
