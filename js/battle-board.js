@@ -69,7 +69,7 @@
         <div class="chat" id="chat" title="Battle log"></div>
         <div class="bottom-bar">
           <div class="turn-order" id="turn-order" title="Turn order"></div>
-          <div class="sp-row" title="Skill points"><span id="sp-pips"></span></div>
+          <div class="sp-row" title="Skill points"><span class="mat-label">SP</span><span id="sp-pips"></span></div>
         </div>
         <div class="result" id="result" hidden></div>
       </div></div>`;

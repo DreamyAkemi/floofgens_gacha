@@ -433,7 +433,7 @@
 /* turn order along the bottom: "ACTION n", who is left this round, then the next round */
 .bottom-bar{position:absolute!important;left:50%;bottom:16px;transform:translateX(-50%);z-index:3}
 .turn-order{display:flex;align-items:center;gap:6px;
-  padding:6px 14px;background:#3a2412d9;border:3px solid #5b3a1e;border-radius:12px;box-shadow:0 0 0 1px #d9b97a,2px 4px 0 #0005;color:var(--cream);font-family:var(--serif)}
+  padding:6px 14px;background:#3a2412;border:3px solid #5b3a1e;border-radius:12px;box-shadow:0 0 0 1px #d9b97a,2px 4px 0 #0005;color:var(--cream);font-family:var(--serif)}
 .to-action{display:flex;flex-direction:column;align-items:center;line-height:1;margin-right:6px;padding-right:10px;border-right:1px solid #d9b97a88}
 .to-action small{font:800 10px var(--serif);letter-spacing:1.5px;color:#d9b97a}
 .to-action b{font:800 24px var(--serif);color:#fff3cf}
@@ -454,11 +454,16 @@
 
 .has-fancyRibbon .mat{margin-top:30px;margin-bottom:0}
 .action-band{margin-top:0}
+.action-band .action-panel{justify-content:flex-start;padding-top:30px;box-sizing:border-box}   /* the abilities sit halfway between the allies and the SP drawer */
 
 /* bottom row: chat log on the left, turn order in the middle with the skill points sitting on top of it */
 .table>.chat{position:absolute;left:62px;bottom:16px;width:250px;height:180px;margin:0}
-.sp-row{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin:0 0 3px;display:flex;justify-content:center;white-space:nowrap}
-.sp-row #sp-pips{gap:2px}
+/* the skill points: a drawer pulled out from behind the turn order panel (its rim stays whole), "SP" then the orbs */
+.turn-order{position:relative;z-index:2}
+.sp-row{position:absolute;left:50%;bottom:calc(100% - 10px);transform:translateX(-50%);z-index:1;margin:0;display:flex;align-items:center;gap:10px;white-space:nowrap;
+  padding:3px 16px 13px 14px;background:#3a2412;border:3px solid #5b3a1e;border-bottom:0;border-radius:12px 12px 0 0;box-shadow:0 0 0 1px #d9b97a}
+.sp-row .mat-label{font-size:22px;line-height:1}
+.sp-row #sp-pips{display:flex;gap:4px}
 .sp-row .pip{width:20px;height:20px}
 .has-skillPoint .sp-row .pip{width:24px;height:24px}
 .row.allies{margin-top:16px}
@@ -509,7 +514,6 @@
 .info-pop .desc{margin:6px 0 0}
 /* board spacing: no description bar under the abilities any more */
 .row.allies{margin-top:30px}
-.action-band{margin-top:0}
 
 /* middle ribbon: red while the enemies act */
 .mat:before{transition:filter .3s}
