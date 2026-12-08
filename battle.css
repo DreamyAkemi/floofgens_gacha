@@ -724,3 +724,7 @@ button.ei-card:hover{transform:translateY(-4px);box-shadow:0 10px 18px #0004}
 .table.portrait .ep-cards .ei-card{width:calc((100% - 20px) / 3);min-width:0;box-sizing:border-box}
 .table.portrait .stat-table{overflow-x:auto;-webkit-overflow-scrolling:touch}   /* the per-ally columns swipe sideways */
 .table.portrait .stat-row{width:max-content;min-width:100%}
+
+/* touch: a long press shows info, so the phone's own long-press menu, text selection and image drag stay out of the way */
+.table{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.table img{-webkit-user-drag:none}

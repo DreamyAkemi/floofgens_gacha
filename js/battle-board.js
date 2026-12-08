@@ -535,16 +535,20 @@
       ${move.damageType ? `<div class="pop-sub">Estimated damage to ${targets ? "its target" : "each of you"}</div>${rows}${forced}` : ""}`;
   };
 
+  const openCardProfile = card => {
+    hidePop();
+    const unit = [...S.allies, ...shownEnemies].find(u => cards[u.id] === card);
+    if (unit) unit.side === "ally" ? FG.openProfile(unit.char, unit) : FG.openEnemyInfo(unit);
+  };
+  let touchAt = 0;   // when a finger last touched the board: the browser's own long-press menu and its fake hover are ignored around it
+  const touchy = () => Date.now() - touchAt < 900;
   document.addEventListener("contextmenu", e => {
     const board = FG.$("battle-board");
     if (board.hidden || !board.contains(e.target)) return;
     e.preventDefault();
+    if (touchy()) return;   // a finger: the long-press below already handled it
     const card = e.target.closest(".fcard");
-    if (card) {
-      hidePop();
-      const unit = [...S.allies, ...shownEnemies].find(u => cards[u.id] === card);
-      if (unit) unit.side === "ally" ? FG.openProfile(unit.char, unit) : FG.openEnemyInfo(unit);
-    }
+    if (card) openCardProfile(card);
   });
 
   // ---- hover info: abilities, enemy intents and buff/debuff icons (right-click on a card still opens its profile) ----
@@ -555,21 +559,63 @@
     if (intent) { const enemy = shownEnemies.find(en => cards[en.id].parentElement.contains(intent)); if (enemy && enemy.alive && enemy.intent && S.enemies.includes(enemy)) return intentInfo(enemy); }
     return "";
   };
+  const TIP_SEL = ".ability, .intent, .st[data-tip-name], .perk[data-tip-name], .ee-chip[data-tip-name]";
+  const popAt = (el, html) => {   // the info box just above the element (below it when there is no room)
+    const r = el.getBoundingClientRect();
+    showPop(html, r.left, r.top - 8);
+    const below = r.top < pop.offsetHeight + 24;
+    pop.style.top = `${Math.max(8, Math.min(below ? r.bottom + 6 : r.top - pop.offsetHeight - 6, innerHeight - pop.offsetHeight - 8))}px`;
+    pop.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - pop.offsetWidth / 2, innerWidth - pop.offsetWidth - 8))}px`;
+  };
   document.addEventListener("mouseover", e => {
     const board = FG.$("battle-board");
-    if (board.hidden || !board.contains(e.target)) return;
-    const el = e.target.closest(".ability, .intent, .st[data-tip-name], .perk[data-tip-name], .ee-chip[data-tip-name]");
+    if (board.hidden || !board.contains(e.target) || touchy()) return;   // a tap fakes a hover: ignore it
+    const el = e.target.closest(TIP_SEL);
     if (el === hoverEl) return;
     hoverEl = el;
     if (!el) { hidePop(); return; }
     const html = hoverHtml(el);
     if (!html) { hidePop(); return; }
-    const r = el.getBoundingClientRect();
-    showPop(html, r.left, r.top - 8);
-    const below = r.top < pop.offsetHeight + 24;   // not enough room above: drop below the element
-    pop.style.top = `${Math.max(8, Math.min(below ? r.bottom + 6 : r.top - pop.offsetHeight - 6, innerHeight - pop.offsetHeight - 8))}px`;
-    pop.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - pop.offsetWidth / 2, innerWidth - pop.offsetWidth - 8))}px`;
+    popAt(el, html);
   });
+
+  // ---- touch: a long press stands in for hover (info box) and for right-click (a card's profile) ----
+  // Press and hold an ability, intent, buff or perk to read it (the box stays up after you let go; the next tap
+  // closes it). Hold anywhere else on a card to open its profile. A plain tap still works as a click.
+  const HOLD_MS = 420;
+  let hold = null, eatClick = false;
+  const endHold = () => { if (hold) { clearTimeout(hold.timer); hold = null; } };
+  document.addEventListener("pointerdown", e => {
+    eatClick = false;   // a long press that never ended in a click must not eat this one
+    endHold();
+    if (e.pointerType === "mouse") return;
+    const board = FG.$("battle-board");
+    if (board.hidden || !board.contains(e.target)) return;
+    touchAt = Date.now();
+    const target = e.target;
+    hold = { x: e.clientX, y: e.clientY, timer: setTimeout(() => {
+      hold = null;
+      touchAt = Date.now();
+      const tipEl = target.closest(TIP_SEL), html = tipEl && hoverHtml(tipEl);
+      const titled = !html && target.closest("[title]");
+      const card = target.closest(".fcard");
+      if (html) popAt(tipEl, html);
+      else if (card && S) openCardProfile(card);
+      else if (titled && titled.title) popAt(titled, `<div class="desc">${FG.escapeText(titled.title).replace(/\n/g, "<br>")}</div>`);
+      else return;
+      eatClick = true;   // letting go must not also use the ability / pick the target
+      if (navigator.vibrate) navigator.vibrate(12);
+    }, HOLD_MS) };
+  }, true);
+  document.addEventListener("pointermove", e => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) endHold(); }, true);
+  document.addEventListener("pointerup", () => { touchAt = Date.now(); endHold(); }, true);
+  document.addEventListener("pointercancel", endHold, true);
+  addEventListener("click", e => {   // runs before the document's own click handlers (the one that closes the box among them)
+    if (!eatClick) return;
+    eatClick = false;
+    e.stopPropagation();
+    e.preventDefault();
+  }, true);
 
   const onCardClick = id => {
     if (pendingKey && cards[id].classList.contains("targetable")) perform(pendingKey, id);
