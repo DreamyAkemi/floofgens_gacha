@@ -21,12 +21,13 @@ FG.ENDLESS = {
     { size: 9,  bosses: 2, scale: { hp: 2.05, atk: 2.1,  def: 1.23, spd: 1.07, boss: { hp: 0.85 } } },
     { size: 10, bosses: 2, scale: { hp: 2.35, atk: 2.3,  def: 1.26, spd: 1.08, boss: { hp: 0.9 } } },
   ],
-  // Rounds cycle through the biomes. Each has its pool of common enemies and its bosses (`anyBoss` can show up anywhere).
+  background: "assets/stages/gauntlet.webp",   // every round is fought in the arena
+  // Rounds cycle through the biomes (which enemies show up; the arena stays the same). Each has its pool of common enemies and its bosses (`anyBoss` can show up anywhere).
   // Snowfield joins once its enemies exist (docs/ENDLESS_ENEMIES.md).
   biomes: [
-    { id: "meadow", name: "Meadow", background: "assets/stages/forest.webp", enemies: ["mossling", "galeWisp", "boltBeetle", "emberImp"], bosses: [] },
-    { id: "cavern", name: "Cavern", background: "assets/stages/cavern.webp", enemies: ["stoneGolem", "shadeWraith", "voidSpawn", "voidSpawnTide", "voidSpawnGuard"], bosses: ["voidTitan"] },
-    { id: "desert", name: "Desert", background: "assets/stages/desert.webp", enemies: ["dustScorpion", "sandScarab", "mirageCobra"], bosses: ["duneTyrant"] },
+    { id: "meadow", name: "Meadow", enemies: ["mossling", "galeWisp", "boltBeetle", "emberImp"], bosses: [] },
+    { id: "cavern", name: "Cavern", enemies: ["stoneGolem", "shadeWraith", "voidSpawn", "voidSpawnTide", "voidSpawnGuard"], bosses: ["voidTitan"] },
+    { id: "desert", name: "Desert", enemies: ["dustScorpion", "sandScarab", "mirageCobra"], bosses: ["duneTyrant"] },
   ],
   anyBoss: ["voidTitan", "duneTyrant"],   // a biome with no boss of its own (yet) draws from these
 

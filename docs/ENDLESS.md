@@ -229,7 +229,7 @@ One for each character, built around their kit, and really strong. To theorycraf
   minions fleeing, HP and energy carried over, fallen allies staying down, the item pick (one tier per offer, 50/30/15/5,
   one reroll that rolls the tier again, Prismatic guaranteed after Round 5), the perks in the top-right corner, and the run-over / victory screen.
 - **Saving:** after every action. Continuing replays the round's choices, so a run resumes exactly where it was left.
-- **Enemies:** only the existing ones for now. Rounds cycle Meadow, Cavern, Desert. Meadow has no boss yet, so it borrows the
+- **Enemies:** only the existing ones for now. Rounds cycle Meadow, Cavern, Desert enemies, all fought in the arena (`assets/stages/gauntlet.webp`). Meadow has no boss yet, so it borrows the
   Void Titan or the Dune Tyrant. The new bosses and enemies (ENDLESS_ENEMIES.md) come next.
 - **Items built:** all Bronze items (6 stat items, Piggy Bank, Head Start, Charged Bell, Static Socks, Prism, 8 element badges,
   Momentum, Welcome Mat, Comfy Blanket, Herbal Tea); Silver: Fortune Cookie, Encore, Spoils, Ambush, Vampire Fang, Second Wind,

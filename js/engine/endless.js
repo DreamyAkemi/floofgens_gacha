@@ -54,7 +54,7 @@
   const encounterFor = run => {
     const plan = run.roundPlan, biome = E().biomes.find(b => b.id === plan.biome);
     const first = plan.queue.slice(0, E().fieldSize);
-    return { name: `Round ${run.round} · ${biome.name}`, endless: true, difficulty: null, background: biome.background,
+    return { name: `Round ${run.round} · ${biome.name}`, endless: true, difficulty: null, background: E().background,
       scale: plan.scale, waves: [first], par: Math.round(plan.queue.length * 9) };
   };
 
