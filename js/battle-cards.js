@@ -23,7 +23,7 @@ FG.weakCircle = elements => `<div class="weak-circle n${elements.length}" title=
 FG.cardHtml = unit => {
   const isAlly = unit.side === "ally";
   const def = isAlly ? null : FG.enemies[unit.defId];
-  const art = isAlly ? unit.char.image : (def.image || FG.enemyArt(def, def.stats.hp > 2000));
+  const art = isAlly ? unit.char.image : (def.image || FG.enemyArt(def, !!def.boss || def.stats.hp > 2000));
   const tint = isAlly ? FG.ELEMENTS[unit.element].color : "#c9a15a";
   return `
     <div class="fcard-inner">
@@ -49,13 +49,22 @@ FG.cardExtras = unit => {
 
 FG.CARD_GAP = 32;   // the row gap in battle.css (.row gap), used to make room for buff / debuff icons
 
+// A boss: flagged in its data (FG.enemies.<id>.boss), or simply huge. Gauntlet bosses can have little HP in early rounds,
+// so the flag decides, not the HP alone.
+FG.isBossUnit = u => u.side === "enemy" && (!!u.boss || u.stats.hp > 2000);
+
 FG.makeCard = unit => {
   const card = document.createElement("div");
   card.className = `fcard ${unit.side}`;
   card.dataset.id = unit.id;
-  if (unit.side === "enemy" && unit.stats.hp > 2000) card.classList.add("boss");
+  // three kinds of enemy at a glance: a common one is a plain card; a mini-boss (Gauntlet) has a gold rim and tag;
+  // a boss is wider, with a crimson rim and a crown tag
+  const boss = FG.isBossUnit(unit);
+  if (boss) card.classList.add("boss");
   if (unit.mini) card.classList.add("mini");   // the Gauntlet's mini-boss: drops a perk
-  card.innerHTML = FG.cardHtml(unit) + FG.cardExtras(unit) + "<i class=\"fglow\"></i>" + (unit.mini ? '<i class="mini-tag" title="Mini-boss: defeat it to get an extra perk pick after the round">★ Mini-boss</i>' : "");
+  const tag = boss ? '<i class="rank-tag boss-tag" title="Boss">♛ Boss</i>'
+    : unit.mini ? '<i class="rank-tag mini-tag" title="Mini-boss: defeat it to get an extra perk pick after the round">★ Mini-boss</i>' : "";
+  card.innerHTML = FG.cardHtml(unit) + FG.cardExtras(unit) + "<i class=\"fglow\"></i>" + tag;
   card.style.setProperty("--glow", unit.side === "ally" ? FG.ELEMENTS[unit.element].color : "#ff8a6a");
   return card;
 };

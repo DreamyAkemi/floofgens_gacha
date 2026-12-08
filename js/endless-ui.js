@@ -9,14 +9,12 @@
   const tierOf = id => E().tiers[ITEMS()[id].tier];
 
   // An item as a small card (the pick screen and the end-of-run list).
-  // opts.owned: how many the run already has (a stacking perk says what taking it again makes)
   const itemCard = (id, opts = {}) => {
-    const it = ITEMS()[id], t = tierOf(id), have = opts.owned || 0;
+    const it = ITEMS()[id], t = tierOf(id);
     return `<${opts.button ? "button" : "div"} class="ei-card t-${it.tier}${it.cursed ? " cursed" : ""}" ${opts.button ? `data-take="${id}"` : ""} style="--tier:${t.color}">
-      <span class="ei-tier">${t.name}${it.cursed ? " · Cursed" : ""}${it.stack ? " · Stacks" : ""}</span>
-      ${it.stack && have ? `<span class="ei-have">You have ${have}: this makes ${have + 1}</span>` : ""}
+      <span class="ei-tier">${t.name}${it.cursed ? " · Cursed" : ""}</span>
       <img class="ei-icon" src="${FG.asset(FG.Endless.itemIcon(id))}" alt="">
-      <b class="ei-name">${esc(it.name)}${opts.count > 1 ? ` ×${opts.count}` : ""}</b>
+      <b class="ei-name">${esc(it.name)}</b>
       <span class="ei-text">${esc(it.text)}</span>
       ${it.only && it.only.character ? `<span class="ei-for">${esc(it.only.character)}'s perk</span>` : ""}
     </${opts.button ? "button" : "div"}>`;
@@ -93,7 +91,7 @@
   const showPick = (box, run) => {
     box.hidden = false;
     const o = run.offer, t = E().tiers[o.tier], mini = o.source === "mini", more = (run.pickQueue || []).length - 1;
-    const title = mini ? "Mini-boss drop!" : `Round ${run.round} cleared!`, owned = FG.Endless.counts(run);
+    const title = mini ? "Mini-boss drop!" : `Round ${run.round} cleared!`;
     const hp = run.allies.map((a, i) => { const c = charByName(run.team[i]), max = FG.Endless.maxHpOf(run, i), now = a.hp == null ? max : a.hp;
       return `<span class="ep-ally ${a.alive ? "" : "down"}"><span class="es-face" style="background-image:url('${c.image}')"></span>${a.alive ? `${now} / ${max} HP` : "Down"}</span>`; }).join("");
     box.innerHTML = `<div class="result-card won endless-pick">
@@ -101,7 +99,7 @@
       <div class="ep-sub">Pick a perk for the rest of the run. ${more > 0 ? `Then: <b>${more} more pick${more === 1 ? "" : "s"}</b>.` : `Next: <b>Round ${run.round + 1}</b> of ${E().rounds}.`}</div>
       <div class="ep-party">${hp}</div>
       <div class="ep-tier" style="--tier:${t.color}">${t.name} ${mini ? "drop" : "pick"}${o.guaranteed ? " (guaranteed after Round " + E().prismaticAfterRound + ")" : ""}</div>
-      <div class="ep-cards">${o.items.map(id => itemCard(id, { button: true, owned: owned[id] })).join("")}</div>
+      <div class="ep-cards">${o.items.map(id => itemCard(id, { button: true })).join("")}</div>
       <div class="setup-actions">
         <button class="btn" id="ep-reroll" ${run.rerolled ? "disabled" : ""} title="Rolls the tier again too">${run.rerolled ? "Rerolled" : "Reroll (1)"}</button>
         <button class="btn" id="ep-leave" title="Your run is saved: continue it from the Gauntlet menu">Save &amp; quit</button>
@@ -119,10 +117,25 @@
   const showRunEnd = (box, S, run) => {
     box.hidden = false;
     const won = run.status === "won";
+    // the party as it finished, a few numbers, then the perks as small chips by rarity (hover one for what it does)
+    const party = run.allies.map((a, i) => { const c = charByName(run.team[i]), max = FG.Endless.maxHpOf(run, i), now = a.hp == null ? max : a.hp;
+      return `<span class="ep-ally ${a.alive ? "" : "down"}"><span class="es-face${a.alive ? "" : " down"}" style="background-image:url('${c.image}')"></span><b>${esc(c.name)}</b> ${a.alive ? `${now} / ${max} HP` : "Down"}</span>`; }).join("");
+    const cleared = won ? E().rounds : run.round - 1;
+    const stats = [["Rounds cleared", `${cleared} / ${E().rounds}`], ["Actions", run.actions || 0], ["Mini-bosses beaten", run.miniDrops || 0], ["Perks", run.items.length]]
+      .map(([k, v]) => `<span class="ee-stat"><small>${k}</small><b>${v}</b></span>`).join("");
+    const perks = Object.entries(E().tiers).map(([tier, T]) => {
+      const ids = run.items.filter(id => ITEMS()[id].tier === tier);
+      return ids.length ? `<div class="ee-row"><span class="ee-tier" style="--tier:${T.color}">${T.name}</span><span class="ee-chips">${ids.map(id => {
+        const it = ITEMS()[id];
+        return `<span class="ee-chip t-${tier}" data-tip-name="${esc(`${it.name} · ${T.name}`)}" data-tip-desc="${esc(it.text)}"><img src="${FG.asset(FG.Endless.itemIcon(id))}" alt="">${esc(it.name)}</span>`;
+      }).join("")}</span></div>` : "";
+    }).join("");
     box.innerHTML = `<div class="result-card ${won ? "won" : "lost"} endless-end">
       <div class="result-ribbon"><h2>${won ? "Gauntlet cleared!" : "Run over"}</h2></div>
-      <p class="result-sub">${won ? `All ${E().rounds} rounds beaten with ${run.team.map(esc).join(", ")}!` : `Your party fell in <b>Round ${run.round}</b>.`}</p>
-      <div class="ee-items">${run.items.length ? [...new Set(run.items)].map(id => itemCard(id, { count: FG.Endless.counts(run)[id] })).join("") : `<span class="muted">No perks taken.</span>`}</div>
+      <p class="result-sub">${won ? `All ${E().rounds} rounds beaten!` : `Your party fell in <b>Round ${run.round}</b>.`}</p>
+      <div class="ep-party">${party}</div>
+      <div class="ee-stats">${stats}</div>
+      <div class="ee-perks">${perks || `<span class="muted">No perks taken.</span>`}</div>
       <div class="setup-actions">
         <button class="btn primary" id="ee-new">New run</button>
         <button class="btn" id="ee-menu">Gauntlet menu</button>

@@ -269,6 +269,13 @@ test("every round has one mini-boss: a bit tougher, never in the opening three, 
   }
 });
 
+test("a perk you have is never offered again (no stacking)", () => {
+  const run = FG.Endless.newRun(team(), 61);
+  run.items = Object.keys(FG.ENDLESS_ITEMS).filter(id => FG.ENDLESS_ITEMS[id].tier === "bronze").slice(0, 10);
+  for (let i = 0; i < 300; i++) for (const id of FG.Endless.rollOffer(run, false, i % 2 ? "mini" : "round").items) assert.ok(!run.items.includes(id), id);
+  assert.ok(Object.values(FG.ENDLESS_ITEMS).every(it => !it.stack));
+});
+
 test("whole runs play out without errors", () => {
   for (let n = 0; n < 6; n++) {
     const run = FG.Endless.newRun(party("Knotanother", "DRLa", "Mlem"), 300 + n);

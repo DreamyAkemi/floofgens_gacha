@@ -77,8 +77,8 @@ FG.ENDLESS = {
 
 // ---- Perks ----
 // (called perks in the game; the code still says items)
-// name, tier, text (shown on the pick card and the item bar), stack (true: can be taken again, and adds up)
-// Optional shapes, all per copy owned:
+// name, tier, text (shown on the pick card and in the perks corner). Every perk can be taken once per run (no stacking).
+// Optional shapes (hooks still get n = 1, from when perks could stack):
 //   stats       { atk, matk, def, mdef, hp: +% as 0.1; spd: flat }   applied to every ally at the start of each round
 //   mods        { dealt, res, weak, healDone, healTaken: +% as 0.1; ultCost: x }   (res: flat cut of damage taken)
 //   maxSp       extra SP cap
@@ -86,28 +86,28 @@ FG.ENDLESS = {
 //   only        { role } / { element } / { character }: offered only when the party has one
 //   hooks       { roundStart, waveStart, hit, kill, allyHit, allyActionEnd, enemyArrives, betweenRounds }(state, n, ...args)
 // Items are never buffs: they take no buff slot and show nothing on the cards. Nothing in the game can disable or remove them.
-const elementBadge = (el, name) => ({ name, tier: "bronze", stack: true, only: { element: el },
+const elementBadge = (el, name) => ({ name, tier: "bronze", only: { element: el },
   text: `${el} allies deal +15% damage.`, dealt: (n, c) => c.element === el ? 0.15 * n : 0 });
 const skillOf = (caster, ability) => caster.kit && caster.kit.moves.includes(ability);
 
 FG.ENDLESS_ITEMS = {
   // ---- Bronze: plain power ----
-  sharpenedClaws: { name: "Sharpened Claws", tier: "bronze", stack: true, text: "Every ally: ATK +10%.", stats: { atk: 0.1 } },
-  starryNotebook: { name: "Starry Notebook", tier: "bronze", stack: true, text: "Every ally: MATK +10%.", stats: { matk: 0.1 } },
-  thickFur:       { name: "Thick Fur", tier: "bronze", stack: true, text: "Every ally: DEF and MDEF +12%.", stats: { def: 0.12, mdef: 0.12 } },
-  snackStash:     { name: "Snack Stash", tier: "bronze", stack: true, text: "Every ally: Max HP +10%.", stats: { hp: 0.1 } },
-  zoomies:        { name: "Zoomies", tier: "bronze", stack: true, text: "Every ally: SPD +5.", stats: { spd: 5 } },
-  luckyPebble:    { name: "Lucky Pebble", tier: "bronze", stack: true, text: "Every ally deals +6% damage.", mods: { dealt: 0.06 } },
+  sharpenedClaws: { name: "Sharpened Claws", tier: "bronze", text: "Every ally: ATK +10%.", stats: { atk: 0.1 } },
+  starryNotebook: { name: "Starry Notebook", tier: "bronze", text: "Every ally: MATK +10%.", stats: { matk: 0.1 } },
+  thickFur:       { name: "Thick Fur", tier: "bronze", text: "Every ally: DEF and MDEF +12%.", stats: { def: 0.12, mdef: 0.12 } },
+  snackStash:     { name: "Snack Stash", tier: "bronze", text: "Every ally: Max HP +10%.", stats: { hp: 0.1 } },
+  zoomies:        { name: "Zoomies", tier: "bronze", text: "Every ally: SPD +5.", stats: { spd: 5 } },
+  luckyPebble:    { name: "Lucky Pebble", tier: "bronze", text: "Every ally deals +6% damage.", mods: { dealt: 0.06 } },
   // ---- Bronze: skill points, energy ----
-  piggyBank:      { name: "Piggy Bank", tier: "bronze", stack: true, text: "Max SP +1.", maxSp: 1 },
-  headStart:      { name: "Head Start", tier: "bronze", stack: true, text: "Start every round with +2 SP.",
+  piggyBank:      { name: "Piggy Bank", tier: "bronze", text: "Max SP +1.", maxSp: 1 },
+  headStart:      { name: "Head Start", tier: "bronze", text: "Start every round with +2 SP.",
     hooks: { roundStart(state, n) { state.sp = Math.min(FG.maxSp(state), state.sp + 2 * n); } } },
-  chargedBell:    { name: "Charged Bell", tier: "bronze", stack: true, text: "At the start of every round, every ally gains 30% of their ultimate.",
+  chargedBell:    { name: "Charged Bell", tier: "bronze", text: "At the start of every round, every ally gains 30% of their ultimate.",
     hooks: { roundStart(state, n) { for (const a of FG.engine.living(state.allies)) FG.engine.gainEnergy(a, Math.round(FG.ultCost(a) * 0.3 * n)); } } },
-  staticSocks:    { name: "Static Socks", tier: "bronze", stack: true, text: "An ally gains +3 energy each time they are hit.",
+  staticSocks:    { name: "Static Socks", tier: "bronze", text: "An ally gains +3 energy each time they are hit.",
     hooks: { allyHit(state, n, target) { FG.engine.gainEnergy(target, 3 * n); } } },
   // ---- Bronze: elements ----
-  prism:          { name: "Prism", tier: "bronze", stack: true, text: "Hits on an enemy's weakness deal +15% damage.", dealt: (n, c, a, t, el) => FG.isWeaknessHit(t, el) ? 0.15 * n : 0 },
+  prism:          { name: "Prism", tier: "bronze", text: "Hits on an enemy's weakness deal +15% damage.", dealt: (n, c, a, t, el) => FG.isWeaknessHit(t, el) ? 0.15 * n : 0 },
   emberBadge:   elementBadge("Fire", "Ember Badge"),
   tideBadge:    elementBadge("Water", "Tide Badge"),
   pebbleBadge:  elementBadge("Earth", "Pebble Badge"),
@@ -117,14 +117,14 @@ FG.ENDLESS_ITEMS = {
   moonBadge:    elementBadge("Dark", "Moon Badge"),
   starBadge:    elementBadge("Cosmic", "Star Badge"),
   // ---- Bronze: kills and the queue ----
-  momentum:       { name: "Momentum", tier: "bronze", stack: true, text: "Each kill gives the ally who landed it 15 energy.",
+  momentum:       { name: "Momentum", tier: "bronze", text: "Each kill gives the ally who landed it 15 energy.",
     hooks: { kill(state, n, caster) { if (caster && caster.side === "ally" && caster.kit) FG.engine.gainEnergy(caster, 15 * n); } } },
   welcomeMat:     { name: "Welcome Mat", tier: "bronze", text: "Enemies that drop into the field get DEF and MDEF -20% for 2 turns.",
     hooks: { enemyArrives(state, n, enemy) { FG.Endless.debuff(state, enemy, [{ type: "statMod", stat: "def", value: -0.2, duration: 2 }, { type: "statMod", stat: "mdef", value: -0.2, duration: 2 }]); } } },
   // ---- Bronze: healing ----
-  comfyBlanket:   { name: "Comfy Blanket", tier: "bronze", stack: true, text: "Between rounds, every standing ally heals 15% of their Max HP.",
+  comfyBlanket:   { name: "Comfy Blanket", tier: "bronze", text: "Between rounds, every standing ally heals 15% of their Max HP.",
     hooks: { betweenRounds(run, n, ally, maxHp) { ally.hp = Math.min(maxHp, ally.hp + Math.round(maxHp * 0.15 * n)); } } },
-  herbalTea:      { name: "Herbal Tea", tier: "bronze", stack: true, text: "All healing your party does is 15% stronger.", mods: { healDone: 0.15 } },
+  herbalTea:      { name: "Herbal Tea", tier: "bronze", text: "All healing your party does is 15% stronger.", mods: { healDone: 0.15 } },
 
   // ---- Silver ----
   fortuneCookie:  { name: "Fortune Cookie", tier: "silver", text: "Each skill has a 20% chance to cost no SP.", freeSkillChance: 20 },

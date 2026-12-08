@@ -92,6 +92,9 @@ shields others, and a Snow Owl that debuffs), plus 1–2 minions tied to each ne
 
 ## Items
 
+> **The perks in the game right now, by rarity: [GAUNTLET_PERKS.md](GAUNTLET_PERKS.md)** (generated from the data).
+> The lists further down in this section are the original brainstorm; some ideas changed when built, some aren't built.
+
 **Decided:** the perks are **items**, kept in the item bar on the right of the battle screen. They are Endless-only, and they are
 **not buffs**: they take no buff slot, show no icon on the cards, and work quietly in the background, like a character's passive
 (reacting to a kill, a hit, a heal, an ultimate, a turn start). The normal fights don't use them.
@@ -110,9 +113,8 @@ shields others, and a Snow Owl that debuffs), plus 1–2 minions tied to each ne
   (and if none are left, the pick is a Gold pick).
 - **Placeholder icons** for now: one simple icon per tier (a bronze, silver, gold and rainbow gem). Real item art can replace them later.
 
-**Stacking (decided):** most Bronze perks stack (taking one again adds another copy: two Static Socks = +6 energy per hit);
-Silver, Gold and Prismatic perks can each be taken once. The pick card says "You have N: this makes N+1", and the perk shows once
-in the corner with a ×N badge. If a rarity runs out of perks for you, its pick moves to the nearest rarity with 3 left (better first).
+**No stacking (decided):** every perk can be taken once per run, and is never offered again. If a rarity runs out of perks
+for you, its pick moves to the nearest rarity with 3 left (better first).
 
 **Mini-bosses (decided):** every round has one, on top of the round's size: a common enemy of the round's theme with a bit more
 HP, attack and defence (`miniBoss` in `data/endless.js`), a gold rim and a "Mini-boss" tag. It never opens a round and always comes
@@ -127,7 +129,7 @@ single line, Bronze to Prismatic; the perks of a rarity overlap like a fanned ha
 hover it (a long tap on phones, later). Perks that trigger light up for a moment.
 - **Decided: items can never be tampered with.** No enemy, boss or effect can disable, steal, hex or remove an item.
 
-### Plain power (Bronze, stackable)
+### Plain power (Bronze)
 | Item | Effect |
 |---|---|
 | Sharpened Claws | ATK +10% |

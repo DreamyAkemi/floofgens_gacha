@@ -172,14 +172,12 @@
     const bar = FG.$("perk-bar");
     if (!run) { bar.innerHTML = ""; return; }
     const groups = ["bronze", "silver", "gold", "prismatic"].map(tier => {
-      const owned = FG.Endless.counts(run);   // a stacking perk taken again shows once, with its count
-      const ids = [...new Set(run.items)].filter(id => FG.ENDLESS_ITEMS[id].tier === tier);
+      const ids = run.items.filter(id => FG.ENDLESS_ITEMS[id].tier === tier);
       if (!ids.length) return "";
       const step = ids.length > 1 ? Math.max(12, Math.min(22, Math.floor(96 / (ids.length - 1)))) : 0;   // tighter as a group fills
       const perks = ids.map((id, i) => {
-        const it = FG.ENDLESS_ITEMS[id], n = owned[id];
-        const name = `${it.name}${n > 1 ? ` ×${n}` : ""} · ${FG.ENDLESS.tiers[tier].name}`, desc = it.text + (n > 1 ? ` You have ${n}: it counts ${n} times.` : "");
-        return `<span class="perk t-${tier}" data-item="${id}" data-tip-name="${FG.escapeText(name)}" data-tip-desc="${FG.escapeText(desc)}" style="left:${i * step}px;z-index:${i + 1}"><img src="${FG.asset(FG.Endless.itemIcon(id))}" alt="${FG.escapeText(it.name)}">${n > 1 ? `<b class="perk-n">×${n}</b>` : ""}</span>`;
+        const it = FG.ENDLESS_ITEMS[id];
+        return `<span class="perk t-${tier}" data-item="${id}" data-tip-name="${FG.escapeText(`${it.name} · ${FG.ENDLESS.tiers[tier].name}`)}" data-tip-desc="${FG.escapeText(it.text)}" style="left:${i * step}px;z-index:${i + 1}"><img src="${FG.asset(FG.Endless.itemIcon(id))}" alt="${FG.escapeText(it.name)}"></span>`;
       }).join("");
       return `<span class="perk-group t-${tier}" style="width:${36 + (ids.length - 1) * step}px">${perks}</span>`;
     }).join("");
@@ -518,7 +516,7 @@
 
   // ---- hover info: abilities, enemy intents and buff/debuff icons (right-click on a card still opens its profile) ----
   const hoverHtml = el => {
-    const ability = el.closest(".ability"), intent = el.closest(".intent"), st = el.closest(".st[data-tip-name], .perk[data-tip-name]");
+    const ability = el.closest(".ability"), intent = el.closest(".intent"), st = el.closest(".st[data-tip-name], .perk[data-tip-name], .ee-chip[data-tip-name]");
     if (st) return `<div class="pop-title${st.classList.contains("unique") ? " bf-unique" : ""}">${st.dataset.tipName}</div><div class="desc">${st.dataset.tipDesc}</div>`;
     if (ability && S && S.phase === "player") { const entry = FG.getActions(S).find(a => a.key === ability.dataset.key); if (entry) return abilityInfo(S.allies[S.active], entry); }
     if (intent) { const enemy = shownEnemies.find(en => cards[en.id].parentElement.contains(intent)); if (enemy && enemy.alive && enemy.intent && S.enemies.includes(enemy)) return intentInfo(enemy); }
@@ -527,7 +525,7 @@
   document.addEventListener("mouseover", e => {
     const board = FG.$("battle-board");
     if (board.hidden || !board.contains(e.target)) return;
-    const el = e.target.closest(".ability, .intent, .st[data-tip-name], .perk[data-tip-name]");
+    const el = e.target.closest(".ability, .intent, .st[data-tip-name], .perk[data-tip-name], .ee-chip[data-tip-name]");
     if (el === hoverEl) return;
     hoverEl = el;
     if (!el) { hidePop(); return; }
@@ -605,7 +603,7 @@
     return null;
   };
 
-  const waveMusic = () => FG.audio.music(encounter && encounter.music && FG.AUDIO.songs[encounter.music] ? encounter.music : S.enemies.some(e => e.stats.hp > 2000) ? "boss" : "battle");   // a fight can name its song; else a big enemy gets the boss music
+  const waveMusic = () => FG.audio.music(encounter && encounter.music && FG.AUDIO.songs[encounter.music] ? encounter.music : S.enemies.some(e => FG.isBossUnit(e)) ? "boss" : "battle");   // a fight can name its song; else a big enemy gets the boss music
   const shake = () => {   // a very mild screen shake
     const box = FG.$("stage-box");
     if (!box) return;
@@ -854,7 +852,7 @@
       } else if (ev.type === "wave") {
         if (ev.index > 0) {
           setBanner(`Wave ${ev.index + 1}`);
-          FG.vfx.banner(`Wave ${ev.index + 1}`, S.enemies.filter(e => e.stats.hp > 2000).map(e => e.name).join(" · "));
+          FG.vfx.banner(`Wave ${ev.index + 1}`, S.enemies.filter(e => FG.isBossUnit(e)).map(e => e.name).join(" · "));
           chatSay({ system: `Wave ${ev.index + 1}: ${S.enemies.map(e => e.name).join(", ")}` });
           await sleep(700);
           shownEnemies = S.enemies;

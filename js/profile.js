@@ -105,7 +105,7 @@ FG.openEnemyInfo = unit => {
         <p class="muted">${FG.escapeText(def.enrage.note || "It gets faster and stronger, and switches to these moves:")}</p>${moveHtml(def.enrage.moves)}` : "";
   FG.$("detail").innerHTML = `
     <div class="detail">
-      <img src="${def.image || FG.enemyArt(def, unit.maxHp > 2000)}" alt="${FG.escapeText(unit.name)}">
+      <img src="${def.image || FG.enemyArt(def, !!def.boss || unit.maxHp > 2000)}" alt="${FG.escapeText(unit.name)}">
       <div>
         <div class="eyebrow">ENEMY</div>
         <h2>${FG.escapeText(unit.name)}</h2>

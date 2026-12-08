@@ -296,6 +296,7 @@
       return { ...JSON.parse(JSON.stringify(plain)), effects: packEffects(r.effects || [], allyIds) };
     });
     if (state.result !== "won") { run.status = "lost"; return run; }
+    if (state.result === "won" && run.round >= E().rounds) run.miniDrops = (run.miniDrops || 0) + (state.endless.drops || 0);   // the last round's mini-boss counts too
     run.history.push({ round: run.round, biome: run.roundPlan.biome, actions: state.actionCount - (state.endless.firstAction || 0), standing: living(state.allies).length });
     const c = counts(run);
     run.allies.forEach((a, i) => {
@@ -307,6 +308,7 @@
     run.status = "picking";
     // the mini-boss drops first (one pick each), then the round's own pick
     run.pickQueue = [...Array(state.endless.drops || 0).fill("mini"), "round"];
+    run.miniDrops = (run.miniDrops || 0) + (state.endless.drops || 0);
     run.rerolled = false;
     run.offer = rollOffer(run, false, run.pickQueue[0]);
     return run;
@@ -315,7 +317,7 @@
   // Can this item be offered right now?
   const offerable = (run, id) => {
     const it = ITEMS()[id];
-    if (!it.stack && run.items.includes(id)) return false;
+    if (run.items.includes(id)) return false;   // every perk can be taken once (no stacking)
     if (it.only) {
       const team = run.team.map(charByName);
       if (it.only.character && !run.team.includes(it.only.character)) return false;
@@ -342,8 +344,7 @@
     if (source === "round" && run.round === E().prismaticAfterRound) prismatic = true;
     let tier = prismatic ? "prismatic" : rollTier(r, run.round, source);
     const pool = t => r.shuffle(Object.keys(ITEMS()).filter(id => ITEMS()[id].tier === t && offerable(run, id)));
-    // a rarity whose perks are all taken (Silver and Gold perks never stack): the pick moves to the nearest one with 3 left,
-    // trying better first (Bronze last, since its stacking perks never run out)
+    // a rarity whose perks are (nearly) all taken: the pick moves to the nearest one with 3 left, trying better first
     const fallback = { bronze: ["bronze", "silver", "gold"], silver: ["silver", "gold", "bronze"], gold: ["gold", "silver", "bronze"] }[tier];
     if (fallback) tier = fallback.find(t => pool(t).length >= E().offerSize) || tier;
     let ids = pool(tier).slice(0, E().offerSize);
