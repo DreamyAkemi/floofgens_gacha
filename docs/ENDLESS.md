@@ -84,7 +84,18 @@ shields others, and a Snow Owl that debuffs), plus 1–2 minions tied to each ne
 **not buffs**: they take no buff slot, show no icon on the cards, and work quietly in the background, like a character's passive
 (reacting to a kill, a hit, a heal, an ultimate, a turn start). The normal fights don't use them.
 
-**Rarity:** Common (gray), Rare (blue), Legendary (gold). Later rounds offer more Rares and Legendaries.
+### Tiers and the item pick
+**Decided:**
+- Four tiers: **Bronze**, **Silver**, **Gold** and **Prismatic**.
+- Each pick first rolls a tier, and **all 3 items offered are that tier** (never a mix).
+  Chances: **Bronze 50%, Silver 30%, Gold 15%, Prismatic 5%**.
+- **The reroll rolls the tier again too** (a Bronze offer can reroll into Gold, or a Gold one down to Bronze).
+- **Round 5 guarantees a Prismatic pick.**
+- **Prismatic = character items only**, and really strong. A party of 3 has exactly 3 of them, so a Prismatic pick offers one per
+  party member. Each can only be taken once: if fewer than 3 are left, the rest of the offer is filled with Gold items
+  (and if none are left, the pick is a Gold pick).
+- **Placeholder icons** for now: one simple icon per tier (a bronze, silver, gold and rainbow gem). Real item art can replace them later.
+
 Some items are **stackable** (taking it again makes it stronger); most can only be taken once.
 
 **The item bar** on the right shows the items taken. A long tap or hover shows what each item does and, where it counts
@@ -92,7 +103,7 @@ something, its counter ("12 / 20 kills"). Items that trigger light up for a mome
 - **Decided:** the bar has **10 slots in two columns of 5** (a run to R10 offers 9 picks, so every pick fits).
 - **Decided: items can never be tampered with.** No enemy, boss or effect can disable, steal, hex or remove an item.
 
-### Plain power (Common, stackable)
+### Plain power (Bronze, stackable)
 | Item | Effect |
 |---|---|
 | Sharpened Claws | ATK +10% |
@@ -103,74 +114,74 @@ something, its counter ("12 / 20 kills"). Items that trigger light up for a mome
 | Lucky Pebble | Damage dealt +6% |
 
 ### Skill points
-| Item | Rarity | Effect |
+| Item | Tier | Effect |
 |---|---|---|
-| Piggy Bank | Common | Max SP +1 |
-| Head Start | Common | Start every fight with +2 SP |
-| Fortune Cookie | Rare | 20% chance a skill costs no SP |
-| Overflow Jar | Rare | When you gain SP at max, the ally with the least energy gains 10 energy instead |
-| Golden Acorn | Legendary | Every 3rd skill each fight costs no SP and hits 30% harder |
+| Piggy Bank | Bronze | Max SP +1 |
+| Head Start | Bronze | Start every fight with +2 SP |
+| Fortune Cookie | Silver | 20% chance a skill costs no SP |
+| Overflow Jar | Silver | When you gain SP at max, the ally with the least energy gains 10 energy instead |
+| Golden Acorn | Gold | Every 3rd skill each fight costs no SP and hits 30% harder |
 
 ### Ultimates and energy
-| Item | Rarity | Effect |
+| Item | Tier | Effect |
 |---|---|---|
-| Charged Bell | Common | Allies start each fight with 30% ultimate charge |
-| Static Socks | Common | +3 energy each time an ally is hit |
-| Encore | Rare | After an ultimate, the next ally to act gains 15 energy |
-| Echo Crystal | Legendary | The first ultimate each fight is cast twice (the second at 50% power) |
-| Overcharge | Legendary | Ultimates cost 20% less energy |
+| Charged Bell | Bronze | Allies start each fight with 30% ultimate charge |
+| Static Socks | Bronze | +3 energy each time an ally is hit |
+| Encore | Silver | After an ultimate, the next ally to act gains 15 energy |
+| Echo Crystal | Gold | The first ultimate each fight is cast twice (the second at 50% power) |
+| Overcharge | Gold | Ultimates cost 20% less energy |
 
 ### Elements and weakness
-| Item | Rarity | Effect |
+| Item | Tier | Effect |
 |---|---|---|
-| Prism | Common | Weakness hits deal +15% |
-| Element badges (one per element) | Common | Allies of that element deal +15% (stackable) |
-| Rainbow Scarf | Rare | Your party counts as weak-hitting every enemy for the first hit of each fight |
-| Elemental Echo | Rare | A weakness hit has a 30% chance to apply [Marked] |
-| Harmony Charm | Legendary | +8% damage for each **different** element in the party (3 elements = +24%) |
-| Mono Pact | Legendary | If all 3 allies share an element: +35% damage. Otherwise nothing |
+| Prism | Bronze | Weakness hits deal +15% |
+| Element badges (one per element) | Bronze | Allies of that element deal +15% (stackable) |
+| Rainbow Scarf | Silver | Your party counts as weak-hitting every enemy for the first hit of each fight |
+| Harmony Charm | Gold | +8% damage for each **different** element in the party (3 elements = +24%) |
+| Mono Pact | Gold | If all 3 allies share an element: +35% damage. Otherwise nothing |
 
 ### Kills and the enemy queue (endless-specific)
-| Item | Rarity | Effect |
+| Item | Tier | Effect |
 |---|---|---|
-| Momentum | Common | Each kill gives the killer 15 energy |
-| Welcome Mat | Common | Enemies that drop into the field start with DEF -20% for 2T |
-| Spoils | Rare | Each kill restores 1 SP |
-| Ambush | Rare | Enemies that drop in take 10% of their Max HP straight away |
-| Chain Reaction | Legendary | When an enemy dies, 25% of the overkill damage hits a random enemy |
-| Bounty Board | Legendary | +3% damage for each kill this round (resets each round) |
+| Momentum | Bronze | Each kill gives the killer 15 energy |
+| Welcome Mat | Bronze | Enemies that drop into the field start with DEF -20% for 2T |
+| Spoils | Silver | Each kill restores 1 SP |
+| Ambush | Silver | Enemies that drop in take 10% of their Max HP straight away |
+| Chain Reaction | Gold | When an enemy dies, 25% of the overkill damage hits a random enemy |
+| Bounty Board | Gold | +3% damage for each kill this round (resets each round) |
 
 ### Healing and survival
-| Item | Rarity | Effect |
+With HP carrying over and fallen allies staying down, these are the only way to recover between rounds.
+| Item | Tier | Effect |
 |---|---|---|
-| Comfy Blanket | Common | Heal 15% of Max HP between rounds (stackable) |
-| Herbal Tea | Common | All healing +15% |
-| Vampire Fang | Rare | Allies heal 8% of the damage they deal |
-| Second Wind | Rare | Once per round, the first ally to fall gets back up with 30% HP |
-| Phoenix Feather | Legendary | Once per run, when the party wipes, everyone revives with 50% HP. Then it burns away |
-| Bubble Wrap | Rare | Every ally starts each fight with a Shield of 15% of their Max HP |
+| Comfy Blanket | Bronze | Heal 15% of Max HP between rounds (stackable) |
+| Herbal Tea | Bronze | All healing +15% |
+| Vampire Fang | Silver | Allies heal 8% of the damage they deal |
+| Second Wind | Silver | Once per round, the first ally to fall gets back up with 30% HP |
+| Bubble Wrap | Silver | Every ally starts each fight with a Shield of 15% of their Max HP |
+| Phoenix Feather | Gold | Once per run, when the party wipes, everyone revives with 50% HP. Then it burns away |
 
-### Buffs and debuffs
-| Item | Rarity | Effect |
+### Buffs and debuffs (to rework: "kinda meh")
+| Item | Tier | Effect |
 |---|---|---|
-| Lingering Scent | Common | Buffs your party gives last 1 turn longer |
-| Sticky Paws | Common | Debuffs your party applies last 1 turn longer |
-| Extra Pocket | Rare | +1 generic buff slot and +1 generic debuff slot |
-| Cleansing Bell | Rare | At the start of each ally's turn, remove 1 debuff from them (30% chance) |
-| Venom Glands | Rare | Your Venom, Soaked and Corrupted are 25% stronger |
-| Contagion | Legendary | When an enemy with a debuff dies, its debuffs spread to the enemy that drops in |
+| Lingering Scent | Bronze | Buffs your party gives last 1 turn longer |
+| Sticky Paws | Bronze | Debuffs your party applies last 1 turn longer |
+| Extra Pocket | Silver | +1 generic buff slot and +1 generic debuff slot |
+| Cleansing Bell | Silver | At the start of each ally's turn, remove 1 debuff from them (30% chance) |
+| Venom Glands | Silver | Your Venom, Soaked and Corrupted are 25% stronger |
+| Contagion | Gold | When an enemy with a debuff dies, its debuffs spread to the enemy that drops in |
 
-### Role items (stronger the more of that role you bring)
-| Item | Rarity | Effect |
-|---|---|---|
-| Fighter's Belt | Rare | Fighters' basic attacks hit twice (the second at 40%) |
-| Mage's Hat | Rare | Mages' skills deal +20% |
-| Saboteur's Kit | Rare | Saboteurs' debuffs have +25% chance to land, and DEF Down shreds 10% more |
-| Support's Whistle | Rare | Buffs from Supports also give +10 energy |
-| Tank's Banner | Rare | Tanks take 20% less damage and counter 20% of the damage they take |
+### Role items (Gold; stronger the more of that role you bring)
+| Item | Effect |
+|---|---|
+| Fighter's Belt | Fighters' basic attacks hit twice (the second at 40%) |
+| Mage's Hat | Mages' skills deal +20% |
+| Saboteur's Kit | Saboteurs' debuffs have +25% chance to land, and DEF Down shreds 10% more |
+| Support's Whistle | Buffs from Supports also give +10 energy |
+| Tank's Banner | Tanks take 20% less damage and counter 20% of the damage they take |
 
-### Character items (only offered if that character is in the party)
-One for each character, built around their kit. They make each team feel different from run to run. Examples:
+### Character items (Prismatic; only offered if that character is in the party)
+One for each character, built around their kit, and really strong. To theorycraft together; these first samples are a starting point:
 | Item | Effect |
 |---|---|
 | Cheese Wheel (Jello) | Jello starts each fight with 6 Pocket Rats instead of 3, and Rats stack to 7 |
@@ -181,20 +192,22 @@ One for each character, built around their kit. They make each team feel differe
 | Spiked Collar (Knotanother) | Counters deal +40% and apply DEF Down |
 | Malware.zip (Mlem) | Implants are 2 weaknesses instead of 1 |
 
-### Cursed items (Legendary, big upside with a catch)
+### Cursed items (Gold, big upside with a catch)
 | Item | Effect |
 |---|---|
 | Glass Cannon | Damage dealt +50%, Max HP -30% |
-| Sugar Rush | SPD +20, but no healing between rounds |
+| Sugar Rush | SPD +20, but all healing received -30% |
 | Blood Pact | Ultimates are free every 3rd turn, but cost 10% of the caster's HP |
 | Gambler's Coin | Every hit is ×2 or ×0.5 (50/50) |
-| Hoarder's Sack | You pick 2 items from now on, but no more rerolls |
+| Hoarder's Sack | You pick 2 items from now on (until the bar is full), but no more rerolls |
 
 ## Building it: suggested steps
-1. **Engine:** a reinforcement queue (dead enemy replaced by the next), rounds, and per-round scaling. Items work as passive hooks (no buff slots). Tests.
-2. **Run state:** team, round, items, HP carry-over, seed. Save and continue (between rounds first, then mid-fight via replay).
-3. **Screens:** Endless entry (new run / continue), the item pick screen (3 cards, reroll), the round banner, the queue counter on the board,
-   and the item bar.
-4. **First batch of items:** about 25 (all the commons and a few rares and legendaries per category), then more in later updates.
-5. **Content:** a Meadow boss and a Snowfield set (monsters plus a boss). Endless can ship with the 2 existing bosses at first.
+1. **Engine:** a reinforcement queue (dead enemy replaced by the next), rounds, per-round scaling, HP carry-over, fallen allies
+   staying down. Items work as passive hooks (no buff slots). Tests.
+2. **Run state:** team, round, items, seed. Save and continue (between rounds first, then mid-fight via replay).
+3. **Screens:** Endless entry (new run / continue), the item pick screen (3 cards of one tier, reroll), the round banner,
+   the queue counter on the board, and the 10-slot item bar (2 columns of 5) with placeholder tier icons.
+4. **Items:** the Bronze, Silver and Gold sets above; Prismatic character items as we theorycraft them.
+5. **Bosses and enemies:** the 6 new bosses, their minions and a Snowfield set (portraits needed).
+   Endless can be playable early with the 2 existing bosses while the new ones are made.
 6. **Balance:** simulated runs (the autoplayer already exists) to tune the curve so R10 is very hard but possible.
