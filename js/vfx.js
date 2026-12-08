@@ -216,6 +216,8 @@ FG.vfx = (() => {
       draw(c, o) {
         const src = document.querySelector(`.fcard[data-uid="${o.srcId}"]`);
         if (!src || src.classList.contains("down") || card.classList.contains("down") || !card.isConnected) return;
+        const over = document.getElementById("result");   // the board's overlay (a Gauntlet perk pick mid-fight): the rope waits under it
+        if (over && !over.hidden) return;
         const a = src.getBoundingClientRect(), b = card.getBoundingClientRect(), right = b.left + b.width / 2 > a.left + a.width / 2;
         const x0 = right ? a.right : a.left, x1 = right ? b.left : b.right, y0 = a.top + a.height * 0.5, y1 = b.top + b.height * 0.5;
         const mx = (x0 + x1) / 2, my = (y0 + y1) / 2 - 34 - Math.abs(x1 - x0) * 0.12, fadeIn = Math.min(1, o.age / 0.35);
