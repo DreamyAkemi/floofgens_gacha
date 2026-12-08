@@ -9,7 +9,7 @@ FG.renderTeamSelect = () => {
   root.innerHTML = `
     <div class="screen-head"><h2>Choose your team</h2><button class="btn" id="back-team">← Back</button></div>
     <div class="panel setup-wrap">
-      <p class="muted" style="margin:0">${endless ? "<strong>Gauntlet run.</strong> This party plays the whole run" : `Fighting: <strong>${FG.escapeText(enc.name)}</strong>`}. Pick 3 characters. They act left to right, so order matters. Click a chosen one to remove it.</p>
+      <p class="muted" style="margin:0">${endless ? "<strong>Gauntlet run.</strong> This party plays the whole run" : `Fighting: <strong>${FG.escapeText(enc.name)}</strong>`}. Pick 1 to 3 characters. They act left to right, so order matters. Click a chosen one to remove it.</p>
 
       <div class="setup-section">YOUR PARTY</div>
       <div class="party-slots">${[0, 1, 2].map(i => team[i]
