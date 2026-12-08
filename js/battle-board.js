@@ -51,7 +51,7 @@
       <div class="stage-box" id="stage-box"><div class="table">
         <div class="table-top">
           <span class="ribbon" id="wave-label"></span>
-          <span class="hint"${run ? ' style="visibility:hidden"' : ""}>Hover abilities, enemy moves and buffs for details. Right-click a character for their profile</span>
+          <span class="hint">Hover abilities, enemy moves and buffs for details. Right-click a character for their profile</span>
           <span class="perk-bar" id="perk-bar"></span>
         </div>
         <div class="row enemies" id="enemy-row"></div>
@@ -171,29 +171,17 @@
   const drawPerks = () => {
     const bar = FG.$("perk-bar");
     if (!run) { bar.innerHTML = ""; return; }
-    // The bar never grows past PERK_BAR_W: one spacing for every group, tighter the more perks there are (22px apart, down to 6px).
+    // One badge per rarity with how many you have; hover it for the whole list.
     const tiers = ["bronze", "silver", "gold", "prismatic"].map(tier => [tier, run.items.filter(id => FG.ENDLESS_ITEMS[id].tier === tier)]).filter(t => t[1].length);
-    const total = tiers.reduce((n, t) => n + t[1].length, 0), g = tiers.length, PERK_BAR_W = 420;
-    const step = total > g ? Math.max(6, Math.min(22, Math.floor((PERK_BAR_W - 12 * (g - 1) - 36 * g) / (total - g)))) : 0;
-    if (step && step < 10) {   // too many to fan out: one badge per rarity with its count, hover it for the whole list
-      bar.innerHTML = tiers.map(([tier, ids]) => {
-        const T = FG.ENDLESS.tiers[tier], list = ids.map(id => `<b>${FG.escapeText(FG.ENDLESS_ITEMS[id].name)}</b>: ${FG.escapeText(FG.ENDLESS_ITEMS[id].text)}`).join("<br>");
-        return `<span class="perk-group t-${tier}" style="width:36px"><span class="perk t-${tier} stacked" data-tier="${tier}" data-tip-name="${FG.escapeText(`${T.name} perks × ${ids.length}`)}" data-tip-desc="${FG.escapeText(list)}" style="left:0"><img src="${FG.asset(FG.ENDLESS.icons[tier])}" alt="${T.name}"><b class="perk-n">${ids.length}</b></span></span>`;
-      }).join("");
-      return;
-    }
     const groups = tiers.map(([tier, ids]) => {
-      const perks = ids.map((id, i) => {
-        const it = FG.ENDLESS_ITEMS[id];
-        return `<span class="perk t-${tier}" data-item="${id}" data-tip-name="${FG.escapeText(`${it.name} · ${FG.ENDLESS.tiers[tier].name}`)}" data-tip-desc="${FG.escapeText(it.text)}" style="left:${i * step}px;z-index:${i + 1}"><img src="${FG.asset(FG.Endless.itemIcon(id))}" alt="${FG.escapeText(it.name)}"></span>`;
-      }).join("");
-      return `<span class="perk-group t-${tier}" style="width:${36 + (ids.length - 1) * step}px">${perks}</span>`;
+      const T = FG.ENDLESS.tiers[tier], list = ids.map(id => `<b>${FG.escapeText(FG.ENDLESS_ITEMS[id].name)}</b>: ${FG.escapeText(FG.ENDLESS_ITEMS[id].text)}`).join("<br>");
+      return `<span class="perk t-${tier}" data-tier="${tier}" data-tip-name="${FG.escapeText(`${T.name} perks × ${ids.length}`)}" data-tip-desc="${FG.escapeText(list)}"><img src="${FG.asset(FG.ENDLESS.icons[tier])}" alt="${T.name}"><b class="perk-n">${ids.length}</b></span>`;
     }).join("");
     bar.innerHTML = groups || `<span class="perk-none">No perks yet</span>`;
   };
   const flashItem = id => {
     const it = FG.ENDLESS_ITEMS[id];
-    for (const el of document.querySelectorAll(`#perk-bar [data-item="${id}"], #perk-bar [data-tier="${it ? it.tier : ""}"]`)) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
+    for (const el of document.querySelectorAll(`#perk-bar [data-tier="${it ? it.tier : ""}"]`)) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
   };
 
   // ---- chat-style battle log ----
