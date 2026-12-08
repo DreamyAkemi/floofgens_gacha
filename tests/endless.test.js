@@ -34,7 +34,7 @@ test("bosses take the round's extra boss multiplier; minions and normal fights d
 test("a round: 3 enemies on the field, the queue drops in to fill the spot of the one that fell, bosses last", () => {
   const run = FG.Endless.newRun(team(), 11);
   const plan = run.roundPlan;
-  assert.strictEqual(plan.queue.length, FG.ENDLESS.roundTable[0].size);
+  assert.strictEqual(plan.queue.length, FG.ENDLESS.roundTable[0].size + 1, "the round's size, plus its mini-boss");
   assert.ok(FG.enemies[plan.queue[plan.queue.length - 1]].boss, "the boss is last");
   const s = FG.Endless.startRound(run, { autoEnemies: true });
   assert.deepStrictEqual(s.enemies.map(e => e.defId), plan.queue.slice(0, 3));
@@ -42,7 +42,7 @@ test("a round: 3 enemies on the field, the queue drops in to fill the spot of th
   kill(s, fallen);
   basic(s);   // the end of an action brings the reinforcement
   assert.notStrictEqual(s.enemies[1], fallen, "a new enemy took spot 1");
-  assert.strictEqual(s.enemies[1].defId, plan.queue[3]);
+  assert.strictEqual(s.enemies[1].defId, plan.queue[3].replace("mini:", ""));
   assert.ok(s.enemies[1].alive && s.enemies[1].intent, "it arrives with a move planned");
   assert.ok(s.events.some(e => e.type === "reinforce" && e.slot === 1));
 });
@@ -233,6 +233,42 @@ test("Endless numbers never change the normal fights", () => {
   assert.strictEqual(JSON.stringify(a.log), JSON.stringify(b.log));
 });
 
+test("every round has one mini-boss: a bit tougher, never in the opening three, before the bosses, and it drops a perk pick", () => {
+  const run = FG.Endless.newRun(team(), 41);
+  const q = run.roundPlan.queue, at = q.findIndex(id => id.startsWith("mini:"));
+  assert.strictEqual(q.filter(id => id.startsWith("mini:")).length, 1);
+  assert.ok(at >= FG.ENDLESS.fieldSize && at < q.length - run.roundPlan.bosses, "after the opening three, before the bosses");
+  const s = FG.Endless.startRound(run, { autoEnemies: true });
+  let mini = null, guard = 0;
+  while (!mini && guard++ < 20) { kill(s, s.enemies.find(e => e.alive)); if (s.phase === "player") basic(s); mini = s.enemies.find(e => e.alive && e.mini); }
+  assert.ok(mini, "the mini-boss dropped in");
+  const plain = FG.createEnemy(mini.defId, 0, 0, s.encounter.scale);
+  assert.ok(mini.maxHp > plain.maxHp && mini.stats.atk > plain.stats.atk, "a bit tougher than the plain one");
+  kill(s, mini);
+  if (s.phase === "player") basic(s);
+  assert.ok(s.events.some(e => e.type === "drop" && e.targetId === mini.id));
+  while (s.phase === "player" || s.phase === "enemy") { const e = s.enemies.find(x => x.alive); if (!e) break; kill(s, e); if (s.phase === "player") basic(s); }
+  FG.Endless.endRound(run, s);
+  assert.strictEqual(run.status, "picking");
+  assert.strictEqual(run.offer.source, "mini", "the drop comes first");
+  assert.ok(run.offer.tier !== "prismatic");
+  FG.Endless.pick(run, run.offer.items[0]);
+  assert.strictEqual(run.status, "picking", "then the round's own pick");
+  assert.strictEqual(run.offer.source, "round");
+  assert.strictEqual(run.round, 1);
+  FG.Endless.pick(run, run.offer.items[0]);
+  assert.strictEqual(run.round, 2);
+  assert.strictEqual(run.items.length, 2);
+  // drop odds: never Prismatic, little Gold, no Bronze from Round 6 on
+  for (const round of [1, 7]) {
+    const tally = { bronze: 0, silver: 0, gold: 0, prismatic: 0 };
+    for (let i = 0; i < 1500; i++) { const r = FG.Endless.newRun(team(), 9000 + i); r.round = round; tally[FG.Endless.rollOffer(r, false, "mini").tier] += 1; }
+    const want = FG.Endless.tierChances(round, "mini");
+    for (const k of Object.keys(tally)) assert.ok(Math.abs(tally[k] / 15 - want[k]) < 4, `R${round} drop: ${JSON.stringify(tally)}`);
+    assert.strictEqual(tally.prismatic, 0);
+  }
+});
+
 test("whole runs play out without errors", () => {
   for (let n = 0; n < 6; n++) {
     const run = FG.Endless.newRun(party("Knotanother", "DRLa", "Mlem"), 300 + n);
@@ -240,7 +276,7 @@ test("whole runs play out without errors", () => {
       const s = play(FG.Endless.startRound(run));
       FG.Endless.endRound(run, s);
       if (run.status !== "picking") break;
-      FG.Endless.pick(run, run.offer.items[0]);
+      while (run.status === "picking") FG.Endless.pick(run, run.offer.items[0]);
     }
     assert.ok(["won", "lost"].includes(run.status));
   }

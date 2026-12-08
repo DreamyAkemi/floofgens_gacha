@@ -172,12 +172,14 @@
     const bar = FG.$("perk-bar");
     if (!run) { bar.innerHTML = ""; return; }
     const groups = ["bronze", "silver", "gold", "prismatic"].map(tier => {
-      const ids = run.items.filter(id => FG.ENDLESS_ITEMS[id].tier === tier);
+      const owned = FG.Endless.counts(run);   // a stacking perk taken again shows once, with its count
+      const ids = [...new Set(run.items)].filter(id => FG.ENDLESS_ITEMS[id].tier === tier);
       if (!ids.length) return "";
       const step = ids.length > 1 ? Math.max(12, Math.min(22, Math.floor(96 / (ids.length - 1)))) : 0;   // tighter as a group fills
       const perks = ids.map((id, i) => {
-        const it = FG.ENDLESS_ITEMS[id];
-        return `<span class="perk t-${tier}" data-item="${id}" data-tip-name="${FG.escapeText(`${it.name} · ${FG.ENDLESS.tiers[tier].name}`)}" data-tip-desc="${FG.escapeText(it.text)}" style="left:${i * step}px;z-index:${i + 1}"><img src="${FG.asset(FG.Endless.itemIcon(id))}" alt="${FG.escapeText(it.name)}"></span>`;
+        const it = FG.ENDLESS_ITEMS[id], n = owned[id];
+        const name = `${it.name}${n > 1 ? ` ×${n}` : ""} · ${FG.ENDLESS.tiers[tier].name}`, desc = it.text + (n > 1 ? ` You have ${n}: it counts ${n} times.` : "");
+        return `<span class="perk t-${tier}" data-item="${id}" data-tip-name="${FG.escapeText(name)}" data-tip-desc="${FG.escapeText(desc)}" style="left:${i * step}px;z-index:${i + 1}"><img src="${FG.asset(FG.Endless.itemIcon(id))}" alt="${FG.escapeText(it.name)}">${n > 1 ? `<b class="perk-n">×${n}</b>` : ""}</span>`;
       }).join("");
       return `<span class="perk-group t-${tier}" style="width:${36 + (ids.length - 1) * step}px">${perks}</span>`;
     }).join("");
@@ -822,8 +824,9 @@
         view.hp[fresh.id] = fresh.maxHp; view.shield[fresh.id] = 0; view.down[fresh.id] = false;
         FG.updateCard(fc, fresh, view);
         fitNames();
-        chatSay({ system: `${ev.boss ? "Boss! " : ""}${ev.name} drops in${ev.left ? ` (${ev.left} more to come)` : ev.boss ? "" : " (the last one before the boss)"}` });
+        chatSay({ system: `${ev.boss ? "Boss! " : ev.mini ? "Mini-boss! " : ""}${ev.name} drops in${ev.mini ? ", carrying a perk" : ""}${ev.left ? ` (${ev.left} more to come)` : ev.boss ? "" : " (the last one before the boss)"}` });
         if (ev.boss) { FG.vfx.banner(ev.name, "Boss"); FG.audio.music("boss"); }
+        else if (ev.mini) FG.vfx.banner(ev.name, "Mini-boss");
         setTimeout(() => slot.classList.remove("dropping"), 700);
         await sleep(fast ? 120 : 520);
       } else if (ev.type === "flee" && card) {
@@ -837,6 +840,10 @@
         FG.floatText(card, "Back up!", "heal");
         chatSay({ sub: true, cls: "heal", unit, text: `Gets back up with <b>${ev.hpAfter}</b> HP` });
         await sleep(450);
+      } else if (ev.type === "drop") {   // the Gauntlet's mini-boss fell: an extra perk pick after the round
+        if (card) FG.floatText(card, "Perk dropped!", "unique");
+        chatSay({ system: "The mini-boss dropped a perk! Pick it once the round is won." });
+        await sleep(fast ? 150 : 450);
       } else if (ev.type === "item") {
         flashItem(ev.id);
         chatSay({ system: `${ev.name}${ev.say ? `: ${ev.say}` : ""}` });

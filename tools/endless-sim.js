@@ -19,8 +19,7 @@ for (let n = 0; n < runs; n++) {
     FG.Endless.endRound(run, s);
     if (run.status === "lost" || s.phase !== "won") { reached[run.round] = (reached[run.round] || 0) + 1; break; }
     if (run.status === "won") { wins += 1; reached.won = (reached.won || 0) + 1; break; }
-    if (rng.next() < 0.5) FG.Endless.reroll(run);
-    FG.Endless.pick(run, rng.pick(run.offer.items));
+    while (run.status === "picking") { if (rng.next() < 0.5) FG.Endless.reroll(run); FG.Endless.pick(run, rng.pick(run.offer.items)); }
   }
 }
 const avg = a => Math.round(a.reduce((x, y) => x + y, 0) / a.length);

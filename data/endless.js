@@ -52,6 +52,22 @@ FG.ENDLESS = {
     { bronze: 0,  silver: 30, gold: 55, prismatic: 15 },   // after R8
     { bronze: 0,  silver: 22, gold: 60, prismatic: 18 },   // after R9
   ],
+  // Mini-bosses: one per round, a common enemy of the round's biome that is a little tougher. Killing it drops an extra
+  // perk pick (taken after the round, before the round's own pick). If the round ends with it still standing, it flees with its perk.
+  miniBoss: { stats: { hp: 1.35, atk: 1.12, def: 1.05 } },
+  // Mini-boss drop odds (%) per round: never Prismatic, less Gold than the round's pick, no Bronze from Round 6 on.
+  miniTierChances: [
+    { bronze: 70, silver: 27, gold: 3,  prismatic: 0 },   // R1
+    { bronze: 66, silver: 30, gold: 4,  prismatic: 0 },   // R2
+    { bronze: 62, silver: 33, gold: 5,  prismatic: 0 },   // R3
+    { bronze: 56, silver: 37, gold: 7,  prismatic: 0 },   // R4
+    { bronze: 50, silver: 41, gold: 9,  prismatic: 0 },   // R5
+    { bronze: 0,  silver: 86, gold: 14, prismatic: 0 },   // R6
+    { bronze: 0,  silver: 83, gold: 17, prismatic: 0 },   // R7
+    { bronze: 0,  silver: 80, gold: 20, prismatic: 0 },   // R8
+    { bronze: 0,  silver: 77, gold: 23, prismatic: 0 },   // R9
+    { bronze: 0,  silver: 75, gold: 25, prismatic: 0 },   // R10 (the run is won after it: nothing left to use it on)
+  ],
   prismaticAfterRound: 5,   // the pick after clearing this round is always Prismatic
   offerSize: 3,
   icons: {   // one icon per rarity (perks have no art of their own); placeholder gems for now

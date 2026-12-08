@@ -56,6 +56,10 @@
     const biome = biomeOf(run.round);
     const { r, save } = rngOf(run);
     const minions = Array.from({ length: row.size - row.bosses }, () => r.pick(biome.enemies));
+    // one mini-boss per round, on top of the round's size: a slightly stronger common enemy that drops a perk pick.
+    // It never opens the round (it drops in later), and always comes before the bosses.
+    const miniAt = E().fieldSize + Math.floor(r.next() * (Math.max(0, minions.length - E().fieldSize) + 1));
+    minions.splice(miniAt, 0, MINI + r.pick(biome.enemies));
     const bossPool = biome.bosses.length ? biome.bosses : E().anyBoss;
     const bosses = [];
     for (let i = 0; i < row.bosses; i++) {
@@ -64,6 +68,19 @@
     }
     save();
     return { biome: biome.id, queue: minions.concat(bosses), bosses: row.bosses, scale: row.scale, seed: Math.floor(r.next() * 1e9) };
+  };
+
+  // A queue entry "mini:<id>" is that enemy as the round's mini-boss: a little tougher (FG.ENDLESS.miniBoss), and it drops a perk.
+  const MINI = "mini:";
+  const spawn = (id, slot, scale) => {
+    if (!id.startsWith(MINI)) return FG.createEnemy(id, slot, 0, scale);
+    const e = FG.createEnemy(id.slice(MINI.length), slot, 0, scale), m = E().miniBoss.stats;
+    e.stats.hp = Math.round(e.stats.hp * (m.hp || 1));
+    for (const k of ["atk", "matk"]) e.stats[k] = Math.round(e.stats[k] * (m.atk || 1));
+    for (const k of ["def", "mdef"]) e.stats[k] = Math.round(e.stats[k] * (m.def || 1));
+    e.hp = e.maxHp = e.stats.hp;
+    e.mini = true;
+    return e;
   };
 
   const encounterFor = run => {
@@ -152,7 +169,16 @@
       state.endless.started = true;
       for (const [id, n] of Object.entries(c)) { const h = (ITEMS()[id] || {}).hooks; if (h && h.roundStart) h.roundStart(state, n); }
     }
-    if (name === "kill") state.endless.kills += 1;
+    if (name === "kill") {
+      state.endless.kills += 1;
+      const dead = args[1];
+      if (dead && dead.mini && !dead.dropped) {   // a mini-boss drops a perk pick, taken once the round is won
+        dead.dropped = true;
+        state.endless.drops = (state.endless.drops || 0) + 1;
+        FG.engine.log(state, `  ${dead.name} drops a perk!`);
+        FG.engine.emit(state, { type: "drop", targetId: dead.id });
+      }
+    }
     for (const [id, n] of Object.entries(c)) {
       const h = (ITEMS()[id] || {}).hooks;
       if (h && h[name]) { h[name](state, n, ...args); }
@@ -219,12 +245,12 @@
       if (e.alive || !en.queue.length) return;
       const id = en.queue.shift();
       en.arrivals += 1;
-      const fresh = FG.createEnemy(id, slot, 0, state.encounter.scale);
+      const fresh = spawn(id, slot, state.encounter.scale);
       fresh.id = `enemy${slot}r${en.arrivals}`;
       state.enemies[slot] = fresh;
       if (fresh.boss) en.bossesIn += 1;
       FG.engine.log(state, `${fresh.name} drops in`);
-      FG.engine.emit(state, { type: "reinforce", slot, id: fresh.id, name: fresh.name, boss: fresh.boss, left: en.queue.length });
+      FG.engine.emit(state, { type: "reinforce", slot, id: fresh.id, name: fresh.name, boss: fresh.boss, mini: !!fresh.mini, left: en.queue.length });
       FG.engine.planIntent(state, fresh);
       itemHooks(state, "enemyArrives", [fresh]);
     });
@@ -279,8 +305,10 @@
     });
     if (run.round >= E().rounds) { run.status = "won"; return run; }
     run.status = "picking";
+    // the mini-boss drops first (one pick each), then the round's own pick
+    run.pickQueue = [...Array(state.endless.drops || 0).fill("mini"), "round"];
     run.rerolled = false;
-    run.offer = rollOffer(run, run.round === E().prismaticAfterRound);
+    run.offer = rollOffer(run, false, run.pickQueue[0]);
     return run;
   };
 
@@ -298,32 +326,39 @@
   };
 
   // The pick after clearing `round` rolls its rarity from that round's line of FG.ENDLESS.tierChances (later rounds: better).
-  const tierChances = round => { const t = E().tierChances; return t[Math.min(round, t.length) - 1]; };
-  const rollTier = (r, round) => {
-    const chances = Object.entries(tierChances(round)).filter(([, c]) => c > 0);
+  // A mini-boss drop rolls from FG.ENDLESS.miniTierChances instead (never Prismatic, less Gold).
+  const tierChances = (round, source = "round") => { const t = source === "mini" ? E().miniTierChances : E().tierChances; return t[Math.min(round, t.length) - 1]; };
+  const rollTier = (r, round, source) => {
+    const chances = Object.entries(tierChances(round, source)).filter(([, c]) => c > 0);
     let roll = r.next() * chances.reduce((n, [, c]) => n + c, 0);
     for (const [id, c] of chances) { roll -= c; if (roll < 0) return id; }
     return chances[chances.length - 1][0];
   };
 
   // 3 items of one tier. Prismatic offers are the party's character items; if fewer than 3 are left, Gold fills the rest.
-  const rollOffer = (run, prismatic = false) => {
+  // source: "round" (the pick for clearing the round; the one after Round 5 is always Prismatic) or "mini" (a mini-boss drop).
+  const rollOffer = (run, prismatic = false, source = "round") => {
     const { r, save } = rngOf(run);
-    let tier = prismatic ? "prismatic" : rollTier(r, run.round);
+    if (source === "round" && run.round === E().prismaticAfterRound) prismatic = true;
+    let tier = prismatic ? "prismatic" : rollTier(r, run.round, source);
     const pool = t => r.shuffle(Object.keys(ITEMS()).filter(id => ITEMS()[id].tier === t && offerable(run, id)));
+    // a rarity whose perks are all taken (Silver and Gold perks never stack): the pick moves to the nearest one with 3 left,
+    // trying better first (Bronze last, since its stacking perks never run out)
+    const fallback = { bronze: ["bronze", "silver", "gold"], silver: ["silver", "gold", "bronze"], gold: ["gold", "silver", "bronze"] }[tier];
+    if (fallback) tier = fallback.find(t => pool(t).length >= E().offerSize) || tier;
     let ids = pool(tier).slice(0, E().offerSize);
     if (tier === "prismatic" && ids.length < E().offerSize) {
       ids = ids.concat(pool("gold").slice(0, E().offerSize - ids.length));
       if (!ids.some(id => ITEMS()[id].tier === "prismatic")) tier = "gold";
     }
     save();
-    return { tier, items: ids, guaranteed: prismatic };
+    return { tier, items: ids, guaranteed: prismatic, source };
   };
 
   const reroll = run => {
     if (run.status !== "picking" || run.rerolled) return run;
     run.rerolled = true;
-    run.offer = rollOffer(run, run.offer.guaranteed);
+    run.offer = rollOffer(run, run.offer.guaranteed, run.offer.source || "round");
     return run;
   };
 
@@ -337,6 +372,15 @@
       const after = maxHpOf(run, i), hp = a.hp == null ? before[i] : a.hp;
       a.hp = Math.max(1, Math.min(after, hp + Math.max(0, after - before[i])));
     });
+    const queue = run.pickQueue || ["round"];
+    if (queue.length > 1) {   // another pick waits (a mini-boss drop came first): same screen, a fresh offer and reroll
+      queue.shift();
+      run.pickQueue = queue;
+      run.rerolled = false;
+      run.offer = rollOffer(run, false, queue[0]);
+      return run;
+    }
+    run.pickQueue = null;
     run.offer = null;
     run.round += 1;
     run.status = "fighting";

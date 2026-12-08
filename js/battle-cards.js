@@ -54,7 +54,8 @@ FG.makeCard = unit => {
   card.className = `fcard ${unit.side}`;
   card.dataset.id = unit.id;
   if (unit.side === "enemy" && unit.stats.hp > 2000) card.classList.add("boss");
-  card.innerHTML = FG.cardHtml(unit) + FG.cardExtras(unit) + "<i class=\"fglow\"></i>";
+  if (unit.mini) card.classList.add("mini");   // the Gauntlet's mini-boss: drops a perk
+  card.innerHTML = FG.cardHtml(unit) + FG.cardExtras(unit) + "<i class=\"fglow\"></i>" + (unit.mini ? '<i class="mini-tag" title="Mini-boss: defeat it to get an extra perk pick after the round">★ Mini-boss</i>' : "");
   card.style.setProperty("--glow", unit.side === "ally" ? FG.ELEMENTS[unit.element].color : "#ff8a6a");
   return card;
 };

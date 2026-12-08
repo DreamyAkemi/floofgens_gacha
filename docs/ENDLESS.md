@@ -110,7 +110,15 @@ shields others, and a Snow Owl that debuffs), plus 1–2 minions tied to each ne
   (and if none are left, the pick is a Gold pick).
 - **Placeholder icons** for now: one simple icon per tier (a bronze, silver, gold and rainbow gem). Real item art can replace them later.
 
-Some items are **stackable** (taking it again makes it stronger); most can only be taken once.
+**Stacking (decided):** most Bronze perks stack (taking one again adds another copy: two Static Socks = +6 energy per hit);
+Silver, Gold and Prismatic perks can each be taken once. The pick card says "You have N: this makes N+1", and the perk shows once
+in the corner with a ×N badge. If a rarity runs out of perks for you, its pick moves to the nearest rarity with 3 left (better first).
+
+**Mini-bosses (decided):** every round has one, on top of the round's size: a common enemy of the round's theme with a bit more
+HP, attack and defence (`miniBoss` in `data/endless.js`), a gold rim and a "Mini-boss" tag. It never opens a round and always comes
+before the bosses. Defeat it and it drops an extra perk pick, taken after the round and before the round's own pick (its own
+reroll too). Its odds (`miniTierChances`): never Prismatic, little Gold (3% in Round 1 up to 25% in Round 10), no Bronze from
+Round 6 on. If you beat the boss while it is still standing, it flees with its perk. Round 10's drop has nothing left to be used on.
 
 **Decided: in the game they are called perks.** One icon per rarity (no art per perk). The code still says "items".
 
