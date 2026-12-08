@@ -20,7 +20,7 @@ const renderHome = () => {
   FG.$("screen-home").innerHTML = `
     <h1 class="title"><img class="title-logo" src="${FG.asset("assets/ui/logo.webp")}" alt="FloofQuest"></h1>
     <button class="btn primary mode" id="m-casual">Casual Battle<small>Pick a fight, build a team</small></button>
-    <button class="btn mode" id="m-endless">Endless Battle<small>${FG.Endless.load() ? "Continue your run" : "How far can you go? (new, being balanced)"}</small></button>
+    <button class="btn mode" id="m-endless">Gauntlet<small>${FG.Endless.load() ? "Continue your run" : "How far can you go? (new, being balanced)"}</small></button>
     <button class="btn mode" id="m-chars">Characters<small>Kits, stats and stories</small></button>
     <button class="btn mode" id="m-tutorial">Tutorials<small>How to play</small></button>
     <div class="alpha-tag">Alpha v${FG.VERSION}: ${FG.ALPHA.characters.length} characters and ${Object.values(FG.encounters).filter(e => e.alpha && !e.hardOf).length} fights to try, each on Easy or Hard</div>

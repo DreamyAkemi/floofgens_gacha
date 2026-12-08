@@ -66,7 +66,7 @@ FG.TUTORIALS = [
 
   { id: "sp", title: "Skill Points", sub: "The fuel for skills", icon: "◆",
     body: () => `
-      <p>Skills cost <b>Skill Points (SP)</b>. Your whole party shares one pool of up to <b>${B().maxSp}</b>, shown at the bottom right.</p>
+      <p>Skills cost <b>Skill Points (SP)</b>. Your whole party shares one pool of up to <b>${B().maxSp}</b>, shown as gold orbs just above the turn order.</p>
       <div class="t-row">${T.pips(B().startSp)} <span>You start a battle with ${B().startSp}.</span></div>
       <ul>
         <li><b>+1 SP</b> when a character uses their <b>Basic</b> attack.</li>

@@ -25,7 +25,7 @@
     const saved = FG.Endless.load(), b = best();
     const root = FG.$("screen-endless");
     root.innerHTML = `
-      <div class="screen-head"><h2>Endless Battle</h2><button class="btn" id="back-endless">← Back</button></div>
+      <div class="screen-head"><h2>Gauntlet</h2><button class="btn" id="back-endless">← Back</button></div>
       <div class="panel endless-menu">
         <p class="endless-pitch">Enemies keep coming: when one falls, the next drops in. Each round ends with a <b>boss</b>.
         Between rounds, pick <b>1 of 3 perks</b> (one reroll). HP carries over, and a fallen ally stays down. Clear <b>Round ${E().rounds}</b> to win.</p>
@@ -37,7 +37,7 @@
           </div>` : ""}
         <div class="setup-actions"><button class="btn ${saved ? "" : "primary"}" id="e-new">New run</button></div>
         ${b ? `<p class="endless-best">Best run: <b>${b.won ? `won all ${E().rounds} rounds` : `Round ${b.round}`}</b> with ${b.team.map(esc).join(", ")}</p>` : ""}
-        <p class="muted endless-note">Endless is new and still being balanced: the perk list, enemies and numbers will change. Every round can be exported as a fight log from the result screen.</p>
+        <p class="muted endless-note">The Gauntlet is new and still being balanced: the perk list, enemies and numbers will change. Every round can be exported as a fight log from the result screen.</p>
       </div>`;
     FG.$("back-endless").onclick = () => FG.show("home");
     FG.$("e-new").onclick = () => {
@@ -100,7 +100,7 @@
       <div class="ep-cards">${o.items.map(id => itemCard(id, { button: true })).join("")}</div>
       <div class="setup-actions">
         <button class="btn" id="ep-reroll" ${run.rerolled ? "disabled" : ""} title="Rolls the tier again too">${run.rerolled ? "Rerolled" : "Reroll (1)"}</button>
-        <button class="btn" id="ep-leave" title="Your run is saved: continue it from the Endless menu">Save &amp; quit</button>
+        <button class="btn" id="ep-leave" title="Your run is saved: continue it from the Gauntlet menu">Save &amp; quit</button>
       </div></div>`;
     box.querySelectorAll("[data-take]").forEach(b => b.onclick = () => {
       FG.Endless.pick(run, b.dataset.take);
@@ -115,12 +115,12 @@
     box.hidden = false;
     const won = run.status === "won";
     box.innerHTML = `<div class="result-card ${won ? "won" : "lost"} endless-end">
-      <div class="result-ribbon"><h2>${won ? "Endless cleared!" : "Run over"}</h2></div>
+      <div class="result-ribbon"><h2>${won ? "Gauntlet cleared!" : "Run over"}</h2></div>
       <p class="result-sub">${won ? `All ${E().rounds} rounds beaten with ${run.team.map(esc).join(", ")}!` : `Your party fell in <b>Round ${run.round}</b>.`}</p>
       <div class="ee-items">${run.items.length ? run.items.map(id => itemCard(id)).join("") : `<span class="muted">No perks taken.</span>`}</div>
       <div class="setup-actions">
         <button class="btn primary" id="ee-new">New run</button>
-        <button class="btn" id="ee-menu">Endless menu</button>
+        <button class="btn" id="ee-menu">Gauntlet menu</button>
         <button class="btn" id="export-log" title="Download this round as a fight log">Export log</button>
       </div></div>`;
     FG.$("ee-new").onclick = () => { FG.setup.mode = "endless"; FG.setup.team = teamOf(run); FG.show("team"); };

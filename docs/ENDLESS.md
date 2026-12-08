@@ -1,6 +1,8 @@
-# Endless Mode: design brainstorm
+# The Gauntlet (Endless mode): design brainstorm
 
 Status: **first playable build** (see "What's built so far" at the end). Points marked **(decide)** still need a call.
+
+**Decided:** in the game the mode is called **the Gauntlet**. The code and files still say "endless" (`FG.Endless`, `data/endless.js`).
 
 ## The loop
 

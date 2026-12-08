@@ -69,7 +69,7 @@
         <div class="chat" id="chat" title="Battle log"></div>
         <div class="bottom-bar">
           <div class="turn-order" id="turn-order" title="Turn order"></div>
-          <div class="sp-row"><span class="mat-label">SP</span><span id="sp-pips"></span></div>
+          <div class="sp-row" title="Skill points"><span id="sp-pips"></span></div>
         </div>
         <div class="result" id="result" hidden></div>
       </div></div>`;
@@ -87,7 +87,7 @@
     fitNames();
     FG.$("fast-btn").onclick = e => { fast = !fast; e.target.classList.toggle("on", fast); };
     FG.$("leave-btn").onclick = () => run ? FG.show("endless") : FG.showSetup();   // an Endless round is saved after every action
-    if (run) FG.$("leave-btn").title = "Your run is saved: continue it from the Endless menu";
+    if (run) FG.$("leave-btn").title = "Your run is saved: continue it from the Gauntlet menu";
     // a fight can have its own painted battlefield (encounter.background, set in FloofStudio's Encounters tab); else the wooden table
     const tb = root().querySelector(".table"), bg = encounter && encounter.background;
     tb.classList.toggle("stage-bg", !!bg);
@@ -153,6 +153,10 @@
     box.style.width = `${STAGE_W * s}px`;
     box.style.height = `${STAGE_H * s}px`;
     box.firstElementChild.style.setProperty("--s", s);
+    // the corner buttons (Fast, Leave, Options, Sound) are fixed to the page: tell them where the stage's corner is
+    const r = box.getBoundingClientRect(), root = document.documentElement.style;
+    root.setProperty("--stage-r", `${Math.max(0, innerWidth - r.right)}px`);
+    root.setProperty("--stage-b", `${Math.max(0, innerHeight - r.bottom)}px`);
   };
   const refit = () => { fitStage(); if (!FG.$("battle-board").hidden) fitNames(); };
   addEventListener("resize", refit);

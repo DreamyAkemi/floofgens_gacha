@@ -209,7 +209,11 @@ dialog::backdrop{background:#0b0603cc}
 #options-btn{position:fixed;right:56px;bottom:10px;z-index:50;width:38px;height:38px;border-radius:50%;border:2px solid #e2c27a;background:#3b2614cc;color:#fff3cf;font-size:20px;line-height:1;cursor:pointer;padding:0;display:grid;place-items:center}
 #options-btn:hover,#options-btn.on{background:#5a3a20}
 /* the battle's Fast and Leave buttons sit with Options and Sound in the bottom-right corner (they hide with the board) */
-.battle-btns{position:fixed;right:102px;bottom:10px;z-index:50;display:flex;gap:8px}
+.battle-btns{position:fixed;right:calc(var(--stage-r,0px) + 112px);bottom:calc(var(--stage-b,0px) + 16px);z-index:50;display:flex;gap:8px}
+/* in a battle, Options and Sound move inside the board's corner too (--stage-r / --stage-b are set by the board) */
+body:has(#battle-board:not([hidden])) #mute-btn{right:calc(var(--stage-r,0px) + 18px);bottom:calc(var(--stage-b,0px) + 16px)}
+body:has(#battle-board:not([hidden])) #options-btn{right:calc(var(--stage-r,0px) + 64px);bottom:calc(var(--stage-b,0px) + 16px)}
+body:has(#battle-board:not([hidden])) #options-panel{right:calc(var(--stage-r,0px) + 18px);bottom:calc(var(--stage-b,0px) + 62px)}
 #battle-btns .btn.small{height:38px;border-radius:19px;padding:0 14px;border:2px solid #e2c27a;background:#3b2614cc;color:#fff3cf;box-shadow:none;filter:none;text-shadow:none}
 #battle-btns .btn.small:hover{background:#5a3a20}
 #battle-btns .btn.small.on{background:#7a4f1c;border-color:#ffd77a}

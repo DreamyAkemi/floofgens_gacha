@@ -455,12 +455,12 @@
 .has-fancyRibbon .mat{margin-top:30px;margin-bottom:0}
 .action-band{margin-top:0}
 
-/* bottom row: chat log on the left, turn order in the middle, skill points to the right of the turn order */
+/* bottom row: chat log on the left, turn order in the middle with the skill points sitting on top of it */
 .table>.chat{position:absolute;left:62px;bottom:16px;width:250px;height:180px;margin:0}
-.sp-row{position:absolute;left:100%;top:50%;transform:translateY(-50%);margin:0 0 0 26px;display:flex;align-items:center;gap:10px;white-space:nowrap}
-.sp-row .mat-label{font-size:22px}
-.sp-row #sp-pips{gap:3px}
-.has-skillPoint .sp-row .pip{width:28px;height:28px}
+.sp-row{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin:0 0 3px;display:flex;justify-content:center;white-space:nowrap}
+.sp-row #sp-pips{gap:2px}
+.sp-row .pip{width:20px;height:20px}
+.has-skillPoint .sp-row .pip{width:24px;height:24px}
 .row.allies{margin-top:16px}
 
 /* enemy move label: big element icon in the background (masked to the label), text on top */
