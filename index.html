@@ -114,9 +114,9 @@
 })();
 </script>
 <script>
-// the app's service worker (sw.js): installable, and playable offline once loaded (not on file://)
+// the app's service worker (sw.js): installable, and playable offline once loaded (not on file://, nor inside the Android app, which carries its files)
 // once loaded, it fetches the rest of the game's files in the background (all the art: about 17 MB, once)
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) addEventListener("load", function () {
+if ("serviceWorker" in navigator && location.protocol.startsWith("http") && location.hostname !== "appassets.androidplatform.net") addEventListener("load", function () {
   navigator.serviceWorker.register("sw.js").then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
     var urls = ["./", "index.html", "manifest.webmanifest"]
       .concat([].map.call(document.querySelectorAll("script[src]"), function (s) { return s.src; }))

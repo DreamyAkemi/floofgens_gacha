@@ -19,6 +19,9 @@
 
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
 
+  // sound stops while the game is out of sight (another tab, the phone's home screen, the screen off) and comes back with it
+  document.addEventListener("visibilitychange", () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });
+
   const start = () => {
     if (ctx) { if (ctx.state === "suspended") ctx.resume(); return ctx; }
     const AC = window.AudioContext || window.webkitAudioContext;

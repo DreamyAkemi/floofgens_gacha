@@ -726,5 +726,4 @@ button.ei-card:hover{transform:translateY(-4px);box-shadow:0 10px 18px #0004}
 .table.portrait .stat-row{width:max-content;min-width:100%}
 
 /* touch: a long press shows info, so the phone's own long-press menu, text selection and image drag stay out of the way */
-.table{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-.table img{-webkit-user-drag:none}
+@media (hover:none){.table{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.table img{-webkit-user-drag:none}}
