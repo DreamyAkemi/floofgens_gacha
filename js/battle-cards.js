@@ -88,6 +88,7 @@ FG.updateCard = (card, unit, view) => {
   const badge = b => {
     const icon = b.icon && b.icon.startsWith("el:") ? (FG.ELEMENTS[b.icon.slice(3)] || FG.ELEMENT_NONE).icon
       : b.icon && FG.UI_ASSETS.statusIcons[b.icon] ? FG.UI_ASSETS.statusIcons[b.icon]
+      : b.icon && b.icon.includes("/") ? b.icon   // a buff with its own picture (Tailwind's extra turn uses the Tailwind icon)
       : b.good ? FG.UI_ASSETS.icons.buff : FG.UI_ASSETS.icons.debuff;
     const stat = b.parts.length === 1 && ["statMod", "damageDealt", "summonBoost"].includes(b.parts[0].type);
     const arrow = stat ? (b.parts[0].value > 0 ? "up" : "down") : "";

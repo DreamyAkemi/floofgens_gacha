@@ -135,7 +135,7 @@ FG.NAMED_BUFFS = {
   },
   // Erlyn's [Tailwind] going off: this turn is an extra one (free: it does not count as an action)
   tailwindTurn: {
-    name: "Tailwind", good: true, icon: "spd",
+    name: "Tailwind", good: true, icon: "assets/unique/tailwind.webp",   // its own icon, so it never looks like Rallying Cheer
     description: "An extra turn from Erlyn's [Tailwind]: it does not count as an action, and its hits ignore 20% of the target's DEF / MDEF",
     effects: [{ type: "freeAction" }, { type: "ignoreDef", value: 0.2 }],
   },
