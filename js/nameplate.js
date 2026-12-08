@@ -3,41 +3,47 @@
 // on the right. The caps never stretch; the height never changes. Colours come from CSS custom properties per state
 // (see .np in battle.css): turn (forest green), target (parchment), enemy (burgundy), ult (purple and gold).
 (() => {
-  const H = 60;          // banner height (px); the caps are drawn for this height
-  const W = 58;          // end cap width
-  const TIP = 1;         // x of the pointed tip
-  const SHOULDER = 50;   // where the chevron's slope meets the straight top and bottom edges
-  const BORDER = 3, BAND = 4, LINE = 1;   // the double border: brown edge, gold band, thin inner line (same in the centre)
+  const H = 46;          // banner height (px); the caps are drawn for this height
+  const W = 44;          // end cap width
+  const TIP = 1;         // x of the point
+  const SHOULDER = 18;   // where the slope meets the straight top and bottom edges (a blunt point: about 110 degrees)
+  const BORDER = 2, BAND = 3, LINE = 1;   // the double border: brown edge, gold band, thin inner line (same in the centre)
   // A soft watercolour mottling (generated noise, tiles seamlessly) over the centre's fill; it fades out toward the caps, which are plain.
   const TEX = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="${H}"><filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".011 .045" numOctaves="3" seed="7" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .3 0 0 0 0 .18 0 0 0 0 .07 0 0 0 1.3 -.52"/></filter><rect width="240" height="${H}" filter="url(#g)"/></svg>`);
 
-  // The chevron inset by d (the layers of the double border). Returns an SVG polygon "points" string.
-  // `ext`: how far past the cap's edge the layer reaches (it tucks over the centre; upper layers reach further so no seam shows).
-  const inset = (d, ext = 0) => {
+  // x of the top slope, inset by d, at height y (the bottom slope mirrors it).
+  const slopeX = (d, y) => {
     const dx = TIP - SHOULDER, dy = H / 2, len = Math.hypot(dx, dy);
     const nx = dy / len, ny = -dx / len;                 // inward normal of the top slope
-    const c = nx * SHOULDER + d;                        // inset slope: nx*x + ny*y = c
-    const xAt = y => (c - ny * y) / nx;
+    return (nx * SHOULDER + d - ny * y) / nx;
+  };
+  // The chevron inset by d (the layers of the double border), as an SVG "points" string. `ext`: how far past the cap's edge
+  // the layer reaches (it tucks over the centre; upper layers reach further so no seam shows).
+  const inset = (d, ext = 0) => {
     const top = d, bot = H - d, mid = H / 2;
-    return [[W + ext, top], [xAt(top), top], [xAt(mid), mid], [xAt(top), bot], [W + ext, bot]].map(p => p.map(v => +v.toFixed(2)).join(",")).join(" ");
+    return [[W + ext, top], [slopeX(d, top), top], [slopeX(d, mid), mid], [slopeX(d, top), bot], [W + ext, bot]].map(p => p.map(v => +v.toFixed(2)).join(",")).join(" ");
   };
 
   // Mirrored botanical sprig, curls and diamonds, in the cap's own coordinates (the right cap is the same, flipped).
   const ornaments = () => {
-    const m = H / 2;
-    const leaf = (x, y, rot) => `<path d="M0 0 C2.6 -2.2 6.6 -2.2 9 0 C6.6 2.2 2.6 2.2 0 0Z" transform="translate(${x} ${y}) rotate(${rot})"/>`;
+    const m = H / 2, IN = BORDER + BAND + LINE;            // IN: where the fill starts
+    const apex = slopeX(IN, m);                             // the inner point
+    const gx = apex + 4.6, gr = 4.6;                        // the gem sits right in the point, just touching the inner line
+    const leaf = (x, y, rot) => `<path d="M0 0 C2 -1.7 5 -1.7 7 0 C5 1.7 2 1.7 0 0Z" transform="translate(${x} ${y}) rotate(${rot})"/>`;
+    const curlY = IN + 4.5, cx0 = slopeX(IN, m - 6.5) + 2.5;   // the corner curls: from the slope's middle, round into a line under the top edge
+    const curl = flip => { const y = v => flip ? H - v : v;
+      return `<path d="M${cx0} ${y(m - 6.5)} C${cx0 + 1.5} ${y(curlY + 1.5)} ${cx0 + 5} ${y(curlY)} ${cx0 + 10} ${y(curlY)} H${W - 8}"/>`; };
+    const dot = (x, y, r) => `<path d="M${x} ${y - r} l${r} ${r} ${-r} ${r} ${-r} ${-r}Z"/>`;
     return `
-      <g class="np-orn" fill="var(--np-orn)">
-        ${leaf(29, m - 1.2, -34)}${leaf(29, m + 1.2, 34)}${leaf(37, m - 1, -26)}${leaf(37, m + 1, 26)}
-        <path d="M43 ${m - 14.5} l2.2 2.6 -2.2 2.6 -2.2 -2.6Z"/><path d="M43 ${m + 9.3} l2.2 2.6 -2.2 2.6 -2.2 -2.6Z"/>
+      <g fill="none" stroke="var(--np-orn)" stroke-width="1.1" stroke-linecap="round">
+        <path d="M${gx + gr} ${m} H${gx + gr + 16}"/>${curl(false)}${curl(true)}
       </g>
-      <g fill="none" stroke="var(--np-orn)" stroke-width="1.3" stroke-linecap="round">
-        <path d="M27 ${m} H46"/>
-        <path d="M31 ${m - 9} C36 ${m - 17} 46 ${m - 20} ${W + 1} ${BORDER + BAND + 1.5}"/>
-        <path d="M31 ${m + 9} C36 ${m + 17} 46 ${m + 20} ${W + 1} ${H - BORDER - BAND - 1.5}"/>
+      <g fill="var(--np-orn)">
+        ${leaf(gx + gr + 3, m - 0.8, -36)}${leaf(gx + gr + 3, m + 0.8, 36)}${leaf(gx + gr + 9, m - 0.6, -28)}${leaf(gx + gr + 9, m + 0.6, 28)}
+        ${dot(W - 5, curlY, 1.8)}${dot(W - 5, H - curlY, 1.8)}
       </g>
-      <path d="M21.5 ${m - 6.5} L27 ${m} L21.5 ${m + 6.5} L16 ${m}Z" fill="var(--np-gem)" stroke="var(--np-border)" stroke-width="1.2" stroke-linejoin="round"/>
-      <path d="M21.5 ${m - 3} L24 ${m} L21.5 ${m + 3} L19 ${m}Z" fill="var(--np-gem-hi)"/>`;
+      <path d="M${gx} ${m - gr - 1} L${gx + gr} ${m} L${gx} ${m + gr + 1} L${gx - gr} ${m}Z" fill="var(--np-gem)" stroke="var(--np-border)" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M${gx} ${m - 2.2} L${gx + 1.8} ${m} L${gx} ${m + 2.2} L${gx - 1.8} ${m}Z" fill="var(--np-gem-hi)"/>`;
   };
 
   const cap = side => `<svg class="np-cap ${side}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true" preserveAspectRatio="none">
