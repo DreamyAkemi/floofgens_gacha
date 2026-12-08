@@ -305,3 +305,7 @@ body.portrait-board .battle-btns .lb{display:none}
 body.portrait-board .battle-btns .ic{display:inline}
 /* phones: two characters per row on the Characters screen */
 @media(max-width:520px){.char-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;row-gap:30px}}
+/* touch screens: no double-tap zoom or grey tap flash in the game (pinch zoom still works) */
+html{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+/* fullscreen app on a notched phone: keep the board clear of the camera cut-out */
+body.portrait-board:has(#battle-board:not([hidden])) #battle-main{padding-top:env(safe-area-inset-top,0px);box-sizing:border-box}

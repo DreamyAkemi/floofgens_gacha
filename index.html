@@ -2,8 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FloofQuest</title>
+<!-- installable as an app (Add to Home screen): fullscreen, portrait -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2a1a0e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FloofQuest">
+<link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/app/icon-192.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="battle.css">
 <link rel="stylesheet" href="vfx.css">
@@ -103,6 +112,18 @@
   if (!on) return start();
   var d = document.createElement("script"); d.src = "dev/dev-panel.js"; d.onload = d.onerror = start; document.body.appendChild(d);
 })();
+</script>
+<script>
+// the app's service worker (sw.js): installable, and playable offline once loaded (not on file://)
+// once loaded, it fetches the rest of the game's files in the background (all the art: about 17 MB, once)
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) addEventListener("load", function () {
+  navigator.serviceWorker.register("sw.js").then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
+    var urls = ["./", "index.html", "manifest.webmanifest"]
+      .concat([].map.call(document.querySelectorAll("script[src]"), function (s) { return s.src; }))
+      .concat([].map.call(document.querySelectorAll("link[rel=stylesheet],link[rel=icon],link[rel=apple-touch-icon]"), function (l) { return l.href; }));
+    setTimeout(function () { if (reg.active) reg.active.postMessage({ type: "precache", urls: urls }); }, 3000);
+  }).catch(function () {});
+});
 </script>
 </body>
 </html>
