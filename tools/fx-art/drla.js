@@ -165,16 +165,18 @@ const needle = (() => {
   ];
   return check({
     v: 1, name: "DRLa: Wait For It (water needle)", tags: ["water", "drawn", "drla", "follow-up"],
-    markers: [{ t: 0.01, type: "sound", name: "drlaNeedleZip" }, { t: 0.125, type: "impact" }, { t: 0.125, type: "sound", name: "drlaNeedleHit" }, { t: 0.125, type: "hitstop", ms: 40 }, { t: 0.14, type: "number" }, { t: 0.55, type: "end" }],
+    // the hit lands hard, like Knot's counter: a long hitstop, a big star and a splash ring, a heavy knock-back
+    markers: [{ t: 0.01, type: "sound", name: "drlaNeedleZip" }, { t: 0.125, type: "impact" }, { t: 0.125, type: "sound", name: "drlaNeedleHit" }, { t: 0.125, type: "hitstop", ms: 85 }, { t: 0.14, type: "number" }, { t: 0.65, type: "end" }],
     layers: [
       shapeLayer("caster", "Flick at DRLa", 0, 0.3, { at: "caster", oy: -40 }, { scale: 0.55 },
         [D(0, { "c.base": crown(20, 40, { seed: 2 }) }), D(T2, { "c.base": crown(40, 56, { seed: 3 }) }), D(2 * T2, { "c.base": crown(22, 66, { seed: 4 }) }), D(3 * T2, {})]),
-      motion("lunge", "Caster lunge", 0, 0.2, { kind: "lunge", who: "caster", amp: 10 }),
-      shapeLayer("needle", "Needle and splat (drawn)", 0, 10 * T1, { at: "target", aim: true }, {}, draws, { "n.splat": { role: "base", color: C.base, z: 0 }, "n.splatL": { role: "highlight", color: C.light, z: 0.5 }, "n.core": { role: "highlight", color: C.white, z: 8 } }),
-      flash("star", "Impact star", 0.12, 0.18, { at: "target" }, { scale: 0.6, rot: 20 }, star({ points: 6, seed: 9 })),
-      particles("drops", "Droplets", 0.125, 0.5, { at: "target" }, { count: 12, seed: 8, shape: "drop", colors: [C.base, C.mid, C.shadow], dir: -90, spread: 360, speed: [160, 380], gravity: 700, drag: 1.6, life: [0.25, 0.45], size: [3, 6], rx: 6, ry: 6 }),
-      motion("shake", "Camera shake", 0.125, 0.15, { kind: "shake", who: "camera", amp: 3, freq: 26, seed: 5 }),
-      motion("recoil", "Target recoil", 0.125, 0.22, { kind: "recoil", who: "targets", amp: 9 }),
+      motion("lunge", "Caster lunge", 0, 0.2, { kind: "lunge", who: "caster", amp: 14 }),
+      shapeLayer("needle", "Needle and splat (drawn)", 0, 10 * T1, { at: "target", aim: true }, { scale: 1.2 }, draws, { "n.splat": { role: "base", color: C.base, z: 0 }, "n.splatL": { role: "highlight", color: C.light, z: 0.5 }, "n.core": { role: "highlight", color: C.white, z: 8 } }),
+      flash("ring", "Splash ring", 0.125, 0.3, { at: "target" }, { scale: 1 }, { shape: "ring", color: C.light, color3: C.shadow, radius: 95, points: 7, thick: 9, seed: 12 }),
+      flash("star", "Impact star", 0.12, 0.22, { at: "target" }, { scale: 0.95, rot: 20 }, star({ points: 8, seed: 9 })),
+      particles("drops", "Droplets", 0.125, 0.6, { at: "target" }, { count: 22, seed: 8, shape: "drop", colors: [C.base, C.mid, C.shadow], dir: -90, spread: 360, speed: [240, 560], gravity: 800, drag: 1.4, life: [0.3, 0.55], size: [3.5, 7], rx: 8, ry: 8 }),
+      motion("shake", "Camera shake", 0.125, 0.24, { kind: "shake", who: "camera", amp: 7, freq: 24, seed: 5 }),
+      motion("recoil", "Target knocked back", 0.125, 0.3, { kind: "recoil", who: "targets", amp: 22 }),
     ],
   });
 })();

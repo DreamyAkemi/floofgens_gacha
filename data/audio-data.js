@@ -211,14 +211,16 @@ FG.AUDIO = {
       { "type": "noise", "len": 0.45, "vol": 0.09, "freq": 6000, "q": 0.8, "filter": "highpass", "attack": 0.05, "at": 0.08 },
       { "type": "bubbles", "n": 10, "spread": 0.5, "lo": 450, "hi": 1300, "vol": 0.16, "at": 0.1 } ] },
     drlaNeedleZip: { name: "DRLa · Wait For It (the needle flies)", vary: 1, layers: [
-      { "type": "fm", "f": 2200, "to": 3900, "ratio": 7.1, "index": 1.2, "len": 0.11, "vol": 0.11 },
-      { "type": "noise", "len": 0.11, "vol": 0.6, "freq": 5000, "q": 2, "filter": "bandpass", "sweep": 9000, "attack": 0.08 } ] },
-    drlaNeedleHit: { name: "DRLa · Wait For It (the needle hits)", vary: 0.8, layers: [
-      { "type": "noise", "len": 0.03, "vol": 0.6, "freq": 6000, "q": 0.8, "filter": "highpass" },
-      { "type": "note", "inst": "glock", "notes": [93], "len": 0.4, "vol": 0.3 },
-      { "type": "note", "inst": "tom", "notes": [55], "vol": 0.6 },
-      { "type": "noise", "len": 0.12, "vol": 0.25, "freq": 2200, "q": 1, "filter": "bandpass", "sweep": 700 },
-      { "type": "bubbles", "n": 3, "spread": 0.12, "lo": 900, "hi": 1600, "vol": 0.13, "at": 0.03 } ] },
+      { "type": "note", "inst": "brass", "notes": [55, 62], "len": 0.08, "vol": 0.16 },
+      { "type": "fm", "f": 2200, "to": 3900, "ratio": 7.1, "index": 1.2, "len": 0.11, "vol": 0.09 },
+      { "type": "noise", "len": 0.12, "vol": 0.65, "freq": 3000, "q": 1.6, "filter": "bandpass", "sweep": 8000, "attack": 0.09 } ] },
+    drlaNeedleHit: { name: "DRLa · Wait For It (the needle hits: a hard water crack)", vary: 0.7, duck: 0.4, layers: [
+      { "type": "noise", "len": 0.05, "vol": 0.85, "freq": 4800, "q": 0.8, "filter": "highpass" },
+      { "type": "note", "inst": "taiko", "notes": [43], "vol": 0.75 },
+      { "type": "note", "inst": "snare", "notes": [50], "vol": 0.35 },
+      { "type": "noise", "len": 0.14, "vol": 0.45, "freq": 600, "q": 0.8, "filter": "lowpass" },
+      { "type": "noise", "len": 0.32, "vol": 0.42, "freq": 2400, "q": 0.9, "filter": "bandpass", "sweep": 500, "at": 0.01 },
+      { "type": "bubbles", "n": 6, "spread": 0.22, "lo": 500, "hi": 1200, "vol": 0.14, "at": 0.04 } ] },
     drlaMonsoonCharge: { name: "DRLa · Monsoon (the wind-up)", layers: [
       { "type": "note", "inst": "harp", "notes": [50, 53, 57, 62, 65, 69, 74, 77, 81], "gap": 0.045, "len": 0.5, "vol": 0.15 },
       { "type": "note", "inst": "strings", "notes": [50, 57, 62, 65], "len": 0.62, "vol": 0.18 },
