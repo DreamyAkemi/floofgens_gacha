@@ -1,0 +1,203 @@
+// Run with: node tests/endless.test.js
+const assert = require("assert");
+const FG = require("../tools/load-engine")();
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+const char = name => FG.characters.find(c => c.name === name);
+const party = (...names) => names.map(char);
+const team = () => party("Jello", "Oarebt", "Erlyn");
+const play = s => { let g = 0; while (s.phase === "player" && g++ < 3000) { const a = FG.autoChoose(s); FG.act(s, a.key, a.targetId); } return s; };
+const kill = (s, enemy) => { enemy.hp = 1; FG.engine.dealDamage(s, s.allies.find(a => a.alive), { power: 100000, damageType: "magic", target: "enemy" }, enemy); };
+// play until it's an ally's turn (manual control of enemies)
+const toPlayer = s => { while (s.phase === "enemy") FG.stepEnemy(s); };
+// finish the current player action cheaply: a basic attack on the first reachable enemy
+const basic = s => { FG.act(s, "basic", FG.targetableEnemies(s)[0].id); toPlayer(s); };
+
+test("a normal fight never turns on Endless rules", () => {
+  const s = FG.startBattle(team(), FG.encounters.alphaEasy, 3);
+  assert.strictEqual(s.endless, undefined);
+  assert.ok(s.allies.every(a => a.mods === undefined));
+  play(s);
+  assert.ok(s.phase === "won" || s.phase === "lost");
+  assert.ok(!s.events.some(e => e.type === "reinforce"));
+});
+
+test("a round: 3 enemies on the field, the queue drops in to fill the spot of the one that fell, bosses last", () => {
+  const run = FG.Endless.newRun(team(), 11);
+  const plan = run.roundPlan;
+  assert.strictEqual(plan.queue.length, FG.ENDLESS.roundTable[0].size);
+  assert.ok(FG.enemies[plan.queue[plan.queue.length - 1]].boss, "the boss is last");
+  const s = FG.Endless.startRound(run, { autoEnemies: true });
+  assert.deepStrictEqual(s.enemies.map(e => e.defId), plan.queue.slice(0, 3));
+  const fallen = s.enemies[1];
+  kill(s, fallen);
+  basic(s);   // the end of an action brings the reinforcement
+  assert.notStrictEqual(s.enemies[1], fallen, "a new enemy took spot 1");
+  assert.strictEqual(s.enemies[1].defId, plan.queue[3]);
+  assert.ok(s.enemies[1].alive && s.enemies[1].intent, "it arrives with a move planned");
+  assert.ok(s.events.some(e => e.type === "reinforce" && e.slot === 1));
+});
+
+test("beating the boss ends the round, and the minions still standing flee", () => {
+  const run = FG.Endless.newRun(team(), 12);
+  const s = FG.Endless.startRound(run, { autoEnemies: true });
+  let guard = 0;
+  while (!s.enemies.some(e => e.boss && e.alive) && guard++ < 20) { kill(s, s.enemies.find(e => e.alive)); if (s.phase === "player") basic(s); }
+  const boss = s.enemies.find(e => e.boss && e.alive);
+  assert.ok(boss, "the boss came in once the queue ran out");
+  const minions = s.enemies.filter(e => e.alive && !e.boss);
+  kill(s, boss);
+  if (s.phase === "player") basic(s);
+  assert.strictEqual(s.phase, "won");
+  if (minions.length) assert.ok(s.events.some(e => e.type === "flee"), "minions flee");
+});
+
+test("HP and energy carry over between rounds, and a fallen ally stays down", () => {
+  const run = FG.Endless.newRun(team(), 13);
+  const s = FG.Endless.startRound(run, { autoEnemies: true });
+  s.allies[0].hp = 123; s.allies[1].energy = 40;
+  s.allies[2].alive = false; s.allies[2].hp = 0;
+  s.phase = "won"; s.result = "won";
+  FG.Endless.endRound(run, s);
+  assert.strictEqual(run.status, "picking");
+  run.offer = { tier: "silver", items: ["spoils"] };   // an item that changes no HP
+  FG.Endless.pick(run, "spoils");
+  assert.strictEqual(run.round, 2);
+  const next = FG.Endless.startRound(run, { autoEnemies: false });
+  assert.strictEqual(next.allies[0].hp, 123);
+  assert.ok(next.allies[1].energy >= 40);
+  assert.strictEqual(next.allies[2].alive, false, "still down");
+  assert.ok(!FG.turnOrder(next, 6).list.some(t => t.id === next.allies[2].id), "and never takes a turn");
+});
+
+test("item picks: one tier per offer, about 50/30/15/5, never an item you can't use", () => {
+  const tally = { bronze: 0, silver: 0, gold: 0, prismatic: 0 };
+  for (let i = 0; i < 2000; i++) {
+    const run = FG.Endless.newRun(team(), 1000 + i);
+    const offer = FG.Endless.rollOffer(run);
+    tally[offer.tier] += 1;
+    assert.ok(offer.items.every(id => FG.ENDLESS_ITEMS[id].tier === offer.tier || (offer.tier === "prismatic" && FG.ENDLESS_ITEMS[id].tier === "gold")), "one tier");
+    assert.ok(offer.items.every(id => FG.Endless.offerable(run, id)));
+    assert.strictEqual(new Set(offer.items).size, offer.items.length, "no duplicates");
+  }
+  const pct = k => tally[k] / 20;
+  assert.ok(Math.abs(pct("bronze") - 50) < 4 && Math.abs(pct("silver") - 30) < 4 && Math.abs(pct("gold") - 15) < 3 && Math.abs(pct("prismatic") - 5) < 2, JSON.stringify(tally));
+  const run = FG.Endless.newRun(party("Jello", "Oarebt", "Erlyn"), 5);
+  for (let i = 0; i < 50; i++) for (const id of FG.Endless.rollOffer(run).items) {
+    const only = FG.ENDLESS_ITEMS[id].only || {};
+    assert.ok(!only.character || run.team.includes(only.character), `${id} for someone not in the party`);
+    assert.ok(!only.role || ["Mage", "Support"].includes(only.role), `${id} for a role nobody has`);
+  }
+});
+
+test("the pick after Round 5 is Prismatic (the party's character items), and the reroll keeps it Prismatic", () => {
+  const run = FG.Endless.newRun(team(), 21);
+  run.round = 5;
+  const s = FG.Endless.startRound(run, { autoEnemies: true });
+  s.phase = "won"; s.result = "won";
+  FG.Endless.endRound(run, s);
+  assert.strictEqual(run.offer.tier, "prismatic");
+  assert.strictEqual(JSON.stringify(run.offer.items.slice().sort()), JSON.stringify(["cheeseWheel", "megaphone", "pressedFlower"]));
+  FG.Endless.reroll(run);
+  assert.strictEqual(run.offer.tier, "prismatic");
+  const again = JSON.stringify(run.offer);
+  FG.Endless.reroll(run);
+  assert.strictEqual(JSON.stringify(run.offer), again, "only one reroll per pick");
+});
+
+test("a Prismatic pick with fewer than 3 character items left is filled with Gold", () => {
+  const run = FG.Endless.newRun(team(), 22);
+  run.items.push("cheeseWheel", "megaphone");
+  const offer = FG.Endless.rollOffer(run, true);
+  assert.strictEqual(offer.tier, "prismatic");
+  assert.strictEqual(offer.items.map(id => FG.ENDLESS_ITEMS[id].tier).sort().join(), "gold,gold,prismatic");
+});
+
+test("stat items raise every ally's stats, and a Max HP item raises current HP with it", () => {
+  const run = FG.Endless.newRun(team(), 23);
+  const base = FG.Endless.startRound(run, { autoEnemies: false }).allies[0];
+  run.roundStart = null;
+  run.items.push("sharpenedClaws", "sharpenedClaws", "zoomies");
+  const s = FG.Endless.startRound(run, { autoEnemies: false });
+  assert.strictEqual(s.allies[0].stats.atk, Math.round(base.stats.atk * 1.2));
+  assert.strictEqual(s.allies[0].stats.spd, base.stats.spd + 5);
+  run.status = "picking"; run.offer = { tier: "bronze", items: ["snackStash"] }; run.allies[0].hp = 100;
+  const before = FG.Endless.maxHpOf(run, 0);
+  FG.Endless.pick(run, "snackStash");
+  assert.strictEqual(run.allies[0].hp, 100 + FG.Endless.maxHpOf(run, 0) - before);
+});
+
+test("items are not buffs: no buff slot, nothing on the cards", () => {
+  const run = FG.Endless.newRun(team(), 24);
+  run.items.push("luckyPebble", "thickFur", "magesHat", "overcharge");
+  const s = FG.Endless.startRound(run, { autoEnemies: false });
+  for (const a of s.allies) assert.strictEqual(FG.buffList(a, { auras: true }).length, FG.buffList(FG.startBattle(team(), FG.encounters.alphaEasy, 1, { autoEnemies: false }).allies[a.slot], { auras: true }).length);
+  assert.ok(s.allies[1].mods.ultCost < 1 && FG.ultCost(s.allies[1]) < s.allies[1].kit.ultimate.energyCost);
+});
+
+test("damage items: Lucky Pebble adds 6%, Mage's Hat only on a Mage's skills", () => {
+  const run = FG.Endless.newRun(team(), 25);
+  const s0 = FG.Endless.startRound(run, { autoEnemies: false });
+  const jello0 = s0.allies[0], foe0 = s0.enemies[0];
+  const skill = jello0.kit.moves.find(m => m.damageType) || jello0.kit.basic;
+  const plain = FG.calcDamage(jello0, jello0.kit.basic, foe0).amount;
+  run.roundStart = null; run.items.push("luckyPebble", "magesHat");
+  const s = FG.Endless.startRound(run, { autoEnemies: false }), jello = s.allies[0], foe = s.enemies[0];
+  assert.ok(Math.abs(FG.calcDamage(jello, jello.kit.basic, foe).amount - plain * 1.06) <= 1, "+6%");
+  assert.ok(Math.abs(FG.Endless.dealtBonus(jello, skill, foe, "Light") - 0.26) < 1e-9, "a Mage's skill: +6% and +20%");
+  assert.ok(Math.abs(FG.Endless.dealtBonus(jello, jello.kit.basic, foe, "None") - 0.06) < 1e-9, "a basic attack is not a skill");
+});
+
+test("Second Wind gets the first fallen ally back up once per round; Phoenix Feather saves the whole party once per run", () => {
+  const run = FG.Endless.newRun(team(), 26);
+  run.items.push("secondWind", "phoenixFeather");
+  const s = FG.Endless.startRound(run, { autoEnemies: false });
+  const foe = s.enemies[0], [a, b, c] = s.allies;
+  FG.engine.dealDamage(s, foe, { power: 1e6, damageType: "physical", target: "enemy" }, a);
+  assert.ok(a.alive && a.hp === Math.round(a.maxHp * 0.3), "back up with 30%");
+  FG.engine.dealDamage(s, foe, { power: 1e6, damageType: "physical", target: "enemy" }, a);
+  assert.ok(!a.alive, "only once per round");
+  for (const u of [b, c]) FG.engine.dealDamage(s, foe, { power: 1e6, damageType: "physical", target: "enemy" }, u);
+  assert.strictEqual(FG.Endless.checkRound(s), false, "the feather burns instead of losing");
+  assert.ok(s.allies.every(x => x.alive && x.hp === Math.round(x.maxHp * 0.5)));
+  assert.ok(run.phoenixUsed && !run.items.includes("phoenixFeather"));
+});
+
+test("a saved run resumes a round exactly where it was (same seed + same choices)", () => {
+  const run = FG.Endless.newRun(team(), 27);
+  const s = FG.Endless.startRound(run, { autoEnemies: true });
+  for (let i = 0; i < 12 && s.phase === "player"; i++) { const a = FG.autoChoose(s); run.decisions.push([a.key, a.targetId]); FG.act(s, a.key, a.targetId); }
+  const saved = JSON.parse(JSON.stringify(run));
+  const back = FG.Endless.resumeRound(saved);
+  const view = st => JSON.stringify({ hp: st.allies.concat(st.enemies).map(u => [u.id, u.hp, u.alive]), sp: st.sp, n: st.actionCount, active: st.active });
+  assert.strictEqual(view(back), view(s));
+});
+
+test("Endless numbers never change the normal fights", () => {
+  const a = FG.startBattle(team(), FG.encounters.desertHard, 9); play(a);
+  const old = JSON.stringify(FG.ENDLESS.roundTable);
+  FG.ENDLESS.roundTable.forEach(r => { r.scale.atk *= 10; });
+  const b = FG.startBattle(team(), FG.encounters.desertHard, 9); play(b);
+  FG.ENDLESS.roundTable = JSON.parse(old);
+  assert.strictEqual(JSON.stringify(a.log), JSON.stringify(b.log));
+});
+
+test("whole runs play out without errors", () => {
+  for (let n = 0; n < 6; n++) {
+    const run = FG.Endless.newRun(party("Knotanother", "DRLa", "Mlem"), 300 + n);
+    for (let guard = 0; guard < 12; guard++) {
+      const s = play(FG.Endless.startRound(run));
+      FG.Endless.endRound(run, s);
+      if (run.status !== "picking") break;
+      FG.Endless.pick(run, run.offer.items[0]);
+    }
+    assert.ok(["won", "lost"].includes(run.status));
+  }
+});
+
+let failed = 0;
+for (const [name, fn] of tests) {
+  try { fn(); } catch (e) { failed += 1; console.log(`  FAIL ${name}\n       ${e.message}`); }
+}
+console.log(failed ? `${failed} failed` : `all ${tests.length} passed`);
+process.exitCode = failed ? 1 : 0;

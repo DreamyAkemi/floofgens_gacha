@@ -12,6 +12,7 @@
 <main id="battle-main">
 <section class="screen" id="screen-home"></section>
 <section class="screen" id="screen-stages" hidden></section>
+<section class="screen" id="screen-endless" hidden></section>
 <section class="screen" id="battle-setup" hidden></section>
 <section class="screen" id="screen-characters" hidden></section>
 <section class="screen" id="screen-tutorial" hidden></section>
@@ -67,6 +68,7 @@
 <script src="data/ui-assets.js"></script>
 <script src="data/relics.js"></script>
 <script src="data/items.js"></script>
+<script src="data/endless.js"></script>
 <script src="data/portrait-colors.js"></script>
 <script src="data/dev-overrides.js"></script>
 <script src="js/engine/rng.js"></script>
@@ -80,12 +82,14 @@
 <script src="js/engine/passives.js"></script>
 <script src="js/engine/autoplay.js"></script>
 <script src="js/engine/stats.js"></script>
+<script src="js/engine/endless.js"></script>
 <script src="js/battle-cards.js"></script>
 <script src="js/screens.js"></script>
 <script src="js/roster.js"></script>
 <script src="js/battle-setup.js"></script>
 <script src="js/battle-log.js"></script>
 <script src="js/battle-board.js"></script>
+<script src="js/endless-ui.js"></script>
 <script src="js/tutorial.js"></script>
 <script>
 // The owner-only debug panel lives in /dev/ (locked with Cloudflare Access) and is only requested when asked for.

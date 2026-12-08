@@ -58,7 +58,8 @@ FG.calcDamage = (caster, ability, target) => {
   const defence = FG.effectiveDefence(caster, target, magic ? "mdef" : "def");
   const element = FG.abilityElement(caster, ability);
 
-  const dealt = Math.max(FG.BATTLE.dealtFloor, 1 + FG.effectSum(caster, "damageDealt", e => !e.element || e.element === element));
+  const dealt = Math.max(FG.BATTLE.dealtFloor, 1 + FG.effectSum(caster, "damageDealt", e => !e.element || e.element === element)
+    + (caster.mods ? FG.Endless.dealtBonus(caster, ability, target, element) : 0));   // caster.mods: Endless items only
   const taken = Math.max(FG.BATTLE.takenFloor,   // vulnerability (DMG Taken Up); damage reduction is its own bucket below
     1 + FG.effectSum(target, "damageTaken", e => !e.element || e.element === element)
       + (target.effects.some(e => e.type === "implant" && e.element === element) ? FG.IMPLANT.takenBonus : 0));   // Mlem's implant: the element also hurts more
@@ -68,6 +69,8 @@ FG.calcDamage = (caster, ability, target) => {
   // `implantedPower`: a different power against a target carrying an implanted weakness (Mlem's Scratch.exe)
   const power = ability.implantedPower !== undefined && target.effects.some(e => e.type === "implant") ? ability.implantedPower : ability.power;
   const base = (power / 100) * attack * (FG.BATTLE.defScale / (FG.BATTLE.defScale + defence));
-  const amount = Math.max(1, Math.round(base * dealt * taken * (1 - reduction) * FG.weaknessMultiplier(target, element, caster)));
+  const weakMult = FG.weaknessMultiplier(target, element, caster) + (weak && caster.mods ? caster.mods.weak || 0 : 0);
+  const itemRes = target.mods ? 1 - Math.min(0.9, target.mods.res || 0) : 1;   // Endless items: a flat cut of damage taken
+  const amount = Math.max(1, Math.round(base * dealt * taken * (1 - reduction) * itemRes * weakMult));
   return { amount, weak, element };
 };

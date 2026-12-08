@@ -1,0 +1,132 @@
+// Endless mode screens: the Endless menu (new run / continue), the item pick between rounds, the end of a run.
+// The rounds themselves are played on the normal battle board (js/battle-board.js), which calls back here.
+(() => {
+  const E = () => FG.ENDLESS, ITEMS = () => FG.ENDLESS_ITEMS;
+  const esc = s => FG.escapeText(String(s));
+  const BEST_KEY = "floofquest-endless-best";
+  const best = () => { try { return JSON.parse(localStorage.getItem(BEST_KEY) || "null"); } catch (e) { return null; } };
+  const charByName = n => FG.characters.find(c => c.name === n);
+  const tierOf = id => E().tiers[ITEMS()[id].tier];
+
+  // An item as a small card (the pick screen and the end-of-run list).
+  const itemCard = (id, opts = {}) => {
+    const it = ITEMS()[id], t = tierOf(id);
+    return `<${opts.button ? "button" : "div"} class="ei-card t-${it.tier}${it.cursed ? " cursed" : ""}" ${opts.button ? `data-take="${id}"` : ""} style="--tier:${t.color}">
+      <span class="ei-tier">${t.name}${it.cursed ? " · Cursed" : ""}${it.stack ? " · Stacks" : ""}</span>
+      <img class="ei-icon" src="${FG.asset(FG.Endless.itemIcon(id))}" alt="">
+      <b class="ei-name">${esc(it.name)}</b>
+      <span class="ei-text">${esc(it.text)}</span>
+      ${it.only && it.only.character ? `<span class="ei-for">${esc(it.only.character)}'s item</span>` : ""}
+    </${opts.button ? "button" : "div"}>`;
+  };
+
+  // ---- the Endless menu ----
+  const renderMenu = () => {
+    const saved = FG.Endless.load(), b = best();
+    const root = FG.$("screen-endless");
+    root.innerHTML = `
+      <div class="screen-head"><h2>Endless Battle</h2><button class="btn" id="back-endless">← Back</button></div>
+      <div class="panel endless-menu">
+        <p class="endless-pitch">Enemies keep coming: when one falls, the next drops in. Each round ends with a <b>boss</b>.
+        Between rounds, pick <b>1 of 3 items</b> (one reroll). HP carries over, and a fallen ally stays down. Clear <b>Round ${E().rounds}</b> to win.</p>
+        ${saved ? `<div class="endless-saved">
+            <div class="es-faces">${saved.team.map((n, i) => { const c = charByName(n); return `<span class="es-face ${saved.allies[i].alive ? "" : "down"}" style="background-image:url('${c.image}')" title="${esc(n)}"></span>`; }).join("")}</div>
+            <div class="es-info"><b>Run in progress</b><span>Round ${saved.round} of ${E().rounds} · ${saved.items.length} item${saved.items.length === 1 ? "" : "s"}${saved.status === "picking" ? " · picking an item" : ""}</span></div>
+            <button class="btn primary" id="e-continue">Continue run</button>
+            <button class="btn" id="e-abandon">Abandon</button>
+          </div>` : ""}
+        <div class="setup-actions"><button class="btn ${saved ? "" : "primary"}" id="e-new">New run</button></div>
+        ${b ? `<p class="endless-best">Best run: <b>${b.won ? `won all ${E().rounds} rounds` : `Round ${b.round}`}</b> with ${b.team.map(esc).join(", ")}</p>` : ""}
+        <p class="muted endless-note">Endless is new and still being balanced: the item list, enemies and numbers will change. Every round can be exported as a fight log from the result screen.</p>
+      </div>`;
+    FG.$("back-endless").onclick = () => FG.show("home");
+    FG.$("e-new").onclick = () => {
+      if (saved && !confirm("Start a new run? The run in progress will be lost.")) return;
+      FG.Endless.clear(); FG.setup.mode = "endless"; FG.setup.team = []; FG.show("team");
+    };
+    if (saved) {
+      FG.$("e-continue").onclick = () => continueRun(saved);
+      FG.$("e-abandon").onclick = () => { if (confirm("Abandon this run? It can't be brought back.")) { FG.Endless.clear(); renderMenu(); } };
+    }
+  };
+
+  const teamOf = run => run.team.map(charByName);
+  const continueRun = run => {
+    if (run.status === "picking") {   // between rounds: the pick, over the Endless menu
+      const box = document.createElement("div");
+      box.className = "result endless-overlay";
+      FG.$("screen-endless").append(box);
+      showPick(box, run, `Round ${run.round} cleared!`);
+      return;
+    }
+    FG.startBoard(teamOf(run), null, "", { endless: run, resume: true });
+  };
+  const startNew = team => {
+    const run = FG.Endless.newRun(team);
+    FG.Endless.save(run);
+    FG.setup.mode = "";
+    FG.startBoard(team, null, "", { endless: run });
+  };
+
+  // ---- the end of a round (called by the board once the round's battle is over) ----
+  // box: the board's result overlay; S: the finished round; done(): leave the board
+  const roundOver = (box, S, run) => {
+    if (!S.endlessHandled) {
+      S.endlessHandled = true;
+      FG.Endless.endRound(run, S);
+      if (run.status === "picking") FG.Endless.save(run);
+      else { FG.Endless.clear(); recordBest(run); }
+    }
+    if (run.status === "picking") return showPick(box, run, `Round ${run.round} cleared!`);
+    showRunEnd(box, S, run);
+  };
+
+  const recordBest = run => {
+    const reached = run.status === "won" ? E().rounds : run.round, b = best();
+    if (b && (b.won || b.round >= reached) && !(run.status === "won" && !b.won)) return;
+    try { localStorage.setItem(BEST_KEY, JSON.stringify({ round: reached, won: run.status === "won", team: run.team, items: run.items.length, at: new Date().toISOString() })); } catch (e) { /* not saved */ }
+  };
+
+  const showPick = (box, run, title) => {
+    box.hidden = false;
+    const o = run.offer, t = E().tiers[o.tier];
+    const hp = run.allies.map((a, i) => { const c = charByName(run.team[i]), max = FG.Endless.maxHpOf(run, i), now = a.hp == null ? max : a.hp;
+      return `<span class="ep-ally ${a.alive ? "" : "down"}"><span class="es-face" style="background-image:url('${c.image}')"></span>${a.alive ? `${now} / ${max} HP` : "Down"}</span>`; }).join("");
+    box.innerHTML = `<div class="result-card won endless-pick">
+      <div class="result-ribbon"><h2>${esc(title)}</h2></div>
+      <div class="ep-sub">Pick an item for the rest of the run. Next: <b>Round ${run.round + 1}</b> of ${E().rounds}.</div>
+      <div class="ep-party">${hp}</div>
+      <div class="ep-tier" style="--tier:${t.color}">${t.name} pick${o.guaranteed ? " (guaranteed after Round " + E().prismaticAfterRound + ")" : ""}</div>
+      <div class="ep-cards">${o.items.map(id => itemCard(id, { button: true })).join("")}</div>
+      <div class="setup-actions">
+        <button class="btn" id="ep-reroll" ${run.rerolled ? "disabled" : ""} title="Rolls the tier again too">${run.rerolled ? "Rerolled" : "Reroll (1)"}</button>
+        <button class="btn" id="ep-leave" title="Your run is saved: continue it from the Endless menu">Save &amp; quit</button>
+      </div></div>`;
+    box.querySelectorAll("[data-take]").forEach(b => b.onclick = () => {
+      FG.Endless.pick(run, b.dataset.take);
+      FG.Endless.save(run);
+      FG.startBoard(teamOf(run), null, "", { endless: run });
+    });
+    FG.$("ep-reroll").onclick = () => { FG.Endless.reroll(run); FG.Endless.save(run); showPick(box, run, title); };
+    FG.$("ep-leave").onclick = () => FG.show("endless");
+  };
+
+  const showRunEnd = (box, S, run) => {
+    box.hidden = false;
+    const won = run.status === "won";
+    box.innerHTML = `<div class="result-card ${won ? "won" : "lost"} endless-end">
+      <div class="result-ribbon"><h2>${won ? "Endless cleared!" : "Run over"}</h2></div>
+      <p class="result-sub">${won ? `All ${E().rounds} rounds beaten with ${run.team.map(esc).join(", ")}!` : `Your party fell in <b>Round ${run.round}</b>.`}</p>
+      <div class="ee-items">${run.items.length ? run.items.map(id => itemCard(id)).join("") : `<span class="muted">No items taken.</span>`}</div>
+      <div class="setup-actions">
+        <button class="btn primary" id="ee-new">New run</button>
+        <button class="btn" id="ee-menu">Endless menu</button>
+        <button class="btn" id="export-log" title="Download this round as a fight log">Export log</button>
+      </div></div>`;
+    FG.$("ee-new").onclick = () => { FG.setup.mode = "endless"; FG.setup.team = teamOf(run); FG.show("team"); };
+    FG.$("ee-menu").onclick = () => FG.show("endless");
+    FG.$("export-log").onclick = () => FG.battleLog.download(S, { endless: { round: run.round, items: run.items, status: run.status } });
+  };
+
+  FG.EndlessUI = { renderMenu, startNew, roundOver, showPick, itemCard };
+})();

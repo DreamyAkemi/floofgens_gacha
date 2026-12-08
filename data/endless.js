@@ -1,0 +1,158 @@
+// Endless mode (docs/ENDLESS.md): rounds of enemies that drop in one after another, a boss at the end of each round,
+// and an item to pick between rounds. Everything here is Endless-only: the normal fights never read this file,
+// so changing a number here cannot change their balance. The engine side is js/engine/endless.js.
+FG.ENDLESS = {
+  rounds: 10,       // clearing the last one wins the run
+  fieldSize: 3,     // enemies on the field at once
+  // One entry per round: how many enemies its queue holds (bosses included, always last), how many bosses,
+  // and the enemies' stat multipliers (hp, atk = ATK and MATK, def = DEF and MDEF, spd), like an encounter's `scale`.
+  // Tuned against the base enemy stats in data/enemies.js; R1-2 easier than Easy, R3-4 like Hard, R5-7 harder, R8-10 very hard.
+  roundTable: [
+    { size: 5,  bosses: 1, scale: { hp: 0.75, atk: 0.8,  def: 0.95, spd: 0.97 } },
+    { size: 5,  bosses: 1, scale: { hp: 0.85, atk: 0.9,  def: 1.0,  spd: 1.0 } },
+    { size: 6,  bosses: 1, scale: { hp: 1.0,  atk: 1.15, def: 1.05, spd: 1.0 } },
+    { size: 6,  bosses: 1, scale: { hp: 1.1,  atk: 1.3,  def: 1.1,  spd: 1.02 } },
+    { size: 7,  bosses: 1, scale: { hp: 1.3,  atk: 1.45, def: 1.12, spd: 1.03 } },
+    { size: 7,  bosses: 1, scale: { hp: 1.45, atk: 1.6,  def: 1.15, spd: 1.04 } },
+    { size: 8,  bosses: 1, scale: { hp: 1.6,  atk: 1.75, def: 1.18, spd: 1.05 } },
+    { size: 9,  bosses: 2, scale: { hp: 1.8,  atk: 1.9,  def: 1.2,  spd: 1.06 } },
+    { size: 9,  bosses: 2, scale: { hp: 2.0,  atk: 2.05, def: 1.22, spd: 1.07 } },
+    { size: 10, bosses: 2, scale: { hp: 2.25, atk: 2.2,  def: 1.25, spd: 1.08 } },
+  ],
+  // Rounds cycle through the biomes. Each has its pool of common enemies and its bosses (`anyBoss` can show up anywhere).
+  // Snowfield joins once its enemies exist (docs/ENDLESS_ENEMIES.md).
+  biomes: [
+    { id: "meadow", name: "Meadow", background: "assets/stages/forest.webp", enemies: ["mossling", "galeWisp", "boltBeetle", "emberImp"], bosses: [] },
+    { id: "cavern", name: "Cavern", background: "assets/stages/cavern.webp", enemies: ["stoneGolem", "shadeWraith", "voidSpawn", "voidSpawnTide", "voidSpawnGuard"], bosses: ["voidTitan"] },
+    { id: "desert", name: "Desert", background: "assets/stages/desert.webp", enemies: ["dustScorpion", "sandScarab", "mirageCobra"], bosses: ["duneTyrant"] },
+  ],
+  anyBoss: ["voidTitan", "duneTyrant"],   // a biome with no boss of its own (yet) draws from these
+
+  // Item picks: the tier is rolled first, then 3 items of that tier are offered. The reroll rolls the tier again.
+  tiers: {
+    bronze:    { name: "Bronze",    chance: 50, color: "#c98a4b" },
+    silver:    { name: "Silver",    chance: 30, color: "#c9d2dc" },
+    gold:      { name: "Gold",      chance: 15, color: "#f2c94c" },
+    prismatic: { name: "Prismatic", chance: 5,  color: "#d9a7ff" },
+  },
+  prismaticAfterRound: 5,   // the pick after clearing this round is always Prismatic
+  offerSize: 3,
+  itemSlots: 10,
+  icons: {   // placeholder icons until items get their own art (one gem per tier)
+    bronze: "assets/ui/item-bronze.svg", silver: "assets/ui/item-silver.svg", gold: "assets/ui/item-gold.svg", prismatic: "assets/ui/item-prismatic.svg",
+  },
+};
+
+// ---- Items ----
+// name, tier, text (shown on the pick card and the item bar), stack (true: can be taken again, and adds up)
+// Optional shapes, all per copy owned:
+//   stats       { atk, matk, def, mdef, hp: +% as 0.1; spd: flat }   applied to every ally at the start of each round
+//   mods        { dealt, res, weak, healDone, healTaken: +% as 0.1; ultCost: x }   (res: flat cut of damage taken)
+//   maxSp       extra SP cap
+//   dealt(n, caster, ability, target, element, state)   extra damage dealt (as 0.1) for one hit; called for every ally's hit
+//   only        { role } / { element } / { character }: offered only when the party has one
+//   hooks       { roundStart, waveStart, hit, kill, allyHit, allyActionEnd, enemyArrives, betweenRounds }(state, n, ...args)
+// Items are never buffs: they take no buff slot and show nothing on the cards. Nothing in the game can disable or remove them.
+const elementBadge = (el, name) => ({ name, tier: "bronze", stack: true, only: { element: el },
+  text: `${el} allies deal +15% damage.`, dealt: (n, c) => c.element === el ? 0.15 * n : 0 });
+const skillOf = (caster, ability) => caster.kit && caster.kit.moves.includes(ability);
+
+FG.ENDLESS_ITEMS = {
+  // ---- Bronze: plain power ----
+  sharpenedClaws: { name: "Sharpened Claws", tier: "bronze", stack: true, text: "Every ally: ATK +10%.", stats: { atk: 0.1 } },
+  starryNotebook: { name: "Starry Notebook", tier: "bronze", stack: true, text: "Every ally: MATK +10%.", stats: { matk: 0.1 } },
+  thickFur:       { name: "Thick Fur", tier: "bronze", stack: true, text: "Every ally: DEF and MDEF +12%.", stats: { def: 0.12, mdef: 0.12 } },
+  snackStash:     { name: "Snack Stash", tier: "bronze", stack: true, text: "Every ally: Max HP +10%.", stats: { hp: 0.1 } },
+  zoomies:        { name: "Zoomies", tier: "bronze", stack: true, text: "Every ally: SPD +5.", stats: { spd: 5 } },
+  luckyPebble:    { name: "Lucky Pebble", tier: "bronze", stack: true, text: "Every ally deals +6% damage.", mods: { dealt: 0.06 } },
+  // ---- Bronze: skill points, energy ----
+  piggyBank:      { name: "Piggy Bank", tier: "bronze", stack: true, text: "Max SP +1.", maxSp: 1 },
+  headStart:      { name: "Head Start", tier: "bronze", stack: true, text: "Start every round with +2 SP.",
+    hooks: { roundStart(state, n) { state.sp = Math.min(FG.maxSp(state), state.sp + 2 * n); } } },
+  chargedBell:    { name: "Charged Bell", tier: "bronze", stack: true, text: "At the start of every round, every ally gains 30% of their ultimate.",
+    hooks: { roundStart(state, n) { for (const a of FG.engine.living(state.allies)) FG.engine.gainEnergy(a, Math.round(FG.ultCost(a) * 0.3 * n)); } } },
+  staticSocks:    { name: "Static Socks", tier: "bronze", stack: true, text: "An ally gains +3 energy each time they are hit.",
+    hooks: { allyHit(state, n, target) { FG.engine.gainEnergy(target, 3 * n); } } },
+  // ---- Bronze: elements ----
+  prism:          { name: "Prism", tier: "bronze", stack: true, text: "Hits on an enemy's weakness deal +15% damage.", dealt: (n, c, a, t, el) => FG.isWeaknessHit(t, el) ? 0.15 * n : 0 },
+  emberBadge:   elementBadge("Fire", "Ember Badge"),
+  tideBadge:    elementBadge("Water", "Tide Badge"),
+  pebbleBadge:  elementBadge("Earth", "Pebble Badge"),
+  breezeBadge:  elementBadge("Wind", "Breeze Badge"),
+  sparkBadge:   elementBadge("Thunder", "Spark Badge"),
+  sunBadge:     elementBadge("Light", "Sun Badge"),
+  moonBadge:    elementBadge("Dark", "Moon Badge"),
+  starBadge:    elementBadge("Cosmic", "Star Badge"),
+  // ---- Bronze: kills and the queue ----
+  momentum:       { name: "Momentum", tier: "bronze", stack: true, text: "Each kill gives the ally who landed it 15 energy.",
+    hooks: { kill(state, n, caster) { if (caster && caster.side === "ally" && caster.kit) FG.engine.gainEnergy(caster, 15 * n); } } },
+  welcomeMat:     { name: "Welcome Mat", tier: "bronze", text: "Enemies that drop into the field get DEF and MDEF -20% for 2 turns.",
+    hooks: { enemyArrives(state, n, enemy) { FG.Endless.debuff(state, enemy, [{ type: "statMod", stat: "def", value: -0.2, duration: 2 }, { type: "statMod", stat: "mdef", value: -0.2, duration: 2 }]); } } },
+  // ---- Bronze: healing ----
+  comfyBlanket:   { name: "Comfy Blanket", tier: "bronze", stack: true, text: "Between rounds, every standing ally heals 15% of their Max HP.",
+    hooks: { betweenRounds(run, n, ally, maxHp) { ally.hp = Math.min(maxHp, ally.hp + Math.round(maxHp * 0.15 * n)); } } },
+  herbalTea:      { name: "Herbal Tea", tier: "bronze", stack: true, text: "All healing your party does is 15% stronger.", mods: { healDone: 0.15 } },
+
+  // ---- Silver ----
+  fortuneCookie:  { name: "Fortune Cookie", tier: "silver", text: "Each skill has a 20% chance to cost no SP.", freeSkillChance: 20 },
+  encore:         { name: "Encore", tier: "silver", text: "After an ally uses their ultimate, the other allies gain 10 energy.",
+    hooks: { allyActionEnd(state, n, caster, ability) { if (caster.kit && ability === caster.kit.ultimate) for (const a of FG.engine.living(state.allies)) if (a !== caster) FG.engine.gainEnergy(a, 10 * n); } } },
+  spoils:         { name: "Spoils", tier: "silver", text: "Each kill restores 1 SP.",
+    hooks: { kill(state) { state.sp = Math.min(FG.maxSp(state), state.sp + 1); } } },
+  ambush:         { name: "Ambush", tier: "silver", text: "Enemies that drop into the field lose 10% of their Max HP straight away.",
+    hooks: { enemyArrives(state, n, enemy) { FG.Endless.chip(state, enemy, Math.round(enemy.maxHp * 0.1)); } } },
+  vampireFang:    { name: "Vampire Fang", tier: "silver", text: "Allies heal 8% of the damage they deal.",
+    hooks: { hit(state, n, caster, target, amount) { if (caster.side === "ally" && caster.kit && target.side === "enemy" && amount > 0) FG.engine.healUnit(state, caster, caster, Math.round(amount * 0.08)); } } },
+  secondWind:     { name: "Second Wind", tier: "silver", text: "Once per round, the first ally to fall gets back up with 30% HP." },
+  bubbleWrap:     { name: "Bubble Wrap", tier: "silver", text: "Every ally starts each round with a Shield of 15% of their Max HP.",
+    hooks: { roundStart(state) { for (const a of FG.engine.living(state.allies)) FG.Endless.shield(state, a, Math.round(a.maxHp * 0.15)); } } },
+
+  // ---- Gold ----
+  goldenAcorn:    { name: "Golden Acorn", tier: "gold", text: "Every 3rd skill each round costs no SP.", everyThirdFree: true },
+  overcharge:     { name: "Overcharge", tier: "gold", text: "Ultimates cost 20% less energy.", mods: { ultCost: 0.8 } },
+  harmonyCharm:   { name: "Harmony Charm", tier: "gold", text: "+8% damage for each different element in your party.",
+    dealt: (n, c) => 0.08 * new Set((c.squad || [c]).map(a => a.element)).size },
+  monoPact:       { name: "Mono Pact", tier: "gold", text: "If your whole party shares one element: +35% damage. Otherwise nothing.",
+    dealt: (n, c) => new Set((c.squad || [c]).map(a => a.element)).size === 1 ? 0.35 : 0 },
+  bountyBoard:    { name: "Bounty Board", tier: "gold", text: "+3% damage for each kill this round.", dealt: (n, c, a, t, el, state) => 0.03 * ((state && state.endless.kills) || 0) },
+  phoenixFeather: { name: "Phoenix Feather", tier: "gold", text: "Once per run, when your party falls, everyone gets back up with 50% HP. Then it burns away." },
+  // role items: offered only if the party has that role
+  fightersBelt:   { name: "Fighter's Belt", tier: "gold", only: { role: "Fighter" }, text: "Fighters' basic attacks deal +50% damage.",
+    dealt: (n, c, a) => c.role === "Fighter" && c.kit && a === c.kit.basic ? 0.5 : 0 },
+  magesHat:       { name: "Mage's Hat", tier: "gold", only: { role: "Mage" }, text: "Mages' skills deal +20% damage.",
+    dealt: (n, c, a) => c.role === "Mage" && skillOf(c, a) ? 0.2 : 0 },
+  saboteursKit:   { name: "Saboteur's Kit", tier: "gold", only: { role: "Saboteur" }, text: "Saboteurs deal +25% damage to enemies with a debuff.",
+    dealt: (n, c, a, t) => c.role === "Saboteur" && t.effects.some(e => e.good === false || (e.type === "statMod" && e.value < 0)) ? 0.25 : 0 },
+  supportsWhistle: { name: "Support's Whistle", tier: "gold", only: { role: "Support" }, text: "When a Support uses a skill, the other allies gain 8 energy.",
+    hooks: { allyActionEnd(state, n, caster, ability) { if (caster.role === "Support" && skillOf(caster, ability)) for (const a of FG.engine.living(state.allies)) if (a !== caster) FG.engine.gainEnergy(a, 8); } } },
+  tanksBanner:    { name: "Tank's Banner", tier: "gold", only: { role: "Tank" }, text: "Tanks take 20% less damage.", tankRes: 0.2 },
+  // cursed: a big upside with a catch
+  glassCannon:    { name: "Glass Cannon", tier: "gold", cursed: true, text: "Every ally deals +50% damage, but has 30% less Max HP.", mods: { dealt: 0.5 }, stats: { hp: -0.3 } },
+  sugarRush:      { name: "Sugar Rush", tier: "gold", cursed: true, text: "Every ally: SPD +20, but healing they receive is 30% weaker.", stats: { spd: 20 }, mods: { healTaken: -0.3 } },
+
+  // ---- Prismatic: one per character, only offered if they are in the party ----
+  cheeseWheel:    { name: "Cheese Wheel", tier: "prismatic", only: { character: "Jello" }, text: "Jello starts every round with 6 Pocket Rats, and his rat explosions deal +30% damage.",
+    hooks: { waveStart(state) { const j = state.allies.find(a => a.name === "Jello" && a.alive); if (j && j.stack) FG.engine.setCharge(state, j, Math.min(j.stack.max, 6)); } },
+    dealt: (n, c, a) => c.name === "Jello" && a.vfx === "ratExplosion" ? 0.3 : 0 },
+  megaphone:      { name: "Megaphone", tier: "prismatic", only: { character: "Oarebt" }, text: "Oarebt's Baton Pass also gives the ally 25 energy.",
+    hooks: { allyActionEnd(state, n, caster, ability) {
+      if (caster.name !== "Oarebt" || !(ability.effects || []).some(e => e.type === "batonPass")) return;
+      const to = state.allies.find(a => a.alive && a !== caster && a.nextUp);
+      if (to) FG.engine.gainEnergy(to, 25);
+    } } },
+  luckyDice:      { name: "Lucky Dice", tier: "prismatic", only: { character: "Soloko" }, text: "Soloko's own actions give 2 Lucky Seven instead of 1.",
+    hooks: { allyActionEnd(state, n, caster, ability) { if (caster.name === "Soloko" && caster.stack && !ability.payday && caster.stack.count < caster.stack.max) FG.engine.setCharge(state, caster, caster.stack.count + 1); } } },
+  pressedFlower:  { name: "Pressed Flower", tier: "prismatic", only: { character: "Erlyn" }, text: "Erlyn's healing is 40% stronger, and Wildflower Meadow lasts 1 turn longer.",
+    healBonus: { character: "Erlyn", value: 0.4 },
+    hooks: { allyActionEnd(state, n, caster, ability) {
+      if (caster.name !== "Erlyn" || ability.name !== "Wildflower Meadow") return;
+      const m = caster.effects.find(e => e.buffKey === "wildflowerMeadow" || e.name === "Wildflower Meadow");
+      if (m && m.turns !== Infinity) m.turns += 1;
+    } } },
+  tidePearl:      { name: "Tide Pearl", tier: "prismatic", only: { character: "DRLa" }, text: "DRLa deals +40% damage to Marked enemies.",
+    dealt: (n, c, a, t) => c.name === "DRLa" && t.effects.some(e => e.buffKey === "marked" || e.name === "Marked") ? 0.4 : 0 },
+  spikedCollar:   { name: "Spiked Collar", tier: "prismatic", only: { character: "Knotanother" }, text: "Knotanother's counters deal +60% damage.",
+    dealt: (n, c, a) => c.name === "Knotanother" && a.name === "Counter" ? 0.6 : 0 },
+  malwareZip:     { name: "Malware.zip", tier: "prismatic", only: { character: "Mlem" }, text: "Enemies with one of Mlem's implants take +25% damage from everyone.",
+    dealt: (n, c, a, t) => t.effects.some(e => e.type === "implant") ? 0.25 : 0 },
+};

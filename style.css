@@ -270,3 +270,14 @@ dialog::backdrop{background:#0b0603cc}
 .skin.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),1px 2px 0 #0003;background:#f3d77a}
 .detail .skin img{width:100%;aspect-ratio:1;object-fit:contain;display:block;background:#0001;border-radius:3px}
 .skin span{display:block;margin-top:2px;line-height:1.15}
+
+/* ---- Endless menu ---- */
+.endless-menu{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.endless-pitch{margin:0;font-size:16px;line-height:1.5}
+.endless-saved{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 14px;border:2px solid var(--brown-2);border-radius:6px;background:#fff6}
+.es-faces{display:flex;gap:6px}
+.es-face{display:inline-block;width:44px;height:44px;border-radius:50%;background:#5b3a1e center/cover;border:2px solid #8a6a3a}
+.es-face.down{filter:grayscale(1) brightness(.6)}
+.es-info{display:flex;flex-direction:column;flex:1;min-width:160px}
+.endless-best{margin:0}
+.endless-note{margin:0;font-size:13px}

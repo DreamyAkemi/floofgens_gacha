@@ -1,14 +1,15 @@
 // Team select: pick 3 characters (order matters), then start the fight chosen on the stage screen.
 FG.renderTeamSelect = () => {
   const { team, encounter } = FG.setup;
+  const endless = FG.setup.mode === "endless";   // picking the party for a new Endless run
   const enc = FG.encounters[encounter];
   const root = FG.$("battle-setup");
-  const relics = FG.relicList();
+  const relics = endless ? [] : FG.relicList();
   if (FG.setup.relic && !relics.some(r => r.id === FG.setup.relic)) FG.setup.relic = "";
   root.innerHTML = `
     <div class="screen-head"><h2>Choose your team</h2><button class="btn" id="back-team">← Back</button></div>
     <div class="panel setup-wrap">
-      <p class="muted" style="margin:0">Fighting: <strong>${FG.escapeText(enc.name)}</strong>. Pick 3 characters. They act left to right, so order matters. Click a chosen one to remove it.</p>
+      <p class="muted" style="margin:0">${endless ? "<strong>Endless run.</strong> This party plays the whole run" : `Fighting: <strong>${FG.escapeText(enc.name)}</strong>`}. Pick 3 characters. They act left to right, so order matters. Click a chosen one to remove it.</p>
 
       <div class="setup-section">YOUR PARTY</div>
       <div class="party-slots">${[0, 1, 2].map(i => team[i]
@@ -23,7 +24,7 @@ FG.renderTeamSelect = () => {
       </div>` : ""}
       <div class="setup-actions">
         <button class="btn" id="random-team">Random party</button>
-        <button class="btn primary" id="start-battle" ${team.length === 3 ? "" : "disabled"}>Start battle</button>
+        <button class="btn primary" id="start-battle" ${team.length === 3 ? "" : "disabled"}>${endless ? "Start run" : "Start battle"}</button>
       </div>
 
       <div class="setup-section">ROSTER</div>
@@ -36,7 +37,7 @@ FG.renderTeamSelect = () => {
         </button>`).join("")}</div>
     </div>`;
 
-  FG.$("back-team").onclick = () => FG.show("stages");
+  FG.$("back-team").onclick = () => FG.show(endless ? "endless" : "stages");
   root.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => {
     if (team.length < 3) team.push(FG.characters[b.dataset.pick]);
     FG.renderTeamSelect();
@@ -47,7 +48,7 @@ FG.renderTeamSelect = () => {
     FG.renderTeamSelect();
   };
   root.querySelectorAll("[data-relic]").forEach(b => b.onclick = () => { FG.setup.relic = b.dataset.relic; FG.renderTeamSelect(); });
-  FG.$("start-battle").onclick = () => FG.startBoard(team.slice(), FG.encounters[FG.setup.encounter], FG.setup.relic || "");
+  FG.$("start-battle").onclick = () => endless ? FG.EndlessUI.startNew(team.slice()) : FG.startBoard(team.slice(), FG.encounters[FG.setup.encounter], FG.setup.relic || "");
 };
 
 const slotCard = c => `

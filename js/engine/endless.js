@@ -1,0 +1,332 @@
+// Endless mode engine (docs/ENDLESS.md, numbers and items in data/endless.js). No DOM, so tests and the simulator use it too.
+//
+// A RUN is plain data (saved as JSON): the team, the round, the items owned, every ally's HP and energy, the seed.
+// A ROUND is one battle from js/engine/battle.js with three extras, all switched on by `state.endless`:
+//   - a queue: when an enemy falls, the next one drops into its spot (after the action that felled it);
+//   - the bosses come last, and once every boss is down the round is won (the minions still standing flee);
+//   - items: they work like passives (hooks), never as buffs.
+// Normal fights have no `state.endless`, so none of this touches them.
+(() => {
+  const E = () => FG.ENDLESS;
+  const ITEMS = () => FG.ENDLESS_ITEMS;
+  const living = list => list.filter(u => u.alive);
+  const charByName = name => FG.characters.find(c => c.name === name);
+  const rngOf = run => { const r = FG.makeRng(run.rngState); return { r, save: () => { run.rngState = r.state(); } }; };
+
+  // ---- the run ----
+
+  const newRun = (team, seed = Math.floor(Math.random() * 1e9)) => {
+    const run = {
+      format: "floofquest-endless-run", version: 1, seed, rngState: seed >>> 0,
+      team: team.map(c => c.name), round: 1, status: "fighting",   // fighting | picking | won | lost
+      items: [],                                  // item ids in pick order (a stackable item can appear more than once)
+      allies: team.map(() => ({ hp: null, energy: 0, alive: true, charge: null })),   // hp null = full
+      offer: null, rerolled: false, phoenixUsed: false,
+      decisions: [],                              // this round's choices so far [key, targetId], to resume a round mid-fight
+      history: [],                                // one line per cleared round
+      startedAt: new Date().toISOString(),
+    };
+    run.roundPlan = planRound(run);
+    return run;
+  };
+
+  // What a round starts from (a Phoenix Feather burning mid-round must not change a replay of that round).
+  const snapshot = run => JSON.parse(JSON.stringify({ items: run.items, allies: run.allies, phoenixUsed: run.phoenixUsed }));
+  const counts = run => run.items.reduce((m, id) => (m[id] = (m[id] || 0) + 1, m), {});
+  const biomeOf = round => E().biomes[(round - 1) % E().biomes.length];
+
+  // Which enemies this round brings, in order (bosses last). Drawn once per round from the run's seed, then saved.
+  const planRound = run => {
+    const row = E().roundTable[Math.min(run.round, E().roundTable.length) - 1];
+    const biome = biomeOf(run.round);
+    const { r, save } = rngOf(run);
+    const minions = Array.from({ length: row.size - row.bosses }, () => r.pick(biome.enemies));
+    const bossPool = biome.bosses.length ? biome.bosses : E().anyBoss;
+    const bosses = [];
+    for (let i = 0; i < row.bosses; i++) {
+      const left = (i === 0 ? bossPool : E().anyBoss).filter(b => !bosses.includes(b));   // a second boss comes from the whole pool, never the same one twice
+      bosses.push(r.pick(left.length ? left : E().anyBoss));
+    }
+    save();
+    return { biome: biome.id, queue: minions.concat(bosses), bosses: row.bosses, scale: row.scale, seed: Math.floor(r.next() * 1e9) };
+  };
+
+  const encounterFor = run => {
+    const plan = run.roundPlan, biome = E().biomes.find(b => b.id === plan.biome);
+    const first = plan.queue.slice(0, E().fieldSize);
+    return { name: `Round ${run.round} · ${biome.name}`, endless: true, difficulty: null, background: biome.background,
+      scale: plan.scale, waves: [first], par: Math.round(plan.queue.length * 9) };
+  };
+
+  // Every ally's numbers for this run: base stats x items. Used at round start and between rounds (Max HP).
+  const allyStats = (run, base) => {
+    const c = counts(run), stats = Object.assign({}, base), mult = { atk: 0, matk: 0, def: 0, mdef: 0, hp: 0 };
+    let spd = 0;
+    for (const [id, n] of Object.entries(c)) {
+      const it = ITEMS()[id]; if (!it || !it.stats) continue;
+      for (const k of Object.keys(mult)) mult[k] += (it.stats[k] || 0) * n;
+      spd += (it.stats.spd || 0) * n;
+    }
+    for (const k of Object.keys(mult)) stats[k] = Math.max(1, Math.round(base[k] * (1 + mult[k])));
+    stats.spd = base.spd + spd;
+    return stats;
+  };
+  const maxHpOf = (run, i) => allyStats(run, FG.getStats(charByName(run.team[i]))).hp;
+
+  // ---- a round ----
+
+  // Start (or restart) the current round as a battle. opts.autoEnemies as in FG.startBattle.
+  const startRound = (run, opts = {}) => {
+    if (run.roundStart) Object.assign(run, JSON.parse(JSON.stringify(run.roundStart)));   // a restarted or resumed round starts from how it began
+    else run.roundStart = snapshot(run);
+    const team = run.team.map(charByName);
+    const plan = run.roundPlan, enc = encounterFor(run);
+    const c = counts(run);
+    const setup = state => {
+      state.endless = { run, queue: plan.queue.slice(E().fieldSize), bossesTotal: plan.bosses, bossesIn: 0, kills: 0, arrivals: 0,
+        skillsUsed: 0, secondWindUsed: false, counts: c };
+      state.maxSpBonus = Object.entries(c).reduce((n, [id, k]) => n + ((ITEMS()[id] || {}).maxSp || 0) * k, 0);
+      state.allies.forEach((a, i) => {
+        a.stats = allyStats(run, a.stats);
+        a.maxHp = a.stats.hp;
+        const carry = run.allies[i];
+        a.alive = carry.alive;
+        a.hp = !carry.alive ? 0 : carry.hp == null ? a.maxHp : Math.min(a.maxHp, carry.hp);
+        a.energy = Math.min(FG.ultCost(a), carry.energy || 0);
+        a.mods = modsFor(state, a, c);
+        a.energy = Math.min(FG.ultCost(a), carry.energy || 0);   // (again, now that items can lower the ultimate's cost)
+      });
+      state.sp = Math.min(FG.maxSp(state), state.sp);
+    };
+    const state = FG.startBattle(team, enc, plan.seed, { autoEnemies: opts.autoEnemies, setup });
+    return state;
+  };
+
+  // The `mods` an ally carries for the round (read by the damage formula and healing).
+  const modsFor = (state, ally, c) => {
+    const m = { dealt: 0, res: 0, weak: 0, healDone: 0, healTaken: 0, ultCost: 1, fns: [] };
+    for (const [id, n] of Object.entries(c)) {
+      const it = ITEMS()[id]; if (!it) continue;
+      const mods = it.mods || {};
+      m.dealt += (mods.dealt || 0) * n; m.res += (mods.res || 0) * n; m.weak += (mods.weak || 0) * n;
+      m.healDone += (mods.healDone || 0) * n; m.healTaken += (mods.healTaken || 0) * n;
+      if (mods.ultCost) m.ultCost *= Math.pow(mods.ultCost, n);
+      if (it.tankRes && ally.role === "Tank") m.res += it.tankRes;
+      if (it.healBonus && ally.name === it.healBonus.character) m.healDone += it.healBonus.value;
+      if (it.dealt) m.fns.push((caster, ability, target, element) => it.dealt(n, caster, ability, target, element, state));
+    }
+    return m;
+  };
+
+  // ---- hooks called from js/engine/battle.js (only when state.endless is set) ----
+
+  const itemHooks = (state, name, args) => {
+    const c = state.endless.counts;
+    if (name === "waveStart" && !state.endless.started) {   // the round's first moment: items that act at round start
+      state.endless.started = true;
+      for (const [id, n] of Object.entries(c)) { const h = (ITEMS()[id] || {}).hooks; if (h && h.roundStart) h.roundStart(state, n); }
+    }
+    if (name === "kill") state.endless.kills += 1;
+    for (const [id, n] of Object.entries(c)) {
+      const h = (ITEMS()[id] || {}).hooks;
+      if (h && h[name]) { h[name](state, n, ...args); }
+    }
+  };
+
+  const dealtBonus = (caster, ability, target, element) => caster.mods.dealt + caster.mods.fns.reduce((s, f) => s + (f(caster, ability, target, element) || 0), 0);
+
+  const healMod = (caster, target, amount) => {
+    const k = 1 + ((caster && caster.mods && caster.mods.healDone) || 0) + ((target.mods && target.mods.healTaken) || 0);
+    return Math.max(0, Math.round(amount * k));
+  };
+
+  // What a skill costs with items: Golden Acorn (every 3rd skill of the round is free), Fortune Cookie (a chance to be free).
+  const costHook = (state, unit, key, entry) => {
+    const cost = FG.abilityCost(unit, entry.ability);
+    if (!key.startsWith("move")) return cost;
+    const en = state.endless, c = en.counts;
+    en.skillsUsed += 1;
+    if (cost > 0 && c.goldenAcorn && en.skillsUsed % 3 === 0) { itemFlash(state, "goldenAcorn", "Free skill!"); return 0; }
+    if (cost > 0 && c.fortuneCookie && state.rng.next() * 100 < ITEMS().fortuneCookie.freeSkillChance) { itemFlash(state, "fortuneCookie", "Free skill!"); return 0; }
+    return cost;
+  };
+
+  const itemFlash = (state, id, say) => {
+    FG.engine.log(state, `  Item: ${ITEMS()[id].name}${say ? ` (${say})` : ""}`);
+    FG.engine.emit(state, { type: "item", id, name: ITEMS()[id].name, say: say || "" });
+  };
+
+  // An ally just fell. Second Wind (once per round) gets them back up.
+  const allyDown = (state, ally) => {
+    const en = state.endless;
+    if (!en.counts.secondWind || en.secondWindUsed) return;
+    en.secondWindUsed = true;
+    revive(state, ally, 0.3);
+    itemFlash(state, "secondWind", `${ally.name} gets back up`);
+  };
+  const revive = (state, ally, share) => {
+    ally.alive = true;
+    ally.hp = Math.max(1, Math.round(ally.maxHp * share));
+    ally.dist = FG.BATTLE.turnDistance;
+    FG.engine.log(state, `  ${ally.name} gets back up with ${ally.hp} HP`);
+    FG.engine.emit(state, { type: "revive", targetId: ally.id, hpAfter: ally.hp });
+  };
+
+  // After every action: the party's fate, reinforcements, and the end of the round. Returns true when the round is over.
+  const checkRound = state => {
+    const en = state.endless, run = en.run;
+    if (!living(state.allies).length) {
+      if (en.counts.phoenixFeather && !run.phoenixUsed) {   // once per run, then it burns away
+        run.phoenixUsed = true;
+        itemFlash(state, "phoenixFeather", "Everyone gets back up!");
+        for (const a of state.allies) revive(state, a, 0.5);
+        run.items = run.items.filter(id => id !== "phoenixFeather");
+        en.counts = counts(run);
+        return false;
+      }
+      state.phase = "lost"; state.result = "lost"; FG.engine.log(state, "Defeat");
+      FG.engine.emit(state, { type: "end", result: "lost" });
+      return true;
+    }
+    // reinforcements: every empty spot takes the next enemy in the queue
+    state.enemies.forEach((e, slot) => {
+      if (e.alive || !en.queue.length) return;
+      const id = en.queue.shift();
+      en.arrivals += 1;
+      const fresh = FG.createEnemy(id, slot, 0, state.encounter.scale);
+      fresh.id = `enemy${slot}r${en.arrivals}`;
+      state.enemies[slot] = fresh;
+      if (fresh.boss) en.bossesIn += 1;
+      FG.engine.log(state, `${fresh.name} drops in`);
+      FG.engine.emit(state, { type: "reinforce", slot, id: fresh.id, name: fresh.name, boss: fresh.boss, left: en.queue.length });
+      FG.engine.planIntent(state, fresh);
+      itemHooks(state, "enemyArrives", [fresh]);
+    });
+    const bossesDown = en.bossesIn >= en.bossesTotal && !en.queue.length && !state.enemies.some(e => e.alive && e.boss);
+    if (bossesDown || !living(state.enemies).length) {
+      const fleeing = living(state.enemies);
+      for (const e of fleeing) { e.alive = false; FG.engine.emit(state, { type: "flee", targetId: e.id }); }
+      if (fleeing.length) FG.engine.log(state, `${fleeing.map(e => e.name).join(", ")} flee${fleeing.length === 1 ? "s" : ""}`);
+      state.phase = "won"; state.result = "won"; FG.engine.log(state, `Round ${run.round} cleared`);
+      FG.engine.emit(state, { type: "end", result: "won" });
+      return true;
+    }
+    return false;
+  };
+
+  // Items that act on an enemy (Welcome Mat, Ambush).
+  const debuff = (state, enemy, effects) => { for (const e of effects) FG.engine.applyEffect(state, null, enemy, e); };
+  const chip = (state, enemy, amount) => {
+    enemy.hp = Math.max(1, enemy.hp - amount);
+    FG.engine.log(state, `  ${enemy.name} loses ${amount} HP`);
+    FG.engine.emit(state, { type: "damage", targetId: enemy.id, amount, weak: false, element: "None", hpAfter: enemy.hp, shieldAfter: FG.shieldTotal(enemy), item: true });
+  };
+  const shield = (state, ally, value) => {
+    const have = ally.effects.find(e => e.type === "shield");
+    if (have) have.value = Math.max(have.value, value);
+    else ally.effects.push({ type: "shield", value, turns: Infinity, buffKey: "shield", name: "Shield", good: true, icon: "shield", sourceId: null });
+    FG.engine.emit(state, { type: "effect", targetId: ally.id, label: "Shield", kind: "gain", name: "Shield", good: true, shieldAfter: FG.shieldTotal(ally) });
+  };
+
+  // ---- between rounds ----
+
+  // Call once the round's battle is over: saves HP and energy into the run, then either ends the run or opens the item pick.
+  const endRound = (run, state) => {
+    run.decisions = [];
+    run.roundStart = null;
+    state.allies.forEach((a, i) => { run.allies[i] = { hp: a.alive ? a.hp : 0, energy: a.alive ? a.energy : 0, alive: a.alive }; });
+    if (state.result !== "won") { run.status = "lost"; return run; }
+    run.history.push({ round: run.round, biome: run.roundPlan.biome, actions: state.actionCount, standing: living(state.allies).length });
+    const c = counts(run);
+    run.allies.forEach((a, i) => {
+      if (!a.alive) return;
+      const max = maxHpOf(run, i);
+      for (const [id, n] of Object.entries(c)) { const h = (ITEMS()[id] || {}).hooks; if (h && h.betweenRounds) h.betweenRounds(run, n, a, max); }
+    });
+    if (run.round >= E().rounds) { run.status = "won"; return run; }
+    run.status = "picking";
+    run.rerolled = false;
+    run.offer = rollOffer(run, run.round === E().prismaticAfterRound);
+    return run;
+  };
+
+  // Can this item be offered right now?
+  const offerable = (run, id) => {
+    const it = ITEMS()[id];
+    if (!it.stack && run.items.includes(id)) return false;
+    if (it.only) {
+      const team = run.team.map(charByName);
+      if (it.only.character && !run.team.includes(it.only.character)) return false;
+      if (it.only.role && !team.some(c => c.role === it.only.role)) return false;
+      if (it.only.element && !team.some(c => c.element === it.only.element)) return false;
+    }
+    return true;
+  };
+
+  const rollTier = r => {
+    const tiers = Object.entries(E().tiers);
+    let roll = r.next() * tiers.reduce((s, [, t]) => s + t.chance, 0);
+    for (const [id, t] of tiers) { roll -= t.chance; if (roll < 0) return id; }
+    return tiers[0][0];
+  };
+
+  // 3 items of one tier. Prismatic offers are the party's character items; if fewer than 3 are left, Gold fills the rest.
+  const rollOffer = (run, prismatic = false) => {
+    const { r, save } = rngOf(run);
+    let tier = prismatic ? "prismatic" : rollTier(r);
+    const pool = t => r.shuffle(Object.keys(ITEMS()).filter(id => ITEMS()[id].tier === t && offerable(run, id)));
+    let ids = pool(tier).slice(0, E().offerSize);
+    if (tier === "prismatic" && ids.length < E().offerSize) {
+      ids = ids.concat(pool("gold").slice(0, E().offerSize - ids.length));
+      if (!ids.some(id => ITEMS()[id].tier === "prismatic")) tier = "gold";
+    }
+    save();
+    return { tier, items: ids, guaranteed: prismatic };
+  };
+
+  const reroll = run => {
+    if (run.status !== "picking" || run.rerolled) return run;
+    run.rerolled = true;
+    run.offer = rollOffer(run, run.offer.guaranteed);
+    return run;
+  };
+
+  // Take one offered item and move on to the next round.
+  const pick = (run, id) => {
+    if (run.status !== "picking" || !run.offer.items.includes(id)) throw new Error("That item is not on offer");
+    const before = run.allies.map((a, i) => maxHpOf(run, i));
+    run.items.push(id);
+    run.allies.forEach((a, i) => {   // Max HP changes (Snack Stash, Glass Cannon): the HP changes with it, a dead ally stays down
+      if (!a.alive) return;
+      const after = maxHpOf(run, i), hp = a.hp == null ? before[i] : a.hp;
+      a.hp = Math.max(1, Math.min(after, hp + Math.max(0, after - before[i])));
+    });
+    run.offer = null;
+    run.round += 1;
+    run.status = "fighting";
+    run.roundPlan = planRound(run);
+    return run;
+  };
+
+  // Resume a saved round: start it again and replay the choices made so far (the engine is deterministic).
+  const resumeRound = (run, opts = {}) => {
+    const state = startRound(run, { autoEnemies: true });
+    for (const [key, target] of run.decisions) {
+      if (state.phase !== "player") break;
+      try { FG.act(state, key, target); } catch (e) { break; }
+      while (state.phase === "enemy") FG.stepEnemy(state);
+    }
+    state.autoEnemies = opts.autoEnemies !== false;
+    return state;
+  };
+
+  const SAVE_KEY = "floofquest-endless-run";
+  const save = run => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(run)); } catch (e) { /* storage full or blocked: the run just isn't saved */ } };
+  const load = () => { try { const run = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); return run && run.format === "floofquest-endless-run" && (run.status === "fighting" || run.status === "picking") ? run : null; } catch (e) { return null; } };
+  const clear = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* nothing to clear */ } };
+
+  const itemIcon = id => E().icons[ITEMS()[id].tier];
+
+  FG.Endless = { newRun, startRound, resumeRound, endRound, reroll, pick, rollOffer, offerable, counts, maxHpOf, encounterFor, biomeOf,
+    itemHooks, dealtBonus, healMod, costHook, allyDown, checkRound, debuff, chip, shield, itemIcon, save, load, clear };
+})();

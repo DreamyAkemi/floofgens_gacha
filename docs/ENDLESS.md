@@ -1,6 +1,6 @@
 # Endless Mode: design brainstorm
 
-Status: **draft for discussion**. Nothing here is built yet. Points marked **(decide)** need a call before building.
+Status: **first playable build** (see "What's built so far" at the end). Points marked **(decide)** still need a call.
 
 ## The loop
 
@@ -213,3 +213,26 @@ One for each character, built around their kit, and really strong. To theorycraf
 5. **Bosses and enemies:** the 6 new bosses, their minions and a Snowfield set (portraits needed).
    Endless can be playable early with the 2 existing bosses while the new ones are made.
 6. **Balance:** simulated runs (the autoplayer already exists) to tune the curve so R10 is very hard but possible.
+
+## What's built so far (first playable)
+- **Code:** `data/endless.js` (round table, biomes, tiers, items) and `js/engine/endless.js` (runs, rounds, queue, items, saving).
+  The battle engine only calls into it when a fight is an Endless round, so the normal fights and their balance are untouched
+  (`tests/endless.test.js` checks this). Screens: `js/endless-ui.js` plus a few Endless branches in `js/battle-board.js`.
+- **The loop:** the Endless menu (new run / continue / abandon, best run), party pick, rounds with drop-ins and a boss at the end,
+  minions fleeing, HP and energy carried over, fallen allies staying down, the item pick (one tier per offer, 50/30/15/5,
+  one reroll that rolls the tier again, Prismatic guaranteed after Round 5), the 10-slot item bar, and the run-over / victory screen.
+- **Saving:** after every action. Continuing replays the round's choices, so a run resumes exactly where it was left.
+- **Enemies:** only the existing ones for now. Rounds cycle Meadow, Cavern, Desert. Meadow has no boss yet, so it borrows the
+  Void Titan or the Dune Tyrant. The new bosses and enemies (ENDLESS_ENEMIES.md) come next.
+- **Items built:** all Bronze items (6 stat items, Piggy Bank, Head Start, Charged Bell, Static Socks, Prism, 8 element badges,
+  Momentum, Welcome Mat, Comfy Blanket, Herbal Tea); Silver: Fortune Cookie, Encore, Spoils, Ambush, Vampire Fang, Second Wind,
+  Bubble Wrap; Gold: Golden Acorn, Overcharge, Harmony Charm, Mono Pact, Bounty Board, Phoenix Feather, the 5 role items,
+  Glass Cannon, Sugar Rush; Prismatic: one for each of the 7 playable characters.
+- **Simplified for now** (the full version needs more engine work): Encore (the other allies gain 10 energy after an ultimate),
+  Golden Acorn (every 3rd skill is free, no damage bonus), Fighter's Belt (+50% on basics instead of hitting twice),
+  Saboteur's Kit (+25% damage to debuffed enemies), Support's Whistle (+8 energy to the others when a Support uses a skill),
+  Tank's Banner (no counter part), and the Prismatic items (see their text in game).
+- **Not built yet:** Overflow Jar, Rainbow Scarf, Echo Crystal, Chain Reaction, Blood Pact, Gambler's Coin, Hoarder's Sack,
+  and the buffs-and-debuffs section (to rework).
+- **Balance:** `node tools/endless-sim.js [runs] [seed]` plays whole runs with the auto-player. The round table is a first guess.
+  Known issue: a party with almost no damage can stall a round for hundreds of actions against high-DEF enemies (healing keeps up).

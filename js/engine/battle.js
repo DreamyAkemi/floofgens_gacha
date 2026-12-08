@@ -22,7 +22,7 @@ FG.createAlly = (c, slot) => {
 };
 
 // The skill point cap right now: the base cap plus every living ally's passive `maxSpBonus` (Oarebt).
-FG.maxSp = state => B().maxSp + living(state.allies).reduce((n, a) => n + ((passiveOf(a) || {}).maxSpBonus || 0), 0);
+FG.maxSp = state => B().maxSp + (state.maxSpBonus || 0) + living(state.allies).reduce((n, a) => n + ((passiveOf(a) || {}).maxSpBonus || 0), 0);   // maxSpBonus: Endless items
 
 // What an ability costs in SP for this unit right now: a "skillDiscount" effect (Fired Up) lowers the cost of damaging skills.
 FG.abilityCost = (unit, ability) => {
@@ -34,7 +34,7 @@ FG.abilityCost = (unit, ability) => {
 };
 
 // Energy needed for this unit's ultimate (set `energyCost` on the ultimate; stronger ults cost more).
-FG.ultCost = unit => unit.kit.ultimate.energyCost || B().energyDefaultUlt;
+FG.ultCost = unit => Math.round((unit.kit.ultimate.energyCost || B().energyDefaultUlt) * (unit.mods && unit.mods.ultCost || 1));   // unit.mods: Endless items (normal fights have none)
 // Energy gained by using an ability: basics give a little, skills scale with their SP cost.
 //   `energy` on an ability overrides that (used by free skills, which have no SP cost to scale from).
 FG.energyGain = (key, ability) =>
@@ -75,6 +75,7 @@ FG.startBattle = (characters, encounter, seed = 1, opts = {}) => {
   };
   for (const a of state.allies) a.squad = state.allies;   // so damage rules can see party-wide effects (Unyielding)
   if (opts.relic) FG.applyRelic(state, opts.relic);
+  if (opts.setup) opts.setup(state);   // Endless mode: carried-over HP, items (js/engine/endless.js). Normal fights pass nothing
   for (const a of state.allies) if (a.stack) emit(state, { type: "charge", targetId: a.id, name: a.stack.name, count: a.stack.count, max: a.stack.max, silent: true });   // so the replay starts from the right beads
   spawnWave(state);
   nextTurn(state);
@@ -130,7 +131,8 @@ FG.act = (state, key, targetId) => {
 
   state.actingUnit = unit;
   if (!unit.effects.some(e => e.type === "freeAction")) state.actionCount += 1;   // a turn given by Baton Pass ([Fired Up]) does not count as an action
-  state.sp = cap(state.sp - FG.abilityCost(unit, entry.ability) + (entry.ability.spGain || 0), FG.maxSp(state));
+  const cost = state.endless ? FG.Endless.costHook(state, unit, key, entry) : FG.abilityCost(unit, entry.ability);   // Endless items can make a skill free
+  state.sp = cap(state.sp - cost + (entry.ability.spGain || 0), FG.maxSp(state));
   if (key === "ultimate") unit.energy = 0;
   else gainEnergy(unit, FG.energyGain(key, entry.ability));
 
@@ -324,6 +326,7 @@ const runHooks = (state, name, ...args) => {
     const p = passiveOf(owner), handler = p && p.hook && FG.PASSIVES[p.hook];
     if (handler && handler[name]) handler[name](state, owner, ...args, p);
   }
+  if (state.endless) FG.Endless.itemHooks(state, name, args);   // Endless items react at the same moments (normal fights: no state.endless)
 };
 
 // ---- using abilities ----
@@ -462,6 +465,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
     shieldAfter: FG.shieldTotal(target), fromId: opts.fromId, ...(boost && { boost }), ...(shielded && { shielded }) });
   if (target.side === "ally" && !target.isSummon) gainEnergy(target, B().energyOnHit);
   if (caster.side === "ally") { runHooks(state, "damageDealt", caster, target); if (state.actionHits && target.side === "enemy" && !target.isSummon) state.actionHits.push(target); }
+  if (state.endless && !target.isSummon) FG.Endless.itemHooks(state, "hit", [caster, target, remaining]);   // Endless items (lifesteal, kills...)
   if (target.hp === 0) {
     if (target.isSummon) { killSummon(state, target, "enemy"); return; }
     runHooks(state, "unitDown", target);
@@ -482,7 +486,9 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
       for (const s of FG.summonsOf(state, target)) killSummon(state, s, "host");
       // a defeated protector's covers end
       for (const a of state.allies) a.effects = a.effects.filter(e => !(e.type === "cover" && e.sourceId === target.id));
+      if (state.endless) FG.Endless.allyDown(state, target);   // Endless items can bring them back (Second Wind)
     }
+    if (target.side === "enemy" && state.endless) FG.Endless.itemHooks(state, "kill", [caster, target]);
   } else if (target.side === "enemy" && target.enrage && !target.enraged && target.hp <= target.maxHp * target.enrage.at) {
     enrage(state, target);
   } else if (target.side === "ally" && !target.isSummon && caster.side === "enemy") {
@@ -659,6 +665,7 @@ const releaseCharge = (state, caster, target, stackId) => {
 const healStat = (caster, scale) => scale === "maxhp" ? caster.maxHp : FG.currentStat(caster, scale || "matk");
 const healUnit = (state, caster, target, amount) => {
   if (!target.alive) return 0;
+  if (state.endless) amount = FG.Endless.healMod(caster, target, amount);   // Endless items: healing bonuses / penalties
   const healed = Math.max(0, Math.min(amount, target.maxHp - target.hp));
   target.hp += healed;
   log(state, healed ? `  ${target.name} heals ${healed}` : `  ${target.name} is already at full HP`);
@@ -857,6 +864,7 @@ const afterAction = state => {
 
 // Returns true if the battle just ended. A cleared wave that is not the last brings in the next one.
 const checkOutcome = state => {
+  if (state.endless) return FG.Endless.checkRound(state);   // Endless rounds have their own rules (js/engine/endless.js): reinforcements, the boss ends the round
   if (!living(state.allies).length) {
     state.phase = "lost"; state.result = "lost"; log(state, "Defeat");
     emit(state, { type: "end", result: "lost" });
@@ -995,4 +1003,4 @@ FG.turnOrder = (state, count = 10) => {
 };
 
 // Internals for FG.PASSIVES handlers (js/engine/passives.js).
-FG.engine = { reachable, teamTurn, healUnit, allyReaction, setCharge, applyEffect, implantWeakness, emitAoeFx, dealDamage, expandHits, emit, log, gainEnergy, living, addStacks, takeStacks, neighbours };
+FG.engine = { createEnemy: FG.createEnemy, planIntent, runHooks, spawnWaveHooks: state => runHooks(state, "waveStart"), nextTurn, reachable, teamTurn, healUnit, allyReaction, setCharge, applyEffect, implantWeakness, emitAoeFx, dealDamage, expandHits, emit, log, gainEnergy, living, addStacks, takeStacks, neighbours };

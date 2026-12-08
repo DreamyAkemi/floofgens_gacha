@@ -3,6 +3,7 @@
 (() => {
   let S = null;                 // engine state
   let team = [], encounter = null, relicId = "";
+  let run = null;               // Endless mode: the run this round belongs to (js/engine/endless.js); null in a normal fight
   let shownEnemies = [];        // the enemy row currently on screen (can lag behind S during a wave change)
   let view = { hp: {}, shield: {}, down: {}, stacks: {}, charge: {} };
   let cards = {};               // unit id -> card element
@@ -14,13 +15,21 @@
   const sleep = ms => new Promise(r => setTimeout(r, fast ? ms / 5 : ms));
   const unitsById = () => Object.fromEntries([...S.allies, ...S.summons, ...shownEnemies, ...S.enemies].map(u => [u.id, u]));
 
-  FG.startBoard = (chosenTeam, enc, relic = "") => {
-    team = chosenTeam; encounter = enc; relicId = relic;
+  // opts.endless: an Endless run (this board plays its current round); opts.resume: replay the round's saved choices first
+  FG.startBoard = (chosenTeam, enc, relic = "", opts = {}) => {
+    team = chosenTeam; relicId = relic; run = opts.endless || null;
     FG.applyUiAssets();
     const seed = Math.floor(Math.random() * 1e6);
-    S = FG.startBattle(team, enc, seed, { autoEnemies: false, relic: relicId });   // enemy turns are played one at a time (runEnemyTurns)
-    FG.battleLog.start(S, { seed, encounter: enc, team, relic: relicId });   // for "Export log" on the result screen
-    shownEnemies = S.enemies;
+    if (run) {
+      encounter = FG.Endless.encounterFor(run);
+      S = opts.resume ? FG.Endless.resumeRound(run, { autoEnemies: false }) : FG.Endless.startRound(run, { autoEnemies: false });
+      FG.battleLog.start(S, { seed: run.roundPlan.seed, encounter, team, relic: "" });
+    } else {
+      encounter = enc;
+      S = FG.startBattle(team, enc, seed, { autoEnemies: false, relic: relicId });   // enemy turns are played one at a time (runEnemyTurns)
+      FG.battleLog.start(S, { seed, encounter: enc, team, relic: relicId });   // for "Export log" on the result screen
+    }
+    shownEnemies = run ? S.enemies.slice() : S.enemies;   // Endless: enemies drop into spots one by one, so the board keeps its own row
     pendingKey = null; busy = false;
     FG.vfx.clearTethers(true);
     FG.hideScreens();
@@ -73,11 +82,12 @@
     }
     buildEnemyRow();
     drawInventory();
-    chatSay({ system: `Wave 1: ${S.enemies.map(e => e.name).join(", ")}` });
+    chatSay({ system: run ? `Round ${run.round}: ${S.enemies.map(e => e.name).join(", ")} (${S.endless.queue.length} more to come)` : `Wave 1: ${S.enemies.map(e => e.name).join(", ")}` });
     fitStage();
     fitNames();
     FG.$("fast-btn").onclick = e => { fast = !fast; e.target.classList.toggle("on", fast); };
-    FG.$("leave-btn").onclick = () => FG.showSetup();
+    FG.$("leave-btn").onclick = () => run ? FG.show("endless") : FG.showSetup();   // an Endless round is saved after every action
+    if (run) FG.$("leave-btn").title = "Your run is saved: continue it from the Endless menu";
     // a fight can have its own painted battlefield (encounter.background, set in FloofStudio's Encounters tab); else the wooden table
     const tb = root().querySelector(".table"), bg = encounter && encounter.background;
     tb.classList.toggle("stage-bg", !!bg);
@@ -106,6 +116,7 @@
     const slot = card.closest(".enemy-slot");
     FG.vfx.vanish(card, (FG.ELEMENTS[unit.element] || FG.ELEMENT_NONE).color);
     slot.classList.add("leaving");
+    if (run) return;   // Endless: the spot stays, the next enemy drops into it
     const close = () => { slot.style.width = `${slot.offsetWidth}px`; void slot.offsetWidth; slot.classList.add("gone"); };
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) { slot.classList.add("gone"); return; }
     setTimeout(close, fast ? 120 : 650);
@@ -138,6 +149,7 @@
   // ---- inventory bar (items come later; for now it shows the empty slots) ----
 
   const drawInventory = () => {
+    if (run) return drawEndlessItems();
     FG.$("inventory").innerHTML = '<div class="inv-title">Items</div>' +
       Array.from({ length: FG.INVENTORY_SLOTS }, (_, i) => {
         const item = FG.ITEMS[FG.loadout[i]];
@@ -145,6 +157,22 @@
           ? `<button class="inv-slot full" data-slot="${i}" title="${FG.escapeText(item.name)}"><img src="${item.icon}" alt=""></button>`
           : `<div class="inv-slot" title="Empty slot"></div>`;
       }).join("");
+  };
+
+  // Endless: the run's items, 10 slots in two columns of 5. Hover (or long-press) for what each one does.
+  const drawEndlessItems = () => {
+    const inv = FG.$("inventory");
+    inv.classList.add("endless");
+    const n = FG.ENDLESS.itemSlots, items = run.items;
+    inv.innerHTML = '<div class="inv-title">Items</div><div class="inv-grid">' + Array.from({ length: n }, (_, i) => {
+      const id = items[i], it = id && FG.ENDLESS_ITEMS[id];
+      return it
+        ? `<div class="inv-slot full t-${it.tier}" data-item="${id}" title="${FG.escapeText(`${it.name} (${FG.ENDLESS.tiers[it.tier].name})\n${it.text}`)}"><img src="${FG.asset(FG.Endless.itemIcon(id))}" alt=""></div>`
+        : `<div class="inv-slot" title="Empty slot"></div>`;
+    }).join("") + "</div>";
+  };
+  const flashItem = id => {
+    for (const el of document.querySelectorAll(`#inventory [data-item="${id}"]`)) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
   };
 
   // ---- chat-style battle log ----
@@ -286,8 +314,9 @@
 
   const refreshAll = () => {
     const playing = S.phase === "player";
-    FG.$("wave-label").textContent =
-      `Wave ${S.waveIndex + 1} of ${encounter.waves.length}${encounter.hardOf ? " · Hard" : ""}`;
+    FG.$("wave-label").textContent = run
+      ? `Round ${run.round} of ${FG.ENDLESS.rounds} · ${S.endless.queue.length + shownEnemies.filter(e => e.alive).length} left`
+      : `Wave ${S.waveIndex + 1} of ${encounter.waves.length}${encounter.hardOf ? " · Hard" : ""}`;
     for (const u of [...S.allies, ...shownEnemies]) {
       FG.updateCard(cards[u.id], u, view);
       cards[u.id].classList.toggle("active", playing && u === S.allies[S.active]);
@@ -532,6 +561,7 @@
     FG.battleLog.record(S, key, targetId, fast);
     try { FG.act(S, key, targetId); }
     catch (err) { busy = false; console.warn(err.message); refreshAll(); return; }
+    if (run) { run.decisions.push([key, targetId || null]); FG.Endless.save(run); }   // so the round can be resumed
     drawActions();
     for (const id in cards) cards[id].classList.remove("targetable", "active");
     await replay(S.events.slice(cursor), before);
@@ -539,8 +569,7 @@
     await runEnemyTurns(cursor, before);
     busy = false;
     FG.battleLog.afterAction();
-    shownEnemies = S.enemies;
-    if (before !== shownEnemies) buildEnemyRow();
+    if (!run) { shownEnemies = S.enemies; if (before !== shownEnemies) buildEnemyRow(); }
     syncView();
     refreshAll();
   };
@@ -764,9 +793,45 @@
         if (unit && unit.side === "enemy" && card.closest(".enemy-slot")) removeEnemy(card, unit);
         else FG.updateCard(card, unit, view);
         await sleep(350);
+      } else if (ev.type === "reinforce") {   // Endless: the next enemy drops into the spot of the one that fell
+        const fresh = S.enemies.find(e => e.id === ev.id);
+        const old = shownEnemies[ev.slot], oldSlot = old && cards[old.id] && cards[old.id].closest(".enemy-slot");
+        await sleep(fast ? 80 : 380);
+        const slot = document.createElement("div");
+        slot.className = "enemy-slot dropping";
+        slot.innerHTML = '<div class="intent"></div>';
+        const fc = FG.makeCard(fresh);
+        fc.onclick = () => onCardClick(fresh.id);
+        cards[fresh.id] = fc;
+        slot.append(fc);
+        if (oldSlot) oldSlot.replaceWith(slot); else FG.$("enemy-row").append(slot);
+        shownEnemies[ev.slot] = fresh;
+        units[fresh.id] = fresh;
+        view.hp[fresh.id] = fresh.maxHp; view.shield[fresh.id] = 0; view.down[fresh.id] = false;
+        FG.updateCard(fc, fresh, view);
+        fitNames();
+        chatSay({ system: `${ev.boss ? "Boss! " : ""}${ev.name} drops in${ev.left ? ` (${ev.left} more to come)` : ev.boss ? "" : " (the last one before the boss)"}` });
+        if (ev.boss) { FG.vfx.banner(ev.name, "Boss"); FG.audio.music("boss"); }
+        setTimeout(() => slot.classList.remove("dropping"), 700);
+        await sleep(fast ? 120 : 520);
+      } else if (ev.type === "flee" && card) {
+        FG.vfx.vanish(card, "#c9b48a");
+        card.closest(".enemy-slot").classList.add("leaving");
+        chatSay({ sub: true, cls: "down", unit, text: "Flees" });
+        await sleep(200);
+      } else if (ev.type === "revive" && card) {
+        view.down[ev.targetId] = false; view.hp[ev.targetId] = ev.hpAfter;
+        FG.updateCard(card, unit, view);
+        FG.floatText(card, "Back up!", "heal");
+        chatSay({ sub: true, cls: "heal", unit, text: `Gets back up with <b>${ev.hpAfter}</b> HP` });
+        await sleep(450);
+      } else if (ev.type === "item") {
+        flashItem(ev.id);
+        chatSay({ system: `${ev.name}${ev.say ? `: ${ev.say}` : ""}` });
+        await sleep(250);
       } else if (ev.type === "end") {
         FG.vfx.clearTethers(false);
-        chatSay({ system: ev.result === "won" ? "Victory!" : "Defeat" });
+        chatSay({ system: ev.result === "won" ? (run ? `Round ${run.round} cleared!` : "Victory!") : "Defeat" });
       } else if (ev.type === "wave") {
         if (ev.index > 0) {
           setBanner(`Wave ${ev.index + 1}`);
@@ -787,6 +852,7 @@
   };
 
   const showResult = () => {
+    if (run) { FG.EndlessUI.roundOver(FG.$("result"), S, run); return; }   // Endless: the item pick or the end of the run
     const won = S.result === "won";
     const st = FG.battleStats(S);
     const sc = won ? FG.battleScore(S, st) : null;
