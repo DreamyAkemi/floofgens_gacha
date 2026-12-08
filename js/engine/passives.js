@@ -11,7 +11,9 @@
 FG.PASSIVES = {
   infestation: {
     waveStart(state, owner, p) {   // [Pocket Rats] are back to their starting count every wave
-      if (owner.stack && owner.stack.count !== p.chargeStart) FG.engine.setCharge(state, owner, p.chargeStart);
+      // (the Gauntlet carries everything between rounds: there he keeps what he had, if that is more)
+      const to = state.endless ? Math.max(p.chargeStart, owner.stack ? owner.stack.count : 0) : p.chargeStart;
+      if (owner.stack && owner.stack.count !== to) FG.engine.setCharge(state, owner, to);
     },
     enemyTurnEnd(state, owner, enemy, p) {
       if (FG.isHidden(enemy)) return;   // it just burrowed: out of reach
@@ -108,7 +110,8 @@ const soloko = {
     if (!owner.stack || owner.stack.count < owner.stack.max || !owner.alive) return;
     FG.engine.setCharge(state, owner, 0);
     const foes = FG.engine.reachable(state.enemies);   // (a burrowed enemy is out of reach)
-    const hit = { name: p.payday.name, damageType: "physical", element: "Thunder", power: p.payday.power, scale: "def", target: "allEnemies", aoe: "split", vfx: p.payday.vfx, payday: true };
+    const power = state.endless ? FG.Endless.tweak(state, owner, "jackpotPower", p.payday.power) : p.payday.power;   // Lucky Dice (Gauntlet)
+    const hit = { name: p.payday.name, damageType: "physical", element: "Thunder", power, scale: "def", target: "allEnemies", aoe: "split", vfx: p.payday.vfx, payday: true };
     FG.engine.emit(state, { type: "act", casterId: owner.id, name: hit.name, cost: 0, spGain: 0, passive: true, cast: true, vfx: hit.vfx, element: "Thunder", dtype: "physical", approach: p.payday.approach, say: "*snap* Jackpot!" });
     FG.engine.log(state, `${owner.name}: ${hit.name}`);
     FG.engine.allyReaction(state, owner, hit, () => {
@@ -145,9 +148,10 @@ FG.PASSIVES.counter = {
     if (d) FG.engine.applyEffect(state, owner, owner, { type: "buff", id: "braced", duration: d.duration });
   },
   unitHit(state, owner, target, attacker, amount, p) {
-    if (target !== owner || !attacker.alive) return;
+    const tw = (key, v) => state.endless ? FG.Endless.tweak(state, owner, key, v) : v;   // Spiked Collar (Gauntlet): any ally's hit, double damage
+    if (!attacker.alive || (target !== owner && !(target.side === "ally" && attacker.side === "enemy" && tw("counterAnyAlly", false)))) return;
     if (owner.effects.some(e => e.type === "sleep")) return;   // a sleeping Knot cannot counter
-    const power = Math.round(p.counterPower * Math.max(0, 1 + FG.effectSum(owner, "counterBoost")));
+    const power = Math.round(tw("counterPower", p.counterPower) * Math.max(0, 1 + FG.effectSum(owner, "counterBoost")));
     const times = owner.effects.some(e => e.type === "doubleCounter") ? 2 : 1;   // [Unyielding]: twice per hit
     for (let i = 0; i < times && attacker.alive; i++) {
       FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Counter", cost: 0, spGain: 0, passive: true, counter: true, vfx: p.vfx || "counter", element: "Earth", dtype: "physical", approach: p.approach, say: `${owner.name} counters!` });
@@ -161,7 +165,7 @@ FG.PASSIVES.counter = {
 
 // DRLa: follow-up attacks. Whenever an ally's action damages the enemy he has [Marked] and he has [Tidal Charge], he spends one
 // and attacks that enemy. Once per ally action (an area attack counts once); never from his own actions or from a follow-up;
-// no follow-up when that action defeated the Marked enemy. The charge only refills with his ultimate (setCharge effect).
+// no follow-up when that action defeated the Marked enemy. The charge only refills with his ultimate (+3 per ultimate, setCharge `add`).
 //   power   % ATK of the follow-up (Water Physical, Single)
 //   energy  energy DRLa gets per follow-up
 //   vfx     the follow-up's effect (default: the classic "followUp" preset)
@@ -178,7 +182,8 @@ FG.PASSIVES.waitForIt = {
     FG.engine.setCharge(state, owner, owner.stack.count - 1);
     FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Wait For It", cost: 0, spGain: 0, passive: true, cast: true, vfx: p.vfx || "followUp", element: "Water", dtype: "physical", approach: p.approach, say: "Wait for it..." });
     FG.engine.log(state, `${owner.name}: Wait For It (follow-up on ${marked.name})`);
-    FG.engine.dealDamage(state, owner, { name: "Wait For It", damageType: "physical", element: "Water", power: p.power, target: "enemy", vfx: p.vfx || "followUp" }, marked, {});
+    const power = state.endless ? FG.Endless.tweak(state, owner, "followUpPower", p.power) : p.power;   // Tide Pearl (Gauntlet)
+    FG.engine.dealDamage(state, owner, { name: "Wait For It", damageType: "physical", element: "Water", power, target: "enemy", vfx: p.vfx || "followUp" }, marked, {});
     FG.engine.gainEnergy(owner, p.energy);
   },
 };

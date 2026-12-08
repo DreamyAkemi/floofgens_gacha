@@ -23,7 +23,8 @@ FG.battleStats = state => {
     } else if (ev.type === "down") {
       if (caster && ev.targetId && ev.targetId.startsWith("enemy")) rows[caster].kills += 1;
     } else if (ev.type === "heal") {
-      if (caster && allyIds.has(ev.targetId)) rows[caster].healed += ev.amount;
+      const healer = ev.sourceId && allyIds.has(ev.sourceId) ? ev.sourceId : caster;   // the healer, not whoever happened to be acting (Wildflower Meadow heals on everyone's turn)
+      if (healer && allyIds.has(ev.targetId)) rows[healer].healed += ev.amount;
     }
   }
   for (const a of state.allies) rows[a.id].ultimates = state.events.filter(e => e.type === "act" && e.casterId === a.id && e.ult).length;

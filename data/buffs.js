@@ -44,7 +44,8 @@ FG.CHARGE_TYPES = {
   // display "number": no beads, the count is written on the icon's bottom-left corner (for big maxes)
   pocketRats: { name: "Pocket Rats", good: true, unique: true, max: 9, display: "number", icon: "assets/unique/pocket-rats.webp",
     line: "Max 9 stacks. Gains 1 stack each time [Rats] detonate (however many stacks go off). Set to 3 at the start of each wave" },
-  tailwind: { name: "Tailwind", good: true, unique: true, max: 100, display: "fraction", icon: "assets/unique/tailwind.webp",
+  // litWhenFull: the icon stays grey until the gauge is full, and is lit while its effect (activeBuff on the team) plays out
+  tailwind: { name: "Tailwind", good: true, unique: true, max: 100, display: "fraction", icon: "assets/unique/tailwind.webp", litWhenFull: true, activeBuff: "tailwindTurn",
     line: "Max 100. Erlyn gains Tailwind from the HP his healing actually restores (healing a full-HP ally gives none). At 100, every ally takes an extra turn right away, before the enemies act: these turns do not count as actions, and their hits ignore 20% of the target's DEF / MDEF." },
   luckySeven: { name: "Lucky Seven", good: true, unique: true, max: 7, display: "fraction", icon: "assets/unique/lucky-seven.webp",
     line: "Max 7 stacks. Gains 3 stacks at the start of each wave, 1 stack whenever an ally is hit by an attack, and 1 stack per action Soloko takes. At 7 stacks, all stacks are spent on Jackpot" },
@@ -133,11 +134,18 @@ FG.NAMED_BUFFS = {
     description: "While it is up, every ally takes 15% less damage and heals 3% of Erlyn's Max HP at the end of each of their turns",
     effects: [{ type: "allyGuard", value: 0.15 }, { type: "allyRegen", value: 0.03 }],
   },
-  // Erlyn's [Tailwind] going off: this turn is an extra one (free: it does not count as an action)
+  // Erlyn's [Tailwind] going off: this turn is an extra one (free: it does not count as an action).
+  // Part of Erlyn's special effect, not a buff: `aura` keeps it off the cards (and out of the buff slots); his Tailwind icon lights up instead.
   tailwindTurn: {
-    name: "Tailwind", good: true, icon: "spd",
+    name: "Tailwind", good: true, icon: "spd", aura: true,
     description: "An extra turn from Erlyn's [Tailwind]: it does not count as an action, and its hits ignore 20% of the target's DEF / MDEF",
     effects: [{ type: "freeAction" }, { type: "ignoreDef", value: 0.2 }],
+  },
+  // Gauntlet: the Curtain Call perk's free turn after an ultimate (it does not count as an action).
+  curtainCall: {
+    name: "Curtain Call", good: true, icon: "spd",
+    description: "A free extra turn after an ultimate (Curtain Call perk): it does not count as an action",
+    effects: [{ type: "freeAction" }],
   },
   firedUp: {
     name: "Fired Up", good: true, icon: "dmg",

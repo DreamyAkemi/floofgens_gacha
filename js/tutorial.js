@@ -30,7 +30,7 @@ FG.TUTORIALS = [
         <li>The character whose turn it is glows, and their four abilities appear at the bottom. Click one (or press <b>1</b> to <b>4</b>), then click the target.</li>
         <li><b>Hover</b> any ability, enemy move or effect icon to read exactly what it does, and <b>right-click</b> a character for their profile. In this game the text is the rule, so read it.</li>
         <li>The <b>battle log</b> on the left lists every hit, heal and effect, and warns you about big enemy attacks.</li>
-        <li><b>Fast</b> speeds up the animations. <b>Leave battle</b> takes you back to team select.</li>
+        <li><b>Fast</b> speeds up the animations and <b>Leave battle</b> takes you back to team select. Both sit in the bottom-right corner, next to Options and Sound.</li>
       </ul>` },
 
   { id: "fights", title: "Fights, Difficulty & Score", sub: "Easy or Hard, grades S to D", icon: "♛",
@@ -66,7 +66,7 @@ FG.TUTORIALS = [
 
   { id: "sp", title: "Skill Points", sub: "The fuel for skills", icon: "◆",
     body: () => `
-      <p>Skills cost <b>Skill Points (SP)</b>. Your whole party shares one pool of up to <b>${B().maxSp}</b>, shown at the bottom right.</p>
+      <p>Skills cost <b>Skill Points (SP)</b>. Your whole party shares one pool of up to <b>${B().maxSp}</b>, shown as gold orbs just above the turn order.</p>
       <div class="t-row">${T.pips(B().startSp)} <span>You start a battle with ${B().startSp}.</span></div>
       <ul>
         <li><b>+1 SP</b> when a character uses their <b>Basic</b> attack.</li>

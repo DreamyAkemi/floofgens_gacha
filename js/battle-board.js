@@ -3,6 +3,7 @@
 (() => {
   let S = null;                 // engine state
   let team = [], encounter = null, relicId = "";
+  let run = null;               // Endless mode: the run this round belongs to (js/engine/endless.js); null in a normal fight
   let shownEnemies = [];        // the enemy row currently on screen (can lag behind S during a wave change)
   let view = { hp: {}, shield: {}, down: {}, stacks: {}, charge: {} };
   let cards = {};               // unit id -> card element
@@ -14,13 +15,21 @@
   const sleep = ms => new Promise(r => setTimeout(r, fast ? ms / 5 : ms));
   const unitsById = () => Object.fromEntries([...S.allies, ...S.summons, ...shownEnemies, ...S.enemies].map(u => [u.id, u]));
 
-  FG.startBoard = (chosenTeam, enc, relic = "") => {
-    team = chosenTeam; encounter = enc; relicId = relic;
+  // opts.endless: an Endless run (this board plays its current round); opts.resume: replay the round's saved choices first
+  FG.startBoard = (chosenTeam, enc, relic = "", opts = {}) => {
+    team = chosenTeam; relicId = relic; run = opts.endless || null;
     FG.applyUiAssets();
     const seed = Math.floor(Math.random() * 1e6);
-    S = FG.startBattle(team, enc, seed, { autoEnemies: false, relic: relicId });   // enemy turns are played one at a time (runEnemyTurns)
-    FG.battleLog.start(S, { seed, encounter: enc, team, relic: relicId });   // for "Export log" on the result screen
-    shownEnemies = S.enemies;
+    if (run) {
+      encounter = FG.Endless.encounterFor(run);
+      S = opts.resume ? FG.Endless.resumeRound(run, { autoEnemies: false }) : FG.Endless.startRound(run, { autoEnemies: false });
+      FG.battleLog.start(S, { seed: run.roundPlan.seed, encounter, team, relic: "" });
+    } else {
+      encounter = enc;
+      S = FG.startBattle(team, enc, seed, { autoEnemies: false, relic: relicId });   // enemy turns are played one at a time (runEnemyTurns)
+      FG.battleLog.start(S, { seed, encounter: enc, team, relic: relicId });   // for "Export log" on the result screen
+    }
+    shownEnemies = run ? S.enemies.slice() : S.enemies;   // Endless: enemies drop into spots one by one, so the board keeps its own row
     pendingKey = null; busy = false;
     FG.vfx.clearTethers(true);
     FG.hideScreens();
@@ -29,27 +38,40 @@
     syncView();
     refreshAll();
     waveMusic();
-    if (S.phase === "enemy") {                 // a fast enemy can open the fight
+    const pickFirst = run && S.endless.dropsPending > 0 && (S.phase === "player" || S.phase === "enemy");   // reopened mid-pick
+    if (S.phase === "enemy" || pickFirst) {   // a fast enemy can open the fight
       busy = true;
-      runEnemyTurns(S.events.length, shownEnemies).then(() => { busy = false; syncView(); refreshAll(); });
+      const mine = S;
+      (pickFirst ? dropPick() : Promise.resolve())
+        .then(() => S === mine && S.phase === "enemy" ? runEnemyTurns(S.events.length, shownEnemies) : null)
+        .then(() => { if (S !== mine) return; busy = false; syncView(); refreshAll(); });
     }
+  };
+
+  // Gauntlet: the mini-boss drop is picked on the spot. The fight waits; the perk works right away (stats, Max HP...).
+  const dropPick = async () => {
+    const id = await FG.EndlessUI.dropPick(FG.$("result"), S, run);
+    if (!id) return new Promise(() => {});   // saved & quit mid-pick: this fight stays paused for good (the run resumes from its save)
+    const it = FG.ENDLESS_ITEMS[id];
+    drawPerks();
+    flashItem(id);
+    chatSay({ system: `Perk taken: ${it.name}` });
+    for (const a of S.allies) { view.hp[a.id] = a.hp; if (cards[a.id]) FG.updateCard(cards[a.id], a, view); }   // Max HP perks
+    refreshAll();
   };
 
   const buildBoard = () => {
     root().innerHTML = `
       <div class="rotate-note">Please turn your device sideways to play.</div>
+      <div class="battle-btns" id="battle-btns"><button class="btn small" id="fast-btn">⏩ Fast</button><button class="btn small" id="leave-btn">Leave battle</button></div>
       <div class="stage-box" id="stage-box"><div class="table">
         <div class="table-top">
           <span class="ribbon" id="wave-label"></span>
           <span class="hint">Hover abilities, enemy moves and buffs for details. Right-click a character for their profile</span>
-          <span class="top-btns"><button class="btn small" id="fast-btn">⏩ Fast</button> <button class="btn small" id="leave-btn">Leave battle</button></span>
+          <span class="perk-bar" id="perk-bar"></span>
         </div>
         <div class="row enemies" id="enemy-row"></div>
-        <div class="mat">
-          <div class="mat-spacer"></div>
-          <div class="mat-banner" id="banner"></div>
-          <div class="mat-spacer"></div>
-        </div>
+        <div class="mat">${FG.nameplate.markup()}</div>
         <div class="row allies" id="ally-row"></div>
         <div class="action-band">
           <div class="action-panel">
@@ -59,9 +81,8 @@
         <div class="chat" id="chat" title="Battle log"></div>
         <div class="bottom-bar">
           <div class="turn-order" id="turn-order" title="Turn order"></div>
-          <div class="sp-row"><span class="mat-label">SP</span><span id="sp-pips"></span></div>
+          <div class="sp-row" title="Skill points"><span class="mat-label">SP</span><span id="sp-pips"></span></div>
         </div>
-        <div class="inventory" id="inventory" title="Inventory"></div>
         <div class="result" id="result" hidden></div>
       </div></div>`;
     cards = {};
@@ -72,12 +93,13 @@
       FG.$("ally-row").append(card);
     }
     buildEnemyRow();
-    drawInventory();
-    chatSay({ system: `Wave 1: ${S.enemies.map(e => e.name).join(", ")}` });
+    drawPerks();
+    chatSay({ system: run ? `Round ${run.round}: ${S.enemies.map(e => e.name).join(", ")} (${S.endless.queue.length} more to come)` : `Wave 1: ${S.enemies.map(e => e.name).join(", ")}` });
     fitStage();
     fitNames();
     FG.$("fast-btn").onclick = e => { fast = !fast; e.target.classList.toggle("on", fast); };
-    FG.$("leave-btn").onclick = () => FG.showSetup();
+    FG.$("leave-btn").onclick = () => run ? FG.show("endless") : FG.showSetup();   // an Endless round is saved after every action
+    if (run) FG.$("leave-btn").title = "Your run is saved: continue it from the Gauntlet menu";
     // a fight can have its own painted battlefield (encounter.background, set in FloofStudio's Encounters tab); else the wooden table
     const tb = root().querySelector(".table"), bg = encounter && encounter.background;
     tb.classList.toggle("stage-bg", !!bg);
@@ -96,6 +118,7 @@
       card.onclick = () => onCardClick(e.id);
       cards[e.id] = card;
       slot.append(card);
+      if (run && !e.alive) slot.classList.add("gone");   // a resumed Endless round: a spot already empty for good
       row.append(slot);
     }
     fitNames();
@@ -106,15 +129,30 @@
     const slot = card.closest(".enemy-slot");
     FG.vfx.vanish(card, (FG.ELEMENTS[unit.element] || FG.ELEMENT_NONE).color);
     slot.classList.add("leaving");
+    if (run) return;   // Endless: the spot stays for now, the next enemy may drop into it (closeEmptySpots)
+    closeSlot(slot);
+  };
+  // The spot closes up, so the enemies left stand closer together (and stay centred).
+  const closeSlot = slot => {
+    if (slot.classList.contains("gone") || slot.dataset.closing) return;
+    slot.dataset.closing = "1";
     const close = () => { slot.style.width = `${slot.offsetWidth}px`; void slot.offsetWidth; slot.classList.add("gone"); };
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) { slot.classList.add("gone"); return; }
     setTimeout(close, fast ? 120 : 650);
+  };
+  // Endless: after an action, a spot whose enemy fell and that nobody dropped into is empty for good (the queue ran out): close it.
+  const closeEmptySpots = () => {
+    if (!run) return;
+    for (const e of shownEnemies) {
+      const slot = !e.alive && cards[e.id] && cards[e.id].closest(".enemy-slot");
+      if (slot) closeSlot(slot);
+    }
   };
 
   // Long names shrink to fit their card and the ribbon instead of wrapping.
   const fitNames = () => {
     document.querySelectorAll("#battle-board .fcard-name").forEach(el => FG.fitText(el, 9));
-    FG.fitText(FG.$("banner"), 13);
+    FG.nameplate.refit();
   };
   // The board is drawn at a fixed 1600x900 and scaled to the space available (see .table in battle.css).
   const STAGE_W = 1600, STAGE_H = 900;
@@ -127,24 +165,36 @@
     box.style.width = `${STAGE_W * s}px`;
     box.style.height = `${STAGE_H * s}px`;
     box.firstElementChild.style.setProperty("--s", s);
+    // the corner buttons (Fast, Leave, Options, Sound) are fixed to the page: tell them where the stage's corner is
+    const r = box.getBoundingClientRect(), root = document.documentElement.style;
+    root.setProperty("--stage-r", `${Math.max(0, innerWidth - r.right)}px`);
+    root.setProperty("--stage-b", `${Math.max(0, innerHeight - r.bottom)}px`);
   };
   const refit = () => { fitStage(); if (!FG.$("battle-board").hidden) fitNames(); };
   addEventListener("resize", refit);
   addEventListener("orientationchange", refit);
-  // The middle ribbon turns red while enemies act.
-  const setRibbonSide = enemy => document.querySelector("#battle-board .mat").classList.toggle("enemy-turn", enemy);
-  const setBanner = text => { FG.$("banner").textContent = text; FG.fitText(FG.$("banner"), 13); };
+  // The banner across the middle (js/nameplate.js): its message, and its state (green: our turn, parchment: picking a
+  // target, burgundy: an enemy acts, purple: an ultimate).
+  const setRibbon = state => FG.nameplate.state(state);
+  const setBanner = text => FG.nameplate.set(text);
 
-  // ---- inventory bar (items come later; for now it shows the empty slots) ----
-
-  const drawInventory = () => {
-    FG.$("inventory").innerHTML = '<div class="inv-title">Items</div>' +
-      Array.from({ length: FG.INVENTORY_SLOTS }, (_, i) => {
-        const item = FG.ITEMS[FG.loadout[i]];
-        return item
-          ? `<button class="inv-slot full" data-slot="${i}" title="${FG.escapeText(item.name)}"><img src="${item.icon}" alt=""></button>`
-          : `<div class="inv-slot" title="Empty slot"></div>`;
-      }).join("");
+  // ---- Endless perks: top right of the board ----
+  // One group per rarity on a single line (Bronze to Prismatic, the best in the corner). The perks of a rarity overlap
+  // like a fanned hand of cards, with enough of each showing to hover it; the hovered one lifts to the front.
+  const drawPerks = () => {
+    const bar = FG.$("perk-bar");
+    if (!run) { bar.innerHTML = ""; return; }
+    // One badge per rarity with how many you have; hover it for the whole list.
+    const tiers = ["bronze", "silver", "gold", "prismatic"].map(tier => [tier, run.items.filter(id => FG.ENDLESS_ITEMS[id].tier === tier)]).filter(t => t[1].length);
+    const groups = tiers.map(([tier, ids]) => {
+      const T = FG.ENDLESS.tiers[tier], list = ids.map(id => `<b>${FG.escapeText(FG.ENDLESS_ITEMS[id].name)}</b>: ${FG.escapeText(FG.ENDLESS_ITEMS[id].text)}`).join("<br>");
+      return `<span class="perk t-${tier}" data-tier="${tier}" data-tip-name="${FG.escapeText(`${T.name} perks × ${ids.length}`)}" data-tip-desc="${FG.escapeText(list)}"><img src="${FG.asset(FG.ENDLESS.icons[tier])}" alt="${T.name}"><b class="perk-n">${ids.length}</b></span>`;
+    }).join("");
+    bar.innerHTML = groups || `<span class="perk-none">No perks yet</span>`;
+  };
+  const flashItem = id => {
+    const it = FG.ENDLESS_ITEMS[id];
+    for (const el of document.querySelectorAll(`#perk-bar [data-tier="${it ? it.tier : ""}"]`)) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
   };
 
   // ---- chat-style battle log ----
@@ -286,8 +336,9 @@
 
   const refreshAll = () => {
     const playing = S.phase === "player";
-    FG.$("wave-label").textContent =
-      `Wave ${S.waveIndex + 1} of ${encounter.waves.length}${encounter.hardOf ? " · Hard" : ""}`;
+    FG.$("wave-label").textContent = run
+      ? `Round ${run.round} of ${FG.ENDLESS.rounds} · ${S.endless.queue.length + shownEnemies.filter(e => e.alive).length} left`
+      : `Wave ${S.waveIndex + 1} of ${encounter.waves.length}${encounter.hardOf ? " · Hard" : ""}`;
     for (const u of [...S.allies, ...shownEnemies]) {
       FG.updateCard(cards[u.id], u, view);
       cards[u.id].classList.toggle("active", playing && u === S.allies[S.active]);
@@ -300,7 +351,7 @@
       `<i class="pip ${i < S.sp ? "full" : ""}"></i>`).join("");
     drawActions();
     if (!busy) setBanner(playing ? `${S.allies[S.active].name}'s turn` : "");
-    setRibbonSide(S.phase === "enemy");
+    if (!busy) setRibbon(S.phase === "enemy" ? "enemy" : pendingKey ? "target" : "turn");
     if (S.phase === "won" || S.phase === "lost") showResult();
   };
 
@@ -397,7 +448,8 @@
     if (pendingKey) {
       for (const u of FG.validTargets(S, S.allies[S.active], entry.ability)) cards[u.id].classList.add("targetable");
       setBanner(`Choose a target for ${entry.ability.name}`);
-    } else setBanner(`${S.allies[S.active].name}'s turn`);
+      setRibbon("target");
+    } else { setBanner(`${S.allies[S.active].name}'s turn`); setRibbon("turn"); }
     drawActions();
   };
 
@@ -475,7 +527,7 @@
 
   // ---- hover info: abilities, enemy intents and buff/debuff icons (right-click on a card still opens its profile) ----
   const hoverHtml = el => {
-    const ability = el.closest(".ability"), intent = el.closest(".intent"), st = el.closest(".st[data-tip-name]");
+    const ability = el.closest(".ability"), intent = el.closest(".intent"), st = el.closest(".st[data-tip-name], .perk[data-tip-name], .ee-chip[data-tip-name]");
     if (st) return `<div class="pop-title${st.classList.contains("unique") ? " bf-unique" : ""}">${st.dataset.tipName}</div><div class="desc">${st.dataset.tipDesc}</div>`;
     if (ability && S && S.phase === "player") { const entry = FG.getActions(S).find(a => a.key === ability.dataset.key); if (entry) return abilityInfo(S.allies[S.active], entry); }
     if (intent) { const enemy = shownEnemies.find(en => cards[en.id].parentElement.contains(intent)); if (enemy && enemy.alive && enemy.intent && S.enemies.includes(enemy)) return intentInfo(enemy); }
@@ -484,7 +536,7 @@
   document.addEventListener("mouseover", e => {
     const board = FG.$("battle-board");
     if (board.hidden || !board.contains(e.target)) return;
-    const el = e.target.closest(".ability, .intent, .st[data-tip-name]");
+    const el = e.target.closest(".ability, .intent, .st[data-tip-name], .perk[data-tip-name], .ee-chip[data-tip-name]");
     if (el === hoverEl) return;
     hoverEl = el;
     if (!el) { hidePop(); return; }
@@ -532,6 +584,7 @@
     FG.battleLog.record(S, key, targetId, fast);
     try { FG.act(S, key, targetId); }
     catch (err) { busy = false; console.warn(err.message); refreshAll(); return; }
+    if (run) { run.decisions.push([key, targetId || null]); FG.Endless.save(run); }   // so the round can be resumed
     drawActions();
     for (const id in cards) cards[id].classList.remove("targetable", "active");
     await replay(S.events.slice(cursor), before);
@@ -539,8 +592,7 @@
     await runEnemyTurns(cursor, before);
     busy = false;
     FG.battleLog.afterAction();
-    shownEnemies = S.enemies;
-    if (before !== shownEnemies) buildEnemyRow();
+    if (!run) { shownEnemies = S.enemies; if (before !== shownEnemies) buildEnemyRow(); }
     syncView();
     refreshAll();
   };
@@ -562,7 +614,7 @@
     return null;
   };
 
-  const waveMusic = () => FG.audio.music(encounter && encounter.music && FG.AUDIO.songs[encounter.music] ? encounter.music : S.enemies.some(e => e.stats.hp > 2000) ? "boss" : "battle");   // a fight can name its song; else a big enemy gets the boss music
+  const waveMusic = () => FG.audio.music(encounter && encounter.music && FG.AUDIO.songs[encounter.music] ? encounter.music : S.enemies.some(e => FG.isBossUnit(e)) ? "boss" : "battle");   // a fight can name its song; else a big enemy gets the boss music
   const shake = () => {   // a very mild screen shake
     const box = FG.$("stage-box");
     if (!box) return;
@@ -666,7 +718,7 @@
         if (!ev.passive) ratChain = 0;   // a new action: Jello's chain of rat explosions starts over
         if (ix > 0) await settle();   // the previous action's effects must finish before this one starts
         const enemyActs = ev.casterId.startsWith("enemy");
-        setRibbonSide(enemyActs);
+        setRibbon(enemyActs ? "enemy" : ev.ult ? "ult" : "turn");
         const sp = ev.spGain ? ` (+${ev.spGain} SP)` : ev.cost ? ` (−${ev.cost} SP)` : ev.ult ? " (Ultimate)" : "";
         chatSay({ unit: units[ev.casterId], text: `${ev.passive ? "Passive:" : "Uses"} <b>${FG.escapeText(ev.name)}</b>${sp}` });
         let dashing = false, castMs = 0;
@@ -714,10 +766,12 @@
       } else if (ev.type === "heal" && card) {
         view.hp[ev.targetId] = ev.hpAfter;
         FG.updateCard(card, unit, view);
-        FG.floatText(card, `+${ev.amount}`, "heal");
-        if (!(FG.fx && FG.fx.covers && FG.fx.covers(card))) FG.vfx.heal(card);   // a painted heal (Erlyn's moves) already shows on this card
-        chatSay({ sub: true, cls: "heal", unit, text: `Recovers <b>+${ev.amount}</b> HP` });
-        await sleep(350);
+        if (ev.amount) {   // a heal on someone already at full HP shows nothing
+          FG.floatText(card, `+${ev.amount}`, "heal");
+          if (!(FG.fx && FG.fx.covers && FG.fx.covers(card))) FG.vfx.heal(card);   // a painted heal (Erlyn's moves) already shows on this card
+          chatSay({ sub: true, cls: "heal", unit, text: `Recovers <b>+${ev.amount}</b> HP` });
+          await sleep(350);
+        }
       } else if (ev.type === "skip" && card) {   // a sleeping unit loses its turn
         const para = ev.reason === "paralyzed";
         FG.floatText(card, para ? "Paralyzed!" : "Zzz...", "bad");
@@ -762,13 +816,56 @@
         if (unit && unit.side === "enemy" && card.closest(".enemy-slot")) removeEnemy(card, unit);
         else FG.updateCard(card, unit, view);
         await sleep(350);
+      } else if (ev.type === "reinforce") {   // Endless: the next enemy drops into the spot of the one that fell
+        const fresh = S.enemies.find(e => e.id === ev.id);
+        const old = shownEnemies[ev.slot], oldSlot = old && cards[old.id] && cards[old.id].closest(".enemy-slot");
+        await sleep(fast ? 80 : 380);
+        const slot = document.createElement("div");
+        slot.className = "enemy-slot dropping";
+        slot.innerHTML = '<div class="intent"></div>';
+        const fc = FG.makeCard(fresh);
+        fc.onclick = () => onCardClick(fresh.id);
+        cards[fresh.id] = fc;
+        slot.append(fc);
+        if (oldSlot) oldSlot.replaceWith(slot); else FG.$("enemy-row").append(slot);
+        shownEnemies[ev.slot] = fresh;
+        units[fresh.id] = fresh;
+        view.hp[fresh.id] = fresh.maxHp; view.shield[fresh.id] = 0; view.down[fresh.id] = false;
+        FG.updateCard(fc, fresh, view);
+        fitNames();
+        chatSay({ system: `${ev.boss ? "Boss! " : ev.mini ? "Mini-boss! " : ""}${ev.name} drops in${ev.mini ? ", carrying a perk" : ""}${ev.left ? ` (${ev.left} more to come)` : ev.boss ? "" : " (the last one before the boss)"}` });
+        if (ev.boss) { FG.vfx.banner(ev.name, "Boss"); FG.audio.music("boss"); }
+        else if (ev.mini) FG.vfx.banner(ev.name, "Mini-boss");
+        setTimeout(() => slot.classList.remove("dropping"), 700);
+        await sleep(fast ? 120 : 520);
+      } else if (ev.type === "flee" && card) {
+        FG.vfx.vanish(card, "#c9b48a");
+        card.closest(".enemy-slot").classList.add("leaving");
+        chatSay({ sub: true, cls: "down", unit, text: "Flees" });
+        await sleep(200);
+      } else if (ev.type === "revive" && card) {
+        view.down[ev.targetId] = false; view.hp[ev.targetId] = ev.hpAfter;
+        FG.updateCard(card, unit, view);
+        FG.floatText(card, "Back up!", "heal");
+        chatSay({ sub: true, cls: "heal", unit, text: `Gets back up with <b>${ev.hpAfter}</b> HP` });
+        await sleep(450);
+      } else if (ev.type === "drop") {   // the Gauntlet's mini-boss fell: the fight pauses for its perk pick
+        if (card) FG.floatText(card, "Perk dropped!", "unique");
+        const now = S.phase === "player" || S.phase === "enemy";   // it fell on the round's last action: picked after the round
+        chatSay({ system: now ? "The mini-boss dropped a perk!" : "The mini-boss dropped a perk! Pick it once the round is won." });
+        await sleep(fast ? 250 : 650);
+        if (now && S.endless.dropsPending > 0) await dropPick();
+      } else if (ev.type === "item") {
+        flashItem(ev.id);
+        chatSay({ system: `${ev.name}${ev.say ? `: ${ev.say}` : ""}` });
+        await sleep(250);
       } else if (ev.type === "end") {
         FG.vfx.clearTethers(false);
-        chatSay({ system: ev.result === "won" ? "Victory!" : "Defeat" });
+        chatSay({ system: ev.result === "won" ? (run ? `Round ${run.round} cleared!` : "Victory!") : "Defeat" });
       } else if (ev.type === "wave") {
         if (ev.index > 0) {
           setBanner(`Wave ${ev.index + 1}`);
-          FG.vfx.banner(`Wave ${ev.index + 1}`, S.enemies.filter(e => e.stats.hp > 2000).map(e => e.name).join(" · "));
+          FG.vfx.banner(`Wave ${ev.index + 1}`, S.enemies.filter(e => FG.isBossUnit(e)).map(e => e.name).join(" · "));
           chatSay({ system: `Wave ${ev.index + 1}: ${S.enemies.map(e => e.name).join(", ")}` });
           await sleep(700);
           shownEnemies = S.enemies;
@@ -781,10 +878,12 @@
       }
     }
     if (dashed) { FG.vfx.undash(dashed); await sleep(260); }
+    closeEmptySpots();
     await settle();
   };
 
   const showResult = () => {
+    if (run) { FG.EndlessUI.roundOver(FG.$("result"), S, run); return; }   // Endless: the item pick or the end of the run
     const won = S.result === "won";
     const st = FG.battleStats(S);
     const sc = won ? FG.battleScore(S, st) : null;
@@ -796,41 +895,12 @@
     const box = FG.$("result");
     box.hidden = false;
     const n = v => v.toLocaleString();
-    const short = v => v >= 10000 ? `${Math.round(v / 1000)}k` : v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v);
-    const support = r => r.boosted + r.shielded + r.healed;
-    const topDealt = Math.max(1, ...st.list.map(r => r.dealt)), topSup = Math.max(1, ...st.list.map(support));
-    // one ribbon each for the best damage, support and tank (ties and zeroes get none)
-    const award = (key, label, cls) => {
-      const best = Math.max(...st.list.map(key));
-      const who = st.list.filter(r => key(r) === best);
-      return best > 0 && who.length === 1 ? { id: who[0].id, label, cls } : null;
-    };
-    const awards = [award(r => r.dealt, "Top damage", "dmg"), award(support, "Best support", "sup"), award(r => r.taken, "Front line", "tank")].filter(Boolean);
-    const pct = (v, t) => `${(100 * v / t).toFixed(1)}%`;
-    const rows = st.list.map(r => {
-      const sup = support(r);
-      const parts = [[r.boosted, "boost", "Extra damage the others did thanks to this ally's buffs and debuffs"], [r.shielded, "shield", "Damage soaked by this ally's shields"], [r.healed, "heal", "Healing done"]].filter(x => x[0] > 0);
-      return `<div class="stat-row">
-        <span class="stat-face" style="background-image:url('${r.char.image}')"></span>
-        <span class="stat-who"><span class="stat-name">${FG.escapeText(r.name)}</span>${awards.filter(x => x.id === r.id).map(x => `<span class="award ${x.cls}">${x.label}</span>`).join("")}</span>
-        <span class="stat-cell"><span class="stat-bar dmg" title="Damage dealt"><i style="width:${pct(r.dealt, topDealt)}"></i><b>${n(r.dealt)}</b></span></span>
-        <span class="stat-cell"><span class="stat-bar sup" title="${parts.map(x => `${x[1]}: ${n(x[0])} (${x[2]})`).join("\n") || "No support this fight"}">${parts.map(x => `<i class="${x[1]}" style="width:${pct(x[0], topSup)}"></i>`).join("")}<b>${sup ? n(sup) : "–"}</b></span>
-          ${parts.length ? `<small class="stat-parts">${parts.map(x => `<em class="${x[1]}">${short(x[0])} ${x[1]}</em>`).join(" · ")}</small>` : ""}</span>
-        <span class="stat-n" title="Damage taken">${n(r.taken)}</span>
-        <span class="stat-n" title="Actions taken">${r.actions}</span>
-        <span class="stat-n" title="Enemies finished off">${r.kills}</span>
-        <span class="stat-n" title="Biggest single hit">${n(r.biggest)}</span></div>`;
-    }).join("");
     const enc = S.encounter || encounter || {};
     box.innerHTML = `<div class="result-card ${won ? "won" : "lost"}">
       <div class="result-ribbon"><h2>${won ? "Victory!" : "Defeat"}</h2></div>
       ${enc.name ? `<div class="result-stage">${FG.escapeText(enc.name)}${enc.difficulty ? ` <span class="diff ${enc.difficulty.toLowerCase()}">${enc.difficulty}</span>` : ""}</div>` : ""}
       <p class="result-sub">${won ? `Cleared in ${st.actions} actions with ${st.standing} of ${S.allies.length} standing` : "Your party fell. Try a different lineup or order."}</p>
-      <div class="stat-table">
-        <div class="stat-row head"><span></span><span></span><span>Damage dealt</span><span title="Boosts given to others, damage your shields soaked, and healing">Support</span><span class="stat-n">Taken</span><span class="stat-n">Actions</span><span class="stat-n">KOs</span><span class="stat-n">Best hit</span></div>
-        ${rows}
-        <div class="stat-row total"><span></span><span class="stat-name">Party</span><span>${n(st.totalDealt)}</span><span>${n(st.list.reduce((t, r) => t + support(r), 0))}</span><span class="stat-n">${n(st.totalTaken)}</span><span class="stat-n">${st.actions}</span><span class="stat-n"></span><span class="stat-n"></span></div>
-      </div>
+      ${FG.statTable(st)}
       ${sc ? `<div class="score-box"><div class="score-label">Score</div><div class="score-num" id="score-num">0</div><div class="score-grade g${sc.grade}">${sc.grade}</div>${best ? `<div class="score-best">${newBest ? "New best!" : `Best: ${n(best)}`}</div>` : ""}</div>` : ""}
       <div class="setup-actions">
         <button class="btn primary" id="again">Play again</button>
