@@ -181,6 +181,9 @@ test("a mini-boss drop is picked mid-round: the fight waits, the perk works at o
   assert.strictEqual(back.actionCount, s.actionCount);
   FG.Endless.openDrop(run);
   assert.strictEqual(JSON.stringify(run.offer), offer, "opening it again keeps the offer");
+  // the reroll keeps it a mid-fight pick (a perk from the rerolled offer can be taken)
+  FG.Endless.reroll(run);
+  assert.ok(run.offer.mid && run.rerolled, "still a mid-fight pick after the reroll");
   // take a stat perk: it works at once
   run.offer.items[0] = "sharpenedClaws";
   const atk = s.allies[0].stats.atk;
