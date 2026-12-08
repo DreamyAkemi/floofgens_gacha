@@ -165,7 +165,7 @@ FG.PASSIVES.counter = {
 
 // DRLa: follow-up attacks. Whenever an ally's action damages the enemy he has [Marked] and he has [Tidal Charge], he spends one
 // and attacks that enemy. Once per ally action (an area attack counts once); never from his own actions or from a follow-up;
-// no follow-up when that action defeated the Marked enemy. The charge only refills with his ultimate (setCharge effect).
+// no follow-up when that action defeated the Marked enemy. The charge only refills with his ultimate (+3 per ultimate, setCharge `add`).
 //   power   % ATK of the follow-up (Water Physical, Single)
 //   energy  energy DRLa gets per follow-up
 //   vfx     the follow-up's effect (default: the classic "followUp" preset)

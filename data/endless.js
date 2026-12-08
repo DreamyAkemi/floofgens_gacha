@@ -70,8 +70,8 @@ FG.ENDLESS = {
   ],
   prismaticAfterRound: 5,   // the pick after clearing this round is always Prismatic
   offerSize: 3,
-  icons: {   // one icon per rarity (perks have no art of their own); placeholder gems for now
-    bronze: "assets/ui/perk-bronze.svg", silver: "assets/ui/perk-silver.svg", gold: "assets/ui/perk-gold.svg", prismatic: "assets/ui/perk-prismatic.svg",
+  icons: {   // one badge per rarity (perks have no art of their own)
+    bronze: "assets/ui/perk-bronze.webp", silver: "assets/ui/perk-silver.webp", gold: "assets/ui/perk-gold.webp", prismatic: "assets/ui/perk-prismatic.webp",
   },
 };
 

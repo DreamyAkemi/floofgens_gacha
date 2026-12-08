@@ -82,13 +82,13 @@ FG.characters = [
     "ultimate": {
       "name": "Monsoon Reap",
       "vfx": "drlaMonsoon",
-      "description": "Sweeps the halberd around, dealing (285% ATK, Blast) Water Physical damage to the target and adjacent targets. Inflicts [Marked] on the main target. Sets [Tidal Charge] to 3 stacks.",
+      "description": "Sweeps the halberd around, dealing (285% ATK, Blast) Water Physical damage to the target and adjacent targets. Inflicts [Marked] on the main target. Gains 3 [Tidal Charge] stacks.",
       "damageType": "physical",
       "power": 285,
       "aoe": "blast",
       "target": "enemy",
       "energyCost": 100,
-      "effects": [{ "type": "buff", "id": "marked", "duration": 3, "to": "target" }, { "type": "setCharge", "id": "tidalCharge", "count": 3, "to": "self" }]
+      "effects": [{ "type": "buff", "id": "marked", "duration": 3, "to": "target" }, { "type": "setCharge", "id": "tidalCharge", "add": 3, "to": "self" }]
     },
     "passive": {
       "name": "Wait For It",

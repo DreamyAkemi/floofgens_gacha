@@ -421,6 +421,15 @@ test("Curtain Call: an ultimate gives that ally a free extra turn right away", (
   assert.strictEqual(s.actionCount, actions + 1, "the free turn has not counted yet");
 });
 
+test("DRLa's ultimate adds 3 Tidal Charge (up to the max), so with Tide Pearl it never lowers him", () => {
+  const s = roundWith(["DRLa", "Oarebt", "Erlyn"], ["tidePearl"]), d = ally(s, "DRLa");
+  const fx = d.kit.ultimate.effects.find(e => e.type === "setCharge");
+  FG.engine.setCharge(s, d, 1); FG.engine.applyEffect(s, d, d, fx); assert.strictEqual(d.stack.count, 4);
+  FG.engine.applyEffect(s, d, d, fx); assert.strictEqual(d.stack.count, 5);
+  const n = roundWith(["DRLa", "Oarebt", "Erlyn"], []), d2 = ally(n, "DRLa");
+  FG.engine.setCharge(n, d2, 2); FG.engine.applyEffect(n, d2, d2, fx); assert.strictEqual(d2.stack.count, 3);
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); } catch (e) { failed += 1; console.log(`  FAIL ${name}\n       ${e.message}`); }

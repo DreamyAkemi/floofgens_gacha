@@ -213,7 +213,7 @@ FG.describeAbility = (a, side = "ally", element = null) => {
     else if (e.type === "cover") parts.push(apply(e, `[${FG.COVER.name}]`, true));
     else if (e.type === "venom") parts.push(apply(e, `[Venom] for ${e.duration}T`, false) + ` ([Venom] : ${partText(e)})`);
     else if (e.type === "burrow") parts.push("Burrows underground: it cannot be targeted or hit until its next turn");
-    else if (e.type === "setCharge") parts.push(`Sets [${FG.CHARGE_TYPES[e.id].name}] to ${e.count} stacks`);
+    else if (e.type === "setCharge") parts.push(e.add != null ? `Gains ${e.add} [${FG.CHARGE_TYPES[e.id].name}] stacks` : `Sets [${FG.CHARGE_TYPES[e.id].name}] to ${e.count} stacks`);
     else if (e.type === "stacks") {
       const n = `${e.count} stack${e.count > 1 ? "s" : ""} of [${FG.STACK_TYPES[e.id].name}]`;
       parts.push(`${e.chance !== undefined ? `${e.chance}% chance to inflict` : "Inflicts"} ${n} on ${who}`

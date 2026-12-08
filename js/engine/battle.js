@@ -712,8 +712,8 @@ const applyEffect = (state, caster, target, effect) => {
     if (effect.advanceSelf && !caster.onMovedTurn) caster.advancePending = true;
   } else if (effect.type === "releaseCharge") {   // Jello's Call the Pack: every stack of his own resource becomes a stack of `stack` on the target; past its max, the rest go to random enemies
     releaseCharge(state, caster, target, effect.stack);
-  } else if (effect.type === "setCharge") {   // fill the caster's own resource (DRLa's ultimate: [Tidal Charge] back to full)
-    setCharge(state, target, effect.count);
+  } else if (effect.type === "setCharge") {   // the caster's own resource: `count` sets it, `add` adds to it (DRLa's ultimate: +3 [Tidal Charge], up to the max)
+    if (target.stack) setCharge(state, target, effect.add != null ? target.stack.count + effect.add : effect.count);
   } else if (effect.type === "implant") {
     implantWeakness(state, caster, target, effect.duration);
   } else if (effect.type === "extendDebuffs") {   // every debuff on this target lasts longer
