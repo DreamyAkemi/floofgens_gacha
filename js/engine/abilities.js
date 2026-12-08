@@ -170,10 +170,11 @@ FG.abilityText = (a, side = "ally", element = null) =>
   a.description ? [a.description, ...FG.definitionLines(a)].join("\n") : FG.describeAbility(a, side, element);
 
 // Standard text for an ability, used when it has no hand-written description.
-// side: "enemy" when describing an enemy's move ("enemy" then means the player's side).
+// side: "enemy" when describing an enemy's move. It reads from the enemy's own point of view (its "enemy" targets
+// are your characters), so only "self" changes, to "itself".
 FG.describeAbility = (a, side = "ally", element = null) => {
   const names = side === "enemy"
-    ? { enemy: "one ally target", allEnemies: "all ally targets", ally: "one enemy target", allAllies: "all enemy targets", self: "itself" }
+    ? { enemy: "one enemy target", allEnemies: "all enemy targets", ally: "one ally target", allAllies: "all ally targets", self: "itself" }
     : { enemy: "one enemy target", allEnemies: "all enemy targets", ally: "one ally target", allAllies: "all ally targets", self: "self" };
   const who = a.aoe === "blast" ? "the target and adjacent targets" : names[a.target];
   const parts = [];

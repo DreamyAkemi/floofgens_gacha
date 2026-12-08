@@ -1175,7 +1175,7 @@ test("Oarebt's [Fluffy Companion]: gained after any action unless already up, ma
 test("wording: generic buffs read 'STAT +20% for 3T' without parentheses, several to the same targets in one sentence, and are coloured", () => {
   const ab = { target: "ally", effects: [{ type: "statMod", stat: "atk", value: 0.2, duration: 3 }, { type: "statMod", stat: "matk", value: 0.2, duration: 3 }] };
   assert.strictEqual(FG.describeAbility(ab), "Grants ATK +20% for 3T and MATK +20% for 3T to one ally target.");
-  const foe = { target: "ally", effects: [{ type: "statMod", stat: "def", value: -0.2, duration: 2 }, { type: "damageTaken", value: 0.1, duration: 2 }] };
+  const foe = { target: "enemy", effects: [{ type: "statMod", stat: "def", value: -0.2, duration: 2 }, { type: "damageTaken", value: 0.1, duration: 2 }] };
   assert.strictEqual(FG.describeAbility(foe, "enemy"), "Inflicts DEF -20% for 2T and DMG Taken +10% for 2T on one enemy target.");
   FG.escapeText = FG.escapeText || (x => String(x));   // (util.js is browser-only)
   const html = FG.richParts(FG.describeAbility(ab)).body;

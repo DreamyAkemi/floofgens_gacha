@@ -5,17 +5,19 @@ FG.editable = (tag, text, owner, path, extra = "") => FG.devOn && owner
   : `<${tag} class="${extra}">${FG.escapeText(text)}</${tag}>`;
 
 // owner/path (dev editing): the character's name and where this ability sits in its data, e.g. "moves.0".
-FG.abilityBlock = (label, ability, element, owner, path) => {
+// opts (enemy moves): side "enemy", tag (shown where a cost would be), extra (html after the text).
+FG.abilityBlock = (label, ability, element, owner, path, opts = {}) => {
   if (!ability) return "";
-  const cost = ability.cost ? `${ability.cost} SP`
-    : label === "ULTIMATE" ? `${ability.energyCost || FG.BATTLE.energyDefaultUlt} Energy` : "";
+  const side = opts.side || "ally";
+  const cost = opts.tag || (ability.cost ? `${ability.cost} SP`
+    : label === "ULTIMATE" ? `${ability.energyCost || FG.BATTLE.energyDefaultUlt} Energy` : "");
   const dev = FG.devOn && owner;
   // the text, and below it one dropdown per unique buff / debuff the ability names
-  const parts = FG.richParts(dev ? (ability.description ? FG.definitionLines(ability).join("\n") : FG.describeAbility(ability, "ally", element))
-    : FG.abilityText(ability, "ally", element));
+  const parts = FG.richParts(dev ? (ability.description ? FG.definitionLines(ability).join("\n") : FG.describeAbility(ability, side, element))
+    : FG.abilityText(ability, side, element));
   const body = dev
     ? FG.editable("p", ability.description || FG.describeAbility(ability, "ally", element).split("\n")[0], owner, `${path}.description`, "muted")
-    : `<div class="muted desc">${parts.body}</div>`;
+    : `<div class="muted desc">${parts.body}${opts.extra || ""}</div>`;
   const status = parts.defs.map(d => `<details class="status"><summary>${d.name}<span class="status-more">Status details</span></summary>
     <div class="status-text">${d.text}</div></details>`).join("");
   return `<div class="kit-ability"><div class="kit-head"><div><div class="kit-label">${label}</div>
@@ -96,13 +98,14 @@ FG.openProfile = (c, unit) => {
 // Info card for an enemy in battle.
 FG.openEnemyInfo = unit => {
   const def = FG.enemies[unit.defId];
-  const moveHtml = list => list.filter((m, i, all) => all.findIndex(x => x.name === m.name) === i).map(m => `
-    <div class="kit-ability"><div class="kit-label">${m.damageType ? m.damageType.toUpperCase() : "MOVE"}${m.element ? ` · ${m.element}` : ""}</div>
-      <strong>${FG.escapeText(m.name)}</strong>
-      <div class="muted desc">${FG.richText(FG.describeAbility(m, "enemy"))}${m.alone ? `<br>If no other enemy is standing: <b>${FG.escapeText(m.alone.name)}</b> instead. ${FG.richText(FG.describeAbility(m.alone, "enemy"))}` : ""}</div></div>`).join("");
+  // laid out like a character's abilities: one card per move, its type in the corner, status dropdowns below
+  const tag = m => m.damageType ? `${m.damageType === "magic" ? "Magic" : "Physical"}${m.element ? ` · ${m.element}` : ""}` : "Support";
+  const moveHtml = list => `<div class="kit-grid">${list.filter((m, i, all) => all.findIndex(x => x.name === m.name) === i).map((m, i) =>
+    FG.abilityBlock(`MOVE ${i + 1}`, m, null, null, null, { side: "enemy", tag: tag(m),
+      extra: m.alone ? `<br>If no other enemy is standing: <b>${FG.escapeText(m.alone.name)}</b> instead. ${FG.richText(FG.describeAbility(m.alone, "enemy"))}` : "" })).join("")}</div>`;
   const moves = moveHtml(unit.moves || def.moves);
-  const rage = def.enrage && !unit.enraged ? `<h3>Below ${Math.round(def.enrage.at * 100)}% HP: enraged</h3>
-        <p class="muted">${FG.escapeText(def.enrage.note || "It gets faster and stronger, and switches to these moves:")}</p>${moveHtml(def.enrage.moves)}` : "";
+  const rage = def.enrage && !unit.enraged ? `<h3 class="wide">Below ${Math.round(def.enrage.at * 100)}% HP: enraged</h3>
+    <p class="muted">${FG.escapeText(def.enrage.note || "It gets faster and stronger, and switches to these moves:")}</p>${moveHtml(def.enrage.moves)}` : "";
   FG.$("detail").innerHTML = `
     <div class="detail">
       <img src="${def.image || FG.enemyArt(def, !!def.boss || unit.maxHp > 2000)}" alt="${FG.escapeText(unit.name)}">
@@ -115,10 +118,10 @@ FG.openEnemyInfo = unit => {
         ${FG.statsHtml(unit.stats, unit)}
         <h3>Buffs &amp; debuffs</h3>
         ${FG.buffsHtml(unit)}
-        <h3>${unit.enraged ? "Moves (enraged, in order)" : "Moves (in order)"}</h3>
-        ${moves}
-        ${rage}
       </div>
-    </div>`;
+    </div>
+    <h3 class="wide">${unit.enraged ? "Moves (enraged, in order)" : "Moves (in order)"}</h3>
+    ${moves}
+    ${rage}`;
   FG.$("modal").showModal();
 };
