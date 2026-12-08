@@ -29,11 +29,11 @@ for (const [tier, T] of Object.entries(E.tiers)) {
 }
 md += `## Odds
 
-The pick after clearing each round (%), Bronze / Silver / Gold / Prismatic. The pick after Round ${E.prismaticAfterRound} is always Prismatic.
+The pick after clearing each round (%), Bronze / Silver / Gold. Prismatic is never rolled: the picks after Rounds ${E.prismaticAfterRounds.join(", ")} are always Prismatic (Gold fills up an offer once the party's Prismatic perks run out).
 
 | After round | Bronze | Silver | Gold | Prismatic |
 |---|---|---|---|---|
-${E.tierChances.map((r, i) => `| ${i + 1} | ${r.bronze} | ${r.silver} | ${r.gold} | ${i + 1 === E.prismaticAfterRound ? "(always)" : r.prismatic} |`).join("\n")}
+${E.tierChances.map((r, i) => `| ${i + 1} | ${E.prismaticAfterRounds.includes(i + 1) ? "Prismatic" : `${r.bronze} | ${r.silver} | ${r.gold}`} |`).join("\n")}
 
 Mini-boss drops (never Prismatic):
 

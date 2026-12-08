@@ -38,10 +38,26 @@
     syncView();
     refreshAll();
     waveMusic();
-    if (S.phase === "enemy") {                 // a fast enemy can open the fight
+    const pickFirst = run && S.endless.dropsPending > 0 && (S.phase === "player" || S.phase === "enemy");   // reopened mid-pick
+    if (S.phase === "enemy" || pickFirst) {   // a fast enemy can open the fight
       busy = true;
-      runEnemyTurns(S.events.length, shownEnemies).then(() => { busy = false; syncView(); refreshAll(); });
+      const mine = S;
+      (pickFirst ? dropPick() : Promise.resolve())
+        .then(() => S === mine && S.phase === "enemy" ? runEnemyTurns(S.events.length, shownEnemies) : null)
+        .then(() => { if (S !== mine) return; busy = false; syncView(); refreshAll(); });
     }
+  };
+
+  // Gauntlet: the mini-boss drop is picked on the spot. The fight waits; the perk works right away (stats, Max HP...).
+  const dropPick = async () => {
+    const id = await FG.EndlessUI.dropPick(FG.$("result"), S, run);
+    if (!id) return new Promise(() => {});   // saved & quit mid-pick: this fight stays paused for good (the run resumes from its save)
+    const it = FG.ENDLESS_ITEMS[id];
+    drawPerks();
+    flashItem(id);
+    chatSay({ system: `Perk taken: ${it.name}` });
+    for (const a of S.allies) { view.hp[a.id] = a.hp; if (cards[a.id]) FG.updateCard(cards[a.id], a, view); }   // Max HP perks
+    refreshAll();
   };
 
   const buildBoard = () => {
@@ -833,10 +849,12 @@
         FG.floatText(card, "Back up!", "heal");
         chatSay({ sub: true, cls: "heal", unit, text: `Gets back up with <b>${ev.hpAfter}</b> HP` });
         await sleep(450);
-      } else if (ev.type === "drop") {   // the Gauntlet's mini-boss fell: an extra perk pick after the round
+      } else if (ev.type === "drop") {   // the Gauntlet's mini-boss fell: the fight pauses for its perk pick
         if (card) FG.floatText(card, "Perk dropped!", "unique");
-        chatSay({ system: "The mini-boss dropped a perk! Pick it once the round is won." });
-        await sleep(fast ? 150 : 450);
+        const now = S.phase === "player" || S.phase === "enemy";   // it fell on the round's last action: picked after the round
+        chatSay({ system: now ? "The mini-boss dropped a perk!" : "The mini-boss dropped a perk! Pick it once the round is won." });
+        await sleep(fast ? 250 : 650);
+        if (now && S.endless.dropsPending > 0) await dropPick();
       } else if (ev.type === "item") {
         flashItem(ev.id);
         chatSay({ system: `${ev.name}${ev.say ? `: ${ev.say}` : ""}` });

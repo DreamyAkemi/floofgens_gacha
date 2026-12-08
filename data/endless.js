@@ -39,21 +39,20 @@ FG.ENDLESS = {
     prismatic: { name: "Prismatic", color: "#d9a7ff" },
   },
   // The rarity odds (%) for the pick after clearing each round: the further you get, the better the odds.
-  // No Bronze from the pick after Round 6 on. (The pick after Round 5 is always Prismatic, see below.)
-  // If no Prismatic perk is left for the party, a Prismatic roll becomes a Gold pick.
+  // No Bronze from the pick after Round 6 on. Prismatic is never rolled: see prismaticAfterRounds below.
   tierChances: [
-    { bronze: 55, silver: 30, gold: 12, prismatic: 3 },    // after R1
-    { bronze: 50, silver: 32, gold: 14, prismatic: 4 },    // after R2
-    { bronze: 44, silver: 34, gold: 17, prismatic: 5 },    // after R3
-    { bronze: 36, silver: 36, gold: 22, prismatic: 6 },    // after R4
-    { bronze: 30, silver: 37, gold: 26, prismatic: 7 },    // after R5 (unused: always Prismatic)
-    { bronze: 0,  silver: 45, gold: 45, prismatic: 10 },   // after R6
-    { bronze: 0,  silver: 38, gold: 50, prismatic: 12 },   // after R7
-    { bronze: 0,  silver: 30, gold: 55, prismatic: 15 },   // after R8
-    { bronze: 0,  silver: 22, gold: 60, prismatic: 18 },   // after R9
+    { bronze: 57, silver: 31, gold: 12, prismatic: 0 },   // after R1
+    { bronze: 52, silver: 33, gold: 15, prismatic: 0 },   // after R2
+    { bronze: 46, silver: 36, gold: 18, prismatic: 0 },   // after R3 (unused: always Prismatic)
+    { bronze: 38, silver: 38, gold: 24, prismatic: 0 },   // after R4
+    { bronze: 32, silver: 40, gold: 28, prismatic: 0 },   // after R5
+    { bronze: 0, silver: 50, gold: 50, prismatic: 0 },   // after R6 (unused: always Prismatic)
+    { bronze: 0, silver: 43, gold: 57, prismatic: 0 },   // after R7
+    { bronze: 0, silver: 35, gold: 65, prismatic: 0 },   // after R8
+    { bronze: 0, silver: 27, gold: 73, prismatic: 0 },   // after R9 (unused: always Prismatic)
   ],
   // Mini-bosses: one per round, a common enemy of the round's biome that is a little tougher. Killing it drops an extra
-  // perk pick (taken after the round, before the round's own pick). If the round ends with it still standing, it flees with its perk.
+  // perk pick, offered right away: the fight pauses until a perk is taken. If the round ends with it still standing, it flees with its perk.
   miniBoss: { stats: { hp: 1.35, atk: 1.12, def: 1.05 } },
   // Mini-boss drop odds (%) per round: never Prismatic, less Gold than the round's pick, no Bronze from Round 6 on.
   miniTierChances: [
@@ -68,7 +67,9 @@ FG.ENDLESS = {
     { bronze: 0,  silver: 77, gold: 23, prismatic: 0 },   // R9
     { bronze: 0,  silver: 75, gold: 25, prismatic: 0 },   // R10 (the run is won after it: nothing left to use it on)
   ],
-  prismaticAfterRound: 5,   // the pick after clearing this round is always Prismatic
+  // Prismatic perks are never rolled: the pick after clearing each of these rounds is always Prismatic (3 of the
+  // party's character perks; once some are taken, Gold fills the offer up to 3).
+  prismaticAfterRounds: [3, 6, 9],
   offerSize: 3,
   icons: {   // one badge per rarity (perks have no art of their own)
     bronze: "assets/ui/perk-bronze.webp", silver: "assets/ui/perk-silver.webp", gold: "assets/ui/perk-gold.webp", prismatic: "assets/ui/perk-prismatic.webp",

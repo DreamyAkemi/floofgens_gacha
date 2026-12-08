@@ -119,6 +119,8 @@
         skillsUsed: 0, secondWindUsed: false, counts: c };
       state.maxSpBonus = Object.entries(c).reduce((n, [id, k]) => n + ((ITEMS()[id] || {}).maxSp || 0) * k, 0);
       state.allies.forEach((a, i) => {
+        a.endlessBase = Object.assign({}, a.stats);   // the stats before perks (a perk taken mid-round recomputes from these)
+        if (a.stack) a.endlessStackMax = a.stack.max;
         a.stats = allyStats(run, a.stats);
         a.maxHp = a.stats.hp;
         const carry = run.allies[i];
@@ -173,9 +175,10 @@
     if (name === "kill") {
       state.endless.kills += 1;
       const dead = args[1];
-      if (dead && dead.mini && !dead.dropped) {   // a mini-boss drops a perk pick, taken once the round is won
+      if (dead && dead.mini && !dead.dropped) {   // a mini-boss drops a perk pick, offered right away (the board pauses for it)
         dead.dropped = true;
         state.endless.drops = (state.endless.drops || 0) + 1;
+        state.endless.dropsPending = (state.endless.dropsPending || 0) + 1;
         FG.engine.log(state, `  ${dead.name} drops a perk!`);
         FG.engine.emit(state, { type: "drop", targetId: dead.id });
       }
@@ -328,8 +331,8 @@
     });
     if (run.round >= E().rounds) { run.status = "won"; return run; }
     run.status = "picking";
-    // the mini-boss drops first (one pick each), then the round's own pick
-    run.pickQueue = [...Array(state.endless.drops || 0).fill("mini"), "round"];
+    // a mini-boss drop not taken yet (it fell on the action that won the round) comes first, then the round's own pick
+    run.pickQueue = [...Array(state.endless.dropsPending || 0).fill("mini"), "round"];
     run.miniDrops = (run.miniDrops || 0) + (state.endless.drops || 0);
     run.rerolled = false;
     run.offer = rollOffer(run, false, run.pickQueue[0]);
@@ -360,10 +363,10 @@
   };
 
   // 3 items of one tier. Prismatic offers are the party's character items; if fewer than 3 are left, Gold fills the rest.
-  // source: "round" (the pick for clearing the round; the one after Round 5 is always Prismatic) or "mini" (a mini-boss drop).
+  // source: "round" (the pick for clearing the round; after Rounds 3, 6 and 9 always Prismatic) or "mini" (a mini-boss drop).
   const rollOffer = (run, prismatic = false, source = "round") => {
     const { r, save } = rngOf(run);
-    if (source === "round" && run.round === E().prismaticAfterRound) prismatic = true;
+    if (source === "round" && E().prismaticAfterRounds.includes(run.round)) prismatic = true;
     let tier = prismatic ? "prismatic" : rollTier(r, run.round, source);
     const pool = t => r.shuffle(Object.keys(ITEMS()).filter(id => ITEMS()[id].tier === t && offerable(run, id)));
     // a rarity whose perks are (nearly) all taken: the pick moves to the nearest one with 3 left, trying better first
@@ -379,7 +382,7 @@
   };
 
   const reroll = run => {
-    if (run.status !== "picking" || run.rerolled) return run;
+    if (!run.offer || run.rerolled) return run;
     run.rerolled = true;
     run.offer = rollOffer(run, run.offer.guaranteed, run.offer.source || "round");
     return run;
@@ -411,13 +414,61 @@
     return run;
   };
 
+  // ---- a mini-boss drop, taken mid-round ----
+  // The board pauses on the drop: openDrop rolls the offer (saved, so a reload shows the same one), takeDrop applies the
+  // perk at once and records it with the round's decisions, so a resumed round replays it at the same moment.
+  const openDrop = run => {
+    if (run.offer && run.offer.mid) return run;
+    run.rerolled = false;
+    run.offer = Object.assign(rollOffer(run, false, "mini"), { mid: true });
+    return run;
+  };
+  // The perk works from now on: stats (and Max HP, the HP going up with it), mods, SP cap and kit tweaks.
+  // Its round-start effects wait for the next round.
+  const applyDrop = (state, id) => {
+    const en = state.endless, run = en.run;
+    run.items.push(id);
+    en.counts = counts(run);
+    en.dropsPending = Math.max(0, (en.dropsPending || 0) - 1);
+    state.maxSpBonus = Object.entries(en.counts).reduce((n, [k, m]) => n + ((ITEMS()[k] || {}).maxSp || 0) * m, 0);
+    state.allies.forEach(a => {
+      if (!a.endlessBase) return;
+      const oldMax = a.maxHp;
+      a.stats = allyStats(run, a.endlessBase);
+      a.maxHp = a.stats.hp;
+      if (a.alive) a.hp = Math.max(1, Math.min(a.maxHp, a.hp + Math.max(0, a.maxHp - oldMax)));
+      a.mods = modsFor(state, a, en.counts);
+      if (a.stack && a.endlessStackMax != null) a.stack.max = tweak(state, a, `chargeMax:${a.stack.id}`, a.endlessStackMax);
+    });
+    itemFlash(state, id, "");
+  };
+  const takeDrop = (state, id) => {
+    const run = state.endless.run;
+    if (!run.offer || !run.offer.mid || !run.offer.items.includes(id)) throw new Error("That perk is not on offer");
+    applyDrop(state, id);
+    run.decisions.push(["perk", id]);
+    run.offer = null;
+    run.rerolled = false;
+    return state;
+  };
+
   // Resume a saved round: start it again and replay the choices made so far (the engine is deterministic).
+  // A perk taken from a drop is replayed right after the step (action or enemy turn) on which the mini-boss fell.
   const resumeRound = (run, opts = {}) => {
-    const state = startRound(run, { autoEnemies: true });
-    for (const [key, target] of run.decisions) {
-      if (state.phase !== "player") break;
+    const state = startRound(run, { autoEnemies: false });
+    const d = run.decisions;
+    let i = 0;
+    const perks = () => { while (state.endless.dropsPending > 0 && d[i] && d[i][0] === "perk") applyDrop(state, d[i++][1]); };
+    const waiting = () => state.endless.dropsPending > 0;   // a drop still to pick: stop where the board paused
+    const enemies = () => { while (state.phase === "enemy" && !waiting()) { FG.stepEnemy(state); perks(); } };
+    enemies();   // a fast enemy can open the round
+    while (i < d.length && state.phase === "player" && !waiting()) {
+      const [key, target] = d[i];
+      if (key === "perk") { i++; continue; }
       try { FG.act(state, key, target); } catch (e) { break; }
-      while (state.phase === "enemy") FG.stepEnemy(state);
+      i++;
+      perks();
+      enemies();
     }
     state.autoEnemies = opts.autoEnemies !== false;
     return state;
@@ -430,6 +481,6 @@
 
   const itemIcon = id => E().icons[ITEMS()[id].tier];
 
-  FG.Endless = { tweak, newRun, startRound, resumeRound, endRound, reroll, pick, rollOffer, offerable, counts, maxHpOf, encounterFor, biomeOf, tierChances,
+  FG.Endless = { tweak, newRun, startRound, resumeRound, endRound, reroll, pick, openDrop, takeDrop, rollOffer, offerable, counts, maxHpOf, encounterFor, biomeOf, tierChances,
     itemHooks, dealtBonus, healMod, costHook, allyDown, checkRound, debuff, chip, shield, itemIcon, save, load, clear };
 })();

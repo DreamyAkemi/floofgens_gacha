@@ -104,13 +104,14 @@ shields others, and a Snow Owl that debuffs), plus 1–2 minions tied to each ne
 - Four tiers: **Bronze**, **Silver**, **Gold** and **Prismatic**.
 - Each pick first rolls a tier, and **all 3 items offered are that tier** (never a mix).
   The odds get better the further you go (`tierChances` in `data/endless.js`): after Round 1 it is
-  Bronze 55 / Silver 30 / Gold 12 / Prismatic 3, rising to 0 / 22 / 60 / 18 after Round 9. **No Bronze from the pick after Round 6 on.**
-  If the party has no Prismatic perk left, a Prismatic roll becomes a Gold pick.
+  Bronze 57 / Silver 31 / Gold 12, rising to 0 / 35 / 65 after Round 8. **No Bronze from the pick after Round 6 on.**
+  **Prismatic is never rolled.**
 - **The reroll rolls the tier again too** (a Bronze offer can reroll into Gold, or a Gold one down to Bronze).
-- **Round 5 guarantees a Prismatic pick.**
+- **The picks after Rounds 3, 6 and 9 are always Prismatic** (`prismaticAfterRounds`), so a full party gets all 3 of its
+  character perks over a run, one at a time.
 - **Prismatic = character items only**, and really strong. A party of 3 has exactly 3 of them, so a Prismatic pick offers one per
-  party member. Each can only be taken once: if fewer than 3 are left, the rest of the offer is filled with Gold items
-  (and if none are left, the pick is a Gold pick).
+  party member. Each can only be taken once: if fewer than 3 are left (taken already, or a party of 1 or 2), the rest of the
+  offer is filled with Gold items so it still shows 3 (and if none are left, the pick is a Gold pick).
 - **Placeholder icons** for now: one simple icon per tier (a bronze, silver, gold and rainbow gem). Real item art can replace them later.
 
 **No stacking (decided):** every perk can be taken once per run, and is never offered again. If a rarity runs out of perks
@@ -118,9 +119,11 @@ for you, its pick moves to the nearest rarity with 3 left (better first).
 
 **Mini-bosses (decided):** every round has one, on top of the round's size: a common enemy of the round's theme with a bit more
 HP, attack and defence (`miniBoss` in `data/endless.js`), a gold rim and a "Mini-boss" tag. It never opens a round and always comes
-before the bosses. Defeat it and it drops an extra perk pick, taken after the round and before the round's own pick (its own
-reroll too). Its odds (`miniTierChances`): never Prismatic, little Gold (3% in Round 1 up to 25% in Round 10), no Bronze from
-Round 6 on. If you beat the boss while it is still standing, it flees with its perk. Round 10's drop has nothing left to be used on.
+before the bosses. Defeat it and it drops an extra perk pick **on the spot**: the fight pauses until you take one (its own
+reroll too), and the perk works right away (stats, Max HP, damage...; anything that happens "at the start of each round"
+starts next round). The pick is saved with the round's decisions, so a resumed round replays it at the same moment. If the
+mini-boss falls on the very action that wins the round, its pick comes after the round instead, before the round's own. Its odds (`miniTierChances`): never Prismatic, little Gold (3% in Round 1 up to 25% in Round 10), no Bronze from
+Round 6 on. If you beat the boss while it is still standing, it flees with its perk.
 
 **Decided: in the game they are called perks.** One icon per rarity (no art per perk). The code still says "items".
 
@@ -244,7 +247,7 @@ One for each character, built around their kit, and really strong. To theorycraf
   (`tests/endless.test.js` checks this). Screens: `js/endless-ui.js` plus a few Endless branches in `js/battle-board.js`.
 - **The loop:** the Endless menu (new run / continue / abandon, best run), party pick, rounds with drop-ins and a boss at the end,
   minions fleeing, everything on an ally carried over (HP, energy, buffs, debuffs, resources, SP, rats), fallen allies staying down, the item pick (one tier per offer, better odds in later rounds,
-  one reroll that rolls the tier again, Prismatic guaranteed after Round 5), the perks in the top-right corner, and the run-over / victory screen.
+  one reroll that rolls the tier again, Prismatic guaranteed after Rounds 3, 6 and 9), the perks in the top-right corner, and the run-over / victory screen.
 - **Saving:** after every action. Continuing replays the round's choices, so a run resumes exactly where it was left.
 - **Enemies:** only the existing ones for now. Rounds cycle Meadow, Cavern, Desert enemies, all fought in the arena (`assets/stages/gauntlet.webp`). Meadow has no boss yet, so it borrows the
   Void Titan or the Dune Tyrant. The new bosses and enemies (ENDLESS_ENEMIES.md) come next.

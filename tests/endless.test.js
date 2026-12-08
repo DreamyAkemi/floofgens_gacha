@@ -112,7 +112,7 @@ test("HP and energy carry over between rounds, and a fallen ally stays down", ()
 });
 
 test("perk picks: one rarity per offer, the round's odds, better later, no Bronze after Round 6", () => {
-  for (const round of [1, 4, 6, 9]) {
+  for (const round of [1, 4, 7, 8]) {
     const tally = { bronze: 0, silver: 0, gold: 0, prismatic: 0 }, want = FG.Endless.tierChances(round);
     for (let i = 0; i < 2000; i++) {
       const run = FG.Endless.newRun(team(), 1000 + i);
@@ -124,6 +124,7 @@ test("perk picks: one rarity per offer, the round's odds, better later, no Bronz
       assert.strictEqual(new Set(offer.items).size, offer.items.length, "no duplicates");
     }
     for (const k of Object.keys(tally)) assert.ok(Math.abs(tally[k] / 20 - want[k]) < 4, `after R${round}: ${JSON.stringify(tally)}`);
+    assert.strictEqual(tally.prismatic, 0, "Prismatic is never rolled");
     if (round >= 6) assert.strictEqual(tally.bronze, 0, "no Bronze after Round 6");
   }
   // every Prismatic perk taken: a Prismatic roll becomes a Gold pick
@@ -141,19 +142,62 @@ test("perk picks: one rarity per offer, the round's odds, better later, no Bronz
   }
 });
 
-test("the pick after Round 5 is Prismatic (the party's character items), and the reroll keeps it Prismatic", () => {
-  const run = FG.Endless.newRun(team(), 21);
-  run.round = 5;
-  const s = FG.Endless.startRound(run, { autoEnemies: true });
-  s.phase = "won"; s.result = "won";
-  FG.Endless.endRound(run, s);
-  assert.strictEqual(run.offer.tier, "prismatic");
+test("the picks after Rounds 3, 6 and 9 are Prismatic (the party's character items), the others never; the reroll keeps it Prismatic", () => {
+  const after = round => {
+    const run = FG.Endless.newRun(team(), 21);
+    run.round = round;
+    const s = FG.Endless.startRound(run, { autoEnemies: true });
+    s.phase = "won"; s.result = "won";
+    FG.Endless.endRound(run, s);
+    return run;
+  };
+  for (const r of [1, 2, 4, 5, 7, 8]) assert.notStrictEqual(after(r).offer.tier, "prismatic", `after R${r}`);
+  for (const r of [3, 6, 9]) assert.strictEqual(after(r).offer.tier, "prismatic", `after R${r}`);
+  const run = after(3);
   assert.strictEqual(JSON.stringify(run.offer.items.slice().sort()), JSON.stringify(["cheeseWheel", "megaphone", "pressedFlower"]));
   FG.Endless.reroll(run);
   assert.strictEqual(run.offer.tier, "prismatic");
   const again = JSON.stringify(run.offer);
   FG.Endless.reroll(run);
   assert.strictEqual(JSON.stringify(run.offer), again, "only one reroll per pick");
+});
+
+test("a mini-boss drop is picked mid-round: the fight waits, the perk works at once, and a resumed round replays it at the same moment", () => {
+  const run = FG.Endless.newRun(team(), 41);
+  run.items.push("glassCannon");   // hits hard enough to reach the mini-boss quickly
+  const s = FG.Endless.startRound(run, { autoEnemies: false });
+  const pending = () => s.endless.dropsPending > 0;
+  const enemies = () => { while (s.phase === "enemy" && !pending()) FG.stepEnemy(s); };
+  enemies();
+  let g = 0;
+  while (s.phase === "player" && !pending() && g++ < 300) { const a = FG.autoChoose(s); FG.act(s, a.key, a.targetId); run.decisions.push([a.key, a.targetId || null]); enemies(); }
+  assert.ok(pending(), "the mini-boss fell and its drop waits");
+  FG.Endless.save(run);
+  // closed and reopened while the pick is up: the round stops at the same moment, the same offer waits
+  FG.Endless.openDrop(run);
+  const offer = JSON.stringify(run.offer);
+  const back = FG.Endless.resumeRound(JSON.parse(JSON.stringify(run)), { autoEnemies: false });
+  assert.ok(back.endless.dropsPending > 0);
+  assert.strictEqual(back.actionCount, s.actionCount);
+  FG.Endless.openDrop(run);
+  assert.strictEqual(JSON.stringify(run.offer), offer, "opening it again keeps the offer");
+  // take a stat perk: it works at once
+  run.offer.items[0] = "sharpenedClaws";
+  const atk = s.allies[0].stats.atk;
+  FG.Endless.takeDrop(s, "sharpenedClaws");
+  assert.ok(s.allies[0].stats.atk > atk, "the perk works right away");
+  assert.ok(!pending() && run.offer === null && run.items.includes("sharpenedClaws"));
+  // play on, then resume from the save: the same fight, the perk taken at the same point
+  enemies(); g = 0;
+  while (s.phase === "player" && g++ < 20) { const a = FG.autoChoose(s); FG.act(s, a.key, a.targetId); run.decisions.push([a.key, a.targetId || null]); enemies(); }
+  const copy = JSON.parse(JSON.stringify(run));
+  const r2 = FG.Endless.resumeRound(copy, { autoEnemies: false });
+  assert.strictEqual(r2.actionCount, s.actionCount);
+  assert.deepStrictEqual(r2.allies.map(a => a.hp), s.allies.map(a => a.hp));
+  assert.strictEqual(JSON.stringify(r2.enemies.map(e => e.hp + 0)), JSON.stringify(s.enemies.map(e => e.hp + 0)));
+  assert.strictEqual(r2.allies[0].stats.atk, s.allies[0].stats.atk);
+  // the round's end: no mini-boss pick left over, just the round's own
+  if (s.phase === "won") { FG.Endless.endRound(run, s); assert.strictEqual(JSON.stringify(run.pickQueue), JSON.stringify(["round"])); }
 });
 
 test("a Prismatic pick with fewer than 3 character items left is filled with Gold", () => {

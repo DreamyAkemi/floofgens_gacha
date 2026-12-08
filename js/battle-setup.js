@@ -24,7 +24,7 @@ FG.renderTeamSelect = () => {
       </div>` : ""}
       <div class="setup-actions">
         <button class="btn" id="random-team">Random party</button>
-        <button class="btn primary" id="start-battle" ${team.length === 3 ? "" : "disabled"}>${endless ? "Start run" : "Start battle"}</button>
+        <button class="btn primary" id="start-battle" ${team.length ? "" : "disabled"} title="1 to 3 characters">${endless ? "Start run" : "Start battle"}</button>
       </div>
 
       <div class="setup-section">ROSTER</div>

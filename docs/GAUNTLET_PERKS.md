@@ -89,19 +89,19 @@ change the perks there, then run it again.
 
 ## Odds
 
-The pick after clearing each round (%), Bronze / Silver / Gold / Prismatic. The pick after Round 5 is always Prismatic.
+The pick after clearing each round (%), Bronze / Silver / Gold. Prismatic is never rolled: the picks after Rounds 3, 6, 9 are always Prismatic (Gold fills up an offer once the party's Prismatic perks run out).
 
 | After round | Bronze | Silver | Gold | Prismatic |
 |---|---|---|---|---|
-| 1 | 55 | 30 | 12 | 3 |
-| 2 | 50 | 32 | 14 | 4 |
-| 3 | 44 | 34 | 17 | 5 |
-| 4 | 36 | 36 | 22 | 6 |
-| 5 | 30 | 37 | 26 | (always) |
-| 6 | 0 | 45 | 45 | 10 |
-| 7 | 0 | 38 | 50 | 12 |
-| 8 | 0 | 30 | 55 | 15 |
-| 9 | 0 | 22 | 60 | 18 |
+| 1 | 57 | 31 | 12 |
+| 2 | 52 | 33 | 15 |
+| 3 | Prismatic |
+| 4 | 38 | 38 | 24 |
+| 5 | 32 | 40 | 28 |
+| 6 | Prismatic |
+| 7 | 0 | 43 | 57 |
+| 8 | 0 | 35 | 65 |
+| 9 | Prismatic |
 
 Mini-boss drops (never Prismatic):
 

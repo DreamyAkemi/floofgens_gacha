@@ -28,7 +28,7 @@
       <div class="screen-head"><h2>Gauntlet</h2><button class="btn" id="back-endless">← Back</button></div>
       <div class="panel endless-menu">
         <p class="endless-pitch">Enemies keep coming: when one falls, the next drops in. Each round ends with a <b>boss</b>.
-        Between rounds, pick <b>1 of 3 perks</b> (one reroll). HP carries over, and a fallen ally stays down. Clear <b>Round ${E().rounds}</b> to win.</p>
+        Between rounds, pick <b>1 of 3 perks</b> (one reroll); after Rounds 3, 6 and 9 it's a <b>Prismatic</b> pick. Each round has a <b>mini-boss</b> that drops a perk the moment it falls. HP carries over, and a fallen ally stays down. Clear <b>Round ${E().rounds}</b> to win.</p>
         ${saved ? `<div class="endless-saved">
             <div class="es-faces">${saved.team.map((n, i) => { const c = charByName(n); return `<span class="es-face ${saved.allies[i].alive ? "" : "down"}" style="background-image:url('${c.image}')" title="${esc(n)}"></span>`; }).join("")}</div>
             <div class="es-info"><b>Run in progress</b><span>Round ${saved.round} of ${E().rounds} · ${saved.items.length} perk${saved.items.length === 1 ? "" : "s"}${saved.status === "picking" ? " · picking a perk" : ""}</span></div>
@@ -87,7 +87,7 @@
     try { localStorage.setItem(BEST_KEY, JSON.stringify({ round: reached, won: run.status === "won", team: run.team, items: run.items.length, at: new Date().toISOString() })); } catch (e) { /* not saved */ }
   };
 
-  // The pick screen. A mini-boss drop comes first, then the round's own pick (run.pickQueue).
+  // The pick screen between rounds: the round's own pick (after a mini-boss drop that fell on the round's last action).
   const showPick = (box, run) => {
     box.hidden = false;
     const o = run.offer, t = E().tiers[o.tier], mini = o.source === "mini", more = (run.pickQueue || []).length - 1;
@@ -98,7 +98,7 @@
       <div class="result-ribbon"><h2>${esc(title)}</h2></div>
       <div class="ep-sub">Pick a perk for the rest of the run. ${more > 0 ? `Then: <b>${more} more pick${more === 1 ? "" : "s"}</b>.` : `Next: <b>Round ${run.round + 1}</b> of ${E().rounds}.`}</div>
       <div class="ep-party">${hp}</div>
-      <div class="ep-tier" style="--tier:${t.color}">${t.name} ${mini ? "drop" : "pick"}${o.guaranteed ? " (guaranteed after Round " + E().prismaticAfterRound + ")" : ""}</div>
+      <div class="ep-tier" style="--tier:${t.color}">${t.name} ${mini ? "drop" : "pick"}${o.guaranteed ? ` (guaranteed after Round ${run.round})` : ""}</div>
       <div class="ep-cards">${o.items.map(id => itemCard(id, { button: true })).join("")}</div>
       <div class="setup-actions">
         <button class="btn" id="ep-reroll" ${run.rerolled ? "disabled" : ""} title="Rolls the tier again too">${run.rerolled ? "Rerolled" : "Reroll (1)"}</button>
@@ -113,6 +113,35 @@
     FG.$("ep-reroll").onclick = () => { FG.Endless.reroll(run); FG.Endless.save(run); showPick(box, run); };
     FG.$("ep-leave").onclick = () => FG.show("endless");
   };
+
+  // A mini-boss drop, picked mid-round over the paused board. Resolves with the perk taken (null if the player left).
+  const dropPick = (box, S, run) => new Promise(resolve => {
+    FG.Endless.openDrop(run);
+    FG.Endless.save(run);
+    const draw = () => {
+      box.hidden = false;
+      const o = run.offer, t = E().tiers[o.tier];
+      box.innerHTML = `<div class="result-card won endless-pick ep-mid">
+        <div class="result-ribbon"><h2>Mini-boss drop!</h2></div>
+        <div class="ep-sub">The fight is paused. Pick a perk: it works <b>right away</b>.</div>
+        <div class="ep-tier" style="--tier:${t.color}">${t.name} drop</div>
+        <div class="ep-cards">${o.items.map(id => itemCard(id, { button: true })).join("")}</div>
+        <div class="setup-actions">
+          <button class="btn" id="ep-reroll" ${run.rerolled ? "disabled" : ""} title="Rolls the tier again too">${run.rerolled ? "Rerolled" : "Reroll (1)"}</button>
+          <button class="btn" id="ep-leave" title="Your run is saved: continue it from the Gauntlet menu">Save &amp; quit</button>
+        </div></div>`;
+      box.querySelectorAll("[data-take]").forEach(b => b.onclick = () => {
+        const id = b.dataset.take;
+        FG.Endless.takeDrop(S, id);
+        FG.Endless.save(run);
+        box.hidden = true; box.innerHTML = "";
+        resolve(id);
+      });
+      FG.$("ep-reroll").onclick = () => { FG.Endless.reroll(run); FG.Endless.save(run); draw(); };
+      FG.$("ep-leave").onclick = () => { box.hidden = true; resolve(null); FG.show("endless"); };
+    };
+    draw();
+  });
 
   const showRunEnd = (box, S, run) => {
     box.hidden = false;
@@ -160,5 +189,5 @@
     FG.$("export-log").onclick = () => FG.battleLog.download(S, { endless: { round: run.round, items: run.items, status: run.status } });
   };
 
-  FG.EndlessUI = { renderMenu, startNew, roundOver, showPick, itemCard };
+  FG.EndlessUI = { renderMenu, startNew, roundOver, showPick, dropPick, itemCard };
 })();
