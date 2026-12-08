@@ -61,6 +61,35 @@ test("beating the boss ends the round, and the minions still standing flee", () 
   if (minions.length) assert.ok(s.events.some(e => e.type === "flee"), "minions flee");
 });
 
+test("buffs, debuffs, shields, resources, SP and rats carry into the next round", () => {
+  const run = FG.Endless.newRun(team(), 21);
+  const s = FG.Endless.startRound(run, { autoEnemies: true });
+  const [jello, oarebt] = s.allies, foe = s.enemies[0];
+  // the state the round ends in
+  jello.stack.count = 5;
+  oarebt.effects.push({ type: "shield", value: 77, turns: Infinity, buffKey: "shield", name: "Shield", good: true, icon: "shield", sourceId: "ally2" });
+  oarebt.effects.push({ type: "statMod", stat: "def", value: -0.15, turns: 2, name: "DEF down", good: false, sourceId: foe.id, tickOn: "source" });
+  oarebt.effects.push({ type: "venom", power: 50, turns: 2, name: "Venom", good: false, sourceId: foe.id });
+  s.summons.push({ id: "summon9", side: "ally", isSummon: true, name: "Rat", ownerId: jello.id, hostId: oarebt.id, element: "Light",
+    stats: { hp: 40, atk: 0, matk: 0, def: 0, mdef: 0 }, hp: 33, maxHp: 40, alive: true, energy: 0, effects: [] });
+  s.sp = 4;
+  s.result = "won"; s.phase = "won";
+  FG.Endless.endRound(run, s);
+  JSON.parse(JSON.stringify(run));   // the run still saves as JSON
+  FG.Endless.pick(run, run.offer.items[0]);
+  const n = FG.Endless.startRound(JSON.parse(JSON.stringify(run)), { autoEnemies: false });   // from a saved copy, like Continue
+  const j2 = n.allies[0], o2 = n.allies[1];
+  assert.ok(j2.stack.count >= 5, "Jello keeps his Pocket Rats (wave-start gains may add more)");
+  const shield = o2.effects.find(e => e.type === "shield");
+  assert.ok(shield && shield.value >= 77 && shield.turns === Infinity, "the shield is still there, still unlimited");
+  const debuff = o2.effects.find(e => e.name === "DEF down");
+  assert.ok(debuff && debuff.turns === 2 && debuff.sourceId === null && debuff.tickOn === undefined, "an enemy's debuff stays, now counting on the holder's turns");
+  assert.ok(!o2.effects.some(e => e.type === "venom"), "Venom dies with its stinger");
+  assert.ok(n.summons.some(r => r.id === "summon9" && r.hp === 33 && r.alive), "the rat rides on");
+  assert.ok(n.summonSeq > 9);
+  assert.ok(n.sp >= 4 || n.sp === FG.maxSp(n), "SP carries");
+});
+
 test("HP and energy carry over between rounds, and a fallen ally stays down", () => {
   const run = FG.Endless.newRun(team(), 13);
   const s = FG.Endless.startRound(run, { autoEnemies: true });

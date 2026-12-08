@@ -11,7 +11,9 @@
 FG.PASSIVES = {
   infestation: {
     waveStart(state, owner, p) {   // [Pocket Rats] are back to their starting count every wave
-      if (owner.stack && owner.stack.count !== p.chargeStart) FG.engine.setCharge(state, owner, p.chargeStart);
+      // (the Gauntlet carries everything between rounds: there he keeps what he had, if that is more)
+      const to = state.endless ? Math.max(p.chargeStart, owner.stack ? owner.stack.count : 0) : p.chargeStart;
+      if (owner.stack && owner.stack.count !== to) FG.engine.setCharge(state, owner, to);
     },
     enemyTurnEnd(state, owner, enemy, p) {
       if (FG.isHidden(enemy)) return;   // it just burrowed: out of reach

@@ -135,7 +135,7 @@ FG.ENDLESS_ITEMS = {
 
   // ---- Prismatic: one per character, only offered if they are in the party ----
   cheeseWheel:    { name: "Cheese Wheel", tier: "prismatic", only: { character: "Jello" }, text: "Jello starts every round with 6 Pocket Rats, and his rat explosions deal +30% damage.",
-    hooks: { waveStart(state) { const j = state.allies.find(a => a.name === "Jello" && a.alive); if (j && j.stack) FG.engine.setCharge(state, j, Math.min(j.stack.max, 6)); } },
+    hooks: { waveStart(state) { const j = state.allies.find(a => a.name === "Jello" && a.alive); if (j && j.stack) FG.engine.setCharge(state, j, Math.min(j.stack.max, Math.max(6, j.stack.count))); } },
     dealt: (n, c, a) => c.name === "Jello" && a.vfx === "ratExplosion" ? 0.3 : 0 },
   megaphone:      { name: "Megaphone", tier: "prismatic", only: { character: "Oarebt" }, text: "Oarebt's Baton Pass also gives the ally 25 energy.",
     hooks: { allyActionEnd(state, n, caster, ability) {

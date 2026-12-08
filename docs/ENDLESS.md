@@ -22,7 +22,11 @@ Pick 3 characters ──► Round 1 ──► choose 1 of 3 items (1 reroll) ─
 - **Item pick:** 3 items are offered and the player keeps 1. They can **reroll once** per pick, which replaces all 3.
 - **Health: decided, HP carries over** from round to round, with no free healing in between (only items heal between rounds).
 - **Fallen allies: decided, they stay down** for the rest of the run, unless an item revives them.
-- **Energy** carries over (ultimates charged at the end of a round stay charged). SP resets to the normal start.
+- **Decided: everything on an ally carries over**, like the next wave of a normal fight: energy, buffs, debuffs, Shields,
+  a character's own resource (Pocket Rats, Lucky Seven, Tidal Charge, Tailwind's gauge), the party's SP, and rats still riding
+  an ally. Two exceptions: **Venom** goes (it dies with its stinger, and the stinger has left), and a debuff an enemy put on
+  you counts down on your own turns from then on. Effects a character gets "at the start of every wave" still come at the
+  start of each round on top (Knot is Braced again); Jello's Pocket Rats keep the carried count if it beats his starting 3.
 - Buffs and debuffs clear.
 
 ### Difficulty curve
@@ -226,7 +230,7 @@ One for each character, built around their kit, and really strong. To theorycraf
   The battle engine only calls into it when a fight is an Endless round, so the normal fights and their balance are untouched
   (`tests/endless.test.js` checks this). Screens: `js/endless-ui.js` plus a few Endless branches in `js/battle-board.js`.
 - **The loop:** the Endless menu (new run / continue / abandon, best run), party pick, rounds with drop-ins and a boss at the end,
-  minions fleeing, HP and energy carried over, fallen allies staying down, the item pick (one tier per offer, 50/30/15/5,
+  minions fleeing, everything on an ally carried over (HP, energy, buffs, debuffs, resources, SP, rats), fallen allies staying down, the item pick (one tier per offer, 50/30/15/5,
   one reroll that rolls the tier again, Prismatic guaranteed after Round 5), the perks in the top-right corner, and the run-over / victory screen.
 - **Saving:** after every action. Continuing replays the round's choices, so a run resumes exactly where it was left.
 - **Enemies:** only the existing ones for now. Rounds cycle Meadow, Cavern, Desert enemies, all fought in the arena (`assets/stages/gauntlet.webp`). Meadow has no boss yet, so it borrows the

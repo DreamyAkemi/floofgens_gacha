@@ -20,7 +20,8 @@
       format: "floofquest-endless-run", version: 1, seed, rngState: seed >>> 0,
       team: team.map(c => c.name), round: 1, status: "fighting",   // fighting | picking | won | lost
       items: [],                                  // item ids in pick order (a stackable item can appear more than once)
-      allies: team.map(() => ({ hp: null, energy: 0, alive: true, charge: null })),   // hp null = full
+      allies: team.map(() => ({ hp: null, energy: 0, alive: true, charge: null, effects: [] })),   // hp null = full; charge: a character's own resource
+      sp: null, summons: [],                      // the party's SP and the rats still riding allies (null = the normal start)
       offer: null, rerolled: false, phoenixUsed: false,
       decisions: [],                              // this round's choices so far [key, targetId], to resume a round mid-fight
       history: [],                                // one line per cleared round
@@ -31,7 +32,21 @@
   };
 
   // What a round starts from (a Phoenix Feather burning mid-round must not change a replay of that round).
-  const snapshot = run => JSON.parse(JSON.stringify({ items: run.items, allies: run.allies, phoenixUsed: run.phoenixUsed }));
+  const snapshot = run => JSON.parse(JSON.stringify({ items: run.items, allies: run.allies, sp: run.sp, summons: run.summons, phoenixUsed: run.phoenixUsed }));
+
+  // Everything on an ally carries into the next round, like a new wave of a normal fight: buffs, debuffs, shields,
+  // energy, their own resource, SP, rats. Saved as JSON, so "lasts until removed" (Infinity) gets a marker.
+  // What an enemy put on an ally stays too, except [Venom] (it dies with its stinger, and the stinger is gone);
+  // effects counted on their giver's turns count on the holder's own turns once the giver is an enemy that left.
+  const INF = "∞";
+  const packEffects = (effects, allyIds) => JSON.parse(JSON.stringify(effects
+    .filter(e => e.type !== "venom")
+    .map(e => {
+      const out = { ...e, skipTick: false };
+      if (e.sourceId && !allyIds.has(e.sourceId)) { out.sourceId = null; if (out.tickOn === "source") delete out.tickOn; }
+      return out;
+    }), (k, v) => v === Infinity ? INF : v));
+  const unpackEffects = list => JSON.parse(JSON.stringify(list || []), (k, v) => v === INF ? Infinity : v);
   const counts = run => run.items.reduce((m, id) => (m[id] = (m[id] || 0) + 1, m), {});
   const biomeOf = round => E().biomes[(round - 1) % E().biomes.length];
 
@@ -95,8 +110,17 @@
         a.energy = Math.min(FG.ultCost(a), carry.energy || 0);
         a.mods = modsFor(state, a, c);
         a.energy = Math.min(FG.ultCost(a), carry.energy || 0);   // (again, now that items can lower the ultimate's cost)
+        if (!a.alive) return;
+        a.effects = unpackEffects(carry.effects);
+        if (a.stack && carry.charge != null) a.stack.count = Math.min(a.stack.max, carry.charge);
+        if (carry.tailGauge != null) a.tailGauge = carry.tailGauge;   // Erlyn's [Tailwind] keeps its part-filled gauge
       });
-      state.sp = Math.min(FG.maxSp(state), state.sp);
+      for (const r of run.summons || []) {   // rats ride on into the next round, if their host is still up
+        const host = state.allies.find(a => a.id === r.hostId && a.alive), owner = state.allies.find(a => a.id === r.ownerId && a.alive);
+        if (host && owner) state.summons.push({ ...JSON.parse(JSON.stringify(r)), effects: unpackEffects(r.effects) });
+      }
+      state.summonSeq = state.summons.reduce((n, r) => Math.max(n, Number(r.id.replace("summon", "")) + 1), 0);
+      state.sp = Math.min(FG.maxSp(state), run.sp == null ? state.sp : run.sp);
     };
     const state = FG.startBattle(team, enc, plan.seed, { autoEnemies: opts.autoEnemies, setup });
     return state;
@@ -234,7 +258,14 @@
   const endRound = (run, state) => {
     run.decisions = [];
     run.roundStart = null;
-    state.allies.forEach((a, i) => { run.allies[i] = { hp: a.alive ? a.hp : 0, energy: a.alive ? a.energy : 0, alive: a.alive }; });
+    const allyIds = new Set(state.allies.map(a => a.id).concat(state.summons.map(r => r.id)));
+    state.allies.forEach((a, i) => { run.allies[i] = { hp: a.alive ? a.hp : 0, energy: a.alive ? a.energy : 0, alive: a.alive,
+      charge: a.alive && a.stack ? a.stack.count : null, ...(a.alive && a.tailGauge != null ? { tailGauge: a.tailGauge } : {}), effects: a.alive ? packEffects(a.effects, allyIds) : [] }; });
+    run.sp = state.sp;
+    run.summons = state.summons.filter(r => r.alive).map(r => {
+      const { squad, ...plain } = r;
+      return { ...JSON.parse(JSON.stringify(plain)), effects: packEffects(r.effects || [], allyIds) };
+    });
     if (state.result !== "won") { run.status = "lost"; return run; }
     run.history.push({ round: run.round, biome: run.roundPlan.biome, actions: state.actionCount, standing: living(state.allies).length });
     const c = counts(run);
