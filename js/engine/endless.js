@@ -384,7 +384,9 @@
   const reroll = run => {
     if (!run.offer || run.rerolled) return run;
     run.rerolled = true;
+    const mid = run.offer.mid;   // a mini-boss drop picked mid-fight stays one after its reroll
     run.offer = rollOffer(run, run.offer.guaranteed, run.offer.source || "round");
+    if (mid) run.offer.mid = true;
     return run;
   };
 
