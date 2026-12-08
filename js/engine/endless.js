@@ -148,12 +148,12 @@
 
   // The `mods` an ally carries for the round (read by the damage formula and healing).
   const modsFor = (state, ally, c) => {
-    const m = { dealt: 0, res: 0, weak: 0, healDone: 0, healTaken: 0, ultCost: 1, fns: [] };
+    const m = { dealt: 0, res: 0, weak: 0, healDone: 0, healTaken: 0, energyGain: 0, ultCost: 1, fns: [] };
     for (const [id, n] of Object.entries(c)) {
       const it = ITEMS()[id]; if (!it) continue;
       const mods = it.mods || {};
       m.dealt += (mods.dealt || 0) * n; m.res += (mods.res || 0) * n; m.weak += (mods.weak || 0) * n;
-      m.healDone += (mods.healDone || 0) * n; m.healTaken += (mods.healTaken || 0) * n;
+      m.healDone += (mods.healDone || 0) * n; m.healTaken += (mods.healTaken || 0) * n; m.energyGain += (mods.energyGain || 0) * n;
       if (mods.ultCost) m.ultCost *= Math.pow(mods.ultCost, n);
       if (it.tankRes && ally.role === "Tank") m.res += it.tankRes;
       if (it.healBonus && ally.name === it.healBonus.character) m.healDone += it.healBonus.value;

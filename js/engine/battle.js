@@ -39,7 +39,10 @@ FG.ultCost = unit => Math.round((unit.kit.ultimate.energyCost || B().energyDefau
 //   `energy` on an ability overrides that (used by free skills, which have no SP cost to scale from).
 FG.energyGain = (key, ability) =>
   key === "ultimate" ? 0 : ability.energy !== undefined ? ability.energy : key === "basic" ? B().energyBasic : (B().energySkill[ability.cost] || 0);
-const gainEnergy = (unit, n) => { unit.energy = cap(unit.energy + n, FG.ultCost(unit)); };
+const gainEnergy = (unit, n) => {
+  if (n > 0 && unit.mods && unit.mods.energyGain) n = Math.round(n * (1 + unit.mods.energyGain));   // Gauntlet: Battery Pack
+  unit.energy = cap(unit.energy + n, FG.ultCost(unit));
+};
 
 // Ids are `enemy<slot>` in wave 1 and `enemy<slot>w<wave>` after, so a new wave never reuses an id.
 // scale: an encounter's { hp, atk, def, spd } multipliers (atk covers MATK too, def covers MDEF), so a fight can be tuned without changing monsters other fights share
@@ -450,7 +453,7 @@ const supportBoost = (state, caster, ability, target, base, mult) => {
 };
 
 const dealDamage = (state, caster, ability, target, opts = {}) => {
-  let { amount, weak, element } = FG.calcDamage(caster, ability, target);
+  let { amount, weak, element } = opts.fixed != null ? { amount: opts.fixed, weak: false, element: ability.element || "None" } : FG.calcDamage(caster, ability, target);   // fixed: a set amount (Gauntlet: Thorny Mittens)
   let mult = opts.mult ?? 1;
   if (target.isSummon && caster.side === "enemy" && ability.target === "allEnemies") mult *= B().summonAoeTaken;
   const boost = caster.side === "ally" && target.side === "enemy" ? supportBoost(state, caster, ability, target, amount, mult) : null;
@@ -685,6 +688,8 @@ const healUnit = (state, caster, target, amount) => {
 
 const applyEffect = (state, caster, target, effect) => {
   if (!target.alive) return;
+  if (state.endless && effect.duration && caster && caster.side === "ally" && target.side === "enemy")   // Gauntlet: Sticky Notes (debuffs last longer)
+    effect = { ...effect, duration: FG.Endless.tweak(state, caster, "debuffDuration", effect.duration) };
   if (effect.othersOnly && target === caster) return;
   if (effect.chance !== undefined && effect.type !== "stacks" && state.rng.next() * 100 >= effect.chance) return;   // (stacks roll their own chance)
   if (effect.type === "cover") {
@@ -739,7 +744,8 @@ const applyEffect = (state, caster, target, effect) => {
     emit(state, { type: "effect", targetId: target.id, label: `+${effect.value} Energy`, kind: "gain", name: "Energy", good: true });
   } else if (effect.type === "shield") {
     const scale = effect.scale || "def";
-    const value = Math.round(effect.power / 100 * FG.currentStat(caster, scale));
+    let value = Math.round(effect.power / 100 * FG.currentStat(caster, scale));
+    if (state.endless && caster.side === "ally") value = Math.round(value * FG.Endless.tweak(state, caster, "shieldPower", 1));   // Gauntlet: Shield Polish
     const have = target.effects.find(e => e.type === "shield");
     if (have) { if (value > have.value) { have.value = value; have.sourceId = caster.id; } }   // one Shield at a time; the bigger one (and its giver) stays
     else {   // no makeRoom: a Shield is not a buff and takes no slot; it lasts until it is broken (no turn limit)

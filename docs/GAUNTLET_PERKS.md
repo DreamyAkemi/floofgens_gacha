@@ -6,7 +6,7 @@ change the perks there, then run it again.
 - Each perk can be taken **once** per run (no stacking).
 - "Offered when" = the perk only shows up in picks if the party has that character, role or element.
 - A pick offers 3 perks of one rarity. Odds per round are below.
-- Total: **50 perks**.
+- Total: **59 perks**.
 
 ## Bronze (23)
 
@@ -36,7 +36,7 @@ change the perks there, then run it again.
 | **Comfy Blanket** | Between rounds, every standing ally heals 15% of their Max HP. | always |
 | **Herbal Tea** | All healing your party does is 15% stronger. | always |
 
-## Silver (7)
+## Silver (15)
 
 | Perk | What it does | Offered when |
 |---|---|---|
@@ -47,8 +47,16 @@ change the perks there, then run it again.
 | **Vampire Fang** | Allies heal 8% of the damage they deal. | always |
 | **Second Wind** | Once per round, the first ally to fall gets back up with 30% HP. | always |
 | **Bubble Wrap** | Every ally starts each round with a Shield of 8% of their Max HP. | always |
+| **Hot Cocoa** | At the start of every round, every ally is cleansed of all debuffs. | always |
+| **Thorny Mittens** | When an enemy hits an ally, it takes 20% of that damage back. | always |
+| **Underdog** | Allies below 35% HP deal +30% damage. | always |
+| **Boss Hunter** | Mini-bosses and bosses take +20% damage. | always |
+| **Sticky Notes** | Debuffs your party inflicts last 1 turn longer. | always |
+| **Battery Pack** | Allies gain 20% more energy from every source. | always |
+| **Picnic Basket** | Each kill heals the ally with the lowest HP for 6% of their Max HP. | always |
+| **Shield Polish** | Shields your party gives are 20% stronger. | always |
 
-## Gold (13)
+## Gold (14)
 
 | Perk | What it does | Offered when |
 |---|---|---|
@@ -58,6 +66,7 @@ change the perks there, then run it again.
 | **Mono Pact** | If your whole party shares one element: +35% damage. Otherwise nothing. | always |
 | **Bounty Board** | +3% damage for each kill this round. | always |
 | **Phoenix Feather** | Once per run, when your party falls, everyone gets back up with 50% HP. Then it burns away. | always |
+| **Curtain Call** | After an ally uses their ultimate, they take a free extra turn straight away. | always |
 | **Fighter's Belt** | Fighters' basic attacks deal +150% damage. | a Fighter in the party |
 | **Mage's Hat** | Mages' skills deal +40% damage. | a Mage in the party |
 | **Saboteur's Kit** | Saboteurs deal +60% damage to enemies with a debuff. | a Saboteur in the party |

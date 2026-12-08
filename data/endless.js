@@ -139,6 +139,28 @@ FG.ENDLESS_ITEMS = {
   secondWind:     { name: "Second Wind", tier: "silver", text: "Once per round, the first ally to fall gets back up with 30% HP." },
   bubbleWrap:     { name: "Bubble Wrap", tier: "silver", text: "Every ally starts each round with a Shield of 8% of their Max HP.",
     hooks: { roundStart(state) { for (const a of FG.engine.living(state.allies)) FG.Endless.shield(state, a, Math.round(a.maxHp * 0.08)); } } },
+  hotCocoa:       { name: "Hot Cocoa", tier: "silver", text: "At the start of every round, every ally is cleansed of all debuffs.",
+    hooks: { roundStart(state) { for (const a of FG.engine.living(state.allies)) {
+      const bad = a.effects.filter(e => !e.good && !e.aura);
+      if (!bad.length) continue;
+      a.effects = a.effects.filter(e => e.good || e.aura);
+      FG.engine.emit(state, { type: "effect", targetId: a.id, label: "Cleansed", kind: "dispel", name: "Debuffs", good: false });
+    } } } },
+  thornyMittens:  { name: "Thorny Mittens", tier: "silver", text: "When an enemy hits an ally, it takes 20% of that damage back.",
+    hooks: { unitHit(state, n, target, attacker, amount) {
+      if (target.side !== "ally" || target.isSummon || !attacker.alive || attacker.side !== "enemy" || !(amount > 0)) return;
+      FG.engine.dealDamage(state, target, { name: "Thorny Mittens", damageType: "physical", target: "enemy" }, attacker, { fixed: Math.max(1, Math.round(amount * 0.2)) });
+    } } },
+  underdog:       { name: "Underdog", tier: "silver", text: "Allies below 35% HP deal +30% damage.", dealt: (n, c) => c.hp < c.maxHp * 0.35 ? 0.3 : 0 },
+  bossHunter:     { name: "Boss Hunter", tier: "silver", text: "Mini-bosses and bosses take +20% damage.", dealt: (n, c, a, t) => t && (t.boss || t.mini) ? 0.2 : 0 },
+  stickyNotes:    { name: "Sticky Notes", tier: "silver", text: "Debuffs your party inflicts last 1 turn longer.", tweaks: { debuffDuration: v => v + 1 } },
+  batteryPack:    { name: "Battery Pack", tier: "silver", text: "Allies gain 20% more energy from every source.", mods: { energyGain: 0.2 } },
+  picnicBasket:   { name: "Picnic Basket", tier: "silver", text: "Each kill heals the ally with the lowest HP for 6% of their Max HP.",
+    hooks: { kill(state) {
+      const hurt = FG.engine.living(state.allies).filter(a => a.hp < a.maxHp).sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
+      if (hurt) FG.engine.healUnit(state, hurt, hurt, Math.round(hurt.maxHp * 0.06));
+    } } },
+  shieldPolish:   { name: "Shield Polish", tier: "silver", text: "Shields your party gives are 20% stronger.", tweaks: { shieldPower: v => v * 1.2 } },
 
   // ---- Gold ----
   goldenAcorn:    { name: "Golden Acorn", tier: "gold", text: "Every 3rd skill each round costs no SP.", everyThirdFree: true },
@@ -149,6 +171,13 @@ FG.ENDLESS_ITEMS = {
     dealt: (n, c) => new Set((c.squad || [c]).map(a => a.element)).size === 1 ? 0.35 : 0 },
   bountyBoard:    { name: "Bounty Board", tier: "gold", text: "+3% damage for each kill this round.", dealt: (n, c, a, t, el, state) => 0.03 * ((state && state.endless.kills) || 0) },
   phoenixFeather: { name: "Phoenix Feather", tier: "gold", text: "Once per run, when your party falls, everyone gets back up with 50% HP. Then it burns away." },
+  curtainCall:    { name: "Curtain Call", tier: "gold", text: "After an ally uses their ultimate, they take a free extra turn straight away.",
+    hooks: { allyActionEnd(state, n, caster, ability) {
+      if (!caster.kit || ability !== caster.kit.ultimate || !caster.alive || state.actingUnit !== caster) return;   // only their own turn's ultimate
+      caster.extraTurnPending = true; caster.nextUp = true;
+      FG.engine.applyEffect(state, null, caster, { type: "buff", id: "curtainCall", duration: 1, skipTick: true });
+      FG.engine.log(state, `  ${caster.name} takes a free turn (Curtain Call)`);
+    } } },
   // role items: offered only if the party has that role
   fightersBelt:   { name: "Fighter's Belt", tier: "gold", only: { role: "Fighter" }, text: "Fighters' basic attacks deal +150% damage.",
     dealt: (n, c, a) => c.role === "Fighter" && c.kit && a === c.kit.basic ? 1.5 : 0 },

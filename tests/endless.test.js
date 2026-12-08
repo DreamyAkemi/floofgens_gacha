@@ -372,6 +372,55 @@ test("Malware.zip: Mlem's ultimate implants a Weakness on every enemy it hits", 
   assert.ok(foes.every(u => u.effects.some(e => e.type === "implant")));
 });
 
+test("new Silvers: Hot Cocoa, Thorny Mittens, Underdog, Boss Hunter, Sticky Notes, Battery Pack, Picnic Basket, Shield Polish", () => {
+  const run = FG.Endless.newRun(team(), 52);
+  run.allies[0].effects = [{ type: "statMod", stat: "atk", value: -0.2, turns: 2, buffKey: "atkDown", name: "ATK Down", good: false }];
+  run.items = ["hotCocoa"];
+  let s = FG.Endless.startRound(run, { autoEnemies: false });
+  assert.ok(!s.allies[0].effects.some(e => !e.good && !e.aura), "Hot Cocoa cleansed the carried debuff");
+
+  s = roundWith(["Jello", "Oarebt", "Erlyn"], ["thornyMittens"]);
+  const foe = s.enemies[0], hp0 = foe.hp;
+  FG.engine.runHooks(s, "unitHit", s.allies[1], foe, 500);
+  assert.strictEqual(hp0 - foe.hp, 100, "20% of 500 back");
+
+  s = roundWith(["Jello", "Oarebt", "Erlyn"], ["underdog", "bossHunter"]);
+  const j = s.allies[0], e0 = s.enemies[0];
+  assert.strictEqual(FG.Endless.dealtBonus(j, j.kit.basic, e0, "Light"), 0);
+  j.hp = Math.floor(j.maxHp * 0.3); e0.mini = true;
+  assert.ok(Math.abs(FG.Endless.dealtBonus(j, j.kit.basic, e0, "Light") - 0.5) < 1e-9, "Underdog +30%, Boss Hunter +20%");
+
+  s = roundWith(["Jello", "Oarebt", "Erlyn"], ["stickyNotes", "batteryPack"]);
+  FG.engine.applyEffect(s, s.allies[0], s.enemies[0], { type: "statMod", stat: "def", value: -0.1, duration: 2 });
+  assert.strictEqual(s.enemies[0].effects.find(e => e.type === "statMod").turns, 3);
+  const a = s.allies[1]; a.energy = 0; FG.engine.gainEnergy(a, 10);
+  assert.strictEqual(a.energy, 12);
+
+  s = roundWith(["Jello", "Oarebt", "Erlyn"], ["picnicBasket"]);
+  const low = s.allies[2]; low.hp = 50;
+  kill(s, s.enemies[0]);
+  assert.ok(low.hp > 50, "the lowest ally healed");
+
+  const shieldOf = items => { const r = roundWith(["Soloko", "Oarebt", "Erlyn"], items), so = r.allies[0], t = r.allies[1];
+    t.effects = t.effects.filter(e => e.type !== "shield"); FG.engine.applyEffect(r, so, t, { type: "shield", power: 100, scale: "def" }); return t.effects.find(e => e.type === "shield").value; };
+  assert.ok(Math.abs(shieldOf(["shieldPolish"]) - shieldOf([]) * 1.2) <= 1);
+});
+
+test("Curtain Call: an ultimate gives that ally a free extra turn right away", () => {
+  const s = roundWith(["Jello", "Oarebt", "Erlyn"], ["curtainCall"]);
+  toPlayer(s);
+  const u = s.allies.find(a => a.id === s.current.id) || s.allies.find(a => s.current && a === s.current);
+  const who = u || s.allies[0];
+  who.energy = FG.ultCost(who);
+  const actions = s.actionCount;
+  const t = FG.targetableEnemies(s)[0];
+  FG.act(s, "ultimate", t && t.id);
+  toPlayer(s);
+  assert.strictEqual(s.phase === "player" ? (s.current.id || s.current) : null, who.id, "the same ally acts again");
+  assert.ok(who.effects.some(e => e.buffKey === "curtainCall"));
+  assert.strictEqual(s.actionCount, actions + 1, "the free turn has not counted yet");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); } catch (e) { failed += 1; console.log(`  FAIL ${name}\n       ${e.message}`); }

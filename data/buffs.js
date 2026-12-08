@@ -141,6 +141,12 @@ FG.NAMED_BUFFS = {
     description: "An extra turn from Erlyn's [Tailwind]: it does not count as an action, and its hits ignore 20% of the target's DEF / MDEF",
     effects: [{ type: "freeAction" }, { type: "ignoreDef", value: 0.2 }],
   },
+  // Gauntlet: the Curtain Call perk's free turn after an ultimate (it does not count as an action).
+  curtainCall: {
+    name: "Curtain Call", good: true, icon: "spd",
+    description: "A free extra turn after an ultimate (Curtain Call perk): it does not count as an action",
+    effects: [{ type: "freeAction" }],
+  },
   firedUp: {
     name: "Fired Up", good: true, icon: "dmg",
     effects: [{ type: "ignoreDef", value: 0.15 }, { type: "skillDiscount", value: 1 }, { type: "freeAction" }],
