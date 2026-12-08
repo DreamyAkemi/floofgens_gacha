@@ -26,15 +26,18 @@ Pick 3 characters ──► Round 1 ──► choose 1 of 3 items (1 reroll) ─
 ### Difficulty curve
 The `scale` multipliers the encounters already use (HP, ATK, DEF, SPD), set per round:
 
-| Round | Feels like | HP | ATK | DEF | SPD |
+| Round | Feels like | HP | ATK | DEF | Boss HP (on top) |
 |---|---|---|---|---|---|
-| 1–2 | easier than Easy | 0.8 | 0.8 | 1.0 | 1.0 |
-| 3–4 | Hard | 1.3 → 1.5 | 1.4 → 1.5 | 1.1 | 1.05 |
-| 5–7 | harder | 1.8 → 2.3 | 1.7 → 2.0 | 1.2 | 1.08 |
-| 8–10 | very very hard | 2.7 → 3.5 | 2.2 → 2.6 | 1.3 | 1.1 |
-| 11+ (if endless) | | +12% per round | +8% per round | | |
+| 1–3 | a walk in the park | 0.45 → 0.65 | 0.5 → 0.72 | 0.6 → 0.8 | ×0.5 → ×0.6 |
+| 4 | warming up | 0.85 | 0.95 | 0.92 | ×0.7 |
+| 5 | Hard | 1.05 | 1.2 | 1.02 | ×0.8 |
+| 6–7 | harder | 1.3 → 1.55 | 1.45 → 1.7 | 1.1 → 1.16 | ×0.85 → ×0.9 |
+| 8–10 (2 bosses) | very very hard | 1.8 → 2.35 | 1.9 → 2.3 | 1.2 → 1.26 | ×0.8 → ×0.9 |
 
-The numbers get tuned with the simulator, like the existing fights, once items exist. A run without good items should die around R5–6.
+**Decided (playtest feedback):** the first 3 rounds are very easy, building up to Hard by Round 5, then much harder.
+Bosses get their own HP multiplier on top of the round's (`scale.boss`, Endless only) so an early boss isn't a wall:
+the Round 1 boss has about a quarter of its normal HP. Simulated runs (`node tools/endless-sim.js`, random perks, the
+auto-player) clear R1–3 every time and mostly fall between R4 and R7.
 
 ### Which enemies
 - Each round has a **theme** (biome): Meadow, Cavern, Desert, then Snowfield (we have the background already).
@@ -100,9 +103,11 @@ shields others, and a Snow Owl that debuffs), plus 1–2 minions tied to each ne
 
 Some items are **stackable** (taking it again makes it stronger); most can only be taken once.
 
-**The item bar** on the right shows the items taken. A long tap or hover shows what each item does and, where it counts
-something, its counter ("12 / 20 kills"). Items that trigger light up for a moment.
-- **Decided:** the bar has **10 slots in two columns of 5** (a run to R10 offers 9 picks, so every pick fits).
+**Decided: in the game they are called perks.** One icon per rarity (no art per perk). The code still says "items".
+
+**The perks** sit in the top-right corner of the board (the side bar is gone, in every mode). One group per rarity on a
+single line, Bronze to Prismatic; the perks of a rarity overlap like a fanned hand of cards, with enough of each showing to
+hover it (a long tap on phones, later). Perks that trigger light up for a moment.
 - **Decided: items can never be tampered with.** No enemy, boss or effect can disable, steal, hex or remove an item.
 
 ### Plain power (Bronze, stackable)
@@ -208,7 +213,7 @@ One for each character, built around their kit, and really strong. To theorycraf
    staying down. Items work as passive hooks (no buff slots). Tests.
 2. **Run state:** team, round, items, seed. Save and continue (between rounds first, then mid-fight via replay).
 3. **Screens:** Endless entry (new run / continue), the item pick screen (3 cards of one tier, reroll), the round banner,
-   the queue counter on the board, and the 10-slot item bar (2 columns of 5) with placeholder tier icons.
+   the queue counter on the board, and the perks in the top-right corner with one placeholder icon per rarity.
 4. **Items:** the Bronze, Silver and Gold sets above; Prismatic character items as we theorycraft them.
 5. **Bosses and enemies:** the 6 new bosses, their minions and a Snowfield set (portraits needed).
    Endless can be playable early with the 2 existing bosses while the new ones are made.
@@ -220,7 +225,7 @@ One for each character, built around their kit, and really strong. To theorycraf
   (`tests/endless.test.js` checks this). Screens: `js/endless-ui.js` plus a few Endless branches in `js/battle-board.js`.
 - **The loop:** the Endless menu (new run / continue / abandon, best run), party pick, rounds with drop-ins and a boss at the end,
   minions fleeing, HP and energy carried over, fallen allies staying down, the item pick (one tier per offer, 50/30/15/5,
-  one reroll that rolls the tier again, Prismatic guaranteed after Round 5), the 10-slot item bar, and the run-over / victory screen.
+  one reroll that rolls the tier again, Prismatic guaranteed after Round 5), the perks in the top-right corner, and the run-over / victory screen.
 - **Saving:** after every action. Continuing replays the round's choices, so a run resumes exactly where it was left.
 - **Enemies:** only the existing ones for now. Rounds cycle Meadow, Cavern, Desert. Meadow has no boss yet, so it borrows the
   Void Titan or the Dune Tyrant. The new bosses and enemies (ENDLESS_ENEMIES.md) come next.

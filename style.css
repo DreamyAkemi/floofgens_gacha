@@ -208,6 +208,11 @@ dialog::backdrop{background:#0b0603cc}
 #mute-btn:hover{background:#5a3a20}
 #options-btn{position:fixed;right:56px;bottom:10px;z-index:50;width:38px;height:38px;border-radius:50%;border:2px solid #e2c27a;background:#3b2614cc;color:#fff3cf;font-size:20px;line-height:1;cursor:pointer;padding:0;display:grid;place-items:center}
 #options-btn:hover,#options-btn.on{background:#5a3a20}
+/* the battle's Fast and Leave buttons sit with Options and Sound in the bottom-right corner (they hide with the board) */
+.battle-btns{position:fixed;right:102px;bottom:10px;z-index:50;display:flex;gap:8px}
+#battle-btns .btn.small{height:38px;border-radius:19px;padding:0 14px;border:2px solid #e2c27a;background:#3b2614cc;color:#fff3cf;box-shadow:none;filter:none;text-shadow:none}
+#battle-btns .btn.small:hover{background:#5a3a20}
+#battle-btns .btn.small.on{background:#7a4f1c;border-color:#ffd77a}
 #options-panel{position:fixed;right:10px;bottom:56px;z-index:51;width:270px;padding:10px 14px 12px;border-radius:12px;border:2px solid #e2c27a;background:#3b2614f2;color:#fff3cf;box-shadow:0 6px 18px #0008;font-size:14px}
 #options-panel[hidden]{display:none}
 #options-panel .opt-title{font-weight:bold;letter-spacing:.04em;color:#f3d48a;margin-bottom:6px}

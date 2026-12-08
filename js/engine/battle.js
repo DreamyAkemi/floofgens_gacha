@@ -51,6 +51,12 @@ FG.createEnemy = (id, slot, wave = 0, scale = null) => {
     for (const k of ["atk", "matk"]) stats[k] = Math.round(stats[k] * (scale.atk || 1));
     for (const k of ["def", "mdef"]) stats[k] = Math.round(stats[k] * (scale.def || 1));
     stats.spd = Math.round(stats.spd * (scale.spd || 1));
+    if (scale.boss && def.boss) {   // Endless only: bosses get their own multipliers on top
+      const b = scale.boss;
+      stats.hp = Math.round(stats.hp * (b.hp || 1));
+      for (const k of ["atk", "matk"]) stats[k] = Math.round(stats[k] * (b.atk || 1));
+      for (const k of ["def", "mdef"]) stats[k] = Math.round(stats[k] * (b.def || 1));
+    }
   }
   return {
     id: wave === 0 ? `enemy${slot}` : `enemy${slot}w${wave}`, side: "enemy", name: def.name, slot, defId: id,

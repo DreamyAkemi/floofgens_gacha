@@ -47,11 +47,12 @@
   const buildBoard = () => {
     root().innerHTML = `
       <div class="rotate-note">Please turn your device sideways to play.</div>
+      <div class="battle-btns" id="battle-btns"><button class="btn small" id="fast-btn">⏩ Fast</button><button class="btn small" id="leave-btn">Leave battle</button></div>
       <div class="stage-box" id="stage-box"><div class="table">
         <div class="table-top">
           <span class="ribbon" id="wave-label"></span>
           <span class="hint">Hover abilities, enemy moves and buffs for details. Right-click a character for their profile</span>
-          <span class="top-btns"><button class="btn small" id="fast-btn">⏩ Fast</button> <button class="btn small" id="leave-btn">Leave battle</button></span>
+          <span class="perk-bar" id="perk-bar"></span>
         </div>
         <div class="row enemies" id="enemy-row"></div>
         <div class="mat">
@@ -70,7 +71,6 @@
           <div class="turn-order" id="turn-order" title="Turn order"></div>
           <div class="sp-row"><span class="mat-label">SP</span><span id="sp-pips"></span></div>
         </div>
-        <div class="inventory" id="inventory" title="Inventory"></div>
         <div class="result" id="result" hidden></div>
       </div></div>`;
     cards = {};
@@ -81,7 +81,7 @@
       FG.$("ally-row").append(card);
     }
     buildEnemyRow();
-    drawInventory();
+    drawPerks();
     chatSay({ system: run ? `Round ${run.round}: ${S.enemies.map(e => e.name).join(", ")} (${S.endless.queue.length} more to come)` : `Wave 1: ${S.enemies.map(e => e.name).join(", ")}` });
     fitStage();
     fitNames();
@@ -161,33 +161,26 @@
   const setRibbonSide = enemy => document.querySelector("#battle-board .mat").classList.toggle("enemy-turn", enemy);
   const setBanner = text => { FG.$("banner").textContent = text; FG.fitText(FG.$("banner"), 13); };
 
-  // ---- inventory bar (items come later; for now it shows the empty slots) ----
-
-  const drawInventory = () => {
-    if (run) return drawEndlessItems();
-    FG.$("inventory").innerHTML = '<div class="inv-title">Items</div>' +
-      Array.from({ length: FG.INVENTORY_SLOTS }, (_, i) => {
-        const item = FG.ITEMS[FG.loadout[i]];
-        return item
-          ? `<button class="inv-slot full" data-slot="${i}" title="${FG.escapeText(item.name)}"><img src="${item.icon}" alt=""></button>`
-          : `<div class="inv-slot" title="Empty slot"></div>`;
+  // ---- Endless perks: top right of the board ----
+  // One group per rarity on a single line (Bronze to Prismatic, the best in the corner). The perks of a rarity overlap
+  // like a fanned hand of cards, with enough of each showing to hover it; the hovered one lifts to the front.
+  const drawPerks = () => {
+    const bar = FG.$("perk-bar");
+    if (!run) { bar.innerHTML = ""; return; }
+    const groups = ["bronze", "silver", "gold", "prismatic"].map(tier => {
+      const ids = run.items.filter(id => FG.ENDLESS_ITEMS[id].tier === tier);
+      if (!ids.length) return "";
+      const step = ids.length > 1 ? Math.max(12, Math.min(22, Math.floor(96 / (ids.length - 1)))) : 0;   // tighter as a group fills
+      const perks = ids.map((id, i) => {
+        const it = FG.ENDLESS_ITEMS[id];
+        return `<span class="perk t-${tier}" data-item="${id}" data-tip-name="${FG.escapeText(`${it.name} · ${FG.ENDLESS.tiers[tier].name}`)}" data-tip-desc="${FG.escapeText(it.text)}" style="left:${i * step}px;z-index:${i + 1}"><img src="${FG.asset(FG.Endless.itemIcon(id))}" alt="${FG.escapeText(it.name)}"></span>`;
       }).join("");
-  };
-
-  // Endless: the run's items, 10 slots in two columns of 5. Hover (or long-press) for what each one does.
-  const drawEndlessItems = () => {
-    const inv = FG.$("inventory");
-    inv.classList.add("endless");
-    const n = FG.ENDLESS.itemSlots, items = run.items;
-    inv.innerHTML = '<div class="inv-title">Items</div><div class="inv-grid">' + Array.from({ length: n }, (_, i) => {
-      const id = items[i], it = id && FG.ENDLESS_ITEMS[id];
-      return it
-        ? `<div class="inv-slot full t-${it.tier}" data-item="${id}" title="${FG.escapeText(`${it.name} (${FG.ENDLESS.tiers[it.tier].name})\n${it.text}`)}"><img src="${FG.asset(FG.Endless.itemIcon(id))}" alt=""></div>`
-        : `<div class="inv-slot" title="Empty slot"></div>`;
-    }).join("") + "</div>";
+      return `<span class="perk-group t-${tier}" style="width:${36 + (ids.length - 1) * step}px">${perks}</span>`;
+    }).join("");
+    bar.innerHTML = groups || `<span class="perk-none">No perks yet</span>`;
   };
   const flashItem = id => {
-    for (const el of document.querySelectorAll(`#inventory [data-item="${id}"]`)) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
+    for (const el of document.querySelectorAll(`#perk-bar [data-item="${id}"]`)) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
   };
 
   // ---- chat-style battle log ----
@@ -519,7 +512,7 @@
 
   // ---- hover info: abilities, enemy intents and buff/debuff icons (right-click on a card still opens its profile) ----
   const hoverHtml = el => {
-    const ability = el.closest(".ability"), intent = el.closest(".intent"), st = el.closest(".st[data-tip-name]");
+    const ability = el.closest(".ability"), intent = el.closest(".intent"), st = el.closest(".st[data-tip-name], .perk[data-tip-name]");
     if (st) return `<div class="pop-title${st.classList.contains("unique") ? " bf-unique" : ""}">${st.dataset.tipName}</div><div class="desc">${st.dataset.tipDesc}</div>`;
     if (ability && S && S.phase === "player") { const entry = FG.getActions(S).find(a => a.key === ability.dataset.key); if (entry) return abilityInfo(S.allies[S.active], entry); }
     if (intent) { const enemy = shownEnemies.find(en => cards[en.id].parentElement.contains(intent)); if (enemy && enemy.alive && enemy.intent && S.enemies.includes(enemy)) return intentInfo(enemy); }
@@ -528,7 +521,7 @@
   document.addEventListener("mouseover", e => {
     const board = FG.$("battle-board");
     if (board.hidden || !board.contains(e.target)) return;
-    const el = e.target.closest(".ability, .intent, .st[data-tip-name]");
+    const el = e.target.closest(".ability, .intent, .st[data-tip-name], .perk[data-tip-name]");
     if (el === hoverEl) return;
     hoverEl = el;
     if (!el) { hidePop(); return; }

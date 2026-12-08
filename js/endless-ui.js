@@ -1,4 +1,4 @@
-// Endless mode screens: the Endless menu (new run / continue), the item pick between rounds, the end of a run.
+// Endless mode screens: the Endless menu (new run / continue), the perk pick between rounds, the end of a run.
 // The rounds themselves are played on the normal battle board (js/battle-board.js), which calls back here.
 (() => {
   const E = () => FG.ENDLESS, ITEMS = () => FG.ENDLESS_ITEMS;
@@ -16,7 +16,7 @@
       <img class="ei-icon" src="${FG.asset(FG.Endless.itemIcon(id))}" alt="">
       <b class="ei-name">${esc(it.name)}</b>
       <span class="ei-text">${esc(it.text)}</span>
-      ${it.only && it.only.character ? `<span class="ei-for">${esc(it.only.character)}'s item</span>` : ""}
+      ${it.only && it.only.character ? `<span class="ei-for">${esc(it.only.character)}'s perk</span>` : ""}
     </${opts.button ? "button" : "div"}>`;
   };
 
@@ -28,16 +28,16 @@
       <div class="screen-head"><h2>Endless Battle</h2><button class="btn" id="back-endless">← Back</button></div>
       <div class="panel endless-menu">
         <p class="endless-pitch">Enemies keep coming: when one falls, the next drops in. Each round ends with a <b>boss</b>.
-        Between rounds, pick <b>1 of 3 items</b> (one reroll). HP carries over, and a fallen ally stays down. Clear <b>Round ${E().rounds}</b> to win.</p>
+        Between rounds, pick <b>1 of 3 perks</b> (one reroll). HP carries over, and a fallen ally stays down. Clear <b>Round ${E().rounds}</b> to win.</p>
         ${saved ? `<div class="endless-saved">
             <div class="es-faces">${saved.team.map((n, i) => { const c = charByName(n); return `<span class="es-face ${saved.allies[i].alive ? "" : "down"}" style="background-image:url('${c.image}')" title="${esc(n)}"></span>`; }).join("")}</div>
-            <div class="es-info"><b>Run in progress</b><span>Round ${saved.round} of ${E().rounds} · ${saved.items.length} item${saved.items.length === 1 ? "" : "s"}${saved.status === "picking" ? " · picking an item" : ""}</span></div>
+            <div class="es-info"><b>Run in progress</b><span>Round ${saved.round} of ${E().rounds} · ${saved.items.length} perk${saved.items.length === 1 ? "" : "s"}${saved.status === "picking" ? " · picking a perk" : ""}</span></div>
             <button class="btn primary" id="e-continue">Continue run</button>
             <button class="btn" id="e-abandon">Abandon</button>
           </div>` : ""}
         <div class="setup-actions"><button class="btn ${saved ? "" : "primary"}" id="e-new">New run</button></div>
         ${b ? `<p class="endless-best">Best run: <b>${b.won ? `won all ${E().rounds} rounds` : `Round ${b.round}`}</b> with ${b.team.map(esc).join(", ")}</p>` : ""}
-        <p class="muted endless-note">Endless is new and still being balanced: the item list, enemies and numbers will change. Every round can be exported as a fight log from the result screen.</p>
+        <p class="muted endless-note">Endless is new and still being balanced: the perk list, enemies and numbers will change. Every round can be exported as a fight log from the result screen.</p>
       </div>`;
     FG.$("back-endless").onclick = () => FG.show("home");
     FG.$("e-new").onclick = () => {
@@ -94,7 +94,7 @@
       return `<span class="ep-ally ${a.alive ? "" : "down"}"><span class="es-face" style="background-image:url('${c.image}')"></span>${a.alive ? `${now} / ${max} HP` : "Down"}</span>`; }).join("");
     box.innerHTML = `<div class="result-card won endless-pick">
       <div class="result-ribbon"><h2>${esc(title)}</h2></div>
-      <div class="ep-sub">Pick an item for the rest of the run. Next: <b>Round ${run.round + 1}</b> of ${E().rounds}.</div>
+      <div class="ep-sub">Pick a perk for the rest of the run. Next: <b>Round ${run.round + 1}</b> of ${E().rounds}.</div>
       <div class="ep-party">${hp}</div>
       <div class="ep-tier" style="--tier:${t.color}">${t.name} pick${o.guaranteed ? " (guaranteed after Round " + E().prismaticAfterRound + ")" : ""}</div>
       <div class="ep-cards">${o.items.map(id => itemCard(id, { button: true })).join("")}</div>
@@ -117,7 +117,7 @@
     box.innerHTML = `<div class="result-card ${won ? "won" : "lost"} endless-end">
       <div class="result-ribbon"><h2>${won ? "Endless cleared!" : "Run over"}</h2></div>
       <p class="result-sub">${won ? `All ${E().rounds} rounds beaten with ${run.team.map(esc).join(", ")}!` : `Your party fell in <b>Round ${run.round}</b>.`}</p>
-      <div class="ee-items">${run.items.length ? run.items.map(id => itemCard(id)).join("") : `<span class="muted">No items taken.</span>`}</div>
+      <div class="ee-items">${run.items.length ? run.items.map(id => itemCard(id)).join("") : `<span class="muted">No perks taken.</span>`}</div>
       <div class="setup-actions">
         <button class="btn primary" id="ee-new">New run</button>
         <button class="btn" id="ee-menu">Endless menu</button>

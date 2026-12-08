@@ -6,18 +6,20 @@ FG.ENDLESS = {
   fieldSize: 3,     // enemies on the field at once
   // One entry per round: how many enemies its queue holds (bosses included, always last), how many bosses,
   // and the enemies' stat multipliers (hp, atk = ATK and MATK, def = DEF and MDEF, spd), like an encounter's `scale`.
-  // Tuned against the base enemy stats in data/enemies.js; R1-2 easier than Easy, R3-4 like Hard, R5-7 harder, R8-10 very hard.
+  // `boss` multiplies the bosses' stats once more on top (only Endless sets it), so a boss stays a boss without
+  // turning into a wall. Tuned against the base enemy stats in data/enemies.js: R1-3 a walk in the park,
+  // building up to Hard by R5, then much harder from there.
   roundTable: [
-    { size: 5,  bosses: 1, scale: { hp: 0.75, atk: 0.8,  def: 0.95, spd: 0.97 } },
-    { size: 5,  bosses: 1, scale: { hp: 0.85, atk: 0.9,  def: 1.0,  spd: 1.0 } },
-    { size: 6,  bosses: 1, scale: { hp: 1.0,  atk: 1.15, def: 1.05, spd: 1.0 } },
-    { size: 6,  bosses: 1, scale: { hp: 1.1,  atk: 1.3,  def: 1.1,  spd: 1.02 } },
-    { size: 7,  bosses: 1, scale: { hp: 1.3,  atk: 1.45, def: 1.12, spd: 1.03 } },
-    { size: 7,  bosses: 1, scale: { hp: 1.45, atk: 1.6,  def: 1.15, spd: 1.04 } },
-    { size: 8,  bosses: 1, scale: { hp: 1.6,  atk: 1.75, def: 1.18, spd: 1.05 } },
-    { size: 9,  bosses: 2, scale: { hp: 1.8,  atk: 1.9,  def: 1.2,  spd: 1.06 } },
-    { size: 9,  bosses: 2, scale: { hp: 2.0,  atk: 2.05, def: 1.22, spd: 1.07 } },
-    { size: 10, bosses: 2, scale: { hp: 2.25, atk: 2.2,  def: 1.25, spd: 1.08 } },
+    { size: 4,  bosses: 1, scale: { hp: 0.45, atk: 0.5,  def: 0.6,  spd: 0.92, boss: { hp: 0.5 } } },
+    { size: 5,  bosses: 1, scale: { hp: 0.55, atk: 0.6,  def: 0.7,  spd: 0.94, boss: { hp: 0.55 } } },
+    { size: 5,  bosses: 1, scale: { hp: 0.65, atk: 0.72, def: 0.8,  spd: 0.96, boss: { hp: 0.6 } } },
+    { size: 6,  bosses: 1, scale: { hp: 0.85, atk: 0.95, def: 0.92, spd: 1.0,  boss: { hp: 0.7 } } },
+    { size: 7,  bosses: 1, scale: { hp: 1.05, atk: 1.2,  def: 1.02, spd: 1.02, boss: { hp: 0.8 } } },
+    { size: 7,  bosses: 1, scale: { hp: 1.3,  atk: 1.45, def: 1.1,  spd: 1.04, boss: { hp: 0.85 } } },
+    { size: 8,  bosses: 1, scale: { hp: 1.55, atk: 1.7,  def: 1.16, spd: 1.05, boss: { hp: 0.9 } } },
+    { size: 9,  bosses: 2, scale: { hp: 1.8,  atk: 1.9,  def: 1.2,  spd: 1.06, boss: { hp: 0.8 } } },
+    { size: 9,  bosses: 2, scale: { hp: 2.05, atk: 2.1,  def: 1.23, spd: 1.07, boss: { hp: 0.85 } } },
+    { size: 10, bosses: 2, scale: { hp: 2.35, atk: 2.3,  def: 1.26, spd: 1.08, boss: { hp: 0.9 } } },
   ],
   // Rounds cycle through the biomes. Each has its pool of common enemies and its bosses (`anyBoss` can show up anywhere).
   // Snowfield joins once its enemies exist (docs/ENDLESS_ENEMIES.md).
@@ -37,13 +39,13 @@ FG.ENDLESS = {
   },
   prismaticAfterRound: 5,   // the pick after clearing this round is always Prismatic
   offerSize: 3,
-  itemSlots: 10,
-  icons: {   // placeholder icons until items get their own art (one gem per tier)
-    bronze: "assets/ui/item-bronze.svg", silver: "assets/ui/item-silver.svg", gold: "assets/ui/item-gold.svg", prismatic: "assets/ui/item-prismatic.svg",
+  icons: {   // one icon per rarity (perks have no art of their own); placeholder gems for now
+    bronze: "assets/ui/perk-bronze.svg", silver: "assets/ui/perk-silver.svg", gold: "assets/ui/perk-gold.svg", prismatic: "assets/ui/perk-prismatic.svg",
   },
 };
 
-// ---- Items ----
+// ---- Perks ----
+// (called perks in the game; the code still says items)
 // name, tier, text (shown on the pick card and the item bar), stack (true: can be taken again, and adds up)
 // Optional shapes, all per copy owned:
 //   stats       { atk, matk, def, mdef, hp: +% as 0.1; spd: flat }   applied to every ally at the start of each round

@@ -22,6 +22,15 @@ test("a normal fight never turns on Endless rules", () => {
   assert.ok(!s.events.some(e => e.type === "reinforce"));
 });
 
+test("bosses take the round's extra boss multiplier; minions and normal fights don't", () => {
+  const scale = FG.ENDLESS.roundTable[0].scale;
+  const titan = FG.createEnemy("voidTitan", 0, 0, scale), imp = FG.createEnemy("emberImp", 0, 0, scale);
+  assert.strictEqual(titan.maxHp, Math.round(Math.round(FG.enemies.voidTitan.stats.hp * scale.hp) * scale.boss.hp));
+  assert.strictEqual(imp.maxHp, Math.round(FG.enemies.emberImp.stats.hp * scale.hp));
+  assert.ok(titan.maxHp < FG.enemies.voidTitan.stats.hp * 0.3, "the Round 1 boss is a lot softer than a normal fight's");
+  assert.strictEqual(FG.createEnemy("voidTitan", 0, 0, { hp: 0.5 }).maxHp, Math.round(FG.enemies.voidTitan.stats.hp * 0.5));
+});
+
 test("a round: 3 enemies on the field, the queue drops in to fill the spot of the one that fell, bosses last", () => {
   const run = FG.Endless.newRun(team(), 11);
   const plan = run.roundPlan;
