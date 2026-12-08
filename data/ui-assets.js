@@ -12,7 +12,7 @@ FG.UI_ASSETS = {
   cardFrame:     "assets/ui/card-frame.webp",         // parchment card every character/enemy sits on
   nameRibbon:    "assets/ui/name-ribbon.webp",        // green banner under the active character's portrait
   ribbon:        "assets/ui/ribbon.webp",             // brown torn ribbon (not used yet)
-  fancyRibbon:   "assets/ui/fancy-ribbon.webp",       // the long green ribbon across the middle
+  fancyRibbon:   "assets/ui/fancy-ribbon.webp",       // not used any more: the middle banner is drawn in code (js/nameplate.js)
   button:        "assets/ui/button.webp",             // parchment label: wave label, enemy move labels, Fast / Leave and general buttons
   abilityButton: "assets/ui/skill-button.webp",       // ability buttons
   skillPoint:    "assets/ui/skillpoint.webp",         // a full skill point

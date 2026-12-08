@@ -55,11 +55,7 @@
           <span class="perk-bar" id="perk-bar"></span>
         </div>
         <div class="row enemies" id="enemy-row"></div>
-        <div class="mat">
-          <div class="mat-spacer"></div>
-          <div class="mat-banner" id="banner"></div>
-          <div class="mat-spacer"></div>
-        </div>
+        <div class="mat">${FG.nameplate.markup()}</div>
         <div class="row allies" id="ally-row"></div>
         <div class="action-band">
           <div class="action-panel">
@@ -140,7 +136,7 @@
   // Long names shrink to fit their card and the ribbon instead of wrapping.
   const fitNames = () => {
     document.querySelectorAll("#battle-board .fcard-name").forEach(el => FG.fitText(el, 9));
-    FG.fitText(FG.$("banner"), 13);
+    FG.nameplate.refit();
   };
   // The board is drawn at a fixed 1600x900 and scaled to the space available (see .table in battle.css).
   const STAGE_W = 1600, STAGE_H = 900;
@@ -161,9 +157,10 @@
   const refit = () => { fitStage(); if (!FG.$("battle-board").hidden) fitNames(); };
   addEventListener("resize", refit);
   addEventListener("orientationchange", refit);
-  // The middle ribbon turns red while enemies act.
-  const setRibbonSide = enemy => document.querySelector("#battle-board .mat").classList.toggle("enemy-turn", enemy);
-  const setBanner = text => { FG.$("banner").textContent = text; FG.fitText(FG.$("banner"), 13); };
+  // The banner across the middle (js/nameplate.js): its message, and its state (green: our turn, parchment: picking a
+  // target, burgundy: an enemy acts, purple: an ultimate).
+  const setRibbon = state => FG.nameplate.state(state);
+  const setBanner = text => FG.nameplate.set(text);
 
   // ---- Endless perks: top right of the board ----
   // One group per rarity on a single line (Bronze to Prismatic, the best in the corner). The perks of a rarity overlap
@@ -338,7 +335,7 @@
       `<i class="pip ${i < S.sp ? "full" : ""}"></i>`).join("");
     drawActions();
     if (!busy) setBanner(playing ? `${S.allies[S.active].name}'s turn` : "");
-    setRibbonSide(S.phase === "enemy");
+    if (!busy) setRibbon(S.phase === "enemy" ? "enemy" : pendingKey ? "target" : "turn");
     if (S.phase === "won" || S.phase === "lost") showResult();
   };
 
@@ -435,7 +432,8 @@
     if (pendingKey) {
       for (const u of FG.validTargets(S, S.allies[S.active], entry.ability)) cards[u.id].classList.add("targetable");
       setBanner(`Choose a target for ${entry.ability.name}`);
-    } else setBanner(`${S.allies[S.active].name}'s turn`);
+      setRibbon("target");
+    } else { setBanner(`${S.allies[S.active].name}'s turn`); setRibbon("turn"); }
     drawActions();
   };
 
@@ -704,7 +702,7 @@
         if (!ev.passive) ratChain = 0;   // a new action: Jello's chain of rat explosions starts over
         if (ix > 0) await settle();   // the previous action's effects must finish before this one starts
         const enemyActs = ev.casterId.startsWith("enemy");
-        setRibbonSide(enemyActs);
+        setRibbon(enemyActs ? "enemy" : ev.ult ? "ult" : "turn");
         const sp = ev.spGain ? ` (+${ev.spGain} SP)` : ev.cost ? ` (−${ev.cost} SP)` : ev.ult ? " (Ultimate)" : "";
         chatSay({ unit: units[ev.casterId], text: `${ev.passive ? "Passive:" : "Uses"} <b>${FG.escapeText(ev.name)}</b>${sp}` });
         let dashing = false, castMs = 0;
