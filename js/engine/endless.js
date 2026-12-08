@@ -282,6 +282,17 @@
 
   // ---- between rounds ----
 
+  // Adds this round's per-ally numbers (FG.battleStats) to the run's totals, for the run-end screen.
+  const SUM_KEYS = ["dealt", "taken", "healed", "actions", "ultimates", "kills", "weakHits", "boosted", "shielded"];
+  const addStats = (run, state) => {
+    if (!FG.battleStats || !state.events) return;
+    const st = FG.battleStats(state);
+    const t = run.stats || (run.stats = { allies: run.team.map(() => ({ biggest: 0, ...Object.fromEntries(SUM_KEYS.map(k => [k, 0])) })), totalDealt: 0, totalTaken: 0 });
+    st.list.forEach((r, i) => { const a = t.allies[i]; if (!a) return; SUM_KEYS.forEach(k => { a[k] += r[k] || 0; }); a.biggest = Math.max(a.biggest, r.biggest || 0); });
+    t.totalDealt += st.totalDealt; t.totalTaken += st.totalTaken;
+    run.lastRoundStats = { dealt: st.totalDealt, taken: st.totalTaken };
+  };
+
   // Call once the round's battle is over: saves HP and energy into the run, then either ends the run or opens the item pick.
   const endRound = (run, state) => {
     run.decisions = [];
@@ -295,9 +306,11 @@
       const { squad, ...plain } = r;
       return { ...JSON.parse(JSON.stringify(plain)), effects: packEffects(r.effects || [], allyIds) };
     });
+    addStats(run, state);
     if (state.result !== "won") { run.status = "lost"; return run; }
     if (state.result === "won" && run.round >= E().rounds) run.miniDrops = (run.miniDrops || 0) + (state.endless.drops || 0);   // the last round's mini-boss counts too
-    run.history.push({ round: run.round, biome: run.roundPlan.biome, actions: state.actionCount - (state.endless.firstAction || 0), standing: living(state.allies).length });
+    run.history.push({ round: run.round, biome: run.roundPlan.biome, actions: state.actionCount - (state.endless.firstAction || 0), standing: living(state.allies).length,
+      dealt: run.lastRoundStats ? run.lastRoundStats.dealt : 0, taken: run.lastRoundStats ? run.lastRoundStats.taken : 0 });
     const c = counts(run);
     run.allies.forEach((a, i) => {
       if (!a.alive) return;

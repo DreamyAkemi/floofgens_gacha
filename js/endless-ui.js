@@ -117,12 +117,22 @@
   const showRunEnd = (box, S, run) => {
     box.hidden = false;
     const won = run.status === "won";
-    // the party as it finished, a few numbers, then the perks as small chips by rarity (hover one for what it does)
-    const party = run.allies.map((a, i) => { const c = charByName(run.team[i]), max = FG.Endless.maxHpOf(run, i), now = a.hp == null ? max : a.hp;
-      return `<span class="ep-ally ${a.alive ? "" : "down"}"><span class="es-face${a.alive ? "" : " down"}" style="background-image:url('${c.image}')"></span><b>${esc(c.name)}</b> ${a.alive ? `${now} / ${max} HP` : "Down"}</span>`; }).join("");
+    // the summary numbers, the whole run per ally (same table as a normal fight), one tile per round, then the perks as chips by rarity
     const cleared = won ? E().rounds : run.round - 1;
-    const stats = [["Rounds cleared", `${cleared} / ${E().rounds}`], ["Actions", run.actions || 0], ["Mini-bosses beaten", run.miniDrops || 0], ["Perks", run.items.length]]
+    const n = v => Math.round(v).toLocaleString();
+    const R = run.stats || { allies: [], totalDealt: 0, totalTaken: 0 };
+    const st = { list: run.team.map((name, i) => { const c = charByName(name);
+      const a = run.allies[i], max = FG.Endless.maxHpOf(run, i), now = a.hp == null ? max : a.hp;
+      return { id: `ally${i}`, name: c.name, char: c, note: a.alive ? `${now} / ${max} HP` : "Down", down: !a.alive, dealt: 0, taken: 0, healed: 0, actions: 0, ultimates: 0, kills: 0, weakHits: 0, biggest: 0, boosted: 0, shielded: 0, ...(R.allies[i] || {}) }; }),
+      totalDealt: R.totalDealt, totalTaken: R.totalTaken, actions: run.actions || 0 };
+    const sum = k => st.list.reduce((t, r) => t + (r[k] || 0), 0);
+    const stats = [["Rounds cleared", `${cleared} / ${E().rounds}`], ["Actions", n(run.actions || 0)], ["Damage dealt", n(R.totalDealt)], ["Healing", n(sum("healed"))],
+      ["Shields soaked", n(sum("shielded"))], ["Enemies defeated", n(sum("kills"))], ["Mini-bosses", run.miniDrops || 0], ["Perks", run.items.length]]
       .map(([k, v]) => `<span class="ee-stat"><small>${k}</small><b>${v}</b></span>`).join("");
+    // one small tile per round: how long it took and the damage both ways
+    const rounds = run.history.map(h => { const b = E().biomes.find(x => x.id === h.biome);
+      return `<span class="ee-round" title="${esc(b ? b.name : "")}"><b>R${h.round}</b><small>${h.actions} actions</small><small class="d">${n(h.dealt || 0)} dealt</small><small class="t">${n(h.taken || 0)} taken</small></span>`; }).join("")
+      + (won ? "" : `<span class="ee-round lost"><b>R${run.round}</b><small>Fell here</small></span>`);
     const perks = Object.entries(E().tiers).map(([tier, T]) => {
       const ids = run.items.filter(id => ITEMS()[id].tier === tier);
       return ids.length ? `<div class="ee-row"><span class="ee-tier" style="--tier:${T.color}">${T.name}</span><span class="ee-chips">${ids.map(id => {
@@ -133,9 +143,13 @@
     box.innerHTML = `<div class="result-card ${won ? "won" : "lost"} endless-end">
       <div class="result-ribbon"><h2>${won ? "Gauntlet cleared!" : "Run over"}</h2></div>
       <p class="result-sub">${won ? `All ${E().rounds} rounds beaten!` : `Your party fell in <b>Round ${run.round}</b>.`}</p>
-      <div class="ep-party">${party}</div>
       <div class="ee-stats">${stats}</div>
-      <div class="ee-perks">${perks || `<span class="muted">No perks taken.</span>`}</div>
+      <h3 class="ee-head">Whole run, per ally</h3>
+      ${FG.statTable(st, { cls: "ee-table" })}
+      <div class="ee-cols">
+        <div><h3 class="ee-head">Rounds</h3><div class="ee-rounds">${rounds || `<span class="muted">No round cleared.</span>`}</div></div>
+        <div><h3 class="ee-head">Perks</h3><div class="ee-perks">${perks || `<span class="muted">No perks taken.</span>`}</div></div>
+      </div>
       <div class="setup-actions">
         <button class="btn primary" id="ee-new">New run</button>
         <button class="btn" id="ee-menu">Gauntlet menu</button>

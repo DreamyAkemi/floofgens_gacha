@@ -289,6 +289,24 @@ test("whole runs play out without errors", () => {
   }
 });
 
+test("the run adds up each ally's stats over every round, for the run-end screen", () => {
+  const run = FG.Endless.newRun(party("Knotanother", "DRLa", "Mlem"), 77);
+  let dealt = 0, healed = 0, rounds = 0;
+  for (let guard = 0; guard < 12; guard++) {
+    const s = play(FG.Endless.startRound(run));
+    const st = FG.battleStats(s);
+    dealt += st.totalDealt; healed += st.list.reduce((t, r) => t + r.healed, 0); rounds += 1;
+    FG.Endless.endRound(run, s);
+    if (run.status !== "picking") break;
+    while (run.status === "picking") FG.Endless.pick(run, run.offer.items[0]);
+  }
+  assert.ok(rounds >= 2, "played more than one round");
+  assert.strictEqual(run.stats.totalDealt, dealt);
+  assert.strictEqual(run.stats.allies.reduce((t, r) => t + r.healed, 0), healed);
+  assert.strictEqual(run.stats.allies.length, 3);
+  assert.ok(run.history.every(h => typeof h.dealt === "number"));
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); } catch (e) { failed += 1; console.log(`  FAIL ${name}\n       ${e.message}`); }
