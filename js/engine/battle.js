@@ -255,17 +255,20 @@ const summonStrikes = (state, owner, strike, primary) => {
 FG.stacksOf = (unit, id) => { const e = unit.effects.find(x => x.type === "stacks" && x.id === id); return e ? e.count : 0; };
 
 // Add stacks (up to the type's max). A new stack debuff takes a debuff slot like any other (oldest pushed out).
+// A stack type's cap (a Gauntlet perk can raise it: Cheese Wheel lets [Rats] go to 7).
+const stackMax = (state, id) => { const max = FG.STACK_TYPES[id].max; return state.endless ? FG.Endless.tweak(state, null, `stackMax:${id}`, max) : max; };
 const addStacks = (state, target, id, n, ownerId) => {
-  const def = FG.STACK_TYPES[id];
+  const def = FG.STACK_TYPES[id], max = stackMax(state, id);
   if (!target.alive || n <= 0) return 0;
   let e = target.effects.find(x => x.type === "stacks" && x.id === id);
   if (!e) {
     makeRoom(state, target, def.good, true);
-    e = { type: "stacks", id, count: 0, max: def.max, ownerId, turns: Infinity, buffKey: `stacks:${id}`, core: true,
+    e = { type: "stacks", id, count: 0, max, ownerId, turns: Infinity, buffKey: `stacks:${id}`, core: true,
       name: def.name, good: def.good, icon: def.icon, description: def.description.replace("{dmg}", def.damagePerStack) };
     target.effects.push(e);
   }
-  const added = Math.min(def.max, e.count + n) - e.count;
+  e.max = max;
+  const added = Math.min(max, e.count + n) - e.count;
   e.count += added;
   e.ownerId = ownerId;
   log(state, `  ${target.name}: ${def.name} x${e.count}`);
@@ -653,7 +656,7 @@ const setCharge = (state, unit, count) => {
 // enemies that still have room. What has nowhere to go stays stored.
 const releaseCharge = (state, caster, target, stackId) => {
   if (!caster.stack || caster.stack.count <= 0) return;
-  const max = FG.STACK_TYPES[stackId].max;
+  const max = stackMax(state, stackId);
   let left = caster.stack.count;
   left -= addStacks(state, target, stackId, left, caster.id);
   const extra = new Map();

@@ -87,17 +87,17 @@ FG.ENDLESS = {
 //   hooks       { roundStart, waveStart, hit, kill, allyHit, allyActionEnd, enemyArrives, betweenRounds }(state, n, ...args)
 // Items are never buffs: they take no buff slot and show nothing on the cards. Nothing in the game can disable or remove them.
 const elementBadge = (el, name) => ({ name, tier: "bronze", only: { element: el },
-  text: `${el} allies deal +15% damage.`, dealt: (n, c) => c.element === el ? 0.15 * n : 0 });
+  text: `${el} allies deal +20% damage.`, dealt: (n, c) => c.element === el ? 0.2 * n : 0 });
 const skillOf = (caster, ability) => caster.kit && caster.kit.moves.includes(ability);
 
 FG.ENDLESS_ITEMS = {
   // ---- Bronze: plain power ----
-  sharpenedClaws: { name: "Sharpened Claws", tier: "bronze", text: "Every ally: ATK +10%.", stats: { atk: 0.1 } },
-  starryNotebook: { name: "Starry Notebook", tier: "bronze", text: "Every ally: MATK +10%.", stats: { matk: 0.1 } },
-  thickFur:       { name: "Thick Fur", tier: "bronze", text: "Every ally: DEF and MDEF +12%.", stats: { def: 0.12, mdef: 0.12 } },
+  sharpenedClaws: { name: "Sharpened Claws", tier: "bronze", text: "Every ally: ATK +20%.", stats: { atk: 0.2 } },
+  starryNotebook: { name: "Starry Notebook", tier: "bronze", text: "Every ally: MATK +20%.", stats: { matk: 0.2 } },
+  thickFur:       { name: "Thick Fur", tier: "bronze", text: "Every ally: DEF and MDEF +30%.", stats: { def: 0.3, mdef: 0.3 } },
   snackStash:     { name: "Snack Stash", tier: "bronze", text: "Every ally: Max HP +10%.", stats: { hp: 0.1 } },
-  zoomies:        { name: "Zoomies", tier: "bronze", text: "Every ally: SPD +5.", stats: { spd: 5 } },
-  luckyPebble:    { name: "Lucky Pebble", tier: "bronze", text: "Every ally deals +6% damage.", mods: { dealt: 0.06 } },
+  zoomies:        { name: "Zoomies", tier: "bronze", text: "Every ally: SPD +10.", stats: { spd: 10 } },
+  luckyPebble:    { name: "Lucky Pebble", tier: "bronze", text: "Every ally deals +10% damage.", mods: { dealt: 0.1 } },
   // ---- Bronze: skill points, energy ----
   piggyBank:      { name: "Piggy Bank", tier: "bronze", text: "Max SP +1.", maxSp: 1 },
   headStart:      { name: "Head Start", tier: "bronze", text: "Start every round with +2 SP.",
@@ -137,8 +137,8 @@ FG.ENDLESS_ITEMS = {
   vampireFang:    { name: "Vampire Fang", tier: "silver", text: "Allies heal 8% of the damage they deal.",
     hooks: { hit(state, n, caster, target, amount) { if (caster.side === "ally" && caster.kit && target.side === "enemy" && amount > 0) FG.engine.healUnit(state, caster, caster, Math.round(amount * 0.08)); } } },
   secondWind:     { name: "Second Wind", tier: "silver", text: "Once per round, the first ally to fall gets back up with 30% HP." },
-  bubbleWrap:     { name: "Bubble Wrap", tier: "silver", text: "Every ally starts each round with a Shield of 15% of their Max HP.",
-    hooks: { roundStart(state) { for (const a of FG.engine.living(state.allies)) FG.Endless.shield(state, a, Math.round(a.maxHp * 0.15)); } } },
+  bubbleWrap:     { name: "Bubble Wrap", tier: "silver", text: "Every ally starts each round with a Shield of 8% of their Max HP.",
+    hooks: { roundStart(state) { for (const a of FG.engine.living(state.allies)) FG.Endless.shield(state, a, Math.round(a.maxHp * 0.08)); } } },
 
   // ---- Gold ----
   goldenAcorn:    { name: "Golden Acorn", tier: "gold", text: "Every 3rd skill each round costs no SP.", everyThirdFree: true },
@@ -150,21 +150,22 @@ FG.ENDLESS_ITEMS = {
   bountyBoard:    { name: "Bounty Board", tier: "gold", text: "+3% damage for each kill this round.", dealt: (n, c, a, t, el, state) => 0.03 * ((state && state.endless.kills) || 0) },
   phoenixFeather: { name: "Phoenix Feather", tier: "gold", text: "Once per run, when your party falls, everyone gets back up with 50% HP. Then it burns away." },
   // role items: offered only if the party has that role
-  fightersBelt:   { name: "Fighter's Belt", tier: "gold", only: { role: "Fighter" }, text: "Fighters' basic attacks deal +50% damage.",
-    dealt: (n, c, a) => c.role === "Fighter" && c.kit && a === c.kit.basic ? 0.5 : 0 },
-  magesHat:       { name: "Mage's Hat", tier: "gold", only: { role: "Mage" }, text: "Mages' skills deal +20% damage.",
-    dealt: (n, c, a) => c.role === "Mage" && skillOf(c, a) ? 0.2 : 0 },
-  saboteursKit:   { name: "Saboteur's Kit", tier: "gold", only: { role: "Saboteur" }, text: "Saboteurs deal +25% damage to enemies with a debuff.",
-    dealt: (n, c, a, t) => c.role === "Saboteur" && t.effects.some(e => e.good === false || (e.type === "statMod" && e.value < 0)) ? 0.25 : 0 },
-  supportsWhistle: { name: "Support's Whistle", tier: "gold", only: { role: "Support" }, text: "When a Support uses a skill, the other allies gain 8 energy.",
-    hooks: { allyActionEnd(state, n, caster, ability) { if (caster.role === "Support" && skillOf(caster, ability)) for (const a of FG.engine.living(state.allies)) if (a !== caster) FG.engine.gainEnergy(a, 8); } } },
+  fightersBelt:   { name: "Fighter's Belt", tier: "gold", only: { role: "Fighter" }, text: "Fighters' basic attacks deal +150% damage.",
+    dealt: (n, c, a) => c.role === "Fighter" && c.kit && a === c.kit.basic ? 1.5 : 0 },
+  magesHat:       { name: "Mage's Hat", tier: "gold", only: { role: "Mage" }, text: "Mages' skills deal +40% damage.",
+    dealt: (n, c, a) => c.role === "Mage" && skillOf(c, a) ? 0.4 : 0 },
+  saboteursKit:   { name: "Saboteur's Kit", tier: "gold", only: { role: "Saboteur" }, text: "Saboteurs deal +60% damage to enemies with a debuff.",
+    dealt: (n, c, a, t) => c.role === "Saboteur" && t.effects.some(e => e.good === false || (e.type === "statMod" && e.value < 0)) ? 0.6 : 0 },
+  supportsWhistle: { name: "Support's Whistle", tier: "gold", only: { role: "Support" }, text: "When a Support uses a skill, the other allies gain 10 energy.",
+    hooks: { allyActionEnd(state, n, caster, ability) { if (caster.role === "Support" && skillOf(caster, ability)) for (const a of FG.engine.living(state.allies)) if (a !== caster) FG.engine.gainEnergy(a, 10); } } },
   tanksBanner:    { name: "Tank's Banner", tier: "gold", only: { role: "Tank" }, text: "Tanks take 20% less damage.", tankRes: 0.2 },
   // cursed: a big upside with a catch
   glassCannon:    { name: "Glass Cannon", tier: "gold", cursed: true, text: "Every ally deals +50% damage, but has 30% less Max HP.", mods: { dealt: 0.5 }, stats: { hp: -0.3 } },
-  sugarRush:      { name: "Sugar Rush", tier: "gold", cursed: true, text: "Every ally: SPD +20, but healing they receive is 30% weaker.", stats: { spd: 20 }, mods: { healTaken: -0.3 } },
+  sugarRush:      { name: "Sugar Rush", tier: "gold", cursed: true, text: "Every ally: SPD +25, but healing they receive is 30% weaker.", stats: { spd: 25 }, mods: { healTaken: -0.3 } },
 
   // ---- Prismatic: one per character, only offered if they are in the party ----
-  cheeseWheel:    { name: "Cheese Wheel", tier: "prismatic", only: { character: "Jello" }, text: "Jello starts every round with 6 Pocket Rats, and his rat explosions deal +30% damage.",
+  cheeseWheel:    { name: "Cheese Wheel", tier: "prismatic", only: { character: "Jello" }, text: "Jello starts every round with 6 Pocket Rats, and his rat explosions deal +30% damage. [Rats] can now stack to 7.",
+    tweaks: { "stackMax:rats": () => 7 },
     hooks: { waveStart(state) { const j = state.allies.find(a => a.name === "Jello" && a.alive); if (j && j.stack) FG.engine.setCharge(state, j, Math.min(j.stack.max, Math.max(6, j.stack.count))); } },
     dealt: (n, c, a) => c.name === "Jello" && a.vfx === "ratExplosion" ? 0.3 : 0 },
   megaphone:      { name: "Megaphone", tier: "prismatic", only: { character: "Oarebt" }, text: "Oarebt's Baton Pass also gives the ally 25 energy.",
@@ -173,19 +174,25 @@ FG.ENDLESS_ITEMS = {
       const to = state.allies.find(a => a.alive && a !== caster && a.nextUp);
       if (to) FG.engine.gainEnergy(to, 25);
     } } },
-  luckyDice:      { name: "Lucky Dice", tier: "prismatic", only: { character: "Soloko" }, text: "Soloko's own actions give 2 Lucky Seven instead of 1.",
+  luckyDice:      { name: "Lucky Dice", tier: "prismatic", only: { character: "Soloko" }, text: "Soloko's own actions give 2 Lucky Seven instead of 1. Jackpot deals 250% DEF instead of 105%.",
+    tweaks: { jackpotPower: (v, u) => u.name === "Soloko" ? 250 : v },
     hooks: { allyActionEnd(state, n, caster, ability) { if (caster.name === "Soloko" && caster.stack && !ability.payday && caster.stack.count < caster.stack.max) FG.engine.setCharge(state, caster, caster.stack.count + 1); } } },
-  pressedFlower:  { name: "Pressed Flower", tier: "prismatic", only: { character: "Erlyn" }, text: "Erlyn's healing is 40% stronger, and Wildflower Meadow lasts 1 turn longer.",
-    healBonus: { character: "Erlyn", value: 0.4 },
+  pressedFlower:  { name: "Pressed Flower", tier: "prismatic", only: { character: "Erlyn" }, text: "Erlyn's healing is 50% stronger, and Wildflower Meadow lasts 1 turn longer.",
+    healBonus: { character: "Erlyn", value: 0.5 },
     hooks: { allyActionEnd(state, n, caster, ability) {
       if (caster.name !== "Erlyn" || ability.name !== "Wildflower Meadow") return;
       const m = caster.effects.find(e => e.buffKey === "wildflowerMeadow" || e.name === "Wildflower Meadow");
       if (m && m.turns !== Infinity) m.turns += 1;
     } } },
-  tidePearl:      { name: "Tide Pearl", tier: "prismatic", only: { character: "DRLa" }, text: "DRLa deals +40% damage to Marked enemies.",
-    dealt: (n, c, a, t) => c.name === "DRLa" && t.effects.some(e => e.buffKey === "marked" || e.name === "Marked") ? 0.4 : 0 },
-  spikedCollar:   { name: "Spiked Collar", tier: "prismatic", only: { character: "Knotanother" }, text: "Knotanother's counters deal +60% damage.",
-    dealt: (n, c, a) => c.name === "Knotanother" && a.name === "Counter" ? 0.6 : 0 },
-  malwareZip:     { name: "Malware.zip", tier: "prismatic", only: { character: "Mlem" }, text: "Enemies with one of Mlem's implants take +25% damage from everyone.",
-    dealt: (n, c, a, t) => t.effects.some(e => e.type === "implant") ? 0.25 : 0 },
+  tidePearl:      { name: "Tide Pearl", tier: "prismatic", only: { character: "DRLa" }, text: "DRLa can hold 5 [Tidal Charge] instead of 3, and each enemy kill gives him 1 back. His follow-up attacks deal 200% ATK instead of 140%.",
+    tweaks: { "chargeMax:tidalCharge": () => 5, followUpPower: (v, u) => u.name === "DRLa" ? 200 : v },
+    hooks: { kill(state) { const d = state.allies.find(a => a.name === "DRLa" && a.alive && a.stack && a.stack.id === "tidalCharge"); if (d && d.stack.count < d.stack.max) FG.engine.setCharge(state, d, d.stack.count + 1); } } },
+  spikedCollar:   { name: "Spiked Collar", tier: "prismatic", only: { character: "Knotanother" }, text: "Knotanother's counters deal double damage, and he counters any enemy that hits an ally, not just himself. An attack that hits several allies gets a counter for each.",
+    tweaks: { counterPower: (v, u) => u.name === "Knotanother" ? v * 2 : v, counterAnyAlly: (v, u) => u.name === "Knotanother" ? true : v } },
+  malwareZip:     { name: "Malware.zip", tier: "prismatic", only: { character: "Mlem" }, text: "Mlem's ultimate also implants a random [Weakness] on every enemy it hits.",
+    hooks: { allyActionEnd(state, n, caster, ability, hits) {
+      if (caster.name !== "Mlem" || !caster.kit || ability !== caster.kit.ultimate) return;
+      const d = ((caster.char.passive || {}).definitions || []).find(x => x.implant), turns = d ? d.implant : 3;
+      for (const u of new Set(hits || [])) if (u.alive && u.side === "enemy") FG.engine.implantWeakness(state, caster, u, turns);
+    } } },
 };

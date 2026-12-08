@@ -168,10 +168,10 @@ test("stat items raise every ally's stats, and a Max HP item raises current HP w
   const run = FG.Endless.newRun(team(), 23);
   const base = FG.Endless.startRound(run, { autoEnemies: false }).allies[0];
   run.roundStart = null;
-  run.items.push("sharpenedClaws", "sharpenedClaws", "zoomies");
+  run.items.push("sharpenedClaws", "zoomies");
   const s = FG.Endless.startRound(run, { autoEnemies: false });
   assert.strictEqual(s.allies[0].stats.atk, Math.round(base.stats.atk * 1.2));
-  assert.strictEqual(s.allies[0].stats.spd, base.stats.spd + 5);
+  assert.strictEqual(s.allies[0].stats.spd, base.stats.spd + 10);
   run.status = "picking"; run.offer = { tier: "bronze", items: ["snackStash"] }; run.allies[0].hp = 100;
   const before = FG.Endless.maxHpOf(run, 0);
   FG.Endless.pick(run, "snackStash");
@@ -186,7 +186,7 @@ test("items are not buffs: no buff slot, nothing on the cards", () => {
   assert.ok(s.allies[1].mods.ultCost < 1 && FG.ultCost(s.allies[1]) < s.allies[1].kit.ultimate.energyCost);
 });
 
-test("damage items: Lucky Pebble adds 6%, Mage's Hat only on a Mage's skills", () => {
+test("damage items: Lucky Pebble adds 10%, Mage's Hat only on a Mage's skills", () => {
   const run = FG.Endless.newRun(team(), 25);
   const s0 = FG.Endless.startRound(run, { autoEnemies: false });
   const jello0 = s0.allies[0], foe0 = s0.enemies[0];
@@ -194,9 +194,9 @@ test("damage items: Lucky Pebble adds 6%, Mage's Hat only on a Mage's skills", (
   const plain = FG.calcDamage(jello0, jello0.kit.basic, foe0).amount;
   run.roundStart = null; run.items.push("luckyPebble", "magesHat");
   const s = FG.Endless.startRound(run, { autoEnemies: false }), jello = s.allies[0], foe = s.enemies[0];
-  assert.ok(Math.abs(FG.calcDamage(jello, jello.kit.basic, foe).amount - plain * 1.06) <= 1, "+6%");
-  assert.ok(Math.abs(FG.Endless.dealtBonus(jello, skill, foe, "Light") - 0.26) < 1e-9, "a Mage's skill: +6% and +20%");
-  assert.ok(Math.abs(FG.Endless.dealtBonus(jello, jello.kit.basic, foe, "None") - 0.06) < 1e-9, "a basic attack is not a skill");
+  assert.ok(Math.abs(FG.calcDamage(jello, jello.kit.basic, foe).amount - plain * 1.1) <= 1, "+10%");
+  assert.ok(Math.abs(FG.Endless.dealtBonus(jello, skill, foe, "Light") - 0.5) < 1e-9, "a Mage's skill: +10% and +40%");
+  assert.ok(Math.abs(FG.Endless.dealtBonus(jello, jello.kit.basic, foe, "None") - 0.1) < 1e-9, "a basic attack is not a skill");
 });
 
 test("Second Wind gets the first fallen ally back up once per round; Phoenix Feather saves the whole party once per run", () => {
@@ -305,6 +305,71 @@ test("the run adds up each ally's stats over every round, for the run-end screen
   assert.strictEqual(run.stats.allies.reduce((t, r) => t + r.healed, 0), healed);
   assert.strictEqual(run.stats.allies.length, 3);
   assert.ok(run.history.every(h => typeof h.dealt === "number"));
+});
+
+// a round with these perks, enemies under manual control
+const roundWith = (names, items, seed = 41) => {
+  const run = FG.Endless.newRun(party(...names), seed);
+  run.items = items.slice();
+  return FG.Endless.startRound(run, { autoEnemies: false });
+};
+const ally = (s, name) => s.allies.find(a => a.name === name);
+
+test("Cheese Wheel: [Rats] stack to 7 in the Gauntlet (5 without it, and in normal fights)", () => {
+  const s = roundWith(["Jello", "Oarebt", "Erlyn"], ["cheeseWheel"]), foe = s.enemies[0];
+  FG.engine.addStacks(s, foe, "rats", 9, ally(s, "Jello").id);
+  assert.strictEqual(FG.stacksOf(foe, "rats"), 7);
+  const s2 = roundWith(["Jello", "Oarebt", "Erlyn"], []);
+  FG.engine.addStacks(s2, s2.enemies[0], "rats", 9, ally(s2, "Jello").id);
+  assert.strictEqual(FG.stacksOf(s2.enemies[0], "rats"), 5);
+  const n = FG.startBattle(team(), FG.encounters.alphaEasy, 3);
+  FG.engine.addStacks(n, n.enemies[0], "rats", 9, n.allies[0].id);
+  assert.strictEqual(FG.stacksOf(n.enemies[0], "rats"), 5);
+});
+
+test("Lucky Dice: Jackpot hits for 250% DEF", () => {
+  const s = roundWith(["Soloko", "Oarebt", "Erlyn"], ["luckyDice"]), so = ally(s, "Soloko");
+  assert.strictEqual(FG.Endless.tweak(s, so, "jackpotPower", 105), 250);
+  FG.engine.setCharge(s, so, 7);
+  const from = s.events.length;
+  FG.engine.runHooks(s, "enemyTurnEnd", s.enemies[0]);
+  const jackpot = s.events.slice(from).filter(e => e.type === "damage" && e.targetId.startsWith("enemy"));
+  assert.ok(jackpot.length > 0, "Jackpot went off");
+  assert.strictEqual(so.stack.count, 0);
+});
+
+test("Tide Pearl: DRLa holds 5 Tidal Charge, gets 1 back per kill, and follows up at 200% ATK", () => {
+  const s = roundWith(["DRLa", "Oarebt", "Erlyn"], ["tidePearl"]), d = ally(s, "DRLa");
+  assert.strictEqual(d.stack.max, 5);
+  const before = d.stack.count;
+  kill(s, s.enemies[0]);
+  assert.strictEqual(d.stack.count, Math.min(5, before + 1));
+  assert.strictEqual(FG.Endless.tweak(s, d, "followUpPower", 140), 200);
+  assert.strictEqual(ally(roundWith(["DRLa", "Oarebt", "Erlyn"], []), "DRLa").stack.max, 3);
+});
+
+test("Spiked Collar: Knotanother counters hits on any ally, once per ally hit, at double damage", () => {
+  const s = roundWith(["Knotanother", "Oarebt", "Erlyn"], ["spikedCollar"]), knot = ally(s, "Knotanother"), foe = s.enemies[0];
+  const counters = () => s.events.filter(e => e.type === "act" && e.counter).length;
+  const hit = t => FG.engine.dealDamage(s, foe, { name: "Bite", power: 1, damageType: "physical", target: "ally" }, t, {});
+  foe.hp = foe.maxHp = 1e9;
+  const c0 = counters();
+  hit(ally(s, "Oarebt")); hit(ally(s, "Erlyn"));
+  assert.ok(counters() - c0 >= 2, "a counter for each ally hit");
+  assert.strictEqual(FG.Endless.tweak(s, knot, "counterPower", 60), 120);
+  const s2 = roundWith(["Knotanother", "Oarebt", "Erlyn"], []), foe2 = s2.enemies[0];
+  foe2.hp = foe2.maxHp = 1e9;
+  const c2 = s2.events.filter(e => e.type === "act" && e.counter).length;
+  FG.engine.dealDamage(s2, foe2, { name: "Bite", power: 1, damageType: "physical", target: "ally" }, ally(s2, "Oarebt"), {});
+  assert.strictEqual(s2.events.filter(e => e.type === "act" && e.counter).length, c2, "without it, only his own hits");
+});
+
+test("Malware.zip: Mlem's ultimate implants a Weakness on every enemy it hits", () => {
+  const s = roundWith(["Mlem", "Oarebt", "Erlyn"], ["malwareZip"]), mlem = ally(s, "Mlem");
+  const foes = FG.engine.living(s.enemies);
+  foes.forEach(u => { u.effects = u.effects.filter(e => e.type !== "implant"); });
+  FG.engine.runHooks(s, "allyActionEnd", mlem, mlem.kit.ultimate, foes);
+  assert.ok(foes.every(u => u.effects.some(e => e.type === "implant")));
 });
 
 let failed = 0;

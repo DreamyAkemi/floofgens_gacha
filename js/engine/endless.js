@@ -129,6 +129,7 @@
         a.energy = Math.min(FG.ultCost(a), carry.energy || 0);   // (again, now that items can lower the ultimate's cost)
         if (!a.alive) return;
         a.effects = unpackEffects(carry.effects);
+        if (a.stack) a.stack.max = tweak(state, a, `chargeMax:${a.stack.id}`, a.stack.max);   // Tide Pearl: DRLa holds 5
         if (a.stack && carry.charge != null) a.stack.count = Math.min(a.stack.max, carry.charge);
         if (carry.tailGauge != null) a.tailGauge = carry.tailGauge;   // Erlyn's [Tailwind] keeps its part-filled gauge
       });
@@ -186,6 +187,14 @@
   };
 
   const dealtBonus = (caster, ability, target, element) => caster.mods.dealt + caster.mods.fns.reduce((s, f) => s + (f(caster, ability, target, element) || 0), 0);
+
+  // A perk's `tweaks` change a number (or a rule) of a kit, in the Gauntlet only: tweak(state, unit, "jackpotPower", 105) -> 250 with Lucky Dice.
+  // Keys used: stackMax:<stack id>, chargeMax:<charge id>, jackpotPower, followUpPower, counterPower, counterAnyAlly.
+  const tweak = (state, unit, key, value) => {
+    if (!state || !state.endless) return value;
+    for (const [id, n] of Object.entries(state.endless.counts)) { const t = ((ITEMS()[id] || {}).tweaks || {})[key]; if (t) value = t(value, unit || {}, n, state); }
+    return value;
+  };
 
   const healMod = (caster, target, amount) => {
     const k = 1 + ((caster && caster.mods && caster.mods.healDone) || 0) + ((target.mods && target.mods.healTaken) || 0);
@@ -421,6 +430,6 @@
 
   const itemIcon = id => E().icons[ITEMS()[id].tier];
 
-  FG.Endless = { newRun, startRound, resumeRound, endRound, reroll, pick, rollOffer, offerable, counts, maxHpOf, encounterFor, biomeOf, tierChances,
+  FG.Endless = { tweak, newRun, startRound, resumeRound, endRound, reroll, pick, rollOffer, offerable, counts, maxHpOf, encounterFor, biomeOf, tierChances,
     itemHooks, dealtBonus, healMod, costHook, allyDown, checkRound, debuff, chip, shield, itemIcon, save, load, clear };
 })();
