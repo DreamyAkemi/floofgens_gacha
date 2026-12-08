@@ -63,7 +63,7 @@
   const buildBoard = () => {
     root().innerHTML = `
       <div class="rotate-note">Please turn your device sideways to play.</div>
-      <div class="battle-btns" id="battle-btns"><button class="btn small" id="fast-btn">⏩ Fast</button><button class="btn small" id="leave-btn">Leave battle</button></div>
+      <div class="battle-btns" id="battle-btns"><button class="btn small" id="fast-btn" title="Fast">⏩<span class="lb"> Fast</span></button><button class="btn small" id="leave-btn" title="Leave battle"><span class="ic">✕</span><span class="lb">Leave battle</span></button></div>
       <div class="stage-box" id="stage-box"><div class="table">
         <div class="table-top">
           <span class="ribbon" id="wave-label"></span>
@@ -78,7 +78,7 @@
             <div class="actions" id="actions"></div>
           </div>
         </div>
-        <div class="chat" id="chat" title="Battle log"></div>
+        <div class="chat-wrap" id="chat-wrap"><div class="chat" id="chat" title="Battle log"></div><button class="chat-toggle" id="chat-toggle" type="button">Log <span>↑</span></button></div>
         <div class="bottom-bar">
           <div class="turn-order" id="turn-order" title="Turn order"></div>
           <div class="sp-row" title="Skill points"><span class="mat-label">SP</span><span id="sp-pips"></span></div>
@@ -97,7 +97,14 @@
     chatSay({ system: run ? `Round ${run.round}: ${S.enemies.map(e => e.name).join(", ")} (${S.endless.queue.length} more to come)` : `Wave 1: ${S.enemies.map(e => e.name).join(", ")}` });
     fitStage();
     fitNames();
-    FG.$("fast-btn").onclick = e => { fast = !fast; e.target.classList.toggle("on", fast); };
+    FG.$("fast-btn").onclick = e => { fast = !fast; e.currentTarget.classList.toggle("on", fast); };
+    // portrait: the log is one line (the latest); tap it to open the whole log over the board, tap again to close
+    FG.$("chat-wrap").onclick = () => {
+      if (!isPortrait()) return;
+      const w = FG.$("chat-wrap"), chat = FG.$("chat");
+      w.classList.toggle("open");
+      chat.scrollTop = chat.scrollHeight;
+    };
     FG.$("leave-btn").onclick = () => run ? FG.show("endless") : FG.showSetup();   // an Endless round is saved after every action
     if (run) FG.$("leave-btn").title = "Your run is saved: continue it from the Gauntlet menu";
     // a fight can have its own painted battlefield (encounter.background, set in FloofStudio's Encounters tab); else the wooden table
@@ -156,19 +163,34 @@
   };
   // The board is drawn at a fixed 1600x900 and scaled to the space available (see .table in battle.css).
   const STAGE_W = 1600, STAGE_H = 900;
+  // A phone held upright gets the portrait board: 600 wide, as tall as the screen's shape allows (battle.css .table.portrait).
+  const PORTRAIT_W = 600, PORTRAIT_H = [980, 1400];
+  const isPortrait = () => innerHeight > innerWidth * 1.1;
   const fitStage = () => {
     const box = FG.$("stage-box");
     if (!box || FG.$("battle-board").hidden) return;
+    const tb = box.firstElementChild, portrait = isPortrait();
+    tb.classList.toggle("portrait", portrait);
+    document.body.classList.toggle("portrait-board", portrait);
     const availW = box.parentElement.clientWidth;
-    const availH = innerHeight - box.getBoundingClientRect().top - 12;
-    const s = Math.max(0.3, Math.min(availW / STAGE_W, availH / STAGE_H, 1.5));
-    box.style.width = `${STAGE_W * s}px`;
-    box.style.height = `${STAGE_H * s}px`;
-    box.firstElementChild.style.setProperty("--s", s);
+    const availH = portrait ? innerHeight : innerHeight - box.getBoundingClientRect().top - 12;   // portrait: the board is the whole screen
+    const W = portrait ? PORTRAIT_W : STAGE_W;
+    const H = portrait ? Math.round(Math.max(PORTRAIT_H[0], Math.min(PORTRAIT_H[1], W * availH / availW))) : STAGE_H;
+    tb.style.width = `${W}px`;
+    tb.style.height = `${H}px`;
+    const s = Math.max(0.3, Math.min(availW / W, availH / H, portrait ? 3 : 1.5));
+    box.style.width = `${W * s}px`;
+    box.style.height = `${H * s}px`;
+    tb.style.setProperty("--s", s);
+    if (portrait && box.getBoundingClientRect().top !== 0) box.scrollIntoView({ block: "start" });
+    if (!portrait) FG.$("chat-wrap").classList.remove("open");
     // the corner buttons (Fast, Leave, Options, Sound) are fixed to the page: tell them where the stage's corner is
     const r = box.getBoundingClientRect(), root = document.documentElement.style;
     root.setProperty("--stage-r", `${Math.max(0, innerWidth - r.right)}px`);
     root.setProperty("--stage-b", `${Math.max(0, innerHeight - r.bottom)}px`);
+    root.setProperty("--stage-t", `${Math.max(0, r.top)}px`);
+    root.setProperty("--stage-s", s);
+    if (FG.nameplate.refit) FG.nameplate.refit();
   };
   const refit = () => { fitStage(); if (!FG.$("battle-board").hidden) fitNames(); };
   addEventListener("resize", refit);

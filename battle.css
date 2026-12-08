@@ -389,9 +389,9 @@
 .has-skillPoint .sp-row .pip{width:34px;height:34px}
 
 /* the stage keeps a fixed 16:9 shape and is scaled to fit; a note asks phones held upright to turn */
-.stage-box{position:relative;margin:10px auto}
+.stage-box{position:relative;margin:10px auto;overflow:hidden}   /* the board never widens the page (a phone would zoom out) */
 .rotate-note{display:none;min-height:60vh;place-items:center;text-align:center;padding:24px;color:var(--cream);font:700 20px var(--serif)}
-@media(orientation:portrait) and (max-width:760px){.stage-box{display:none}.rotate-note{display:grid}}
+/* (phones held upright get the portrait board instead: .table.portrait at the end of this file) */
 
 
 /* Summons (rats) riding on an ally's card: left edge, same look as the buff badges */
@@ -471,7 +471,9 @@
 .action-band .action-panel{justify-content:flex-start;padding-top:30px;box-sizing:border-box}   /* the abilities sit halfway between the allies and the SP drawer */
 
 /* bottom row: chat log on the left, turn order in the middle with the skill points sitting on top of it */
-.table>.chat{position:absolute;left:62px;bottom:16px;width:250px;height:180px;margin:0}
+.table>.chat-wrap{position:absolute;left:62px;bottom:16px;width:250px;height:180px;margin:0}
+.chat-wrap>.chat{width:100%;height:100%}
+.chat-toggle{display:none}
 /* the skill points: a drawer pulled out from behind the turn order panel (its rim stays whole), "SP" then the orbs */
 .turn-order{position:relative;z-index:2}
 .sp-row{position:absolute;left:50%;bottom:calc(100% - 10px);transform:translateX(-50%);z-index:1;margin:0;display:flex;align-items:center;gap:10px;white-space:nowrap;
@@ -671,3 +673,54 @@ button.ei-card:hover{transform:translateY(-4px);box-shadow:0 10px 18px #0004}
 .ee-chip.t-silver{border-color:#aab5c2}.ee-chip.t-gold{border-color:#e0b43a}
 .ee-chip.t-prismatic{border-color:transparent;background:linear-gradient(#fffaf0,#fffaf0) padding-box,linear-gradient(135deg,#ff9be4,#7ccfff,#a8f08a,#b07cff) border-box}
 .ee-chip:hover{filter:brightness(1.05);transform:translateY(-1px)}
+
+/* ================= the portrait board (a phone held upright) =================
+   The same board, 600 wide and as tall as the screen (js/battle-board.js fitStage): enemies, the banner, the party,
+   a one-line log (tap to open it), the abilities in a 2x2 grid, then the SP drawer on the turn order at the bottom.
+   The corner buttons (Fast, Leave, Options, Sound) sit in the top-right corner (style.css). */
+.table.portrait{--cw:160px;padding:14px 18px 138px;justify-content:space-between}
+.table.portrait .table-top{grid-template-columns:auto 1fr;gap:6px 10px;min-height:56px;margin:0;align-content:start}
+.table.portrait .table-top .ribbon{grid-column:1;grid-row:1;align-self:start;margin-top:4px}
+.table.portrait .table-top .perk-bar{grid-column:1/-1;grid-row:2}
+.table.portrait .table-top .perk-bar:empty{display:none}
+.table.portrait .hint{display:none}
+.table.portrait .perk-bar{justify-self:start;min-height:0;gap:8px}
+.table.portrait .ribbon{font-size:17px}
+.table.portrait .row{gap:22px;flex-wrap:nowrap}
+.table.portrait .enemies[data-n="4"]{--cw:122px}
+.table.portrait .enemies[data-n="5"]{--cw:98px}
+.table.portrait .enemies[data-n="4"],.table.portrait .enemies[data-n="5"]{gap:12px}
+.table.portrait .fcard{margin-bottom:22px}
+.table.portrait .mat{margin:4px auto 0;max-width:none}
+.table.portrait .row.allies{margin-top:8px}
+/* the log: one line, the latest; tap it to open the whole log over the board */
+.table.portrait>.chat-wrap{position:relative;left:auto;bottom:auto;width:100%;height:42px;margin:6px 0 0;z-index:6;cursor:pointer;order:1}
+.table.portrait .chat{overflow:hidden;padding:8px 86px 8px 12px;font-size:15px}
+.table.portrait .chat-line.system{font-size:14px}
+.table.portrait .chat-toggle{display:block;position:absolute;right:10px;top:50%;transform:translateY(-50%);border:0;background:none;color:#e6cf9f;font:700 15px var(--serif);cursor:pointer;padding:4px 6px}
+.table.portrait .chat-wrap.open{z-index:8}
+.table.portrait .chat-wrap.open .chat{position:absolute;left:0;right:0;top:0;height:min(70vh,620px);background:#3a2412;overflow-y:auto;padding-right:12px;box-shadow:0 0 0 1px #d9b97a,0 -6px 30px #000a}
+.table.portrait .chat-wrap.open .chat-toggle{top:21px;z-index:2}
+.table.portrait .chat-wrap.open .chat-toggle span{display:inline-block;transform:rotate(180deg)}
+/* the abilities: a 2x2 grid as wide as the board */
+.table.portrait .action-band{display:block;flex:0 0 auto;margin:10px 0 0;order:2}
+.table.portrait .action-panel{min-height:0;padding:0}
+.table.portrait .actions{display:grid;grid-template-columns:1fr 1fr;gap:20px 16px;width:100%}
+.table.portrait .ability-row{display:contents}
+.table.portrait .ability{width:auto;min-height:86px;padding-left:22px}
+.table.portrait .ability .a-name{font-size:21px}
+.table.portrait .ability .a-cost{font-size:15px;padding:2px 12px}
+.table.portrait .ability .a-icon{width:44px;height:46px}
+.table.portrait .ability .a-el{width:74px;height:74px}
+/* the bottom: SP drawer on the turn order, as wide as it can be */
+.table.portrait .bottom-bar{bottom:12px;width:calc(100% - 36px)}
+.table.portrait .turn-order{justify-content:flex-start;overflow:hidden}
+.table.portrait .to-track{overflow:hidden;flex:1;min-width:0}
+.table.portrait .sp-row .mat-label{font-size:26px}
+.table.portrait .sp-row .pip,.has-skillPoint .table.portrait .sp-row .pip{width:28px;height:28px}
+/* overlays on the portrait board (results, Gauntlet picks, run end): the board's width, not the screen's (vw is too small here) */
+.table.portrait .result-card{max-width:none;width:calc(100% - 24px);box-sizing:border-box;max-height:calc(100% - 40px);padding:18px 16px}
+.table.portrait .ep-cards,.table.portrait .ee-items{gap:10px}
+.table.portrait .ep-cards .ei-card{width:calc((100% - 20px) / 3);min-width:0;box-sizing:border-box}
+.table.portrait .stat-table{overflow-x:auto;-webkit-overflow-scrolling:touch}   /* the per-ally columns swipe sideways */
+.table.portrait .stat-row{width:max-content;min-width:100%}

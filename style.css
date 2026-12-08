@@ -290,3 +290,16 @@ body:has(#battle-board:not([hidden])) #options-panel{right:calc(var(--stage-r,0p
 .es-info{display:flex;flex-direction:column;flex:1;min-width:160px}
 .endless-best{margin:0}
 .endless-note{margin:0;font-size:13px}
+
+/* the portrait battle board: Fast, Leave, Options and Sound in its top-right corner (--stage-t / --stage-r / --stage-s from the
+   board), sized with the board (56 board px each) so they never crowd the round label on a small phone */
+body.portrait-board:has(#battle-board:not([hidden])){overflow:hidden;--pb:calc(56px * var(--stage-s,1));--pg:calc(8px * var(--stage-s,1))}
+body.portrait-board:has(#battle-board:not([hidden])) .stage-box{margin:0 auto}
+body.portrait-board:has(#battle-board:not([hidden])) .battle-btns{top:calc(var(--stage-t,0px) + var(--pg) * 2);bottom:auto;right:calc(var(--stage-r,0px) + var(--pg) * 4 + var(--pb) * 2);gap:var(--pg)}
+body.portrait-board:has(#battle-board:not([hidden])) #options-btn{top:calc(var(--stage-t,0px) + var(--pg) * 2);bottom:auto;right:calc(var(--stage-r,0px) + var(--pg) * 3 + var(--pb))}
+body.portrait-board:has(#battle-board:not([hidden])) #mute-btn{top:calc(var(--stage-t,0px) + var(--pg) * 2);bottom:auto;right:calc(var(--stage-r,0px) + var(--pg) * 2)}
+body.portrait-board:has(#battle-board:not([hidden])) #options-panel{top:calc(var(--stage-t,0px) + var(--pg) * 3 + var(--pb));bottom:auto;right:calc(var(--stage-r,0px) + var(--pg) * 2)}
+body.portrait-board:has(#battle-board:not([hidden])) :is(#options-btn,#mute-btn),body.portrait-board .battle-btns .btn.small{width:var(--pb);height:var(--pb);min-width:0;min-height:0;padding:0;box-sizing:border-box;line-height:1;border-radius:50%;display:grid;place-items:center;font-size:calc(var(--pb) * .42)}
+body.portrait-board .battle-btns .lb{display:none}
+.battle-btns .ic{display:none}
+body.portrait-board .battle-btns .ic{display:inline}
