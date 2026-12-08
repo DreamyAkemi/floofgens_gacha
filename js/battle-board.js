@@ -106,6 +106,7 @@
       card.onclick = () => onCardClick(e.id);
       cards[e.id] = card;
       slot.append(card);
+      if (run && !e.alive) slot.classList.add("gone");   // a resumed Endless round: a spot already empty for good
       row.append(slot);
     }
     fitNames();
@@ -116,10 +117,24 @@
     const slot = card.closest(".enemy-slot");
     FG.vfx.vanish(card, (FG.ELEMENTS[unit.element] || FG.ELEMENT_NONE).color);
     slot.classList.add("leaving");
-    if (run) return;   // Endless: the spot stays, the next enemy drops into it
+    if (run) return;   // Endless: the spot stays for now, the next enemy may drop into it (closeEmptySpots)
+    closeSlot(slot);
+  };
+  // The spot closes up, so the enemies left stand closer together (and stay centred).
+  const closeSlot = slot => {
+    if (slot.classList.contains("gone") || slot.dataset.closing) return;
+    slot.dataset.closing = "1";
     const close = () => { slot.style.width = `${slot.offsetWidth}px`; void slot.offsetWidth; slot.classList.add("gone"); };
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) { slot.classList.add("gone"); return; }
     setTimeout(close, fast ? 120 : 650);
+  };
+  // Endless: after an action, a spot whose enemy fell and that nobody dropped into is empty for good (the queue ran out): close it.
+  const closeEmptySpots = () => {
+    if (!run) return;
+    for (const e of shownEnemies) {
+      const slot = !e.alive && cards[e.id] && cards[e.id].closest(".enemy-slot");
+      if (slot) closeSlot(slot);
+    }
   };
 
   // Long names shrink to fit their card and the ribbon instead of wrapping.
@@ -848,6 +863,7 @@
       }
     }
     if (dashed) { FG.vfx.undash(dashed); await sleep(260); }
+    closeEmptySpots();
     await settle();
   };
 
