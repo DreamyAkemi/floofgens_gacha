@@ -56,6 +56,8 @@ The numbers get tuned with the simulator, like the existing fights, once items e
 
 ## Bosses
 
+Full kits (moves, stats, minions), the new common enemies and elites: **[ENDLESS_ENEMIES.md](ENDLESS_ENEMIES.md)**.
+
 **Decided:** at least 5 bosses, mixed and matched for later rounds, sometimes two at once. We have 2 already
 (the Void Titan and the Dune Tyrant). **Decided:** the 6 new bosses below are approved, for 8 in all.
 
