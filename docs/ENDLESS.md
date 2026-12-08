@@ -27,6 +27,7 @@ Pick 3 characters ──► Round 1 ──► choose 1 of 3 items (1 reroll) ─
   an ally. Two exceptions: **Venom** goes (it dies with its stinger, and the stinger has left), and a debuff an enemy put on
   you counts down on your own turns from then on. Effects a character gets "at the start of every wave" still come at the
   start of each round on top (Knot is Braced again); Jello's Pocket Rats keep the carried count if it beats his starting 3.
+  The **action counter** runs on across the rounds too.
 - Buffs and debuffs clear.
 
 ### Difficulty curve
@@ -99,7 +100,9 @@ shields others, and a Snow Owl that debuffs), plus 1–2 minions tied to each ne
 **Decided:**
 - Four tiers: **Bronze**, **Silver**, **Gold** and **Prismatic**.
 - Each pick first rolls a tier, and **all 3 items offered are that tier** (never a mix).
-  Chances: **Bronze 50%, Silver 30%, Gold 15%, Prismatic 5%**.
+  The odds get better the further you go (`tierChances` in `data/endless.js`): after Round 1 it is
+  Bronze 55 / Silver 30 / Gold 12 / Prismatic 3, rising to 0 / 22 / 60 / 18 after Round 9. **No Bronze from the pick after Round 6 on.**
+  If the party has no Prismatic perk left, a Prismatic roll becomes a Gold pick.
 - **The reroll rolls the tier again too** (a Bronze offer can reroll into Gold, or a Gold one down to Bronze).
 - **Round 5 guarantees a Prismatic pick.**
 - **Prismatic = character items only**, and really strong. A party of 3 has exactly 3 of them, so a Prismatic pick offers one per
@@ -230,7 +233,7 @@ One for each character, built around their kit, and really strong. To theorycraf
   The battle engine only calls into it when a fight is an Endless round, so the normal fights and their balance are untouched
   (`tests/endless.test.js` checks this). Screens: `js/endless-ui.js` plus a few Endless branches in `js/battle-board.js`.
 - **The loop:** the Endless menu (new run / continue / abandon, best run), party pick, rounds with drop-ins and a boss at the end,
-  minions fleeing, everything on an ally carried over (HP, energy, buffs, debuffs, resources, SP, rats), fallen allies staying down, the item pick (one tier per offer, 50/30/15/5,
+  minions fleeing, everything on an ally carried over (HP, energy, buffs, debuffs, resources, SP, rats), fallen allies staying down, the item pick (one tier per offer, better odds in later rounds,
   one reroll that rolls the tier again, Prismatic guaranteed after Round 5), the perks in the top-right corner, and the run-over / victory screen.
 - **Saving:** after every action. Continuing replays the round's choices, so a run resumes exactly where it was left.
 - **Enemies:** only the existing ones for now. Rounds cycle Meadow, Cavern, Desert enemies, all fought in the arena (`assets/stages/gauntlet.webp`). Meadow has no boss yet, so it borrows the

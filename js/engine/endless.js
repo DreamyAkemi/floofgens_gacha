@@ -21,7 +21,7 @@
       team: team.map(c => c.name), round: 1, status: "fighting",   // fighting | picking | won | lost
       items: [],                                  // item ids in pick order (a stackable item can appear more than once)
       allies: team.map(() => ({ hp: null, energy: 0, alive: true, charge: null, effects: [] })),   // hp null = full; charge: a character's own resource
-      sp: null, summons: [],                      // the party's SP and the rats still riding allies (null = the normal start)
+      sp: null, summons: [], actions: 0,   // actions: the action counter, which runs on across the rounds                      // the party's SP and the rats still riding allies (null = the normal start)
       offer: null, rerolled: false, phoenixUsed: false,
       decisions: [],                              // this round's choices so far [key, targetId], to resume a round mid-fight
       history: [],                                // one line per cleared round
@@ -32,7 +32,7 @@
   };
 
   // What a round starts from (a Phoenix Feather burning mid-round must not change a replay of that round).
-  const snapshot = run => JSON.parse(JSON.stringify({ items: run.items, allies: run.allies, sp: run.sp, summons: run.summons, phoenixUsed: run.phoenixUsed }));
+  const snapshot = run => JSON.parse(JSON.stringify({ items: run.items, allies: run.allies, sp: run.sp, summons: run.summons, actions: run.actions, phoenixUsed: run.phoenixUsed }));
 
   // Everything on an ally carries into the next round, like a new wave of a normal fight: buffs, debuffs, shields,
   // energy, their own resource, SP, rats. Saved as JSON, so "lasts until removed" (Infinity) gets a marker.
@@ -121,6 +121,8 @@
       }
       state.summonSeq = state.summons.reduce((n, r) => Math.max(n, Number(r.id.replace("summon", "")) + 1), 0);
       state.sp = Math.min(FG.maxSp(state), run.sp == null ? state.sp : run.sp);
+      state.actionCount = run.actions || 0;
+      state.endless.firstAction = state.actionCount;
     };
     const state = FG.startBattle(team, enc, plan.seed, { autoEnemies: opts.autoEnemies, setup });
     return state;
@@ -262,12 +264,13 @@
     state.allies.forEach((a, i) => { run.allies[i] = { hp: a.alive ? a.hp : 0, energy: a.alive ? a.energy : 0, alive: a.alive,
       charge: a.alive && a.stack ? a.stack.count : null, ...(a.alive && a.tailGauge != null ? { tailGauge: a.tailGauge } : {}), effects: a.alive ? packEffects(a.effects, allyIds) : [] }; });
     run.sp = state.sp;
+    run.actions = state.actionCount;
     run.summons = state.summons.filter(r => r.alive).map(r => {
       const { squad, ...plain } = r;
       return { ...JSON.parse(JSON.stringify(plain)), effects: packEffects(r.effects || [], allyIds) };
     });
     if (state.result !== "won") { run.status = "lost"; return run; }
-    run.history.push({ round: run.round, biome: run.roundPlan.biome, actions: state.actionCount, standing: living(state.allies).length });
+    run.history.push({ round: run.round, biome: run.roundPlan.biome, actions: state.actionCount - (state.endless.firstAction || 0), standing: living(state.allies).length });
     const c = counts(run);
     run.allies.forEach((a, i) => {
       if (!a.alive) return;
@@ -294,17 +297,19 @@
     return true;
   };
 
-  const rollTier = r => {
-    const tiers = Object.entries(E().tiers);
-    let roll = r.next() * tiers.reduce((s, [, t]) => s + t.chance, 0);
-    for (const [id, t] of tiers) { roll -= t.chance; if (roll < 0) return id; }
-    return tiers[0][0];
+  // The pick after clearing `round` rolls its rarity from that round's line of FG.ENDLESS.tierChances (later rounds: better).
+  const tierChances = round => { const t = E().tierChances; return t[Math.min(round, t.length) - 1]; };
+  const rollTier = (r, round) => {
+    const chances = Object.entries(tierChances(round)).filter(([, c]) => c > 0);
+    let roll = r.next() * chances.reduce((n, [, c]) => n + c, 0);
+    for (const [id, c] of chances) { roll -= c; if (roll < 0) return id; }
+    return chances[chances.length - 1][0];
   };
 
   // 3 items of one tier. Prismatic offers are the party's character items; if fewer than 3 are left, Gold fills the rest.
   const rollOffer = (run, prismatic = false) => {
     const { r, save } = rngOf(run);
-    let tier = prismatic ? "prismatic" : rollTier(r);
+    let tier = prismatic ? "prismatic" : rollTier(r, run.round);
     const pool = t => r.shuffle(Object.keys(ITEMS()).filter(id => ITEMS()[id].tier === t && offerable(run, id)));
     let ids = pool(tier).slice(0, E().offerSize);
     if (tier === "prismatic" && ids.length < E().offerSize) {
@@ -358,6 +363,6 @@
 
   const itemIcon = id => E().icons[ITEMS()[id].tier];
 
-  FG.Endless = { newRun, startRound, resumeRound, endRound, reroll, pick, rollOffer, offerable, counts, maxHpOf, encounterFor, biomeOf,
+  FG.Endless = { newRun, startRound, resumeRound, endRound, reroll, pick, rollOffer, offerable, counts, maxHpOf, encounterFor, biomeOf, tierChances,
     itemHooks, dealtBonus, healMod, costHook, allyDown, checkRound, debuff, chip, shield, itemIcon, save, load, clear };
 })();

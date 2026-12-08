@@ -31,13 +31,27 @@ FG.ENDLESS = {
   ],
   anyBoss: ["voidTitan", "duneTyrant"],   // a biome with no boss of its own (yet) draws from these
 
-  // Item picks: the tier is rolled first, then 3 items of that tier are offered. The reroll rolls the tier again.
+  // Perk picks: the rarity is rolled first, then 3 perks of that rarity are offered. The reroll rolls the rarity again.
   tiers: {
-    bronze:    { name: "Bronze",    chance: 50, color: "#c98a4b" },
-    silver:    { name: "Silver",    chance: 30, color: "#c9d2dc" },
-    gold:      { name: "Gold",      chance: 15, color: "#f2c94c" },
-    prismatic: { name: "Prismatic", chance: 5,  color: "#d9a7ff" },
+    bronze:    { name: "Bronze",    color: "#c98a4b" },
+    silver:    { name: "Silver",    color: "#c9d2dc" },
+    gold:      { name: "Gold",      color: "#f2c94c" },
+    prismatic: { name: "Prismatic", color: "#d9a7ff" },
   },
+  // The rarity odds (%) for the pick after clearing each round: the further you get, the better the odds.
+  // No Bronze from the pick after Round 6 on. (The pick after Round 5 is always Prismatic, see below.)
+  // If no Prismatic perk is left for the party, a Prismatic roll becomes a Gold pick.
+  tierChances: [
+    { bronze: 55, silver: 30, gold: 12, prismatic: 3 },    // after R1
+    { bronze: 50, silver: 32, gold: 14, prismatic: 4 },    // after R2
+    { bronze: 44, silver: 34, gold: 17, prismatic: 5 },    // after R3
+    { bronze: 36, silver: 36, gold: 22, prismatic: 6 },    // after R4
+    { bronze: 30, silver: 37, gold: 26, prismatic: 7 },    // after R5 (unused: always Prismatic)
+    { bronze: 0,  silver: 45, gold: 45, prismatic: 10 },   // after R6
+    { bronze: 0,  silver: 38, gold: 50, prismatic: 12 },   // after R7
+    { bronze: 0,  silver: 30, gold: 55, prismatic: 15 },   // after R8
+    { bronze: 0,  silver: 22, gold: 60, prismatic: 18 },   // after R9
+  ],
   prismaticAfterRound: 5,   // the pick after clearing this round is always Prismatic
   offerSize: 3,
   icons: {   // one icon per rarity (perks have no art of their own); placeholder gems for now

@@ -15,7 +15,7 @@ for (let n = 0; n < runs; n++) {
     const s = FG.Endless.startRound(run);
     let guard = 0;
     while (s.phase === "player" && guard++ < 3000) { const a = FG.autoChoose(s); FG.act(s, a.key, a.targetId); }
-    (roundActions[run.round] = roundActions[run.round] || []).push(s.actionCount);
+    (roundActions[run.round] = roundActions[run.round] || []).push(s.actionCount - s.endless.firstAction);
     FG.Endless.endRound(run, s);
     if (run.status === "lost" || s.phase !== "won") { reached[run.round] = (reached[run.round] || 0) + 1; break; }
     if (run.status === "won") { wins += 1; reached.won = (reached.won || 0) + 1; break; }

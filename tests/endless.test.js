@@ -73,6 +73,7 @@ test("buffs, debuffs, shields, resources, SP and rats carry into the next round"
   s.summons.push({ id: "summon9", side: "ally", isSummon: true, name: "Rat", ownerId: jello.id, hostId: oarebt.id, element: "Light",
     stats: { hp: 40, atk: 0, matk: 0, def: 0, mdef: 0 }, hp: 33, maxHp: 40, alive: true, energy: 0, effects: [] });
   s.sp = 4;
+  s.actionCount = 37;
   s.result = "won"; s.phase = "won";
   FG.Endless.endRound(run, s);
   JSON.parse(JSON.stringify(run));   // the run still saves as JSON
@@ -88,6 +89,8 @@ test("buffs, debuffs, shields, resources, SP and rats carry into the next round"
   assert.ok(n.summons.some(r => r.id === "summon9" && r.hp === 33 && r.alive), "the rat rides on");
   assert.ok(n.summonSeq > 9);
   assert.ok(n.sp >= 4 || n.sp === FG.maxSp(n), "SP carries");
+  assert.strictEqual(n.actionCount, 37, "the action counter runs on");
+  assert.strictEqual(run.history[0].actions, 37, "the round's own action count is kept in the history");
 });
 
 test("HP and energy carry over between rounds, and a fallen ally stays down", () => {
@@ -108,18 +111,28 @@ test("HP and energy carry over between rounds, and a fallen ally stays down", ()
   assert.ok(!FG.turnOrder(next, 6).list.some(t => t.id === next.allies[2].id), "and never takes a turn");
 });
 
-test("item picks: one tier per offer, about 50/30/15/5, never an item you can't use", () => {
-  const tally = { bronze: 0, silver: 0, gold: 0, prismatic: 0 };
-  for (let i = 0; i < 2000; i++) {
-    const run = FG.Endless.newRun(team(), 1000 + i);
-    const offer = FG.Endless.rollOffer(run);
-    tally[offer.tier] += 1;
-    assert.ok(offer.items.every(id => FG.ENDLESS_ITEMS[id].tier === offer.tier || (offer.tier === "prismatic" && FG.ENDLESS_ITEMS[id].tier === "gold")), "one tier");
-    assert.ok(offer.items.every(id => FG.Endless.offerable(run, id)));
-    assert.strictEqual(new Set(offer.items).size, offer.items.length, "no duplicates");
+test("perk picks: one rarity per offer, the round's odds, better later, no Bronze after Round 6", () => {
+  for (const round of [1, 4, 6, 9]) {
+    const tally = { bronze: 0, silver: 0, gold: 0, prismatic: 0 }, want = FG.Endless.tierChances(round);
+    for (let i = 0; i < 2000; i++) {
+      const run = FG.Endless.newRun(team(), 1000 + i);
+      run.round = round;
+      const offer = FG.Endless.rollOffer(run);
+      tally[offer.tier] += 1;
+      assert.ok(offer.items.every(id => FG.ENDLESS_ITEMS[id].tier === offer.tier || (offer.tier === "prismatic" && FG.ENDLESS_ITEMS[id].tier === "gold")), "one tier");
+      assert.ok(offer.items.every(id => FG.Endless.offerable(run, id)));
+      assert.strictEqual(new Set(offer.items).size, offer.items.length, "no duplicates");
+    }
+    for (const k of Object.keys(tally)) assert.ok(Math.abs(tally[k] / 20 - want[k]) < 4, `after R${round}: ${JSON.stringify(tally)}`);
+    if (round >= 6) assert.strictEqual(tally.bronze, 0, "no Bronze after Round 6");
   }
-  const pct = k => tally[k] / 20;
-  assert.ok(Math.abs(pct("bronze") - 50) < 4 && Math.abs(pct("silver") - 30) < 4 && Math.abs(pct("gold") - 15) < 3 && Math.abs(pct("prismatic") - 5) < 2, JSON.stringify(tally));
+  // every Prismatic perk taken: a Prismatic roll becomes a Gold pick
+  const done = FG.Endless.newRun(team(), 77);
+  done.items = Object.keys(FG.ENDLESS_ITEMS).filter(id => FG.ENDLESS_ITEMS[id].tier === "prismatic" && done.team.includes(FG.ENDLESS_ITEMS[id].only.character));
+  done.round = 5;
+  const gold = FG.Endless.rollOffer(done, true);
+  assert.strictEqual(gold.tier, "gold");
+  assert.ok(gold.items.length === 3 && gold.items.every(id => FG.ENDLESS_ITEMS[id].tier === "gold"));
   const run = FG.Endless.newRun(party("Jello", "Oarebt", "Erlyn"), 5);
   for (let i = 0; i < 50; i++) for (const id of FG.Endless.rollOffer(run).items) {
     const only = FG.ENDLESS_ITEMS[id].only || {};
