@@ -125,7 +125,7 @@ FG.NAMED_BUFFS = {
   // Godking's ultimate and UNIQUE EFFECT: part of his lifesteal healing (and all of what would overflow his Max HP) is split
   // between the other allies. Value: the share that goes to them.
   communion: {
-    name: "Communion", good: true, icon: "regen", aura: true, uniqueIcon: "assets/unique/communion.svg",
+    name: "Communion", good: true, icon: "regen", aura: true, uniqueIcon: "assets/unique/communion.webp",
     effects: [{ type: "lifeshare", value: 1 }],
   },
   // Oarebt's UNIQUE EFFECT (aura: no buff slot, shown as her unique icon): her passive gives it after any action she takes, unless it
