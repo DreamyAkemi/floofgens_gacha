@@ -11,6 +11,8 @@ FG.backButton = () => {
   const esc = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   const pop = FG.$("info-pop"), opts = FG.$("options-panel");
   if (pop && !pop.hidden) { pop.hidden = true; return true; }
+  const tut = FG.$("screen-tutorial");
+  if (tut && !tut.hidden && tut.classList.contains("tut-open")) { FG.$("tut-close").click(); return true; }
   const log = FG.$("chat-wrap");
   if (log && log.classList.contains("open")) { FG.$("chat-close").click(); return true; }
   if (FG.$("modal").open) { FG.$("modal").close(); return true; }

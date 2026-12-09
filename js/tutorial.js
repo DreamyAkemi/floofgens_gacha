@@ -204,19 +204,26 @@ FG.TUTORIALS = [
 FG.renderTutorial = () => {
   const root = FG.$("screen-tutorial");
   const cur = FG.TUTORIALS.find(t => t.id === FG.tutorialTopic) || FG.TUTORIALS[0];
+  root.classList.toggle("tut-open", !!FG.tutorialOpen);   // narrow screens: the chosen topic opens as a popup over the list
   root.innerHTML = `
     <div class="screen-head"><h2>Tutorials</h2><button class="btn" id="back-tut">← Back</button></div>
     <div class="tut-grid">
       <nav class="tut-list">${FG.TUTORIALS.map(t => `
         <button class="tut-item ${t === cur ? "on" : ""}" data-topic="${t.id}">
           <span class="tut-ico">${t.icon}</span><span><strong>${t.title}</strong><small>${t.sub}</small></span></button>`).join("")}</nav>
-      <article class="panel tut-body"><h3>${cur.title}</h3>${cur.body()}
+      <article class="panel tut-body"><button class="tut-close" id="tut-close" type="button" title="Close">✕</button><h3>${cur.title}</h3>${cur.body()}
         <div class="tut-nav">${[-1, 1].map(d => {
           const n = FG.TUTORIALS[FG.TUTORIALS.indexOf(cur) + d];
           return n ? `<button class="btn small" data-topic="${n.id}">${d < 0 ? "← " + n.title : n.title + " →"}</button>` : "<span></span>";
         }).join("")}</div></article>
     </div>`;
-  FG.$("back-tut").onclick = () => FG.show("home");
-  root.querySelectorAll("[data-topic]").forEach(b => b.onclick = () => { FG.tutorialTopic = b.dataset.topic; FG.renderTutorial(); root.querySelector(".tut-body").scrollTop = 0; scrollTo(0, 0); });
+  FG.$("back-tut").onclick = () => { FG.tutorialOpen = false; FG.show("home"); };
+  FG.$("tut-close").onclick = () => { FG.tutorialOpen = false; root.classList.remove("tut-open"); };
+  const popup = () => matchMedia("(max-width:860px)").matches;
+  root.querySelectorAll("[data-topic]").forEach(b => b.onclick = () => {
+    FG.tutorialTopic = b.dataset.topic; FG.tutorialOpen = true; FG.renderTutorial();
+    root.querySelector(".tut-body").scrollTop = 0;
+    if (!popup()) scrollTo(0, 0);   // (the popup keeps the list where it was behind it)
+  });
 };
 })();

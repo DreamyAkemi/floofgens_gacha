@@ -736,3 +736,14 @@ button.ei-card:hover{transform:translateY(-4px);box-shadow:0 10px 18px #0004}
 
 /* touch: a long press shows info, so the phone's own long-press menu, text selection and image drag stay out of the way */
 @media (hover:none){.table{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.table img{-webkit-user-drag:none}}
+
+/* phones: the team pick shows four characters per row */
+@media(max-width:520px){
+  .roster-mini{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .chip{padding:6px 2px 5px;gap:2px}
+  .chip img{width:min(52px,100%);height:auto;aspect-ratio:1}
+  .chip-name{font-size:12.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chip-role{font-size:8.5px;letter-spacing:.4px}
+  .chip-meta{top:3px;left:3px;width:15px;height:15px;padding:1.5px}
+  .chip-meta .element-icon{width:12px;height:12px}
+}
