@@ -385,6 +385,48 @@ test("Lucky Dice: Jackpot hits for 250% DEF", () => {
   assert.strictEqual(so.stack.count, 0);
 });
 
+test("Lucky Dice: an enemy that hits Soloko is Paralyzed 50% of the time (35% without it)", () => {
+  const rate = items => {
+    const s = roundWith(["Soloko", "Oarebt", "Erlyn"], items), so = ally(s, "Soloko"), foe = s.enemies[0];
+    let n = 0;
+    for (let i = 0; i < 2000; i++) {
+      foe.effects = foe.effects.filter(e => e.type !== "paralyze" && e.name !== "Paralyzed");
+      FG.engine.runHooks(s, "unitHit", so, foe, 10);
+      if (foe.effects.some(e => e.name === "Paralyzed")) n++;
+    }
+    return n / 2000;
+  };
+  const withIt = rate(["luckyDice"]), without = rate([]);
+  assert.ok(Math.abs(withIt - 0.5) < 0.05, `with Lucky Dice: ${withIt}`);
+  assert.ok(Math.abs(without - 0.35) < 0.05, `without: ${without}`);
+});
+
+test("Megaphone: Oarebt +20% Max HP; after her ultimate her next basic is Encore (300% MATK Light to every enemy), once, not stacking", () => {
+  const s = roundWith(["Oarebt", "DRLa", "Erlyn"], ["megaphone"]), o = ally(s, "Oarebt");
+  assert.strictEqual(o.maxHp, Math.round(FG.getStats(FG.characters.find(c => c.name === "Oarebt")).hp * 1.2));
+  assert.strictEqual(ally(roundWith(["Oarebt", "DRLa", "Erlyn"], ["megaphone"]), "DRLa").maxHp, ally(roundWith(["Oarebt", "DRLa", "Erlyn"], []), "DRLa").maxHp, "only Oarebt's HP");
+  const turn = () => { toPlayer(s); s.phase = "player"; s.active = s.allies.indexOf(o); };
+  turn(); o.energy = FG.ultCost(o);
+  FG.act(s, "ultimate");
+  const encore = o.basicSwap;
+  assert.ok(encore && encore.name === "Encore" && encore.power === 300 && encore.target === "allEnemies" && encore.element === "Light");
+  turn(); o.energy = FG.ultCost(o);
+  FG.act(s, "ultimate");
+  assert.strictEqual(o.basicSwap, encore, "a second ultimate does not stack it");
+  turn();
+  assert.strictEqual(FG.getActions(s).find(a => a.key === "basic").ability.name, "Encore");
+  const from = s.events.length, alive = FG.engine.living(s.enemies).length;
+  FG.act(s, "basic", FG.targetableEnemies(s)[0].id);
+  const hit = new Set(s.events.slice(from).filter(e => e.type === "damage" && e.targetId.startsWith("enemy")).map(e => e.targetId));
+  assert.strictEqual(hit.size, alive, "every enemy is hit");
+  assert.strictEqual(o.basicSwap, null);
+  turn();
+  assert.strictEqual(FG.getActions(s).find(a => a.key === "basic").ability.name, "Sparkle Squeak");
+  const n = roundWith(["Oarebt", "DRLa", "Erlyn"], []), o2 = ally(n, "Oarebt");
+  toPlayer(n); n.active = n.allies.indexOf(o2); o2.energy = FG.ultCost(o2); FG.act(n, "ultimate");
+  assert.ok(!o2.basicSwap, "no Encore without Megaphone");
+});
+
 test("Tide Pearl: DRLa holds 5 Tidal Charge, gets 1 back per kill, and follows up at 200% ATK", () => {
   const s = roundWith(["DRLa", "Oarebt", "Erlyn"], ["tidePearl"]), d = ally(s, "DRLa");
   assert.strictEqual(d.stack.max, 5);

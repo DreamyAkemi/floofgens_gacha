@@ -80,8 +80,8 @@ change the perks there, then run it again.
 | Perk | What it does | Offered when |
 |---|---|---|
 | **Cheese Wheel** | Jello starts every round with 6 Pocket Rats, and his rat explosions deal +30% damage. [Rats] can now stack to 7. | Jello in the party |
-| **Megaphone** | Oarebt's Baton Pass also gives the ally 25 energy. | Oarebt in the party |
-| **Lucky Dice** | Soloko's own actions give 2 Lucky Seven instead of 1. Jackpot deals 250% DEF instead of 105%. | Soloko in the party |
+| **Megaphone** | Oarebt has +20% Max HP, and her Baton Pass also gives the ally 25 energy. After her ultimate, her next basic attack becomes Encore: (300% MATK, Full) Light Magic damage to every enemy (once; it does not stack). | Oarebt in the party |
+| **Lucky Dice** | Soloko's own actions give 2 Lucky Seven instead of 1. Jackpot deals 250% DEF instead of 105%. An enemy that hits him has a 50% chance (instead of 35%) to be Paralyzed. | Soloko in the party |
 | **Pressed Flower** | Erlyn's healing is 50% stronger, and Wildflower Meadow lasts 1 turn longer. | Erlyn in the party |
 | **Tide Pearl** | DRLa can hold 5 [Tidal Charge] instead of 3, and each enemy kill gives him 1 back. His follow-up attacks deal 200% ATK instead of 140%. | DRLa in the party |
 | **Spiked Collar** | Knotanother's counters deal double damage, and he counters any enemy that hits an ally, not just himself. An attack that hits several allies gets a counter for each. | Knotanother in the party |

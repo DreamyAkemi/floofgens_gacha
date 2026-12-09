@@ -106,8 +106,9 @@ const emit = (state, event) => state.events.push(event);
 
 // ---- abilities available to the active character ----
 
+// unit.basicSwap: a one-time replacement for the basic attack (Gauntlet: Megaphone's Encore after Oarebt's ultimate); the perk clears it once used
 FG.abilityList = unit => [
-  { key: "basic", ability: unit.kit.basic },
+  { key: "basic", ability: unit.basicSwap || unit.kit.basic },
   ...unit.kit.moves.map((m, i) => ({ key: `move${i}`, ability: m })),
   { key: "ultimate", ability: unit.kit.ultimate },
 ];

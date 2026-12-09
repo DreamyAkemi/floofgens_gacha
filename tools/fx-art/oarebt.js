@@ -269,7 +269,40 @@ const rallyingCheer = (() => {
   ], [{ t: 0.01, type: "sound", name: "oarebtCheerShout" }, { t: ms(UP), type: "sound", name: "oarebtFireworkUp" }, { t: IMP, type: "impact" }, { t: IMP, type: "sound", name: "oarebtCheerBoom" }, { t: IMP2, type: "sound", name: "oarebtFireworkPop" }]);
 })();
 
-const out = { oarebtSparkle: sparkle, oarebtBatonPass: batonPass, oarebtPepTalk: pepTalk, oarebtRallyingCheer: rallyingCheer };
+// ================= Encore (Gauntlet: Megaphone): after her ultimate, her basic becomes a megaphone squeak; twinkles rain on every enemy and pop into fireworks =================
+const encore = (() => {
+  const FLY = 0.34, IMP = ms(0.3 + FLY);
+  const shoutD = Array.from({ length: 7 }, (_, f) => D(f * T, f < 5 ? Object.assign(megaphone("m", 0, -58, [-6, 0, 4, -4, 0][f], [0.9, 1.4, 1.4, 1.45, 1.2][f]),
+    f >= 1 ? shout("Cw", 0, -58, [0, 0, 4, -4, 0][f], [0, 10, 24, 40, 58][f], [0, 4, 4.2, 3.6, 2.4][f], Math.min(3, f), f, 1.4) : {}) : {}));
+  // three twinkles fly from her to every enemy (each copy on its own line)
+  const bolts = [0.12, 0.2, 0.28].map((st, i) => {
+    const c = ["G", "P", "C"][i], n = Math.round(FLY / T);
+    const draws = Array.from({ length: n + 1 }, (_, f) => D(f * T, f < n ? twinkle(`${c}b`, 0, 0, f % 2 ? 15 : 21, f % 2 ? -45 : -90, i * 9 + f) : {}));
+    return layer(`bolt${i}`, `Twinkle ${i + 1} (flies to every enemy)`, st, FLY + T, { at: "each", from: "caster", lob: [30, -20, 52][i], ox: [-14, 14, 0][i] }, draws, SPARK, { keys: { travel: [[0, 0], [FLY, 1]] } });
+  });
+  const pop = [
+    D(0, bloom("Gb", 0, -4, 10, 48, 0.42, -90, 3), twinkle("Ct", 0, -4, 54, -90, 4)),
+    D(T, twinkle("Gt", 0, -6, 84, -90, 5), twinkle("Pq", 0, -6, 52, -45, 6, false), bloom("Gb", 0, -6, 12, 40, 0.4, -80, 9)),
+    D(2 * T, ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy], i) => twinkle(`${i % 2 ? "P" : "G"}t${i}`, sx * 34, -6 + sy * 32, 19, -90 + i * 10, 7 + i))),
+    D(3 * T, ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy], i) => twinkle(`${i % 2 ? "P" : "G"}t${i}`, sx * 54, -6 + sy * 50, 12, -70 + i * 10, 11 + i, false))),
+    D(4 * T, {}),
+  ];
+  const fwD = Array.from({ length: 9 }, (_, a) => D(a * T, firework("f", 0, -40, 84, a, 3))).concat([D(9 * T, {})]);
+  return effect("Oarebt: Encore (Gauntlet: a megaphone squeak, twinkles and fireworks on every enemy)", ["oarebt", "light", "sparkle", "basic", "aoe", "painted"], 1.7, [
+    { id: "glow", name: "A warm glow", type: "flash", start: 0.05, dur: 1.2, anchor: { at: "field" }, transform: { scale: 1, alpha: 0.18 }, flash: { shape: "tint", color: "#f2b54a" } },
+    motion("hop", "Oarebt squeaks (hop)", 0, 0.32, { kind: "hop", who: "caster", amp: 10 }),
+    layer("shout", "Megaphone squeak", 0, 7 * T, { at: "caster" }, shoutD, SPARK),
+    ...bolts,
+    layer("pop", "Starry pop on each", IMP, 5 * T, { at: "each" }, pop, SPARK),
+    layer("fw", "A firework over each", ms(IMP + T), 10 * T, { at: "each" }, fwD, SPARK),
+    particles("glitter", "Glitter", IMP, 0.8, { at: "each", oy: -10 }, { count: 18, seed: 4, shape: "dot", colors: [PALS.G.core, PALS.G.light, PALS.P.light], dir: -90, spread: 360, speed: [140, 420], gravity: 220, drag: 2, life: [0.4, 0.8], size: [2, 4], highlight: 0 }),
+    particles("confetti", "Confetti", IMP, 1.0, { at: "each", oy: -60 }, { count: 12, seed: 3, shape: "shard", colors: [PALS.R.base, PALS.G.base, PALS.P.base, PALS.C.base], dir: -90, spread: 160, speed: [100, 260], gravity: 260, drag: 1.8, life: [0.7, 1], size: [3, 5], spin: [-700, 700], highlight: 0 }),
+    motion("recoil", "Every enemy recoils", IMP, 0.26, { kind: "recoil", who: "targets", amp: 9 }),
+    motion("boom", "Thump", IMP, 0.22, { kind: "shake", who: "camera", amp: 4, freq: 24, seed: 7 }),
+  ], [{ t: 0.01, type: "sound", name: "oarebtCheerShout" }, { t: IMP, type: "impact" }, { t: IMP, type: "sound", name: "oarebtSparkleHit" }, { t: ms(IMP + T), type: "sound", name: "oarebtFireworkPop" }, { t: IMP, type: "hitstop", ms: 60 }, { t: ms(IMP + 0.02), type: "number" }]);
+})();
+
+const out = { oarebtSparkle: sparkle, oarebtBatonPass: batonPass, oarebtPepTalk: pepTalk, oarebtRallyingCheer: rallyingCheer, oarebtEncore: encore };
 module.exports = { out };
 if (require.main === module) {
   const body = Object.entries(out).map(([id, def]) => `  ${id}: ${JSON.stringify(def)},`).join("\n");

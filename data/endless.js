@@ -198,14 +198,20 @@ FG.ENDLESS_ITEMS = {
     tweaks: { "stackMax:rats": () => 7 },
     hooks: { waveStart(state) { const j = state.allies.find(a => a.name === "Jello" && a.alive); if (j && j.stack) FG.engine.setCharge(state, j, Math.min(j.stack.max, Math.max(6, j.stack.count))); } },
     dealt: (n, c, a) => c.name === "Jello" && a.vfx === "ratExplosion" ? 0.3 : 0 },
-  megaphone:      { name: "Megaphone", tier: "prismatic", only: { character: "Oarebt" }, text: "Oarebt's Baton Pass also gives the ally 25 energy.",
+  megaphone:      { name: "Megaphone", tier: "prismatic", only: { character: "Oarebt" },
+    text: "Oarebt has +20% Max HP, and her Baton Pass also gives the ally 25 energy. After her ultimate, her next basic attack becomes Encore: (300% MATK, Full) Light Magic damage to every enemy (once; it does not stack).",
+    stats: { hp: 0.2 },
     hooks: { allyActionEnd(state, n, caster, ability) {
-      if (caster.name !== "Oarebt" || !(ability.effects || []).some(e => e.type === "batonPass")) return;
+      if (caster.name !== "Oarebt") return;
+      if (caster.basicSwap && ability === caster.basicSwap) { caster.basicSwap = null; return; }   // Encore used: Sparkle Squeak is back
+      if (ability === caster.kit.ultimate && !caster.basicSwap) caster.basicSwap = { name: "Encore", vfx: "oarebtEncore", damageType: "magic", element: "Light", power: 300, target: "allEnemies", spGain: 1,
+        description: "Megaphone (Gauntlet): once after Rallying Cheer, Oarebt's basic attack squeaks a dazzling encore at every enemy, dealing (300% MATK, Full) Light Magic damage." };
+      if (!(ability.effects || []).some(e => e.type === "batonPass")) return;
       const to = state.allies.find(a => a.alive && a !== caster && a.nextUp);
       if (to) FG.engine.gainEnergy(to, 25);
     } } },
-  luckyDice:      { name: "Lucky Dice", tier: "prismatic", only: { character: "Soloko" }, text: "Soloko's own actions give 2 Lucky Seven instead of 1. Jackpot deals 250% DEF instead of 105%.",
-    tweaks: { jackpotPower: (v, u) => u.name === "Soloko" ? 250 : v },
+  luckyDice:      { name: "Lucky Dice", tier: "prismatic", only: { character: "Soloko" }, text: "Soloko's own actions give 2 Lucky Seven instead of 1. Jackpot deals 250% DEF instead of 105%. An enemy that hits him has a 50% chance (instead of 35%) to be Paralyzed.",
+    tweaks: { jackpotPower: (v, u) => u.name === "Soloko" ? 250 : v, paralyzeChance: (v, u) => u.name === "Soloko" ? 50 : v },
     hooks: { allyActionEnd(state, n, caster, ability) { if (caster.name === "Soloko" && caster.stack && !ability.payday && caster.stack.count < caster.stack.max) FG.engine.setCharge(state, caster, caster.stack.count + 1); } } },
   pressedFlower:  { name: "Pressed Flower", tier: "prismatic", only: { character: "Erlyn" }, text: "Erlyn's healing is 50% stronger, and Wildflower Meadow lasts 1 turn longer.",
     healBonus: { character: "Erlyn", value: 0.5 },
