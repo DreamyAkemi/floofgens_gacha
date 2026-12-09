@@ -677,13 +677,15 @@ button.ei-card:hover{transform:translateY(-4px);box-shadow:0 10px 18px #0004}
    The same board, 600 wide and as tall as the screen (js/battle-board.js fitStage). Top bar: the round label, then the
    Log, Fast, Leave, Options and Sound buttons; then enemies, the banner, the party and the abilities (2x2, always there),
    spaced evenly; the SP drawer on the turn order at the bottom. The log opens as a panel over the board. */
-.table.portrait{--cw:136px;padding:14px 18px 138px}   /* narrower cards with wide gaps: the buff / debuff icons and stack counters outside each card's edges need room */
-.table.portrait .table-top{grid-template-columns:auto 1fr;gap:8px 10px;min-height:56px;margin:0;align-content:start}
+.table.portrait{--cw:136px;padding:14px 18px 132px;border:0}   /* narrower cards with wide gaps: the buff / debuff icons and stack counters outside each card's edges need room */
+.table.portrait .table-top{grid-template-columns:auto 1fr;gap:8px 10px;min-height:56px;margin:0;align-content:start;position:static}   /* (static: the perk row below places itself on the board) */
+.table.portrait .table-top>:not(.perk-bar){position:relative;z-index:1}
 .table.portrait .table-top .ribbon{grid-column:1;grid-row:1;align-self:center;margin:0}
-.table.portrait .table-top .perk-bar{grid-column:1/-1;grid-row:2}
 .table.portrait .table-top .perk-bar:empty{display:none}
 .table.portrait .hint{display:none}
-.table.portrait .perk-bar{justify-self:start;min-height:0;gap:8px}
+/* Gauntlet perks: a centred row under the abilities, just above the SP drawer */
+.table.portrait .perk-bar{position:absolute;left:0;right:0;justify-self:stretch;bottom:134px;justify-content:center;min-height:0;gap:8px;padding:0;z-index:4}
+.table.portrait:has(.perk-bar:not(:empty)){padding-bottom:192px}
 .table.portrait .ribbon{font-size:16px}
 .table.portrait .row{gap:50px;flex-wrap:nowrap}
 .table.portrait .enemies[data-n="4"]{--cw:110px;gap:26px}
@@ -694,8 +696,10 @@ button.ei-card:hover{transform:translateY(-4px);box-shadow:0 10px 18px #0004}
 .table.portrait .enemy-slot:has(.boss){margin-top:-20px}
 .table.portrait .fcard{margin-bottom:22px}
 .table.portrait .mat{max-width:none}
-/* the rows share the height evenly (auto margins), so nothing moves when a panel changes */
-.table.portrait>:is(.enemies,.mat,.allies,.action-band){margin-block:auto}
+/* the cards sit low, close to the abilities: the spare height goes above the enemies */
+.table.portrait>.enemies{margin-top:auto}
+.table.portrait>.mat{margin:12px 0 10px}
+.table.portrait>.action-band{margin-top:22px}
 /* the top bar's round buttons, all in one style (FG.icon) */
 .top-btns{display:none}
 .table.portrait .top-btns{display:flex;gap:8px;grid-column:2;grid-row:1;justify-self:end}
@@ -725,8 +729,9 @@ button.ei-card:hover{transform:translateY(-4px);box-shadow:0 10px 18px #0004}
 .table.portrait .ability .a-icon{width:44px;height:46px}
 .table.portrait .ability .a-el{width:74px;height:74px}
 /* the bottom: SP drawer on the turn order, as wide as it can be */
-.table.portrait .bottom-bar{bottom:12px;width:calc(100% - 36px)}
-.table.portrait .turn-order{justify-content:flex-start;overflow:hidden}
+/* the turn order: the whole width of the screen, flush with its bottom (a rim on top only) */
+.table.portrait .bottom-bar{left:0;right:0;bottom:0;width:auto;transform:none}
+.table.portrait .turn-order{justify-content:flex-start;overflow:hidden;border-width:3px 0 0;border-radius:16px 16px 0 0;box-shadow:0 -1px 0 1px #d9b97a,0 -4px 14px #0004;padding:10px 18px 14px}
 .table.portrait .to-track{overflow:hidden;flex:1;min-width:0}
 .table.portrait .sp-row .mat-label{font-size:26px}
 .table.portrait .sp-row .pip,.has-skillPoint .table.portrait .sp-row .pip{width:28px;height:28px}
