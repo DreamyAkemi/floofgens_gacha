@@ -50,7 +50,7 @@
 /* (floating text and the Weak! tag: see "painted floating text" at the end) */
 /* ---- the ultimate cut-in ---- */
 .cutin{position:fixed;inset:0;z-index:60;pointer-events:none;display:grid;align-items:center;overflow:hidden;animation:cutFade 1.25s ease-out forwards}
-@keyframes cutFade{0%{background:#0000}12%{background:#000a}78%{background:#000a}100%{background:#0000}}
+@keyframes cutFade{0%{background:#0000}12%{background:#000a}78%{background:#000a;opacity:1}100%{background:#0000;opacity:0}}   /* the art and title fade out with it */
 .cutin-band{position:absolute;left:-10%;right:-10%;top:50%;height:200px;transform:translateY(-50%) skewY(-4deg);
   background:linear-gradient(90deg,#1b0e05,var(--el) 45%,#fff3cf 50%,var(--el) 55%,#1b0e05);opacity:.92;border-block:4px solid #fff3cf;box-shadow:0 0 40px var(--el);
   animation:bandIn .5s cubic-bezier(.2,.9,.2,1) both}

@@ -287,7 +287,7 @@ FG.vfx = (() => {
     const c = make("cutin", null, vars, `
       <div class="cutin-row"><img src="${art}" alt=""><div class="cutin-text"><div class="cutin-band"></div><small>${FG.escapeText(unit.name)}</small><strong>${FG.escapeText(abilityName)}</strong></div></div>`);
     FG.audio && FG.audio.play("cutIn");
-    later(c, 1300);
+    later(c, 1300 / (ctl.speed || 1));   // Fast mode: gone as soon as its (sped-up) animation ends
   };
   const banner = (text, sub = "") => {
     if (reduced()) return;

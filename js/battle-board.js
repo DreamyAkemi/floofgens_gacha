@@ -12,9 +12,9 @@
   let fast = false;
 
   const root = () => FG.$("battle-board");
-  // Fast mode plays everything FAST times as fast (waits, the canvas and painted effects, the CSS animations), and the
+  // Fast mode plays everything FAST times as fast (2x) (waits, the canvas and painted effects, the CSS animations), and the
   // replay still waits for each animation to finish before the next step starts, so nothing overlaps.
-  const FAST = 3;
+  const FAST = 2;
   const rate = () => (fast ? FAST : 1);
   const sleep = ms => new Promise(r => setTimeout(r, ms / rate()));
   let rateRaf = 0;
