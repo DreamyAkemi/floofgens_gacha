@@ -12,7 +12,20 @@
   let fast = false;
 
   const root = () => FG.$("battle-board");
-  const sleep = ms => new Promise(r => setTimeout(r, fast ? ms / 5 : ms));
+  // Fast mode plays everything FAST times as fast (waits, the canvas and painted effects, the CSS animations), and the
+  // replay still waits for each animation to finish before the next step starts, so nothing overlaps.
+  const FAST = 3;
+  const rate = () => (fast ? FAST : 1);
+  const sleep = ms => new Promise(r => setTimeout(r, ms / rate()));
+  let rateRaf = 0;
+  const speedCss = () => {   // the effects' clocks and every running CSS / Web animation (dashes, hits, numbers, the cut-in...) at that rate
+    const r = fast && !FG.$("battle-board").hidden ? FAST : 1;   // (back to normal on the menus)
+    if (FG.vfx.ctl) FG.vfx.ctl.speed = r;
+    if (FG.fx && FG.fx.ctl) FG.fx.ctl.speed = r;
+    for (const a of document.getAnimations()) if (a.playbackRate !== r) a.playbackRate = r;
+    rateRaf = fast ? requestAnimationFrame(speedCss) : 0;
+  };
+  const applySpeed = () => { cancelAnimationFrame(rateRaf); speedCss(); };
   const unitsById = () => Object.fromEntries([...S.allies, ...S.summons, ...shownEnemies, ...S.enemies].map(u => [u.id, u]));
 
   // opts.endless: an Endless run (this board plays its current round); opts.resume: replay the round's saved choices first
@@ -104,8 +117,9 @@
     chatSay({ system: run ? `Round ${run.round}: ${S.enemies.map(e => e.name).join(", ")} (${S.endless.queue.length} more to come)` : `Wave 1: ${S.enemies.map(e => e.name).join(", ")}` });
     fitStage();
     fitNames();
-    const setFast = on => { fast = on; FG.$("fast-btn").classList.toggle("on", fast); FG.$("p-fast").classList.toggle("on", fast); };
+    const setFast = on => { fast = on; FG.$("fast-btn").classList.toggle("on", fast); FG.$("p-fast").classList.toggle("on", fast); applySpeed(); };
     FG.$("fast-btn").onclick = FG.$("p-fast").onclick = () => setFast(!fast);
+    setFast(fast);   // Fast stays on from the last fight: the buttons show it
     FG.$("leave-btn").onclick = FG.$("p-leave").onclick = () => run ? FG.show("endless") : FG.showSetup();   // an Endless round is saved after every action
     if (run) FG.$("leave-btn").title = FG.$("p-leave").title = "Your run is saved: continue it from the Gauntlet menu";
     // the phone board's top bar: the log opens as a panel over the board (newest at the bottom, in view);
@@ -159,7 +173,7 @@
     slot.dataset.closing = "1";
     const close = () => { slot.style.width = `${slot.offsetWidth}px`; void slot.offsetWidth; slot.classList.add("gone"); };
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) { slot.classList.add("gone"); return; }
-    setTimeout(close, fast ? 120 : 650);
+    setTimeout(close, 650 / rate());
   };
   // Endless: after an action, a spot whose enemy fell and that nobody dropped into is empty for good (the queue ran out): close it.
   const closeEmptySpots = () => {
@@ -317,7 +331,7 @@
     if (num.textContent !== String(order.action)) { num.textContent = order.action; if (!fresh && num.animate) num.animate([{ transform: "scale(1.35)", color: "#ffe08a" }, { transform: "none" }], { duration: 350 }); }
     const track = bar.querySelector(".to-track");
     const motion = !fresh && track.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const ms = fast ? 260 : 480;
+    const ms = 480 / rate();
     const before = new Map();
     if (motion) for (const [k, el] of toNodes) before.set(k, el.getBoundingClientRect());
     const oldOrder = [...toNodes.keys()];
@@ -743,7 +757,9 @@
     card.classList.remove("jolt", "jolt-big"); void card.offsetWidth; card.classList.add(big ? "jolt-big" : "jolt");
     setTimeout(() => card.classList.remove("jolt", "jolt-big"), 450);
   };
-  const settle = () => (fast ? Promise.resolve() : FG.vfx.settle(1400));
+  // before an action plays. Fast: every effect, painted ones included, must have finished (at most 2 s of effect time), so
+  // sped-up actions never pile onto each other. Normal speed keeps its usual pacing (the canvas effects only).
+  const settle = () => (fast ? FG.vfx.settle(2000 / FAST, true) : FG.vfx.settle(1400));
   const replay = async (events, before) => {
     const units = unitsById();
     let dashed = null;   // the attacker that has stepped forward
@@ -804,7 +820,7 @@
         }
       } else if (ev.type === "act") {
         if (!ev.passive) ratChain = 0;   // a new action: Jello's chain of rat explosions starts over
-        if (ix > 0) await settle();   // the previous action's effects must finish before this one starts
+        if (ix > 0 || fast) await settle();   // the previous action's effects must finish before this one starts (Fast: the last replay's too)
         const enemyActs = ev.casterId.startsWith("enemy");
         setRibbon(enemyActs ? "enemy" : ev.ult ? "ult" : "turn");
         const sp = ev.spGain ? ` (+${ev.spGain} SP)` : ev.cost ? ` (−${ev.cost} SP)` : ev.ult ? " (Ultimate)" : "";
@@ -907,7 +923,7 @@
       } else if (ev.type === "reinforce") {   // Endless: the next enemy drops into the spot of the one that fell
         const fresh = S.enemies.find(e => e.id === ev.id);
         const old = shownEnemies[ev.slot], oldSlot = old && cards[old.id] && cards[old.id].closest(".enemy-slot");
-        await sleep(fast ? 80 : 380);
+        await sleep(380);
         const slot = document.createElement("div");
         slot.className = "enemy-slot dropping";
         slot.innerHTML = '<div class="intent"></div>';
@@ -925,7 +941,7 @@
         if (ev.boss) { FG.vfx.banner(ev.name, "Boss"); FG.audio.music("boss"); }
         else if (ev.mini) FG.vfx.banner(ev.name, "Mini-boss");
         setTimeout(() => slot.classList.remove("dropping"), 700);
-        await sleep(fast ? 120 : 520);
+        await sleep(520);
       } else if (ev.type === "flee" && card) {
         FG.vfx.vanish(card, "#c9b48a");
         card.closest(".enemy-slot").classList.add("leaving");
@@ -941,7 +957,7 @@
         if (card) FG.floatText(card, "Perk dropped!", "unique");
         const now = S.phase === "player" || S.phase === "enemy";   // it fell on the round's last action: picked after the round
         chatSay({ system: now ? "The mini-boss dropped a perk!" : "The mini-boss dropped a perk! Pick it once the round is won." });
-        await sleep(fast ? 250 : 650);
+        await sleep(650);
         if (now && S.endless.dropsPending > 0) await dropPick();
       } else if (ev.type === "item") {
         flashItem(ev.id);

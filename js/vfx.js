@@ -27,7 +27,7 @@ FG.vfx = (() => {
     const fit = () => { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px"; };
     fit(); addEventListener("resize", fit);
   };
-  // playback controls used by FloofStudio's preview (slow motion, pause, frame step); the game never touches them
+  // playback controls: FloofStudio's preview (slow motion, pause, frame step) and the battle's Fast mode (speed)
   const ctl = { speed: 1, paused: false, step: 0, clock: 0 };
   let freezeUntil = 0;
   const tick = now => {
@@ -302,7 +302,12 @@ FG.vfx = (() => {
   const defeat = () => { if (!reduced()) later(make("defeat-fade", null, {}), 6000); };
 
   // resolves once every canvas effect has played out (or after maxMs), so the next action never starts on top of this one
-  const settle = (maxMs = 1400) => new Promise(res => { const t0 = performance.now(); const chk = () => (!objs.some(o => !o.persist) || performance.now() - t0 > maxMs ? res() : setTimeout(chk, 40)); chk(); });
+  // resolves once these canvas effects have finished (with painted: the painted ones too, FG.fx), or after maxMs at most
+  const settle = (maxMs = 1400, painted = false) => new Promise(res => {
+    const t0 = performance.now();
+    const chk = () => ((!objs.some(o => !o.persist) && !(painted && FG.fx && FG.fx.busy && FG.fx.busy())) || performance.now() - t0 > maxMs ? res() : setTimeout(chk, 30));
+    chk();
+  });
   const paralyzed = card => { if (!reduced() && card) playEffect("paralyze", card); };
   return { ctl, settle, embers, impact, cast: castFor, effect, heal, paralyzed, explode, setSleeping, vanish, ratsAppear, setCovered, clearTethers, setBubble, dash, undash, cutIn, banner, confetti, defeat };
 })();

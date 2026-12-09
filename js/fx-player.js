@@ -397,5 +397,7 @@ FG.fx = (() => {
   };
   // which of the battle's generic sounds this effect replaces with its own (none when effects are off: the generic ones play then)
   const sounds = id => has(id) && !reduced() ? C.ownSounds(lib()[id]) : { cast: false, hit: false };
-  return { has, playAction, playHit, playOn, sounds, covers, preview, stage, ctl, render };
+  // a painted effect is still playing, its last fade (tail seconds of effect time) aside; the editor's preview does not count
+  const busy = (tail = 0.3) => insts.some(o => !o.loop && !o.keep && !o.paused && C.duration(o.def) - o.t > tail);
+  return { has, playAction, playHit, playOn, sounds, covers, busy, preview, stage, ctl, render };
 })();
