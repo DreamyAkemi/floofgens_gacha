@@ -195,11 +195,15 @@ FG.PASSIVES.waitForIt = {
 // before anyone else ([Tailwind] buff: free, not counted as an action, nobody loses their place). Once per wave: a full
 // gauge waits for the next wave and goes off when it starts.
 //   perTeamHp  Tailwind gained for healing the whole party's max HP once
+// Gauntlet (Pressed Flower): `tailwindRate` multiplies the gain; `hurricane` > 0 makes each release also hit every enemy for that
+// share of the HP Erlyn healed since the last one (Full, Wind; a set amount, DEF and MDEF do not reduce it).
+const tw = (state, owner, key, v) => state.endless ? FG.Endless.tweak(state, owner, key, v) : v;
 FG.PASSIVES.tailwind = {
   healDone(state, owner, caster, target, healed, p) {
     if (caster !== owner || !owner.stack) return;
     const teamHp = state.allies.reduce((n, a) => n + a.maxHp, 0);
-    owner.tailGauge = Math.min(owner.stack.max, (owner.tailGauge ?? owner.stack.count) + healed / teamHp * p.perTeamHp);
+    owner.tailHealed = (owner.tailHealed || 0) + healed;
+    owner.tailGauge = Math.min(owner.stack.max, (owner.tailGauge ?? owner.stack.count) + healed / teamHp * p.perTeamHp * tw(state, owner, "tailwindRate", 1));
     if (Math.floor(owner.tailGauge) !== owner.stack.count) FG.engine.setCharge(state, owner, Math.floor(owner.tailGauge));
   },
   allyActionEnd(state, owner, caster, ability, hits, p) { FG.PASSIVES.tailwind.release(state, owner, p); },
@@ -210,7 +214,21 @@ FG.PASSIVES.tailwind = {
     FG.engine.setCharge(state, owner, 0);
     FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Tailwind", cost: 0, spGain: 0, passive: true, cast: true, vfx: p.vfx, approach: "ranged", say: "Tailwind! Everyone, go!" });
     FG.engine.log(state, `${owner.name}: Tailwind (the whole team acts)`);
+    const share = tw(state, owner, "hurricane", 0), healed = owner.tailHealed || 0;
+    owner.tailHealed = 0;
+    if (share > 0 && healed > 0) FG.PASSIVES.tailwind.hurricane(state, owner, Math.max(1, Math.round(healed * share)));
     FG.engine.teamTurn(state, "tailwindTurn");
+  },
+  hurricane(state, owner, amount) {
+    const foes = FG.engine.reachable(state.enemies);
+    if (!foes.length) return;
+    const hit = { name: "Hurricane", damageType: "magic", element: "Wind", power: 0, target: "allEnemies" };   // no painted effect yet: the default Wind hit
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: hit.name, cost: 0, spGain: 0, passive: true, cast: true, element: "Wind", dtype: "magic", approach: "ranged", say: "Hurricane!" });
+    FG.engine.log(state, `${owner.name}: Hurricane (${amount} to every enemy)`);
+    FG.engine.allyReaction(state, owner, hit, () => {
+      FG.engine.emitAoeFx(state, owner, hit, foes, foes.map(unit => ({ unit, mult: 1 })));
+      for (const e of foes) if (e.alive) FG.engine.dealDamage(state, owner, hit, e, { fixed: amount });
+    });
   },
 };
 

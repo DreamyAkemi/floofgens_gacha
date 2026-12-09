@@ -235,6 +235,18 @@ test("Comfy Blanket heals the moment it is picked (standing allies only), then a
   assert.strictEqual(run.allies[1].hp, 0, "a fallen ally stays down");
 });
 
+test("Pressed Flower: Tailwind fills 1.5x faster, and when it goes off a Hurricane hits every enemy for 30% of the HP healed", () => {
+  const gauge = items => { const s = roundWith(["Erlyn", "Oarebt", "Godking"], items), e = ally(s, "Erlyn");
+    FG.engine.runHooks(s, "healDone", e, ally(s, "Godking"), 100); return [s, e]; };
+  const [, plain] = gauge([]), [s, e] = gauge(["pressedFlower"]);
+  assert.ok(Math.abs(e.tailGauge / plain.tailGauge - 1.5) < 1e-9);
+  const foes = FG.engine.reachable(s.enemies), hp = foes.map(f => f.hp);
+  e.tailHealed = 1000; e.tailGauge = e.stack.max; FG.engine.setCharge(s, e, e.stack.max);
+  FG.PASSIVES.tailwind.release(s, e, char("Erlyn").passive);
+  foes.forEach((f, i) => assert.strictEqual(hp[i] - f.hp, Math.min(hp[i], 300), "30% of 1000 healed, to every enemy"));
+  assert.strictEqual(e.tailHealed, 0);
+});
+
 test("items are not buffs: no buff slot, nothing on the cards", () => {
   const run = FG.Endless.newRun(team(), 24);
   run.items.push("luckyPebble", "thickFur", "magesHat", "overcharge");

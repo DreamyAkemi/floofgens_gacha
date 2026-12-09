@@ -213,7 +213,8 @@ FG.ENDLESS_ITEMS = {
   luckyDice:      { name: "Lucky Dice", tier: "prismatic", only: { character: "Soloko" }, text: "Soloko's own actions give 2 Lucky Seven instead of 1. Jackpot deals 500% DEF instead of 300%. An enemy that hits him has a 50% chance (instead of 35%) to be Paralyzed.",
     tweaks: { jackpotPower: (v, u) => u.name === "Soloko" ? 500 : v, paralyzeChance: (v, u) => u.name === "Soloko" ? 50 : v },
     hooks: { allyActionEnd(state, n, caster, ability) { if (caster.name === "Soloko" && caster.stack && !ability.payday && caster.stack.count < caster.stack.max) FG.engine.setCharge(state, caster, caster.stack.count + 1); } } },
-  pressedFlower:  { name: "Pressed Flower", tier: "prismatic", only: { character: "Erlyn" }, text: "Erlyn's healing is 50% stronger, and Wildflower Meadow lasts 1 turn longer.",
+  pressedFlower:  { name: "Pressed Flower", tier: "prismatic", only: { character: "Erlyn" }, text: "Erlyn's healing is 50% stronger, [Tailwind] fills 50% faster, and Wildflower Meadow lasts 1 turn longer. Hurricane: each time [Tailwind] goes off, a storm hits every enemy for 30% of the HP Erlyn healed to fill it (Wind; DEF and MDEF don't reduce it).",
+    tweaks: { tailwindRate: (v, u) => u.name === "Erlyn" ? v * 1.5 : v, hurricane: (v, u) => u.name === "Erlyn" ? 0.3 : v },
     healBonus: { character: "Erlyn", value: 0.5 },
     hooks: { allyActionEnd(state, n, caster, ability) {
       if (caster.name !== "Erlyn" || ability.name !== "Wildflower Meadow") return;
