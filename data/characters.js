@@ -192,11 +192,11 @@ FG.characters = [
       {
         "name": "Black Mantle",
         "vfx": "godkingMantle",
-        "description": "Costs 8% of Godking's current HP. Inflicts Provoke on every enemy for 2T, and Godking gains MDEF +40% for 2T.",
-        "target": "allEnemies",
+        "description": "Costs 8% of Godking's current HP. Inflicts Provoke on one enemy for 3T, and Godking gains MDEF +40% for 2T.",
+        "target": "enemy",
         "cost": 1,
         "hpCost": 0.08,
-        "effects": [{ "type": "provoke", "duration": 2 }, { "type": "statMod", "stat": "mdef", "value": 0.4, "duration": 2, "to": "self" }]
+        "effects": [{ "type": "provoke", "duration": 3 }, { "type": "statMod", "stat": "mdef", "value": 0.4, "duration": 2, "to": "self" }]
       },
       {
         "name": "Soul Rend",
@@ -214,16 +214,16 @@ FG.characters = [
     "ultimate": {
       "name": "Feast of Sorrows",
       "vfx": "godkingFeast",
-      "description": "Godking gains [Communion] for 3T, then deals (150% MATK, Full) Dark Magic damage to every enemy and inflicts 2 [Dread] on each.",
+      "description": "Godking gains [Communion] for 2T, then deals (150% MATK, Full) Dark Magic damage to every enemy and inflicts 2 [Dread] on each.",
       "damageType": "magic",
       "power": 150,
       "target": "allEnemies",
       "energyCost": 100,
-      "effects": [{ "type": "buff", "id": "communion", "duration": 3, "to": "self", "before": true }, { "type": "stacks", "id": "dread", "count": 2 }]
+      "effects": [{ "type": "buff", "id": "communion", "duration": 2, "to": "self", "before": true }, { "type": "stacks", "id": "dread", "count": 2 }]
     },
     "passive": {
       "name": "Hunger of the Hollow Crown",
-      "description": "Whenever an enemy hits Godking, it gains 1 [Dread]. Godking's damage heals him for 20% of the damage dealt, +8% per [Dread] on the target. He deals more damage the lower his HP: up to +60% at 25% HP or below. His skills cost HP (a share of his current HP, so they can never defeat him).",
+      "description": "Whenever an enemy hits Godking, it gains 1 [Dread]. Godking's damage heals him for 20% of the damage dealt, +8% per [Dread] on the target. He deals more damage the lower his HP: up to +60% at 25% HP or below.",
       "hook": "hollowCrown",
       "aura": "communion",
       "lifesteal": 0.20,

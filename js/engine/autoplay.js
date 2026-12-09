@@ -139,7 +139,14 @@ FG.autoChoose = function (state) {
         score += who.reduce((n, a) => n + Math.max(0, v - FG.shieldTotal(a)) * (heavyIds.has(a.id) ? 1.4 : 1), 0) * 0.7 + 20;
       }
       else if (e.type === "taunt") score += 120;
-      else if (e.type === "provoke") score += (allies.length > 1 ? 130 : 20) + ([...heavyIds].some(id => id !== unit.id) ? 140 : 0) - (unit.hp / unit.maxHp < 0.35 ? 150 : 0);   // not when he could not take the hits
+      else if (e.type === "provoke") {   // one enemy: the one about to hit someone else hardest with a single-target move (heavy first)
+        const aimedElsewhere = f => f.intent && f.intent.move.target === "enemy" && f.intent.targetIds.some(id => id !== unit.id) && !f.effects.some(x => x.type === "provoke");
+        const threat = f => (f.intent.move.power || 0) * (f.intent.move.heavy ? 2 : 1);
+        const pick = enemies.filter(aimedElsewhere).sort((x, y) => threat(y) - threat(x))[0];
+        if (pick) { if (!targetId) targetId = pick.id; score += (allies.length > 1 ? 90 : 10) + (pick.intent.move.heavy ? 140 : 0); }
+        else score += 10;
+        if (unit.hp / unit.maxHp < 0.35) score -= 150;   // not when he could not take the hits
+      }
       else if (e.type === "consumeStacks") score += 0;   // (its worth is in the hit's bigger damage)
       else if (e.type === "cover") score += (e.all ? 150 : 110) * (allies.length > 1 ? 1 : 0.2) + ([...heavyIds].some(id => id !== unit.id) ? 120 : 0);
       else if (BUFFISH.has(e.type) || e.type === "batonPass") {

@@ -1513,24 +1513,25 @@ test("Godking: an enemy that hits him gains Dread", () => {
 test("Godking: skills cost a share of current HP (never lethal), and lower HP means more damage", () => {
   const s = gk(), g = toGodking(s), foe = FG.targetableEnemies(s)[0];
   s.sp = 5; g.hp = 1000;
-  FG.act(s, "move0");
+  FG.act(s, "move0", foe.id);
   assert.strictEqual(g.hp, 920, "Black Mantle: 8% of current HP");
   toGodking(s); s.sp = 5;
-  g.hp = 1; FG.act(s, "move0"); assert.strictEqual(g.hp, 1, "a cost never takes his last HP");
+  g.hp = 1; FG.act(s, "move0", foe.id); assert.strictEqual(g.hp, 1, "a cost never takes his last HP");
   const hit = { name: "t", damageType: "magic", power: 100, target: "enemy" };
   g.hp = g.maxHp; const full = FG.calcDamage(g, hit, foe).amount;
   g.hp = Math.round(g.maxHp * 0.25); const low = FG.calcDamage(g, hit, foe).amount;
   assert.ok(Math.abs(low / full - 1.6) < 0.03, `+60% at 25% HP (got ${(low / full).toFixed(2)})`);
 });
 
-test("Provoke: a provoked enemy's single-target moves must target the provoker; its intent follows", () => {
+test("Provoke: Black Mantle provokes ONE enemy for 3T; its single-target moves must target the provoker; its intent follows", () => {
   const s = gk(), g = toGodking(s); s.sp = 5;
-  FG.act(s, "move0");
-  for (const e of FG.engine.living(s.enemies)) {
-    assert.ok(e.effects.some(x => x.type === "provoke" && x.sourceId === g.id), "every enemy is provoked");
-    if (e.intent.move.target === "enemy") assert.strictEqual(JSON.stringify(e.intent.targetIds), JSON.stringify([g.id]));
-  }
-  assert.ok(FG.buffList(s.enemies[0]).some(b => b.name === "Provoke" && !b.good && b.icon === "provoke"));
+  const [foe, ...others] = FG.targetableEnemies(s);
+  FG.act(s, "move0", foe.id);
+  const p = foe.effects.find(x => x.type === "provoke" && x.sourceId === g.id);
+  assert.ok(p && p.turns === 3, "the target is provoked for 3T");
+  for (const e of others) assert.ok(!e.effects.some(x => x.type === "provoke"), "only one enemy");
+  if (foe.intent.move.target === "enemy") assert.strictEqual(JSON.stringify(foe.intent.targetIds), JSON.stringify([g.id]));
+  assert.ok(FG.buffList(foe).some(b => b.name === "Provoke" && !b.good && b.icon === "provoke"));
 });
 
 test("Soul Rend: +30% MATK per Dread, then consumes it; lifesteal counts the Dread first", () => {
