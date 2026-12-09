@@ -671,6 +671,9 @@ FG.AUDIO = {
     godkingRendCast: { name: "Godking · Soul Rend (the claw draws back)", layers: [
       { "type": "noise", "len": 0.35, "vol": 0.6, "freq": 600, "q": 1.1, "filter": "bandpass", "sweep": 2600, "attack": 0.2 },
       { "type": "tone", "f": 110, "to": 220, "len": 0.32, "vol": 0.05, "wave": "sawtooth", "attack": 0.2 } ] },
+    godkingRendWhoosh: { name: "Godking · Soul Rend (the scythe whips through)", layers: [
+      { "type": "noise", "len": 0.13, "vol": 0.9, "freq": 900, "q": 0.9, "filter": "bandpass", "sweep": 5200, "attack": 0.07 },
+      { "type": "noise", "len": 0.1, "vol": 0.35, "freq": 300, "q": 1.2, "filter": "bandpass", "sweep": 900, "attack": 0.06 } ] },
     godkingRendHit: { name: "Godking · Soul Rend (rip)", vary: 0.6, duck: 0.5, layers: [
       { "type": "noise", "len": 0.03, "vol": 0.95, "freq": 4500, "q": 0.7, "filter": "highpass" },
       { "type": "note", "inst": "taiko", "notes": [36], "vol": 0.6 },

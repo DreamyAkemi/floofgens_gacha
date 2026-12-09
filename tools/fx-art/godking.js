@@ -253,84 +253,115 @@ const mantle = (() => {
   ], [{ t: 0.01, type: "sound", name: "godkingMantleSwirl" }, { t: SURGE, type: "sound", name: "godkingProvoke" }, { t: MARK, type: "impact" }]);
 })();
 
-// ================= Soul Rend: a scythe sweeps through the enemy, a red rift opens, its spirit drains to Godking in waves (one per Dread) =================
+// ================= Soul Rend: the scythe is drawn back slowly, then whips through the enemy; blood splashes, its spirit drains to Godking (one wave per Dread) =================
 // One effect for every [Dread] count (0 to 9 with the Gauntlet's Hollow Throne): the battle plays it with { count } and layers with minCount / maxCount fit the tier.
 const soulRend = (() => {
-  const S0 = 0.12, IMP = ms(S0 + 0.29), RIP = ms(IMP + 2 * T), FLY = 0.42;
+  const S0 = 0.06, HOLD = 0.6, SWING = 0.68, SW = 0.07;   // fade in, the windup ends (a held tremble), the swing starts, how long it takes
+  const IMP = ms(SWING + 0.058), RIP = ms(IMP + 2 * T), FLY = 0.42;   // the blade crosses the card's middle (rot 0) at IMP
   const tiers = [[0, 1, 1], [2, 4, 1.25], [5, 99, 1.55]];   // count range, size
-  const PIV = -100, SC = 0.9;   // the grip hangs this far above the target's middle; the blade swings through the card like a pendulum
+  const PIV = -100, SC = 0.9, RB = 150 * SC;   // the grip hangs this far above the target's middle; RB: the blade's head, from the grip
   const layers = [], markers = [];
-  const mist = Array.from({ length: 6 }, (_, f) => D(f * T, f < 5 ? merge(...[0, 1, 2, 3, 4].map(i => { const a = (i * 72 + f * 18) * Math.PI / 180, r = 84 - f * 12;
+  const mist = Array.from({ length: 8 }, (_, f) => D(f * 1.5 * T, f < 7 ? merge(...[0, 1, 2, 3, 4].map(i => { const a = (i * 72 + f * 14) * Math.PI / 180, r = 92 - f * 10;
     return smoke(`g${i}`, r1(Math.cos(a) * r), r1(Math.sin(a) * r * 0.7 - 10), 12 - f, i + 2); })) : {}));
+  // the arc the blade's head draws around the grip (angles: 0 = right, 90 = straight down), from a0 to a1
+  const sweep = (key, a0, a1, w, rr = 1) => ({
+    [`K${key}.dark`]: taper(arc({ cx: 0, cy: 0, r: (RB + 16) * rr, sq: 1, a0, a1, n: 16 }), w * 1.5, 0.8, 3),
+    [`R${key}.base`]: taper(arc({ cx: 0, cy: -2, r: (RB + 12) * rr, sq: 1, a0: a0 + 3, a1, n: 16 }), w, 0.8, 4),
+    [`R${key}.light`]: taper(arc({ cx: 0, cy: -3, r: (RB + 10) * rr, sq: 1, a0: a0 + 10, a1: a1 - 3, n: 12 }), w * 0.3, 0.8, 5) });
+  const speedLines = (key, a0, a1, k) => merge(...[0.72, 0.86, 1.18, 1.3].map((rr, i) => ({
+    [`K${key}${i}.base`]: taper(arc({ cx: 0, cy: 0, r: RB * rr, sq: 1, a0: a0 + 12 + i * 6, a1, n: 12 }), (2.6 - i * 0.3) * k, 0.85, 6 + i) })));
   tiers.forEach(([lo, hi, k], ti) => {
     const fit = { minCount: lo, maxCount: hi };
-    // the smear behind the blade (around the grip, 70 below the target's middle)
-    // (the blade's head swings from 160° to 20° around the grip: the arc it leaves, thicker with the tier)
-    const smear = [0.45, 0.8, 1].map((g, f) => D(f * T, (() => { const a0 = 160 - 140 * g;
-      return { [`Ksm.dark`]: taper(arc({ cx: 0, cy: 0, r: 166 * SC, sq: 1, a0, a1: 152, n: 14 }).reverse(), 20 * k, 0.85, 3),
-        [`Rsm.base`]: taper(arc({ cx: 0, cy: -3, r: 162 * SC, sq: 1, a0: a0 + 3, a1: 146, n: 14 }).reverse(), 12 * k, 0.85, 4),
-        [`Rsm.light`]: taper(arc({ cx: 0, cy: -5, r: 158 * SC, sq: 1, a0: a0 + 6, a1: 132, n: 12 }).reverse(), 3.5 * k, 0.85, 5) }; })())).concat([D(3 * T, {})]);
+    // the woosh: the smear behind the blade, thick for a blink, then thinning (the head goes 165° -> 15° around the grip)
+    const smear = [D(0, sweep("sm", 150, 165, 6 * k)), D(T * 0.5, sweep("sm", 110, 160, 10 * k), speedLines("sl", 110, 160, k)),
+      D(T, sweep("sm", 40, 150, 12 * k), speedLines("sl", 40, 150, k)), D(2 * T, sweep("sm", 20, 120, 7 * k), speedLines("sl", 20, 110, k * 0.7)),
+      D(3 * T, sweep("sm", 15, 70, 4 * k)), D(4 * T, {})];
+    // the flare where the blade bit: a white-hot line along the cut that flashes and narrows
+    const flare = [D(0, { [`Rf.core`]: taper(arc({ cx: 0, cy: 0, r: RB + 8, sq: 1, a0: 125, a1: 55, n: 12 }), 7 * k, 0.5, 3) }),
+      D(T, { [`Rf.light`]: taper(arc({ cx: 0, cy: 0, r: RB + 8, sq: 1, a0: 132, a1: 48, n: 12 }), 4 * k, 0.5, 4) }), D(2 * T, {})];
     // the cut: a long red gash across the card that stays a moment, then its edges flake off
-    const kk = Math.min(k, 1.3), gash = (g, w) => { const pts = line({ x0: -64 * kk, y0: -30 * kk, x1: 60 * kk, y1: 10 * kk, bend: 14, n: 12 }), cut = pts.slice(0, Math.max(2, Math.round(13 * g)));
+    const kk = Math.min(k, 1.3), gash = (g, w) => { const pts = line({ x0: -64 * kk, y0: -26 * kk, x1: 60 * kk, y1: 6 * kk, bend: 14, n: 12 }), cut = pts.slice(0, Math.max(2, Math.round(13 * g)));
       return { [`Kg.dark`]: taper(cut.map(p => [p[0] + 2, p[1] + 3]), (w + 4) * k, 0.5, 3), [`Rg.base`]: taper(cut, w * k, 0.5, 4), [`Rg.light`]: taper(cut.slice(1, -1).map(p => [p[0] - 1, p[1] - 1.5]), w * 0.3 * k, 0.5, 5) }; };
-    const cut = [D(0, gash(0.6, 9)), D(T, gash(1, 12)), D(2 * T, gash(1, 10)), D(4 * T, gash(1, 7)), D(6 * T, gash(1, 3.5)), D(7 * T, {})];
-    const hit = [D(0, bloom("Rb", 0, -10, 10, 36 * k, 0.4, -90, 3), burstLines("Kl", 0, -10, 12, 44 * k, 74 * k, 3, 4)),
-      D(T, bloom("Rb", 0, -12, 12, 52 * k, 0.32, -80, 5), burstLines("Kl", 0, -10, 12, 64 * k, 100 * k, 2.4, 6), ripple("r", 0, -10, 50 * k, 4, 0.55, 2)),
-      D(2 * T, bloom("Kb", 0, -12, 8, 28 * k, 0.45, -70, 7), ripple("r", 0, -10, 80 * k, 3, 0.55, 3)), D(3 * T, ripple("r", 0, -10, 104 * k, 1.8, 0.55, 4)), D(4 * T, {})];
+    const cut = [D(0, gash(1, 13)), D(T, gash(1, 12)), D(3 * T, gash(1, 9)), D(5 * T, gash(1, 6)), D(7 * T, gash(1, 3)), D(8 * T, {})];
+    // the splash: blood flung the way the blade went (to the right): a fan of streaks that shoot out, with a drop on each end, and a small splat where it bit
+    const fan = [[-58, 1], [-34, 0.8], [-14, 1.15], [6, 0.9], [26, 1.05], [48, 0.75], [-150, 0.55], [170, 0.45]];
+    const splash = (g, fade) => merge(
+      { [`Rsp.dark`]: move(K.splat(14 * k * (0.6 + 0.4 * g), { arms: 7, seed: 3 + ti }), 6, -8, 1), [`Rsp.base`]: move(K.splat(12 * k * (0.6 + 0.4 * g), { arms: 7, seed: 3 + ti }), 4, -10, 1) },
+      ...fan.map(([a, L], n) => { const rad = a * Math.PI / 180, len = (26 + 70 * g) * L * k, x0 = 4 + Math.cos(rad) * 10, y0 = -10 + Math.sin(rad) * 10,
+        x1 = 4 + Math.cos(rad) * len, y1 = -10 + Math.sin(rad) * len + 10 * g * g, w = (7 - n * 0.4) * k * (1 - 0.55 * fade);
+        const pts = line({ x0, y0, x1, y1, bend: (n % 2 ? 6 : -6) * g, n: 8 }).slice(Math.round(7 * fade * 0.8));
+        return { [`Rsf${n}.dark`]: taper(pts.map(p => [p[0] + 1, p[1] + 1.5]), w * 1.35, 0.75, 3 + n), [`Rsf${n}.base`]: taper(pts, w, 0.75, 4 + n),
+          [`Rsfd${n}.base`]: K.drop(r1(x1 + Math.cos(rad) * 4), r1(y1 + Math.sin(rad) * 4), r1(w * 0.75), a, 1.7) }; }));
+    const splashD = [D(0, splash(0.3, 0)), D(T * 0.5, splash(0.7, 0)), D(T, splash(1, 0.2)), D(2 * T, splash(1.08, 0.55)), D(3 * T, splash(1.12, 0.85)), D(4 * T, {})];
+    const ring = [D(0, ripple("r", 0, -10, 46 * k, 5, 0.5, 2)), D(T, ripple("r", 0, -10, 78 * k, 3.6, 0.5, 3)), D(2 * T, ripple("r", 0, -10, 104 * k, 2.2, 0.5, 4)), D(3 * T, {})];
     // its spirit pulled up out of the cut: crescents of red light rising from the card, bigger with the tier
     const rise = Array.from({ length: 5 }, (_, f) => D(f * T, f < 4 ? merge(...[0, 1, 2].map(i => pulseWave(`u${i}`, 0, -10 - f * 16 * k - i * 18 * k, (22 + i * 6) * k * (1 - f * 0.1), 4.5 * k, -1, 0))) : {}));
     const eat = [D(0, ripple("e", 0, -10, 40 * k, 4.5, 0.5, 6)), D(T, ripple("e", 0, -10, 66 * k, 3.4, 0.5, 7), bloom("Re", 0, -14, 10, 30 * k, 0.4, -90, 9)),
       D(2 * T, ripple("e", 0, -10, 88 * k, 2, 0.5, 8)), D(3 * T, {})];
     const EAT = ms(RIP + FLY + 0.04 * (ti === 2 ? 6 : ti === 1 ? 3 : 1));
     layers.push(
-      Object.assign(layer(`smear${ti}`, `Scythe smear (${lo}-${hi} Dread)`, ms(IMP - T), 4 * T, { at: "target", oy: PIV }, smear, { size: 2.8, seed: 3 }), fit),
+      Object.assign(layer(`smear${ti}`, `The woosh (${lo}-${hi} Dread)`, SWING, 4 * T, { at: "target", oy: PIV }, smear, { size: 2.8, seed: 3 }), fit),
+      Object.assign(layer(`flare${ti}`, `The blade bites (${lo}-${hi})`, IMP, 2 * T, { at: "target", oy: PIV }, flare, SHARP), fit),
       Object.assign(layer(`cut${ti}`, `The gash (${lo}-${hi})`, IMP, 8 * T, { at: "target" }, cut, SHARP), fit),
-      Object.assign(layer(`hit${ti}`, `Red burst (${lo}-${hi})`, IMP, 5 * T, { at: "target" }, hit, { size: 3 + ti * 0.4, seed: 5 }), fit),
-      Object.assign(layer(`rise${ti}`, `Its spirit rises (${lo}-${hi})`, ms(IMP + T), 5 * T, { at: "target" }, rise, SHARP), fit),
+      Object.assign(layer(`splash${ti}`, `Blood splash (${lo}-${hi})`, IMP, 4 * T, { at: "target" }, splashD, { size: 2.6, edge: 0.3, seed: 7 }), fit),
+      Object.assign(layer(`ring${ti}`, `Shock ring (${lo}-${hi})`, IMP, 3 * T, { at: "target" }, ring, { size: 2.6, seed: 5 }), fit),
+      Object.assign(layer(`rise${ti}`, `Its spirit rises (${lo}-${hi})`, ms(IMP + 2 * T), 5 * T, { at: "target" }, rise, SHARP), fit),
       Object.assign(layer(`eat${ti}`, `Godking drinks it (${lo}-${hi})`, EAT, 4 * T, { at: "caster" }, eat, { size: 3, seed: 6 }), fit),
-      Object.assign(motion(`recoil${ti}`, "Target recoil", IMP, 0.3 + ti * 0.06, { kind: "recoil", who: "targets", amp: 10 + ti * 6 }), fit),
-      Object.assign(motion(`shake${ti}`, "Camera shake", IMP, 0.2 + ti * 0.1, { kind: "shake", who: "camera", amp: 4 + ti * 4, freq: 24, seed: 3 }), fit),
+      Object.assign(particles(`spray${ti}`, `Blood spray (${lo}-${hi})`, IMP, 0.7, { at: "target", oy: -10 }, { count: 14 + ti * 10, seed: 6 + ti, shape: "drop", colors: [PALS.R.base, PALS.R.light, PALS.R.dark],
+        dir: -12, spread: 70 + ti * 20, speed: [260 + ti * 60, 560 + ti * 120], gravity: 1100, drag: 0.9, life: [0.35, 0.65], size: [3, 6 + ti], highlight: 0 }), fit),
+      { id: `flash${ti}`, name: `Red flash (${lo}-${hi})`, type: "flash", start: IMP, dur: 0.12 + ti * 0.04, anchor: { at: "field" }, transform: { scale: 1, alpha: 0.14 + ti * 0.08 }, flash: { shape: "tint", color: "#7a0a18" }, ...fit },
+      Object.assign(motion(`recoil${ti}`, "Target recoil", IMP, 0.3 + ti * 0.06, { kind: "recoil", who: "targets", amp: 12 + ti * 6 }), fit),
+      Object.assign(motion(`shake${ti}`, "Camera shake", IMP, 0.22 + ti * 0.1, { kind: "shake", who: "camera", amp: 5 + ti * 4, freq: 26, seed: 3 }), fit),
       Object.assign(motion(`gulp${ti}`, "Godking swells", EAT, 0.3, { kind: "hop", who: "caster", amp: 5 + ti * 3 }), fit));
-    markers.push(Object.assign({ t: IMP, type: "sound", name: ti === 2 ? "godkingRendHitBig" : "godkingRendHit" }, fit), Object.assign({ t: IMP, type: "hitstop", ms: 70 + ti * 20 }, fit),
+    markers.push(Object.assign({ t: IMP, type: "sound", name: ti === 2 ? "godkingRendHitBig" : "godkingRendHit" }, fit), Object.assign({ t: IMP, type: "hitstop", ms: 90 + ti * 25 }, fit),
       Object.assign({ t: EAT, type: "sound", name: "godkingDevour" }, fit));
   });
-  return effect("Godking: Soul Rend (a scythe sweep; one drain wave per Dread)", ["godking", "dark", "scythe", "skill", "painted"], 2.1, [
-    { id: "dark", name: "The frame darkens", type: "flash", start: 0.02, dur: 0.9, anchor: { at: "field" }, transform: { scale: 1, alpha: 0.22 }, flash: { shape: "tint", color: "#14040a" }, maxCount: 3 },
-    { id: "dark4", name: "The frame darkens more (4+ Dread)", type: "flash", start: 0.02, dur: 1.2, anchor: { at: "field" }, transform: { scale: 1, alpha: 0.42 }, flash: { shape: "tint", color: "#14040a" }, minCount: 4 },
-    { id: "redflash", name: "Red flash (5+ Dread)", type: "flash", start: IMP, dur: 0.18, anchor: { at: "field" }, transform: { scale: 1, alpha: 0.26 }, flash: { shape: "tint", color: "#6a0a16" }, minCount: 5 },
-    layer("mist", "Black mist gathers", 0, 6 * T, { at: "target" }, mist, { style: "dry", size: 2.2, seed: 2 }),
-    layer("scythe", "The scythe swings through", S0, 0.5, { at: "target", oy: PIV }, [D(0, scythe("s"))], INK,
-      { keys: { rot: [[0, 62], [0.2, 74], [0.33, -62], [0.42, -70]], alpha: [[0, 0], [0.08, 1], [0.38, 1], [0.5, 0]], scale: [[0, SC]] } }),
+  return effect("Godking: Soul Rend (a slow windup, a whip-fast scythe swing, a blood splash; one drain wave per Dread)", ["godking", "dark", "scythe", "skill", "painted"], 2.45, [
+    { id: "dark", name: "The frame darkens", type: "flash", start: 0.02, dur: 1.2, anchor: { at: "field" }, transform: { scale: 1, alpha: 0.22 }, flash: { shape: "tint", color: "#14040a" }, maxCount: 3 },
+    { id: "dark4", name: "The frame darkens more (4+ Dread)", type: "flash", start: 0.02, dur: 1.5, anchor: { at: "field" }, transform: { scale: 1, alpha: 0.42 }, flash: { shape: "tint", color: "#14040a" }, minCount: 4 },
+    layer("mist", "Black mist gathers", 0.04, 12 * T, { at: "target" }, mist, { style: "dry", size: 2.2, seed: 2 }),
+    // windup: it hangs to the left, is drawn back slowly (easing out), trembles at the top, then whips through (easing in) and follows through
+    layer("scythe", "The scythe: windup, then the swing", S0, 0.95, { at: "target", oy: PIV }, [D(0, scythe("s"))], INK,
+      { keys: { rot: [[0, 58], [HOLD - S0, 100, "out"], [HOLD - S0 + 0.03, 103], [SWING - S0 - 0.02, 101], [SWING - S0, 104], [SWING - S0 + SW, -78, "in"], [SWING - S0 + SW + 0.2, -86, "out"]],
+        alpha: [[0, 0], [0.1, 1], [SWING - S0 + SW + 0.12, 1], [SWING - S0 + SW + 0.26, 0]], scale: [[0, SC * 0.92], [HOLD - S0, SC, "out"]] } }),
     ...layers,
     // the base drain (always), then one more wave per [Dread]: the count you see is the Dread it tore out
     ...drainLayers("base", "Spirit drains to Godking", RIP, 1, 0, FLY, 30, 0),
     ...drainLayers("dread", "Dread wave", ms(RIP + 0.08), 9, 0.075, FLY, 22, 1),
-    particles("blood", "Blood drops", IMP, 0.6, { at: "target", oy: -10 }, { count: 14, seed: 6, shape: "drop", colors: [PALS.R.base, PALS.R.light, PALS.R.dark], dir: -90, spread: 300, speed: [160, 380], gravity: 900, drag: 0.8, life: [0.35, 0.6], size: [3, 6], highlight: 0 }),
-    Object.assign(particles("blood2", "More blood (5+ Dread)", IMP, 0.7, { at: "target", oy: -10 }, { count: 22, seed: 8, shape: "drop", colors: [PALS.R.base, PALS.R.light, PALS.K.base], dir: -90, spread: 360, speed: [220, 520], gravity: 900, drag: 0.8, life: [0.4, 0.7], size: [3, 7], highlight: 0 }), { minCount: 5 }),
-  ], [{ t: 0.01, type: "sound", name: "godkingRendCast" }, { t: IMP, type: "impact" }, ...markers, { t: ms(IMP + 0.02), type: "number" }]);
+  ], [{ t: 0.01, type: "sound", name: "godkingRendCast" }, { t: ms(SWING - 0.02), type: "sound", name: "godkingRendWhoosh" }, { t: IMP, type: "impact" }, ...markers, { t: ms(IMP + 0.02), type: "number" }]);
 })();
 
-// ================= Feast of Sorrows (ultimate): the field goes blood-dark, the hollow crown rises over him, every enemy is torn by red ripples and drains to him =================
+// ================= Feast of Sorrows (ultimate): the field goes blood-dark, the hollow crown rises over him, and every enemy's soul is pulled up a red link into it =================
 const feast = (() => {
-  const IMP = 1.0, FLY = 0.48, EAT = ms(IMP + 2 * T + FLY + 0.2);
-  const crownD = Array.from({ length: 12 }, (_, f) => D(f * 2 * T, ironCrown("c", 0, -104, 46, 1 + 0.12 * Math.sin(f * 1.6))));
-  const call = [D(0, ripple("c", 0, -104, 50, 3.4, 0.4, 2)), D(T, ripple("c", 0, -104, 76, 2.6, 0.4, 3)), D(2 * T, ripple("c", 0, -104, 98, 1.6, 0.4, 4)), D(3 * T, {})];
-  const hit = [D(0, bloom("Rb", 0, -8, 10, 42, 0.4, -90, 3), burstLines("Kl", 0, -8, 12, 50, 84, 3, 4), ripple("r", 0, -8, 40, 5, 0.55, 2)),
-    D(T, bloom("Rb", 0, -10, 12, 58, 0.32, -80, 5), ripple("r", 0, -8, 70, 4, 0.55, 3)), D(2 * T, bloom("Kb", 0, -10, 8, 30, 0.45, -70, 7), ripple("r", 0, -8, 96, 2.6, 0.55, 4)),
-    D(3 * T, ripple("r", 0, -8, 116, 1.4, 0.55, 5)), D(4 * T, {})];
-  const rise = Array.from({ length: 5 }, (_, f) => D(f * T, f < 4 ? merge(...[0, 1].map(i => pulseWave(`u${i}`, 0, -12 - f * 18 - i * 20, (26 + i * 6) * (1 - f * 0.1), 5, -1, 0))) : {}));
+  const IMP = 1.0, CROWN = -104, LINK = ms(IMP + T), N = 28, GAP = 0.03, FLY = 0.5, FULL = ms(LINK + FLY), EAT = ms(LINK + (N - 1) * GAP + FLY + 0.05);
+  const crownD = Array.from({ length: 22 }, (_, f) => D(f * 2 * T, ironCrown("c", 0, CROWN, 46, 1 + 0.12 * Math.sin(f * 1.6) + (f >= 7 && f <= 18 ? 0.25 : 0))));
+  const call = [D(0, ripple("c", 0, CROWN, 50, 3.4, 0.4, 2)), D(T, ripple("c", 0, CROWN, 76, 2.6, 0.4, 3)), D(2 * T, ripple("c", 0, CROWN, 98, 1.6, 0.4, 4)), D(3 * T, {})];
+  // on each enemy: rings that close IN on it, then keep throbbing while its soul is pulled out
+  const seize = [D(0, ripple("s", 0, -8, 112, 2, 0.5, 2)), D(T, ripple("s", 0, -8, 86, 3.2, 0.5, 3)),
+    D(2 * T, ripple("s", 0, -10, 60, 4.2, 0.5, 4)), D(3 * T, ripple("s", 0, -12, 36, 5, 0.5, 5)), D(4 * T, ripple("s", 0, -14, 18, 4, 0.5, 6)),
+    ...Array.from({ length: 12 }, (_, f) => D((5 + f) * T, ripple("s", 0, -14, [28, 20][f % 2] * (1 - f * 0.03), [3, 4][f % 2] * (1 - f * 0.05), 0.5, 7 + f))), D(17 * T, {})];
+  // the link: a stream of red beads, each a short streak pointing along the way, from the enemy up to the crown; every fourth one a crescent wave
+  const bead = i => i % 4 === 3
+    ? pulseWave(`w${i}`, 0, 0, 24, 6, -1, 0)
+    : { [`K${"b" + i}.dark`]: taper(line({ x0: 0, y0: 22, x1: 0, y1: -22, n: 6 }), 11, 0.5, 3 + i), [`R${"b" + i}.base`]: taper(line({ x0: 0, y0: 20, x1: 0, y1: -20, n: 6 }), 7.5, 0.5, 4 + i),
+        [`R${"b" + i}.light`]: taper(line({ x0: -1, y0: 12, x1: -1, y1: -14, n: 5 }), 2.4, 0.5, 5 + i) };
+  const links = Array.from({ length: N }, (_, i) => layer(`link${i}`, `Soul link ${i + 1}`, ms(LINK + i * GAP), FLY, { at: "each", from: "caster", fromOy: CROWN, lob: r1(34 + 9 * Math.sin(i * 0.9)), aim: true }, [D(0, bead(i))], SHARP,
+    { keys: { travel: [[0, 1], [FLY, 0, i < 3 ? "in" : "linear"]], alpha: [[0, 0], [0.05, 1], [FLY * 0.8, 1], [FLY, 0]], scale: [[0, 0.7], [0.1, 1], [FLY, 0.6]] } }));
+  // the crown drinks: rings closing in on it while the souls arrive
+  const drink = Array.from({ length: 16 }, (_, f) => D(f * T, f < 15 ? ripple("d", 0, CROWN - 10, [66, 48, 32][f % 3], [2, 3, 3.6][f % 3], 0.45, 3 + f) : {}));
   const pulse = [D(0, bloom("Re", 0, -20, 12, 56, 0.36, -90, 9), ripple("p", 0, -10, 50, 5, 0.5, 6)), D(T, bloom("Re", 0, -24, 14, 76, 0.3, -80, 10), ripple("p", 0, -10, 90, 4, 0.5, 7), CM.groundRing("Rg", 66, 110, 7, 4)),
     D(2 * T, ripple("p", 0, -10, 130, 3, 0.5, 8), CM.groundRing("Rg", 66, 170, 5, 5)), D(3 * T, ripple("p", 0, -10, 170, 1.8, 0.5, 9), CM.groundRing("Rg", 66, 220, 3, 6, 18)), D(4 * T, {})];
-  return effect("Godking: Feast of Sorrows (the hollow crown, every enemy drained, Communion)", ["godking", "dark", "feast", "ultimate", "painted"], 2.8, [
-    { id: "dark", name: "The field goes blood-dark", type: "flash", start: 0.02, dur: 2.2, anchor: { at: "field" }, transform: { scale: 1, alpha: 0.48 }, flash: { shape: "tint", color: "#1c0509" } },
-    layer("crown", "The hollow crown rises over him", 0.05, 24 * T, { at: "caster" }, crownD, { size: 2.4, edge: 0.3, seed: 5 },
-      { keys: { y: [[0, 40], [0.35, -6], [0.5, 0]], scale: [[0, 0.5], [0.35, 1.08], [0.5, 1]], alpha: [[0, 0], [0.15, 1], [1.7, 1], [2.0, 0]] } }),
+  return effect("Godking: Feast of Sorrows (the hollow crown pulls every enemy's soul up a red link; Communion)", ["godking", "dark", "feast", "ultimate", "painted"], ms(EAT + 0.7), [
+    { id: "dark", name: "The field goes blood-dark (held, then faded by its alpha key)", type: "flash", start: 0.02, dur: ms((EAT + 0.5) / 0.4), anchor: { at: "field" }, transform: { scale: 1, alpha: 0.48 },
+      keys: { alpha: [[0, 1], [EAT, 1], [EAT + 0.45, 0]] }, flash: { shape: "tint", color: "#1c0509" } },
+    layer("crown", "The hollow crown rises over him", 0.05, 44 * T, { at: "caster" }, crownD, { size: 2.4, edge: 0.3, seed: 5 },
+      { keys: { y: [[0, 40], [0.35, -6], [0.5, 0]], scale: [[0, 0.5], [0.35, 1.08], [0.5, 1], [EAT - 0.05, 1], [EAT + 0.05, 1.15], [EAT + 0.2, 1]], alpha: [[0, 0], [0.15, 1], [EAT + 0.1, 1], [44 * T, 0]] } }),
     layer("call", "The crown calls", 0.55, 4 * T, { at: "caster" }, call, { size: 2.6, seed: 4 }),
     motion("rise", "Godking rises", 0.05, 0.6, { kind: "hop", who: "caster", amp: 10 }),
     { id: "redflash", name: "Red flash", type: "flash", start: IMP, dur: 0.24, anchor: { at: "field" }, transform: { scale: 1, alpha: 0.3 }, flash: { shape: "tint", color: "#6a0a16" } },
-    layer("hit", "Every enemy is torn by red ripples", IMP, 5 * T, { at: "each" }, hit, { size: 3.2, seed: 6 }),
-    layer("risen", "Their spirit rises", ms(IMP + T), 5 * T, { at: "each" }, rise, SHARP),
-    ...[0, 1, 2, 3].map(i => Object.assign(drainLayers(`fd${i}`, "Spirit drains to Godking", ms(IMP + 2 * T + i * 0.07), 1, 0, FLY, 28 - i * 2, 0, 40)[0], { anchor: { at: "each", from: "caster", lob: 40 + i * 12 } })),
+    layer("seize", "Every enemy's soul is seized (rings close in)", IMP, 17 * T, { at: "each" }, seize, { size: 2.8, seed: 6 }),
+    ...links,
+    layer("drink", "The crown drinks them in", FULL, 16 * T, { at: "caster" }, drink, { size: 2.6, seed: 8 }),
     layer("pulse", "Communion: a red pulse spreads to the allies", EAT, 5 * T, { at: "caster" }, pulse, { size: 3.2, seed: 7 }),
     particles("ash", "Black ash", IMP, 0.8, { at: "each" }, { count: 12, seed: 3, shape: "shard", colors: [PALS.K.base, PALS.K.light, PALS.R.dark], dir: -90, spread: 200, speed: [80, 220], gravity: -120, drag: 1.5, life: [0.5, 0.8], size: [2.5, 5], spin: [-400, 400], highlight: 0 }),
     particles("sparks", "Red sparks rise off him", EAT, 1.0, { at: "caster" }, { count: 16, seed: 5, shape: "shard", colors: [PALS.R.base, PALS.R.light, PALS.K.base], dir: -90, spread: 120, speed: [60, 160], gravity: -160, drag: 1.2, life: [0.6, 1.0], size: [2, 4], spin: [-300, 300], highlight: 0 }),

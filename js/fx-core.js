@@ -11,6 +11,7 @@
 //     anchor: { at: "target" | "each" | "group" | "caster" | "between" | "center" | "field", ox, oy, depth: "front" | "behind", aim },
 //                  aim: true turns a sprite or shape layer so its "up" points from the caster to the target
 //                  from: "caster" puts the layer on the caster -> anchor line at its "travel" track (0 = caster, 1 = anchor), lob px high
+//                  fromOy: moves the caster's end of that line (board px, + is down), e.g. to a crown floating over the caster
 //                                                                           // ox / oy: board pixels (a card is about 111 wide)
 //     transform: { scale, sx, sy, rot, alpha, flipX, flipY },                // rot in degrees
 //     keys: { x | y | scale | sx | sy | rot | alpha | travel: [[t, value, ease?], ...] },   // t from the layer's start; ease = how it gets to that key
