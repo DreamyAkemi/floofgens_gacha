@@ -642,7 +642,7 @@
     }, HOLD_MS) };
   }, true);
   document.addEventListener("pointermove", e => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) endHold(); }, true);
-  document.addEventListener("pointerup", () => { touchAt = Date.now(); endHold(); }, true);
+  document.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") touchAt = Date.now(); endHold(); }, true);   // a mouse is never a finger: on Windows the right-click menu comes after this
   document.addEventListener("pointercancel", endHold, true);
   addEventListener("click", e => {   // runs before the document's own click handlers (the one that closes the box among them)
     if (!eatClick) return;
