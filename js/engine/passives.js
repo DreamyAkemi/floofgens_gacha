@@ -101,7 +101,8 @@ FG.PASSIVES.cheerleader = {
 };
 
 // Soloko: [Lucky Seven] (his own resource, FG.CHARGE_TYPES.luckySeven) fills up and pays out.
-//   +1 whenever an enemy attack takes HP from an ally (each ally an area attack hurts counts; a hit a Shield fully soaks does not), +1 per action he takes, +`waveGain` at each wave start.
+//   +1 for each ally an enemy attack hits while it has a Shield up (an area attack on 3 shielded allies: +3; whether the hit breaks
+//   through or not does not matter; an unshielded ally gives nothing), +1 per action he takes, +`waveGain` at each wave start.
 //   At 7 (checked when his action or an enemy's turn ends): all stacks go, "Jackpot" hits every enemy (`payday`: Split, % of DEF)
 //   and every ally gets the `shield` again. When an enemy hits him and he is still standing, `paralyzeChance`% to give it Paralyzed 1T.
 const soloko = {
@@ -126,7 +127,7 @@ const soloko = {
 };
 FG.PASSIVES.houseAlwaysWins = {
   waveStart(state, owner, p) { soloko.gain(state, owner, p.waveGain || 0); },
-  allyHit(state, owner, target, attacker, amount, p) { if (amount > 0 || !p.onlyHurt) soloko.gain(state, owner, 1); },
+  allyHit(state, owner, target, attacker, amount, hadShield, p) { if (hadShield || !p.onlyShielded) soloko.gain(state, owner, 1); },
   unitHit(state, owner, target, attacker, amount, p) {
     const chance = state.endless ? FG.Endless.tweak(state, owner, "paralyzeChance", p.paralyzeChance) : p.paralyzeChance;   // Lucky Dice (Gauntlet)
     if (target !== owner || !attacker.alive || state.rng.next() * 100 >= chance) return;

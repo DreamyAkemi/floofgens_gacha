@@ -1323,23 +1323,23 @@ test("Soloko: stats, DEF scaling, Chip In shields every ally from his DEF, Laria
   assert.strictEqual(so.stack.count, 1, "+1 Lucky Seven per action");
 });
 
-test("Soloko's [Lucky Seven]: +3 each wave, +1 per ally an attack hurts (shield-soaked hits don't count), +1 per action; at 7 Jackpot hits all and re-shields", () => {
+test("Soloko's [Lucky Seven]: +3 each wave, +1 per SHIELDED ally an attack hits, +1 per action; at 7 Jackpot hits all and re-shields", () => {
   const fresh = manual([char("Soloko"), char("Jello"), char("Mlem")], FG.encounters.cavern, 1);
   assert.strictEqual(fresh.allies[0].stack.count, 3, "+3 at the start of the wave");
   assert.strictEqual(char("Soloko").ultimate.energyCost, 60);
   const s = solokoGame(), so = s.allies[0];
   s.rng = { next: () => 0.99 };                                         // no paralysis
-  enemyUses(s, s.enemies[0], sweep, []);                                // hits 3 allies, no shields needed: +3
-  assert.strictEqual(so.stack.count, 3);
+  enemyUses(s, s.enemies[0], sweep, []);                                // hits 3 allies with no shields: nothing
+  assert.strictEqual(so.stack.count, 0, "unshielded hits give nothing");
   s.phase = "player"; s.active = 0; s.current = so; s.sp = 5; FG.act(s, "move1");   // shields up: +1
-  assert.strictEqual(so.stack.count, 4);
+  assert.strictEqual(so.stack.count, 1);
+  for (const a of s.allies) a.effects.find(e => e.type === "shield").value = 1e6;
+  enemyUses(s, s.enemies[0], sweep, []);                                // hits 3 shielded allies: +3
+  assert.strictEqual(so.stack.count, 4, "+1 per shielded ally hit");
   const hp = s.enemies.map(e => e.hp);
   so.stack.count = 6;
   s.allies[1].effects.find(e => e.type === "shield").value = 1e6;
-  enemyUses(s, s.enemies[1], smack, [s.allies[1].id]);                  // the shield soaks it all: no stack
-  assert.strictEqual(so.stack.count, 6, "a fully soaked hit gives nothing");
-  s.allies[1].effects.find(e => e.type === "shield").value = 1;
-  enemyUses(s, s.enemies[1], smack, [s.allies[1].id]);                  // gets through Jello's shield: the 7th stack, paid out when that enemy's turn ends
+  enemyUses(s, s.enemies[1], smack, [s.allies[1].id]);                  // the shield soaks it all: still a stack, the 7th, paid out when that enemy's turn ends
   assert.strictEqual(so.stack.count, 0, "all spent");
   assert.ok(s.enemies.every((e, i) => e.hp < hp[i]), "Jackpot hit every enemy");
   assert.ok(s.allies.every(a => FG.shieldTotal(a) > 0), "and shielded every ally");

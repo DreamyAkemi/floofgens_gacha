@@ -350,7 +350,7 @@ const payHp = (state, unit, share) => {
 //   damageDealt(caster, target, amount)  an ally just dealt `amount` damage to `target` (before it is removed if that was lethal; Godking's lifesteal)
 //   allyActionEnd(caster, ability, hits)  an ally's action just finished; `hits` lists the living enemies it damaged (once each). Follow-ups (DRLa) react here
 //   waveStart()            a wave of enemies just appeared (wave 1 included)
-//   allyHit(target, attacker, amount)  an enemy's attack hits an ally; `amount` is what gets past its shield (Soloko)
+//   allyHit(target, attacker, amount, hadShield)  an enemy's attack hits an ally; `amount` is what gets past its shield, `hadShield` whether it had one up (Soloko)
 //   debuffApplied(caster, target)  a debuff (or implanted weakness) was just put on `target` by `caster`
 //   healDone(caster, target, healed)  `caster` just restored `healed` HP to `target` (only what was actually missing; Erlyn's [Tailwind])
 //   allyHpLost(unit, amount)  an ally (not a summon) just lost `amount` HP, from a hit, a Burn or Venom, or HP paid for a skill (Saffra's [Pyre])
@@ -487,6 +487,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   const boost = caster.side === "ally" && target.side === "enemy" ? supportBoost(state, caster, ability, target, amount, mult) : null;
   if (mult !== 1) amount = Math.max(1, Math.round(amount * mult));
   let remaining = amount, shielded = null;
+  const hadShield = target.effects.some(e => e.type === "shield" && e.value > 0);   // Soloko's [Lucky Seven]: hits on shielded allies
   for (const e of target.effects.filter(e => e.type === "shield")) {
     const soaked = Math.min(e.value, remaining);
     if (soaked > 0 && e.sourceId) (shielded = shielded || {})[e.sourceId] = (shielded[e.sourceId] || 0) + soaked;
@@ -494,7 +495,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
     remaining -= soaked;
   }
   target.effects = target.effects.filter(e => e.type !== "shield" || e.value > 0);
-  if (target.side === "ally" && !target.isSummon && caster.side === "enemy") runHooks(state, "allyHit", target, caster, remaining);   // Soloko's [Lucky Seven] (remaining: what got past the shield)
+  if (target.side === "ally" && !target.isSummon && caster.side === "enemy") runHooks(state, "allyHit", target, caster, remaining, hadShield);   // remaining: what got past the shield; hadShield: it had one up when hit (Soloko's [Lucky Seven])
   if (opts.nonLethal) remaining = Math.min(remaining, Math.max(0, target.hp - 1));
   const hpBefore = target.hp;
   target.hp = Math.max(0, target.hp - remaining);
