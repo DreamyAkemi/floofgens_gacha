@@ -181,22 +181,22 @@ FG.characters = [
     "basic": {
       "name": "Grave Touch",
       "vfx": "godkingGraveTouch",
-      "description": "Reaches a phantom claw through one enemy, dealing (60% MATK, Single) Dark Magic damage and inflicting 1 [Dread].",
+      "description": "Reaches a phantom claw through one enemy, dealing (60% MATK, Single) Dark Magic damage and inflicting 2 [Dread].",
       "damageType": "magic",
       "power": 60,
       "target": "enemy",
       "spGain": 1,
-      "effects": [{ "type": "stacks", "id": "dread", "count": 1 }]
+      "effects": [{ "type": "stacks", "id": "dread", "count": 2 }]
     },
     "moves": [
       {
         "name": "Black Mantle",
         "vfx": "godkingMantle",
-        "description": "Costs 8% of Godking's current HP. Inflicts Provoke on one enemy for 3T, and Godking gains MDEF +40% for 2T.",
+        "description": "Costs 8% of Godking's current HP. Inflicts Provoke for 3T and 1 [Dread] on one enemy, and Godking gains MDEF +40% for 2T.",
         "target": "enemy",
         "cost": 1,
         "hpCost": 0.08,
-        "effects": [{ "type": "provoke", "duration": 3 }, { "type": "statMod", "stat": "mdef", "value": 0.4, "duration": 2, "to": "self" }]
+        "effects": [{ "type": "provoke", "duration": 3 }, { "type": "stacks", "id": "dread", "count": 1 }, { "type": "statMod", "stat": "mdef", "value": 0.4, "duration": 2, "to": "self" }]
       },
       {
         "name": "Soul Rend",

@@ -10,8 +10,14 @@ FG.effectSum = (unit, type, match = () => true) =>
 // Total shield points a unit is carrying (shown as a blue bar over HP).
 FG.shieldTotal = unit => unit.effects.filter(e => e.type === "shield").reduce((n, e) => n + e.value, 0);
 
+// Stat changes from stacks the unit carries (FG.STACK_TYPES' statMods: Dread's MATK and MDEF Down), once per stack type, not per stack.
+FG.stackStatMod = (unit, stat) => unit.effects.reduce((sum, e) => {
+  const mods = e.type === "stacks" && e.count > 0 && FG.STACK_TYPES[e.id] && FG.STACK_TYPES[e.id].statMods;
+  return sum + (mods && mods[stat] || 0);
+}, 0);
+
 FG.statMultiplier = (unit, stat) =>
-  Math.max(FG.BATTLE.statFloor, 1 + FG.effectSum(unit, "statMod", e => e.stat === stat));
+  Math.max(FG.BATTLE.statFloor, 1 + FG.effectSum(unit, "statMod", e => e.stat === stat) + FG.stackStatMod(unit, stat));
 
 FG.currentStat = (unit, stat) => unit.stats[stat] * FG.statMultiplier(unit, stat);
 
@@ -39,7 +45,7 @@ FG.weaknessMultiplier = (target, element, caster) =>
 // Since enemy DEF is high (see docs/BALANCE.md), shred is the strongest damage multiplier, and stacking it pays more and more.
 FG.effectiveDefence = (caster, target, stat) => {
   const up = FG.effectSum(target, "statMod", e => e.stat === stat && e.value > 0);
-  const down = -FG.effectSum(target, "statMod", e => e.stat === stat && e.value < 0);
+  const down = -FG.effectSum(target, "statMod", e => e.stat === stat && e.value < 0) - Math.min(0, FG.stackStatMod(target, stat));
   const shred = Math.min(FG.BATTLE.shredCap, Math.max(0, down + (caster ? FG.effectSum(caster, "ignoreDef") : 0)));
   return target.stats[stat] * (1 + up) * (1 - shred);
 };

@@ -1501,7 +1501,22 @@ test("Godking: Grave Touch inflicts Dread and heals him for 10% +6% per Dread of
   FG.act(s, "basic", foe.id);
   const dmg = s.events.slice(ev0).find(e => e.type === "damage" && e.targetId === foe.id).amount;
   assert.strictEqual(g.hp - hp0, Math.round(dmg * (0.20 + 0.08 * 2)), "lifesteal counts the Dread there when it hits");
-  assert.strictEqual(FG.stacksOf(foe, "dread"), 3);
+  assert.strictEqual(FG.stacksOf(foe, "dread"), 4, "Grave Touch adds 2");
+});
+
+test("Dread: while an enemy has any, its MATK is -30% and its MDEF -10% (once, not per stack); Black Mantle adds 1", () => {
+  const s = gk(), g = toGodking(s), foe = FG.targetableEnemies(s)[0];
+  const matk0 = FG.currentStat(foe, "matk"), mdef0 = FG.effectiveDefence(g, foe, "mdef");
+  FG.engine.addStacks(s, foe, "dread", 1, g.id);
+  assert.ok(Math.abs(FG.currentStat(foe, "matk") - matk0 * 0.7) < 1e-6);
+  assert.ok(Math.abs(FG.effectiveDefence(g, foe, "mdef") - mdef0 * 0.9) < 1e-6);
+  FG.engine.addStacks(s, foe, "dread", 5, g.id);
+  assert.ok(Math.abs(FG.currentStat(foe, "matk") - matk0 * 0.7) < 1e-6, "more stacks do not lower it further");
+  FG.engine.consumeStacks ? FG.engine.consumeStacks(s, foe, "dread") : foe.effects.splice(foe.effects.findIndex(e => e.id === "dread"), 1);
+  assert.ok(Math.abs(FG.currentStat(foe, "matk") - matk0) < 1e-6, "gone with the stacks");
+  const other = FG.targetableEnemies(s)[1] || foe; s.sp = 5;
+  FG.act(s, "move0", other.id);
+  assert.strictEqual(FG.stacksOf(other, "dread"), 1);
 });
 
 test("Godking: an enemy that hits him gains Dread", () => {
