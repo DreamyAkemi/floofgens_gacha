@@ -384,9 +384,9 @@ test("Cheese Wheel: [Rats] stack to 7 in the Gauntlet (5 without it, and in norm
   assert.strictEqual(FG.stacksOf(n.enemies[0], "rats"), 5);
 });
 
-test("Lucky Dice: Jackpot hits for 250% DEF", () => {
+test("Lucky Dice: Jackpot hits for 500% DEF", () => {
   const s = roundWith(["Soloko", "Oarebt", "Erlyn"], ["luckyDice"]), so = ally(s, "Soloko");
-  assert.strictEqual(FG.Endless.tweak(s, so, "jackpotPower", 105), 250);
+  assert.strictEqual(FG.Endless.tweak(s, so, "jackpotPower", 300), 500);
   FG.engine.setCharge(s, so, 7);
   const from = s.events.length;
   FG.engine.runHooks(s, "enemyTurnEnd", s.enemies[0]);

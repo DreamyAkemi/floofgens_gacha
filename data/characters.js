@@ -691,14 +691,14 @@ FG.characters = [
     },
     "passive": {
       "name": "The House Always Wins",
-      "description": "Soloko gains 3 [Lucky Seven] stacks at the start of each wave, 1 stack for each ally hit by an enemy attack while it has a Shield up (an attack on 3 shielded allies gives 3), and 1 stack whenever Soloko takes an action. At 7 stacks he cashes them all in for Jackpot: he snaps his fingers and gold coins rain down, dealing (105% DEF, Split) Thunder Physical damage to all enemy targets and granting each ally target a Shield worth (45% DEF) that lasts until it breaks. Whenever an enemy hits Soloko, it has a 35% chance to be inflicted with Paralyzed for 1T.",
+      "description": "Soloko gains 3 [Lucky Seven] stacks at the start of each wave, 1 stack for each ally hit by an enemy attack while it has a Shield up (an attack on 3 shielded allies gives 3), and 1 stack whenever Soloko takes an action. At 7 stacks he cashes them all in for Jackpot: he snaps his fingers and gold coins rain down, dealing (300% DEF, Split) Thunder Physical damage to all enemy targets and granting each ally target a Shield worth (45% DEF) that lasts until it breaks. Whenever an enemy hits Soloko, it has a 35% chance to be inflicted with Paralyzed for 1T.",
       "hook": "houseAlwaysWins",
       "charge": "luckySeven",
       "chargeStart": 0,
       "waveGain": 3,
       "onlyShielded": true,
       "paralyzeChance": 35,
-      "payday": { "name": "Jackpot", "power": 105, "vfx": "solokoJackpot", "approach": "ranged" },
+      "payday": { "name": "Jackpot", "power": 300, "vfx": "solokoJackpot", "approach": "ranged" },
       "shield": { "type": "shield", "power": 45, "scale": "def" },
       "definitions": [{ "charge": "luckySeven" }, { "buff": "paralyzed", "duration": 1 }]
     }

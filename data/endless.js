@@ -210,8 +210,8 @@ FG.ENDLESS_ITEMS = {
       const to = state.allies.find(a => a.alive && a !== caster && a.nextUp);
       if (to) FG.engine.gainEnergy(to, 25);
     } } },
-  luckyDice:      { name: "Lucky Dice", tier: "prismatic", only: { character: "Soloko" }, text: "Soloko's own actions give 2 Lucky Seven instead of 1. Jackpot deals 250% DEF instead of 105%. An enemy that hits him has a 50% chance (instead of 35%) to be Paralyzed.",
-    tweaks: { jackpotPower: (v, u) => u.name === "Soloko" ? 250 : v, paralyzeChance: (v, u) => u.name === "Soloko" ? 50 : v },
+  luckyDice:      { name: "Lucky Dice", tier: "prismatic", only: { character: "Soloko" }, text: "Soloko's own actions give 2 Lucky Seven instead of 1. Jackpot deals 500% DEF instead of 300%. An enemy that hits him has a 50% chance (instead of 35%) to be Paralyzed.",
+    tweaks: { jackpotPower: (v, u) => u.name === "Soloko" ? 500 : v, paralyzeChance: (v, u) => u.name === "Soloko" ? 50 : v },
     hooks: { allyActionEnd(state, n, caster, ability) { if (caster.name === "Soloko" && caster.stack && !ability.payday && caster.stack.count < caster.stack.max) FG.engine.setCharge(state, caster, caster.stack.count + 1); } } },
   pressedFlower:  { name: "Pressed Flower", tier: "prismatic", only: { character: "Erlyn" }, text: "Erlyn's healing is 50% stronger, and Wildflower Meadow lasts 1 turn longer.",
     healBonus: { character: "Erlyn", value: 0.5 },
