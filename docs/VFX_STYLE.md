@@ -169,17 +169,19 @@ breaking. Shields are a state of their own, not a buff: they take no buff slot, 
 
 ## Godking (Dark, wraith tank)
 
-`data/fx-godking.js`, drawn by `tools/fx-art/godking.js`. A hollow-crowned wraith who drinks souls: everything is blood red and ink
-black, with a pale soul white for what he tears out (never bright gold, never blue). Pigments: blood, ink, soul white, a little ember
-for the hottest cores. The Dread souls (`ghost`) are little pale ghosts with ink eyes and a wailing mouth; when they fly, they go head
-first with a wisp trail. Grave Touch: dark wisps curl up from the enemy, a three-finger claw rakes it, and one blood drop floats back to
-him. Black Mantle: a ragged ink cloak swells around him with eye glints and embers, then a red anger mark (the Provoke icon's shape)
-stamps on every enemy. Soul Rend scales with the Dread it eats (the cast's `count` is the target's Dread, read before the hit):
-0: a claw and a red star; 2 to 4: a bigger star, more burst lines, the soul tears out; 5 to 7: the board darkens, extra blood, the
-biggest star, and one ghost per Dread is ripped out and flown into him, with a longer hit-stop (70 / 90 / 110 ms) and the big hit
-sound. A "Dread ×n!" stamp lands on the card. Feast of Sorrows: the board goes blood dark, a crown of red and black flame rises over
-him, a soul is pulled out of every enemy and flies to him, and a red pulse ring spreads from his card. Sounds are in C minor: breathy
-ghost whooshes, a moaning choir, deep taiko and a gong, a wet falling "gulp" when he drinks a soul.
+`data/fx-godking.js`, drawn by `tools/fx-art/godking.js`. A hollow-crowned wraith who drinks souls: blood red and true black only
+(no pale soul white, no purple, no gold, no blue). Nothing is a literal ghost: his power is spirit energy, drawn as crescent drain
+waves (`pulseWave`), broken ripples, black smoke and red sparks. Drain waves always travel from the victim to him. Grave Touch: a
+three-finger claw rakes the enemy and a few drain waves float back to him. Black Mantle: a true-black hooded mantle drops over his own
+portrait (he retreats under it), a red eye opens in the hood and surges with a ripple and a red flash, a stare wave crosses to the
+target and the red anger mark (the Provoke icon's shape) stamps on it, then the mantle lifts. Soul Rend: mist gathers, a black scythe
+with a red edge hangs from a grip just above the target and swings through its card like a pendulum, leaving a smear arc; it scales
+with the Dread it eats (the cast's `count` is the target's Dread, read before the hit): 0: a thin smear and a gash; 2 to 4: a wider
+smear, bigger burst and ripples; 5 to 7 (up to 9 in Gauntlet): the board darkens with a red flash and the longest hit-stop
+(70 / 90 / 110 ms). Red crescents rise off the card, and one drain wave per Dread flows back into him. A "Dread ×n!" stamp lands on
+the card. Feast of Sorrows: the board goes dark, a black iron crown with red spikes rises over him with call ripples, a red flash, then
+every enemy bursts in ripples, red crescents rise off them and drain waves stream to him; a Communion pulse rings out from his card.
+Sounds are in C minor: breathy whooshes, a moaning choir, deep taiko and a gong, a wet falling "gulp" when he drinks.
 
 Provoke is anyone's debuff, so its icon is generic (`assets/ui/status-provoke.svg`, the shape of the anger mark 💢).
 
