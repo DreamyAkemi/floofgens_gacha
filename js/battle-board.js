@@ -920,7 +920,7 @@
         if (ev.kind === "gain" || (ev.kind === "extend" && ev.good)) FG.vfx.effect(card, ev, actCtx.caster, actCtx.color);
         const nm = `<b>${FG.escapeText(ev.name || ev.label)}</b>`;
         chatSay({ sub: true, cls: ev.good ? "good" : "bad", unit, text: ev.kind === "refresh" ? `${nm} refreshed` : ev.kind === "extend" ? `${nm}`
-          : ev.kind === "dispel" ? `Loses ${nm} (pushed out)` : ev.kind === "fail" ? `${nm} fails (no free unique slot)` : ev.good ? `Gains ${nm}` : `Suffers ${nm}` });
+          : ev.kind === "dispel" ? `Loses ${nm} (pushed out)` : ev.kind === "fail" ? `${nm} fails (no free unique slot)` : ev.kind === "keep" ? `Already has ${nm} (it cannot be refreshed)` : ev.good ? `Gains ${nm}` : `Suffers ${nm}` });
         await sleep(ev.stackId ? 320 : 180);
       } else if (ev.type === "down" && card) {
         view.down[ev.targetId] = true;

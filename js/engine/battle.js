@@ -619,6 +619,11 @@ const applyBuff = (state, target, spec, duration, caster) => {
   }
   const existing = target.effects.filter(e => e.buffKey === spec.key);
   const skip = spec.skipTick || ownAction(state, caster, target);
+  if (existing.length && spec.noRefresh) {   // [Venom]: a new one does nothing while one is on (it would only push its burst back)
+    log(state, `  ${target.name}: already has ${spec.name}`);
+    emit(state, { type: "effect", targetId: target.id, label: `${spec.name} already on`, kind: "keep", name: spec.name, good: spec.good });
+    return;
+  }
   if (existing.length) {
     for (const e of existing) { e.turns = Math.max(e.turns, duration); if (skip) e.skipTick = true; if (caster) e.sourceId = caster.id; }
     log(state, `  ${target.name}: ${spec.name} refreshed`);
@@ -728,7 +733,7 @@ const applyEffect = (state, caster, target, effect) => {
   if (effect.type === "cover") {
     applyCover(state, caster, target, effect);
   } else if (effect.type === "venom") {   // a delayed hit: when it runs out (duration, the holder's turns) it bursts for `power`% of the stinger's MATK
-    applyBuff(state, target, { key: "venom", name: "Venom", good: false, core: true, icon: "venom", description: FG.partText({ type: "venom", power: effect.power, element: effect.element }),
+    applyBuff(state, target, { key: "venom", name: "Venom", good: false, core: true, noRefresh: true, icon: "venom", description: FG.partText({ type: "venom", power: effect.power, element: effect.element }),
       parts: [{ type: "venom", power: effect.power, element: effect.element || "Earth" }] }, effect.duration, caster);
   } else if (effect.type === "burrow") {   // underground until its next turn (it surfaces when that turn starts): not targetable, not hit by area attacks
     target.effects.push({ type: "burrowed", turns: Infinity, buffKey: "burrowed", name: "Burrowed", good: true, icon: "burrow", description: "Underground: cannot be targeted or hit until its next turn" });

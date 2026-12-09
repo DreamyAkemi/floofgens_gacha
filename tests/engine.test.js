@@ -585,6 +585,17 @@ const enemyAct = (s, foe, move, target) => {   // make `foe` use `move` on `targ
 };
 const sting = () => FG.enemies.dustScorpion.moves.find(m => m.name === "Venom Sting");
 
+test("[Venom] cannot be refreshed: a second sting while it is on leaves its countdown alone", () => {
+  const s = desertBattle(), a = s.allies[0], sc = s.enemies[0];
+  enemyAct(s, sc, sting(), a);
+  const v = a.effects.find(e => e.type === "venom"); v.turns = 1;
+  const ev0 = s.events.length;
+  enemyAct(s, sc, sting(), a);
+  assert.strictEqual(a.effects.filter(e => e.type === "venom").length, 1);
+  assert.strictEqual(a.effects.find(e => e.type === "venom").turns, 1, "still about to burst");
+  assert.ok(s.events.slice(ev0).some(e => e.type === "effect" && e.kind === "keep" && e.name === "Venom"));
+});
+
 test("[Venom]: no hit when stung; it bursts from the stinger when it runs out, a Shield soaks it, and it fades if the stinger falls", () => {
   let s = desertBattle(); const a = s.allies[0], sc = s.enemies[0];
   enemyAct(s, sc, sting(), a);
