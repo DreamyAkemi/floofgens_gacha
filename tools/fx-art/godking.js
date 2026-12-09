@@ -170,10 +170,10 @@ const mantle = (() => {
 })();
 
 // ================= Soul Rend: a claw plunges in, the soul is torn out (bigger with each Dread), flies to Godking and he devours it =================
-// One effect for every [Dread] count (0 to 7): the battle plays it with { count } and layers with minCount / maxCount fit the tier.
+// One effect for every [Dread] count (0 to 9 with the Gauntlet's Hollow Throne): the battle plays it with { count } and layers with minCount / maxCount fit the tier.
 const soulRend = (() => {
   const IMP = 0.5, RIP = ms(IMP + 3 * T), FLY = 0.4, EAT = ms(RIP + 4 * T + FLY);
-  const tiers = [[0, 1, 1], [2, 4, 1.3], [5, 7, 1.65]];   // count range, size
+  const tiers = [[0, 1, 1], [2, 4, 1.3], [5, 99, 1.65]];   // count range, size
   const plunge = [D(0, claw("p", 0, -60, 0.9, 0.4, 7)), D(T, claw("p", 0, -30, 1, 0.8, 7)), D(2 * T, claw("p", 0, -6, 1.1, 1, 7)), D(3 * T, claw("p", 0, 0, 1.1, 1, 7)), D(4 * T, {})];
   const gather = Array.from({ length: 6 }, (_, f) => D(f * T, f < 5 ? merge(...[0, 1, 2, 3, 4, 5].map(i => { const a = i * 60 + f * 14, r = 110 - f * 18;
     return wisp(`g${i}`, r1(Math.cos(a * Math.PI / 180) * r), r1(Math.sin(a * Math.PI / 180) * r * 0.8), 26, 7, a - 90 + 180, f, i); })) : {}));
@@ -202,7 +202,7 @@ const soulRend = (() => {
     markers.push(Object.assign({ t: IMP, type: "sound", name: ti === 2 ? "godkingRendHitBig" : "godkingRendHit" }, fit), Object.assign({ t: IMP, type: "hitstop", ms: 70 + ti * 20 }, fit));
   });
   // one little wailing ghost torn out for each [Dread] (they spiral up and dive into Godking with the soul)
-  for (let i = 1; i <= 7; i++) {
+  for (let i = 1; i <= 9; i++) {
     const a0 = -90 + (i - 4) * 28;
     const spiral = Array.from({ length: 8 }, (_, f) => { const a = (a0 + f * 22) * Math.PI / 180, r = 30 + f * 11;
       return D(f * T, f < 7 ? ghost(`d${i}`, r1(Math.cos(a) * r), r1(Math.sin(a) * r * 0.8 - 20), 9 + Math.min(f, 3) * 1.3, 20 + f * 2, Math.sin(f + i) * 5, (a0 + 90) * 0.4, 1.2) : {}); });

@@ -407,9 +407,13 @@ const useAbilityNow = (state, caster, ability, targets) => {
       const hits = expandHits(state, caster, ability, targets);
       if (ability.aoe === "blast") effectTargets = hits.map(h => h.unit);
       if (ability.damageType && ability.power) emitAoeFx(state, caster, ability, targets, hits);
+      const splash = ability.stackBonus && state.endless && caster.side === "ally" ? FG.Endless.tweak(state, caster, "stackHitSplash", 0) : 0;   // Gauntlet: Hollow Throne
+      const splashDread = splash && targets[0] ? FG.stacksOf(targets[0], ability.stackBonus.id) : 0;   // the splash is a share of the MAIN hit (its stacks)
       for (const { unit, mult } of hits) {   // an enemy's single-target hit on a covered ally lands on the protector instead (area attacks are not stopped)
         if (ability.damageType && ability.power) dealDamage(state, caster, ability, caster.side === "enemy" && ability.target !== "allEnemies" ? FG.coverRedirect(state, [unit])[0] : unit, { mult });
       }
+      if (splash && targets[0]) for (const next of neighbours(state, targets[0]))
+        dealDamage(state, caster, { ...ability, power: ability.power + ability.stackBonus.power * splashDread, stackBonus: null }, next, { mult: splash });
     }
     if (ability.ratFollow && reachable(state.enemies).length) {
       summonStrikes(state, caster, { power: ability.ratFollow, target: "enemy" }, targets[0]);
@@ -752,10 +756,13 @@ const applyEffect = (state, caster, target, effect) => {
       log(state, `  ${target.name}: debuffs +${effect.turns}T`);
       emit(state, { type: "effect", targetId: target.id, label: `Debuffs +${effect.turns}T`, kind: "extend", name: `Debuffs +${effect.turns}T`, good: false });
     }
-  } else if (effect.type === "consumeStacks") {   // spend every stack of a type on the target (Godking's Soul Rend: after its hit)
-    const n = takeStacks(target, effect.id);
+  } else if (effect.type === "consumeStacks") {   // spend the stacks of a type on the target (Godking's Soul Rend: after its hit)
+    const share = state.endless && caster ? FG.Endless.tweak(state, caster, "consumeShare", 1) : 1;   // Gauntlet: Hollow Throne eats only half
+    const have = FG.stacksOf(target, effect.id), n = Math.ceil(have * share);
+    if (n >= have) takeStacks(target, effect.id);
+    else if (n > 0) target.effects.find(x => x.type === "stacks" && x.id === effect.id).count -= n;
     if (n) { log(state, `  ${target.name}: ${FG.STACK_TYPES[effect.id].name} x${n} consumed`);
-      emit(state, { type: "stacks", targetId: target.id, stackId: effect.id, stackCount: 0, consumed: n }); }
+      emit(state, { type: "stacks", targetId: target.id, stackId: effect.id, stackCount: have - n, consumed: n }); }
   } else if (effect.type === "stacks") {
     if (effect.chance !== undefined && state.rng.next() * 100 >= effect.chance) return;
     addStacks(state, target, effect.id, effect.count, caster.id);

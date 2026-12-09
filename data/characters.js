@@ -201,10 +201,10 @@ FG.characters = [
       {
         "name": "Soul Rend",
         "vfx": "godkingSoulRend",
-        "description": "Costs 12% of Godking's current HP. Tears the soul out of one enemy, dealing (130% MATK, Single) Dark Magic damage, plus (30% MATK, Single) more for each [Dread] on it, then consumes all of its [Dread]. The lifesteal counts the [Dread] before it is consumed.",
+        "description": "Costs 12% of Godking's current HP. Tears the soul out of one enemy, dealing (130% MATK, Single) Dark Magic damage, plus (35% MATK, Single) more for each [Dread] on it, then consumes all of its [Dread]. The lifesteal counts the [Dread] before it is consumed.",
         "damageType": "magic",
         "power": 130,
-        "stackBonus": { "id": "dread", "power": 30 },
+        "stackBonus": { "id": "dread", "power": 35 },
         "target": "enemy",
         "cost": 2,
         "hpCost": 0.12,

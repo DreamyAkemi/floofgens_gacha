@@ -1534,12 +1534,12 @@ test("Provoke: Black Mantle provokes ONE enemy for 3T; its single-target moves m
   assert.ok(FG.buffList(foe).some(b => b.name === "Provoke" && !b.good && b.icon === "provoke"));
 });
 
-test("Soul Rend: +30% MATK per Dread, then consumes it; lifesteal counts the Dread first", () => {
+test("Soul Rend: +35% MATK per Dread, then consumes it; lifesteal counts the Dread first", () => {
   const s = gk(), g = toGodking(s), foe = FG.targetableEnemies(s)[0];
   s.sp = 5; g.hp = 600; FG.engine.addStacks(s, foe, "dread", 5, g.id);
   const rend = g.kit.moves[1], plain = { ...rend, stackBonus: null };
   const ratio = FG.calcDamage(g, rend, foe).amount / FG.calcDamage(g, plain, foe).amount;
-  assert.ok(Math.abs(ratio - 280 / 130) < 0.03, `280% vs 130% (got ${ratio.toFixed(2)})`);
+  assert.ok(Math.abs(ratio - 305 / 130) < 0.03, `305% vs 130% (got ${ratio.toFixed(2)})`);
   const ev0 = s.events.length;
   FG.act(s, "move1", foe.id);
   assert.strictEqual(FG.stacksOf(foe, "dread"), 0);

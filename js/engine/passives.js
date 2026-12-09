@@ -230,10 +230,28 @@ FG.PASSIVES.hollowCrown = {
     if (heal <= 0 || !owner.alive) return;
     const share = FG.effectSum(owner, "lifeshare");
     const others = FG.engine.living(state.allies).filter(a => a !== owner);
+    // Gauntlet, Hollow Throne: while [Communion] is up, overhealing becomes a Shield, up to `cap` of that ally's Max HP in all
+    const cap = share && state.endless ? FG.Endless.tweak(state, owner, "communionShield", 0) : 0;
+    const give = (unit, amount) => {   // heal; what is left over (overheal) becomes a shield if allowed; returns the overheal not used
+      const over = Math.max(0, amount - (unit.maxHp - unit.hp));
+      FG.engine.healUnit(state, owner, unit, amount);
+      return over > 0 && cap ? over - FG.PASSIVES.hollowCrown.shieldUp(state, owner, unit, over, cap) : over;
+    };
     if (!share || !others.length) { FG.engine.healUnit(state, owner, owner, heal); return; }
-    const overflow = Math.max(0, heal - (owner.maxHp - owner.hp));
-    FG.engine.healUnit(state, owner, owner, heal);
+    const overflow = give(owner, heal);   // his overheal: his own shield first (Hollow Throne), the rest passes on
     const each = Math.floor((Math.round(heal * share) + overflow) / others.length);   // a copy of `share` of it, plus what overflowed him, split between them
-    if (each > 0) for (const a of others) FG.engine.healUnit(state, owner, a, each);
+    if (each > 0) for (const a of others) give(a, each);
+  },
+  // Grow `unit`'s Shield by up to `amount`, never past `cap` × its Max HP in all (a bigger Shield it already has is left alone). Returns what was used.
+  shieldUp(state, owner, unit, amount, cap) {
+    if (!unit.alive) return 0;
+    const room = Math.max(0, Math.floor(unit.maxHp * cap) - FG.shieldTotal(unit)), add = Math.min(room, Math.round(amount));
+    if (add <= 0) return 0;
+    const have = unit.effects.find(e => e.type === "shield");
+    if (have) have.value += add;
+    else unit.effects.push({ type: "shield", value: add, turns: Infinity, buffKey: "shield", name: "Shield", good: true, icon: "shield", sourceId: owner.id });
+    FG.engine.log(state, `  ${unit.name}: overheal becomes a ${add} shield`);
+    FG.engine.emit(state, { type: "effect", targetId: unit.id, label: "Shield", kind: "gain", name: "Shield", good: true, shieldAfter: FG.shieldTotal(unit) });
+    return add;
   },
 };

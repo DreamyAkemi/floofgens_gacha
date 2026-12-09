@@ -411,6 +411,40 @@ test("Spiked Collar: Knotanother counters hits on any ally, once per ally hit, a
   assert.strictEqual(s2.events.filter(e => e.type === "act" && e.counter).length, c2, "without it, only his own hits");
 });
 
+const godkingTurn = s => { const g = ally(s, "Godking"); s.active = s.allies.indexOf(g); s.current = g; s.phase = "player"; s.sp = 5; return g; };
+
+test("Hollow Throne: [Dread] stacks to 9; Soul Rend eats half (rounded up) and splashes 25% on adjacent enemies (not without it)", () => {
+  for (const withIt of [true, false]) {
+    const s = roundWith(["Godking", "Oarebt", "Erlyn"], withIt ? ["hollowThrone"] : []), g = godkingTurn(s);
+    const foes = FG.engine.living(s.enemies), mid = foes.find(f => FG.engine.neighbours(s, f).length);
+    assert.ok(mid, "a target with a neighbour");
+    for (const f of foes) { f.hp = f.maxHp = 100000; f.effects = []; }
+    FG.engine.addStacks(s, mid, "dread", 12, g.id);
+    assert.strictEqual(FG.stacksOf(mid, "dread"), withIt ? 9 : 7);
+    const side = FG.engine.neighbours(s, mid)[0], sideHp = side.hp, midHp = mid.hp;
+    FG.act(s, "move1", mid.id);
+    assert.strictEqual(FG.stacksOf(mid, "dread"), withIt ? 4 : 0, "9 -> 5 eaten, 4 left (or all eaten)");
+    const main = midHp - mid.hp, splash = sideHp - side.hp;
+    if (withIt) assert.ok(splash > 0 && Math.abs(splash / main - 0.25) < 0.08, `splash ${splash} vs main ${main}`);
+    else assert.strictEqual(splash, 0);
+  }
+});
+
+test("Hollow Throne: while [Communion] is up, overheal becomes a Shield, never past 10% of Max HP", () => {
+  const s = roundWith(["Godking", "Oarebt", "Erlyn"], ["hollowThrone"]), g = godkingTurn(s);
+  for (const a of s.allies) { a.hp = a.maxHp; a.effects = a.effects.filter(e => e.type !== "shield"); }
+  FG.engine.applyEffect(s, g, g, { type: "buff", id: "communion", duration: 2 });
+  FG.PASSIVES.hollowCrown.drain(s, g, 5000);   // a huge heal on a full team
+  for (const a of s.allies) assert.strictEqual(FG.shieldTotal(a), Math.floor(a.maxHp * 0.1), `${a.name}: capped at 10%`);
+  FG.PASSIVES.hollowCrown.drain(s, g, 5000);
+  for (const a of s.allies) assert.strictEqual(FG.shieldTotal(a), Math.floor(a.maxHp * 0.1), `${a.name}: never more`);
+  // without Communion: no shield
+  const s2 = roundWith(["Godking", "Oarebt", "Erlyn"], ["hollowThrone"]), g2 = godkingTurn(s2);
+  for (const a of s2.allies) { a.hp = a.maxHp; a.effects = a.effects.filter(e => e.type !== "shield" && e.type !== "lifeshare"); }
+  FG.PASSIVES.hollowCrown.drain(s2, g2, 5000);
+  assert.ok(s2.allies.every(a => FG.shieldTotal(a) === 0));
+});
+
 test("Malware.zip: Mlem's ultimate implants a Weakness on every enemy it hits", () => {
   const s = roundWith(["Mlem", "Oarebt", "Erlyn"], ["malwareZip"]), mlem = ally(s, "Mlem");
   const foes = FG.engine.living(s.enemies);
