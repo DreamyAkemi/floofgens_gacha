@@ -225,6 +225,16 @@ test("stat items raise every ally's stats, and a Max HP item raises current HP w
   assert.strictEqual(run.allies[0].hp, 100 + FG.Endless.maxHpOf(run, 0) - before);
 });
 
+test("Comfy Blanket heals the moment it is picked (standing allies only), then again between rounds", () => {
+  const run = FG.Endless.newRun(team(), 23);
+  run.status = "picking"; run.offer = { tier: "bronze", items: ["comfyBlanket"] };
+  run.allies[0].hp = 100; run.allies[1].hp = 0; run.allies[1].alive = false;
+  const max = FG.Endless.maxHpOf(run, 0);
+  FG.Endless.pick(run, "comfyBlanket");
+  assert.strictEqual(run.allies[0].hp, Math.min(max, 100 + Math.round(max * 0.15)));
+  assert.strictEqual(run.allies[1].hp, 0, "a fallen ally stays down");
+});
+
 test("items are not buffs: no buff slot, nothing on the cards", () => {
   const run = FG.Endless.newRun(team(), 24);
   run.items.push("luckyPebble", "thickFur", "magesHat", "overcharge");

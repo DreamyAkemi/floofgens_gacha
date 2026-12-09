@@ -396,10 +396,12 @@
     if (run.status !== "picking" || !run.offer.items.includes(id)) throw new Error("That item is not on offer");
     const before = run.allies.map((a, i) => maxHpOf(run, i));
     run.items.push(id);
+    const between = (ITEMS()[id] || {}).hooks && ITEMS()[id].hooks.betweenRounds;   // Comfy Blanket: works on the round about to start too
     run.allies.forEach((a, i) => {   // Max HP changes (Snack Stash, Glass Cannon): the HP changes with it, a dead ally stays down
       if (!a.alive) return;
       const after = maxHpOf(run, i), hp = a.hp == null ? before[i] : a.hp;
       a.hp = Math.max(1, Math.min(after, hp + Math.max(0, after - before[i])));
+      if (between) between(run, 1, a, after);
     });
     const queue = run.pickQueue || ["round"];
     if (queue.length > 1) {   // another pick waits (a mini-boss drop came first): same screen, a fresh offer and reroll
