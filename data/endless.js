@@ -172,7 +172,7 @@ FG.ENDLESS_ITEMS = {
     dealt: (n, c) => new Set((c.squad || [c]).map(a => a.element)).size === 1 ? 0.35 : 0 },
   bountyBoard:    { name: "Bounty Board", tier: "gold", text: "+3% damage for each kill this round.", dealt: (n, c, a, t, el, state) => 0.03 * ((state && state.endless.kills) || 0) },
   phoenixFeather: { name: "Phoenix Feather", tier: "gold", text: "Once per run, when your party falls, everyone gets back up with 50% HP. Then it burns away." },
-  curtainCall:    { name: "Curtain Call", tier: "gold", text: "After an ally uses their ultimate, they take a free extra turn straight away.",
+  curtainCall:    { name: "Curtain Call", tier: "gold", text: "After an ally uses their ultimate, they take a free extra turn straight away. Their buffs and debuffs do not run down during it.",
     hooks: { allyActionEnd(state, n, caster, ability) {
       if (!caster.kit || ability !== caster.kit.ultimate || !caster.alive || state.actingUnit !== caster) return;   // only their own turn's ultimate
       caster.extraTurnPending = true; caster.nextUp = true;

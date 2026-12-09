@@ -468,6 +468,25 @@ test("Curtain Call: an ultimate gives that ally a free extra turn right away", (
   assert.strictEqual(s.actionCount, actions + 1, "the free turn has not counted yet");
 });
 
+test("Curtain Call: the free turn freezes durations, so Knot's Unyielding is still up after it", () => {
+  const s = roundWith(["Knotanother", "Oarebt", "Erlyn"], ["curtainCall"]), k = ally(s, "Knotanother");
+  const untilKnot = () => { for (let i = 0; i < 40; i++) { toPlayer(s); if (s.phase === "player" && s.allies[s.active] === k) return; const o = s.allies[s.active]; FG.act(s, "basic", FG.targetableEnemies(s)[0].id); } assert.fail("Knot never got a turn"); };
+  untilKnot();
+  k.energy = FG.ultCost(k);
+  FG.act(s, "ultimate", null);
+  toPlayer(s);
+  assert.strictEqual(s.allies[s.active], k, "the free turn");
+  const braced = () => (k.effects.find(e => e.buffKey === "braced") || {}).turns;
+  const before = braced();
+  FG.act(s, "basic", FG.targetableEnemies(s)[0].id);
+  assert.ok(k.effects.some(e => e.buffKey === "unyielding"), "Unyielding outlives the free turn");
+  assert.strictEqual(braced(), before, "Braced did not lose a turn either");
+  assert.ok(!k.effects.some(e => e.buffKey === "curtainCall"), "the free turn's marker is gone");
+  untilKnot();
+  FG.act(s, "basic", FG.targetableEnemies(s)[0].id);
+  assert.ok(!k.effects.some(e => e.buffKey === "unyielding"), "it ends after his next real turn, as usual");
+});
+
 test("DRLa's ultimate adds 3 Tidal Charge (up to the max), so with Tide Pearl it never lowers him", () => {
   const s = roundWith(["DRLa", "Oarebt", "Erlyn"], ["tidePearl"]), d = ally(s, "DRLa");
   const fx = d.kit.ultimate.effects.find(e => e.type === "setCharge");

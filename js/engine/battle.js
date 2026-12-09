@@ -762,6 +762,15 @@ const applyEffect = (state, caster, target, effect) => {
 // Effects a unit put on others with tickOn:"source" (Knot's cover) count the SOURCE's turns instead, and do not
 // lose a turn in the action that applied them (so "1T" lasts until the source's next turn).
 const tickEffects = (state, unit) => {
+  // A Curtain Call free turn (Gauntlet perk) freezes time for its owner: nothing they hold or gave out loses a turn, so the
+  // ultimate's own buffs (Knot's [Unyielding]) are still up afterwards. Only the free turn's marker runs out.
+  const curtain = unit.effects.find(e => e.buffKey === "curtainCall" && !e.skipTick);
+  if (curtain) {
+    for (const e of unit.effects) e.skipTick = false;   // what was gained in the free turn ticks from the next real turn, as usual
+    unit.effects = unit.effects.filter(e => e !== curtain);
+    for (const other of state.allies.concat(state.enemies)) for (const e of other.effects) if (e.tickOn === "source" && e.sourceId === unit.id) e.skipTick = false;
+    return;
+  }
   for (const e of unit.effects.filter(x => x.type === "regen")) {   // healing over time ([Wildflower Meadow]): a % of the giver's max HP, each of the holder's turns
     const src = state.allies.concat(state.enemies).find(u => u.id === e.sourceId) || unit;
     healUnit(state, src, unit, Math.round(e.value * src.maxHp));
