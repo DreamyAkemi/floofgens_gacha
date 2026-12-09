@@ -101,7 +101,8 @@ FG.PASSIVES.cheerleader = {
 };
 
 // Soloko: [Lucky Seven] (his own resource, FG.CHARGE_TYPES.luckySeven) fills up and pays out.
-//   +1 whenever an enemy attack takes HP from an ally (each ally an area attack hurts counts; a hit a Shield fully soaks does not), +1 per action he takes, +`waveGain` at each wave start.
+//   +1 for each ally an enemy attack hits while it has a Shield up (an area attack on 3 shielded allies: +3; whether the hit breaks
+//   through or not does not matter; an unshielded ally gives nothing), +1 per action he takes, +`waveGain` at each wave start.
 //   At 7 (checked when his action or an enemy's turn ends): all stacks go, "Jackpot" hits every enemy (`payday`: Split, % of DEF)
 //   and every ally gets the `shield` again. When an enemy hits him and he is still standing, `paralyzeChance`% to give it Paralyzed 1T.
 const soloko = {
@@ -126,7 +127,7 @@ const soloko = {
 };
 FG.PASSIVES.houseAlwaysWins = {
   waveStart(state, owner, p) { soloko.gain(state, owner, p.waveGain || 0); },
-  allyHit(state, owner, target, attacker, amount, p) { if (amount > 0 || !p.onlyHurt) soloko.gain(state, owner, 1); },
+  allyHit(state, owner, target, attacker, amount, hadShield, p) { if (hadShield || !p.onlyShielded) soloko.gain(state, owner, 1); },
   unitHit(state, owner, target, attacker, amount, p) {
     const chance = state.endless ? FG.Endless.tweak(state, owner, "paralyzeChance", p.paralyzeChance) : p.paralyzeChance;   // Lucky Dice (Gauntlet)
     if (target !== owner || !attacker.alive || state.rng.next() * 100 >= chance) return;
@@ -194,11 +195,15 @@ FG.PASSIVES.waitForIt = {
 // before anyone else ([Tailwind] buff: free, not counted as an action, nobody loses their place). Once per wave: a full
 // gauge waits for the next wave and goes off when it starts.
 //   perTeamHp  Tailwind gained for healing the whole party's max HP once
+// Gauntlet (Pressed Flower): `tailwindRate` multiplies the gain; `hurricane` > 0 makes each release also hit every enemy for that
+// share of the HP Erlyn healed since the last one (Full, Wind; a set amount, DEF and MDEF do not reduce it).
+const tw = (state, owner, key, v) => state.endless ? FG.Endless.tweak(state, owner, key, v) : v;
 FG.PASSIVES.tailwind = {
   healDone(state, owner, caster, target, healed, p) {
     if (caster !== owner || !owner.stack) return;
     const teamHp = state.allies.reduce((n, a) => n + a.maxHp, 0);
-    owner.tailGauge = Math.min(owner.stack.max, (owner.tailGauge ?? owner.stack.count) + healed / teamHp * p.perTeamHp);
+    owner.tailHealed = (owner.tailHealed || 0) + healed;
+    owner.tailGauge = Math.min(owner.stack.max, (owner.tailGauge ?? owner.stack.count) + healed / teamHp * p.perTeamHp * tw(state, owner, "tailwindRate", 1));
     if (Math.floor(owner.tailGauge) !== owner.stack.count) FG.engine.setCharge(state, owner, Math.floor(owner.tailGauge));
   },
   allyActionEnd(state, owner, caster, ability, hits, p) { FG.PASSIVES.tailwind.release(state, owner, p); },
@@ -209,7 +214,21 @@ FG.PASSIVES.tailwind = {
     FG.engine.setCharge(state, owner, 0);
     FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Tailwind", cost: 0, spGain: 0, passive: true, cast: true, vfx: p.vfx, approach: "ranged", say: "Tailwind! Everyone, go!" });
     FG.engine.log(state, `${owner.name}: Tailwind (the whole team acts)`);
+    const share = tw(state, owner, "hurricane", 0), healed = owner.tailHealed || 0;
+    owner.tailHealed = 0;
+    if (share > 0 && healed > 0) FG.PASSIVES.tailwind.hurricane(state, owner, Math.max(1, Math.round(healed * share)));
     FG.engine.teamTurn(state, "tailwindTurn");
+  },
+  hurricane(state, owner, amount) {
+    const foes = FG.engine.reachable(state.enemies);
+    if (!foes.length) return;
+    const hit = { name: "Hurricane", damageType: "magic", element: "Wind", power: 0, target: "allEnemies" };   // no painted effect yet: the default Wind hit
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: hit.name, cost: 0, spGain: 0, passive: true, cast: true, element: "Wind", dtype: "magic", approach: "ranged", say: "Hurricane!" });
+    FG.engine.log(state, `${owner.name}: Hurricane (${amount} to every enemy)`);
+    FG.engine.allyReaction(state, owner, hit, () => {
+      FG.engine.emitAoeFx(state, owner, hit, foes, foes.map(unit => ({ unit, mult: 1 })));
+      for (const e of foes) if (e.alive) FG.engine.dealDamage(state, owner, hit, e, { fixed: amount });
+    });
   },
 };
 
@@ -254,5 +273,33 @@ FG.PASSIVES.hollowCrown = {
     FG.engine.log(state, `  ${unit.name}: overheal becomes a ${add} shield`);
     FG.engine.emit(state, { type: "effect", targetId: unit.id, label: "Shield", kind: "gain", name: "Shield", good: true, shieldAfter: FG.shieldTotal(unit) });
     return add;
+  },
+};
+
+// Saffra: [Pyre] is her ultimate's gauge (her energy; ordinary energy gains never touch it, see gainEnergy in js/engine/battle.js).
+//   perMaxHp  Pyre per 100% of an ally's Max HP lost (50: losing 10% gives 5); double on the ally with her [Pyre Ward]
+//   perAction  most Pyre that HP loss can give during one action (so Godking's HP costs cannot fill it alone)
+//   waveStart  Pyre at the start of each wave;   lowAt / lowBonus  Pyre when an ally drops below that share of its Max HP
+// [Pyre Ward]: an enemy that hits the warded ally (and leaves it standing) takes the ward's hit and gains Burn.
+FG.PASSIVES.kindling = {
+  waveStart(state, owner, p) { FG.engine.gainPyre(state, owner, p.waveStart); },
+  allyHpLost(state, owner, unit, amount, p) {
+    const warded = unit.effects.some(e => e.type === "pyreWard" && e.sourceId === owner.id);
+    if (owner.pyreAction !== state.actionCount) { owner.pyreAction = state.actionCount; owner.pyreThisAction = 0; }
+    const n = Math.min(Math.round(amount / unit.maxHp * p.perMaxHp * (warded ? 2 : 1)), p.perAction - owner.pyreThisAction);
+    if (n > 0) { owner.pyreThisAction += n; FG.engine.gainPyre(state, owner, n); }
+    const line = unit.maxHp * p.lowAt;
+    if (unit.hp > 0 && unit.hp < line && unit.hp + amount >= line) FG.engine.gainPyre(state, owner, p.lowBonus);   // just dropped below the line
+  },
+  unitHit(state, owner, target, attacker, amount, p) {
+    const ward = target.effects.find(e => e.type === "pyreWard" && e.sourceId === owner.id);
+    if (!ward || !attacker.alive) return;
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Pyre Ward", cost: 0, spGain: 0, passive: true, counter: true, vfx: "pyreWard", element: "Fire", dtype: "magic", say: `${owner.name}'s ward flares!` });
+    FG.engine.log(state, `${owner.name}: Pyre Ward`);
+    const hit = { name: "Pyre Ward", damageType: "magic", element: ward.element || "Fire", power: ward.power, target: "enemy", vfx: "pyreWard" };
+    FG.engine.allyReaction(state, owner, hit, () => {
+      FG.engine.dealDamage(state, owner, hit, attacker, {});
+      if (attacker.alive) FG.engine.applyEffect(state, owner, attacker, { type: "buff", id: "burn", duration: p.burnDuration, skipTick: true });   // given during the enemy's action: it still burns at the start of its next two turns
+    });
   },
 };

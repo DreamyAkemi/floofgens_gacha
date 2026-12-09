@@ -11,4 +11,5 @@ FG.SKINS = {
   Soloko: [{ id: "summer", name: "Summer Vibes", image: "assets/portraits/skins/soloko-summer.webp" }],
   Knotanother: [{ id: "summer", name: "Summer Vibes", image: "assets/portraits/skins/knotanother-summer.webp" }],
   Godking: [{ id: "foodservice", name: "Food Service", image: "assets/portraits/skins/godking-foodservice.webp" }],
+  Saffra: [{ id: "foodservice", name: "Food Service", image: "assets/portraits/skins/saffra-foodservice.webp" }],
 };

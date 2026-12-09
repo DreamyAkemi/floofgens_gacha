@@ -215,13 +215,14 @@ FG.legalMoves = state => {
 // and deaths count against, a little for energy (ultimates) and SP, and a win is worth a lot.
 const worth = (before, after) => {
   const hp = list => list.reduce((n, u) => n + u.hp, 0);
-  const dealt = before.enemyHp - (after.enemies.reduce((n, e) => n + (e.alive ? e.hp : 0), 0)) - (after.waveIndex > before.waveIndex ? 0 : 0);
+  // only the enemies that were there at the start: in the Gauntlet a kill brings a fresh enemy in, and its HP is no loss
+  const dealt = before.enemyHp - after.enemies.reduce((n, e) => n + (e.alive && before.ids.has(e.id) ? e.hp : 0), 0);
   const taken = before.allyHp - hp(after.allies);
   const deaths = after.allies.filter(a => !a.alive).length - before.deaths;
   const energy = after.allies.reduce((n, a) => n + a.energy / FG.ultCost(a), 0) - before.energy;
   return dealt - 0.7 * taken - 350 * deaths + 25 * energy + 12 * (after.sp - before.sp) + (after.result === "won" ? 2500 : 0) - (after.result === "lost" ? 2500 : 0);
 };
-const snapshot = s => ({ enemyHp: s.enemies.reduce((n, e) => n + (e.alive ? e.hp : 0), 0), allyHp: s.allies.reduce((n, a) => n + a.hp, 0),
+const snapshot = s => ({ enemyHp: s.enemies.reduce((n, e) => n + (e.alive ? e.hp : 0), 0), ids: new Set(s.enemies.filter(e => e.alive).map(e => e.id)), allyHp: s.allies.reduce((n, a) => n + a.hp, 0),
   deaths: s.allies.filter(a => !a.alive).length, energy: s.allies.reduce((n, a) => n + a.energy / FG.ultCost(a), 0), sp: s.sp, waveIndex: s.waveIndex });
 
 // Lookahead player: for each legal move, copy the battle, play the move, let the simple player (autoChoose) carry on for
@@ -247,7 +248,11 @@ FG.smartChoose = (state, { horizon = 230, samples = 2 } = {}) => {
       }
       total += worth({ ...before, enemyHp: before.enemyHp }, sim);
     }
-    const score = total / samples;
+    let score = total / samples;
+    // a full bar held is energy wasted, and the short lookahead fires a held ultimate a turn later anyway (so both look alike):
+    // a ready ultimate goes first unless something else is clearly better (Saffra's Pyre ultimate, usable before it is full: only when full)
+    const unit = state.allies[state.active];
+    if (m.key === "ultimate" && unit.energy >= FG.ultCost(unit)) score += Math.abs(score) * 0.15 + 60;
     if (!best || score > best.score) best = { key: m.key, targetId: m.targetId, score };
   }
   return best;

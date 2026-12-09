@@ -142,7 +142,7 @@ test("perk picks: one rarity per offer, the round's odds, better later, no Bronz
   }
 });
 
-test("the picks after Rounds 3, 6 and 9 are Prismatic (the party's character items), the others never; the reroll keeps it Prismatic", () => {
+test("the picks after Rounds 3, 6 and 9 are Prismatic (the party's character items), the others never; Prismatic picks cannot be rerolled", () => {
   const after = round => {
     const run = FG.Endless.newRun(team(), 21);
     run.round = round;
@@ -155,11 +155,16 @@ test("the picks after Rounds 3, 6 and 9 are Prismatic (the party's character ite
   for (const r of [3, 6, 9]) assert.strictEqual(after(r).offer.tier, "prismatic", `after R${r}`);
   const run = after(3);
   assert.strictEqual(JSON.stringify(run.offer.items.slice().sort()), JSON.stringify(["cheeseWheel", "megaphone", "pressedFlower"]));
+  const shown = JSON.stringify(run.offer);
+  assert.ok(!FG.Endless.canReroll(run), "Prismatic picks cannot be rerolled");
   FG.Endless.reroll(run);
-  assert.strictEqual(run.offer.tier, "prismatic");
-  const again = JSON.stringify(run.offer);
-  FG.Endless.reroll(run);
-  assert.strictEqual(JSON.stringify(run.offer), again, "only one reroll per pick");
+  assert.strictEqual(JSON.stringify(run.offer), shown);
+  const plain = after(2), first = plain.offer.items.slice();
+  FG.Endless.reroll(plain);
+  assert.ok(plain.rerolled && !plain.offer.items.some(id => first.includes(id)));
+  const again = JSON.stringify(plain.offer);
+  FG.Endless.reroll(plain);
+  assert.strictEqual(JSON.stringify(plain.offer), again, "only one reroll per pick");
 });
 
 test("a mini-boss drop is picked mid-round: the fight waits, the perk works at once, and a resumed round replays it at the same moment", () => {
@@ -223,6 +228,40 @@ test("stat items raise every ally's stats, and a Max HP item raises current HP w
   const before = FG.Endless.maxHpOf(run, 0);
   FG.Endless.pick(run, "snackStash");
   assert.strictEqual(run.allies[0].hp, 100 + FG.Endless.maxHpOf(run, 0) - before);
+});
+
+test("Comfy Blanket heals the moment it is picked (standing allies only), then again between rounds", () => {
+  const run = FG.Endless.newRun(team(), 23);
+  run.status = "picking"; run.offer = { tier: "bronze", items: ["comfyBlanket"] };
+  run.allies[0].hp = 100; run.allies[1].hp = 0; run.allies[1].alive = false;
+  const max = FG.Endless.maxHpOf(run, 0);
+  FG.Endless.pick(run, "comfyBlanket");
+  assert.strictEqual(run.allies[0].hp, Math.min(max, 100 + Math.round(max * 0.15)));
+  assert.strictEqual(run.allies[1].hp, 0, "a fallen ally stays down");
+});
+
+test("Pressed Flower: Tailwind fills 1.5x faster, and when it goes off a Hurricane hits every enemy for 30% of the HP healed", () => {
+  const gauge = items => { const s = roundWith(["Erlyn", "Oarebt", "Godking"], items), e = ally(s, "Erlyn");
+    FG.engine.runHooks(s, "healDone", e, ally(s, "Godking"), 100); return [s, e]; };
+  const [, plain] = gauge([]), [s, e] = gauge(["pressedFlower"]);
+  assert.ok(Math.abs(e.tailGauge / plain.tailGauge - 1.5) < 1e-9);
+  const foes = FG.engine.reachable(s.enemies), hp = foes.map(f => f.hp);
+  e.tailHealed = 1000; e.tailGauge = e.stack.max; FG.engine.setCharge(s, e, e.stack.max);
+  FG.PASSIVES.tailwind.release(s, e, char("Erlyn").passive);
+  foes.forEach((f, i) => assert.strictEqual(hp[i] - f.hp, Math.min(hp[i], 300), "30% of 1000 healed, to every enemy"));
+  assert.strictEqual(e.tailHealed, 0);
+});
+
+test("a reroll never offers any of the perks it replaces", () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const run = FG.Endless.newRun(team(), seed);
+    run.round = [1, 3, 5, 6][seed % 4]; run.status = "picking"; run.rerolled = false;
+    run.offer = FG.Endless.rollOffer ? FG.Endless.rollOffer(run) : run.offer;
+    if (!FG.Endless.canReroll(run)) continue;   // a Prismatic pick: no reroll
+    const first = run.offer.items.slice();
+    FG.Endless.reroll(run);
+    assert.ok(!run.offer.items.some(id => first.includes(id)), `seed ${seed}: ${first} -> ${run.offer.items}`);
+  }
 });
 
 test("items are not buffs: no buff slot, nothing on the cards", () => {
@@ -374,9 +413,9 @@ test("Cheese Wheel: [Rats] stack to 7 in the Gauntlet (5 without it, and in norm
   assert.strictEqual(FG.stacksOf(n.enemies[0], "rats"), 5);
 });
 
-test("Lucky Dice: Jackpot hits for 250% DEF", () => {
+test("Lucky Dice: Jackpot hits for 500% DEF", () => {
   const s = roundWith(["Soloko", "Oarebt", "Erlyn"], ["luckyDice"]), so = ally(s, "Soloko");
-  assert.strictEqual(FG.Endless.tweak(s, so, "jackpotPower", 105), 250);
+  assert.strictEqual(FG.Endless.tweak(s, so, "jackpotPower", 300), 500);
   FG.engine.setCharge(s, so, 7);
   const from = s.events.length;
   FG.engine.runHooks(s, "enemyTurnEnd", s.enemies[0]);

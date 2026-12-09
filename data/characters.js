@@ -234,6 +234,70 @@ FG.characters = [
     }
   },
   {
+    "name": "Saffra",
+    "image": "assets/portraits/saffra.webp",
+    "element": "Fire",
+    "role": "Mage",
+    "weakness": "Water",
+    "lore": "",
+    "stats": { "hp": 820, "atk": 50, "matk": 135, "def": 45, "mdef": 60, "spd": 102 },
+    "basic": {
+      "name": "Cinder Flick",
+      "description": "Flicks a cinder at one enemy, dealing (60% MATK, Single) Fire Magic damage and inflicting Burn for 2T.",
+      "damageType": "magic",
+      "power": 60,
+      "target": "enemy",
+      "spGain": 1,
+      "effects": [{ "type": "buff", "id": "burn", "duration": 2 }]
+    },
+    "moves": [
+      {
+        "name": "Pyre Ward",
+        "description": "Grants [Pyre Ward] to one ally for 3T: enemies that hit it take Fire damage back and gain Burn. Only one ally can have it: casting it again moves it.",
+        "target": "ally",
+        "cost": 1,
+        "effects": [{ "type": "buff", "id": "pyreWard", "duration": 3 }],
+        "definitions": [{ "buff": "burn", "duration": 2 }]
+      },
+      {
+        "name": "Flare",
+        "description": "Deals (100% MATK, Blast) Fire Magic damage to the target and adjacent targets, +30% MATK against Burning targets.",
+        "damageType": "magic",
+        "power": 100,
+        "aoe": "blast",
+        "bonusVs": { "effect": "burn", "power": 30 },
+        "target": "enemy",
+        "cost": 2,
+        "definitions": [{ "buff": "burn", "duration": 2 }]
+      }
+    ],
+    "ultimate": {
+      "name": "Ashfall",
+      "description": "Needs at least 50 [Pyre] and spends all of it. Deals (120% MATK, Single) Fire Magic damage to one enemy, plus 4% MATK per [Pyre] spent (520% MATK at 100 [Pyre]), then every Burn on it erupts: it deals all of its remaining damage at once and is removed. Saffra's ultimate fills only from [Pyre], never from energy.",
+      "damageType": "magic",
+      "power": 120,
+      "target": "enemy",
+      "energyCost": 100,
+      "pyre": true,
+      "minEnergy": 50,
+      "perEnergy": 4,
+      "effects": [{ "type": "detonateBurn" }],
+      "definitions": [{ "buff": "burn", "duration": 2 }]
+    },
+    "passive": {
+      "name": "Kindling",
+      "description": "[Pyre] (max 100) fills as allies lose HP: 5 [Pyre] per 10% of an ally's Max HP lost (hits, Burn, Venom and HP paid for skills all count; damage a Shield absorbs does not), double on the ally with [Pyre Ward], at most 15 per action. Saffra gains 20 [Pyre] at the start of each wave and 10 whenever an ally drops below 30% HP.",
+      "hook": "kindling",
+      "perMaxHp": 50,
+      "perAction": 15,
+      "waveStart": 20,
+      "lowAt": 0.3,
+      "lowBonus": 10,
+      "burnDuration": 2,
+      "definitions": [{ "buff": "pyreWard", "duration": 3 }, { "buff": "burn", "duration": 2 }]
+    }
+  },
+  {
     "name": "Hellhound",
     "image": "assets/portraits/hellhound.webp",
     "element": "Dark",
@@ -627,14 +691,14 @@ FG.characters = [
     },
     "passive": {
       "name": "The House Always Wins",
-      "description": "Soloko gains 3 [Lucky Seven] stacks at the start of each wave, and 1 stack whenever an attack gets through an ally's Shield (or hits an unshielded ally) or Soloko takes an action. At 7 stacks he cashes them all in for Jackpot: he snaps his fingers and gold coins rain down, dealing (105% DEF, Split) Thunder Physical damage to all enemy targets and granting each ally target a Shield worth (45% DEF) that lasts until it breaks. Whenever an enemy hits Soloko, it has a 35% chance to be inflicted with Paralyzed for 1T.",
+      "description": "Soloko gains 3 [Lucky Seven] stacks at the start of each wave, 1 stack for each ally hit by an enemy attack while it has a Shield up (an attack on 3 shielded allies gives 3), and 1 stack whenever Soloko takes an action. At 7 stacks he cashes them all in for Jackpot: he snaps his fingers and gold coins rain down, dealing (300% DEF, Split) Thunder Physical damage to all enemy targets and granting each ally target a Shield worth (45% DEF) that lasts until it breaks. Whenever an enemy hits Soloko, it has a 35% chance to be inflicted with Paralyzed for 1T.",
       "hook": "houseAlwaysWins",
       "charge": "luckySeven",
       "chargeStart": 0,
       "waveGain": 3,
-      "onlyHurt": true,
+      "onlyShielded": true,
       "paralyzeChance": 35,
-      "payday": { "name": "Jackpot", "power": 105, "vfx": "solokoJackpot", "approach": "ranged" },
+      "payday": { "name": "Jackpot", "power": 300, "vfx": "solokoJackpot", "approach": "ranged" },
       "shield": { "type": "shield", "power": 45, "scale": "def" },
       "definitions": [{ "charge": "luckySeven" }, { "buff": "paralyzed", "duration": 1 }]
     }

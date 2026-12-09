@@ -365,11 +365,12 @@
 
   // 3 items of one tier. Prismatic offers are the party's character items; if fewer than 3 are left, Gold fills the rest.
   // source: "round" (the pick for clearing the round; after Rounds 3, 6 and 9 always Prismatic) or "mini" (a mini-boss drop).
-  const rollOffer = (run, prismatic = false, source = "round") => {
+  // exclude: perks that may not come up (a reroll never shows the perks it replaces)
+  const rollOffer = (run, prismatic = false, source = "round", exclude = []) => {
     const { r, save } = rngOf(run);
     if (source === "round" && E().prismaticAfterRounds.includes(run.round)) prismatic = true;
     let tier = prismatic ? "prismatic" : rollTier(r, run.round, source);
-    const pool = t => r.shuffle(Object.keys(ITEMS()).filter(id => ITEMS()[id].tier === t && offerable(run, id)));
+    const pool = t => r.shuffle(Object.keys(ITEMS()).filter(id => ITEMS()[id].tier === t && offerable(run, id) && !exclude.includes(id)));
     // a rarity whose perks are (nearly) all taken: the pick moves to the nearest one with 3 left, trying better first
     const fallback = { bronze: ["bronze", "silver", "gold"], silver: ["silver", "gold", "bronze"], gold: ["gold", "silver", "bronze"] }[tier];
     if (fallback) tier = fallback.find(t => pool(t).length >= E().offerSize) || tier;
@@ -382,11 +383,13 @@
     return { tier, items: ids, guaranteed: prismatic, source };
   };
 
+  // Prismatic picks cannot be rerolled (they show the party's own Prismatic perks: there is nothing new to roll)
+  const canReroll = run => Boolean(run.offer) && !run.rerolled && run.offer.tier !== "prismatic";
   const reroll = run => {
-    if (!run.offer || run.rerolled) return run;
+    if (!canReroll(run)) return run;
     run.rerolled = true;
     const mid = run.offer.mid;   // a mini-boss drop picked mid-fight stays one after its reroll
-    run.offer = rollOffer(run, run.offer.guaranteed, run.offer.source || "round");
+    run.offer = rollOffer(run, run.offer.guaranteed, run.offer.source || "round", run.offer.items);
     if (mid) run.offer.mid = true;
     return run;
   };
@@ -396,10 +399,12 @@
     if (run.status !== "picking" || !run.offer.items.includes(id)) throw new Error("That item is not on offer");
     const before = run.allies.map((a, i) => maxHpOf(run, i));
     run.items.push(id);
+    const between = (ITEMS()[id] || {}).hooks && ITEMS()[id].hooks.betweenRounds;   // Comfy Blanket: works on the round about to start too
     run.allies.forEach((a, i) => {   // Max HP changes (Snack Stash, Glass Cannon): the HP changes with it, a dead ally stays down
       if (!a.alive) return;
       const after = maxHpOf(run, i), hp = a.hp == null ? before[i] : a.hp;
       a.hp = Math.max(1, Math.min(after, hp + Math.max(0, after - before[i])));
+      if (between) between(run, 1, a, after);
     });
     const queue = run.pickQueue || ["round"];
     if (queue.length > 1) {   // another pick waits (a mini-boss drop came first): same screen, a fresh offer and reroll
@@ -484,6 +489,6 @@
 
   const itemIcon = id => E().icons[ITEMS()[id].tier];
 
-  FG.Endless = { tweak, newRun, startRound, resumeRound, endRound, reroll, pick, openDrop, takeDrop, rollOffer, offerable, counts, maxHpOf, encounterFor, biomeOf, tierChances,
+  FG.Endless = { tweak, newRun, startRound, resumeRound, endRound, reroll, canReroll, pick, openDrop, takeDrop, rollOffer, offerable, counts, maxHpOf, encounterFor, biomeOf, tierChances,
     itemHooks, dealtBonus, healMod, costHook, allyDown, checkRound, debuff, chip, shield, itemIcon, save, load, clear };
 })();

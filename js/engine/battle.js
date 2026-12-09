@@ -39,8 +39,14 @@ FG.ultCost = unit => Math.round((unit.kit.ultimate.energyCost || B().energyDefau
 //   `energy` on an ability overrides that (used by free skills, which have no SP cost to scale from).
 FG.energyGain = (key, ability) =>
   key === "ultimate" ? 0 : ability.energy !== undefined ? ability.energy : key === "basic" ? B().energyBasic : (B().energySkill[ability.cost] || 0);
+// Saffra: her ultimate (`pyre: true`) fills only from [Pyre] (gainPyre), never from energy gains of any kind.
+const isPyre = unit => Boolean(unit.kit && unit.kit.ultimate && unit.kit.ultimate.pyre);
 const gainEnergy = (unit, n) => {
+  if (isPyre(unit)) return;
   if (n > 0 && unit.mods && unit.mods.energyGain) n = Math.round(n * (1 + unit.mods.energyGain));   // Gauntlet: Battery Pack
+  unit.energy = cap(unit.energy + n, FG.ultCost(unit));
+};
+const gainPyre = (state, unit, n) => {
   unit.energy = cap(unit.energy + n, FG.ultCost(unit));
 };
 
@@ -118,7 +124,8 @@ FG.getActions = state => {
   const unit = state.allies[state.active];
   return FG.abilityList(unit).map(({ key, ability }) => {
     let reason = null;
-    if (key === "ultimate" && unit.energy < FG.ultCost(unit)) reason = "Energy not full";
+    if (key === "ultimate" && ability.pyre) { if (unit.energy < (ability.minEnergy || FG.ultCost(unit))) reason = "Not enough Pyre"; }
+    else if (key === "ultimate" && unit.energy < FG.ultCost(unit)) reason = "Energy not full";
     else if (FG.abilityCost(unit, ability) > state.sp) reason = "Not enough skill points";
     else if (ability.byRats && !FG.summonsOf(state, unit).length) reason = "Needs a rat on the field";
     else if ((ability.effects || []).some(e => e.type === "releaseCharge") && !(unit.stack && unit.stack.count > 0)) reason = `No ${unit.stack ? unit.stack.name : "stacks"} left`;
@@ -143,12 +150,14 @@ FG.act = (state, key, targetId) => {
   if (!unit.effects.some(e => e.type === "freeAction")) state.actionCount += 1;   // a turn given by Baton Pass ([Fired Up]) does not count as an action
   const cost = state.endless ? FG.Endless.costHook(state, unit, key, entry) : FG.abilityCost(unit, entry.ability);   // Endless items can make a skill free
   state.sp = cap(state.sp - cost + (entry.ability.spGain || 0), FG.maxSp(state));
+  let ability = entry.ability;
+  if (key === "ultimate" && ability.pyre) ability = { ...ability, power: ability.power + (ability.perEnergy || 0) * unit.energy };   // Ashfall: stronger per [Pyre] spent
   if (key === "ultimate") unit.energy = 0;
   else gainEnergy(unit, FG.energyGain(key, entry.ability));
 
   if (entry.ability.hpCost) payHp(state, unit, entry.ability.hpCost);   // Godking: his skills cost a share of his current HP
   state.actionHits = [];
-  useAbility(state, unit, entry.ability, targets);
+  useAbility(state, unit, ability, targets);
   const hits = [...new Set(state.actionHits)]; state.actionHits = null;
   runHooks(state, "allyActionEnd", unit, entry.ability, hits);
   if (entry.ability.costCycle) { unit.casts = unit.casts || {}; unit.casts[entry.ability.name] = (unit.casts[entry.ability.name] || 0) + 1; }
@@ -328,6 +337,7 @@ const payHp = (state, unit, share) => {
   unit.hp -= cost;
   log(state, `  ${unit.name} pays ${cost} HP`);
   emit(state, { type: "hpCost", targetId: unit.id, amount: cost, hpAfter: unit.hp });
+  if (unit.side === "ally" && !unit.isSummon) runHooks(state, "allyHpLost", unit, cost);   // Saffra's [Pyre]
 };
 
 // ---- passive hooks ----
@@ -340,9 +350,10 @@ const payHp = (state, unit, share) => {
 //   damageDealt(caster, target, amount)  an ally just dealt `amount` damage to `target` (before it is removed if that was lethal; Godking's lifesteal)
 //   allyActionEnd(caster, ability, hits)  an ally's action just finished; `hits` lists the living enemies it damaged (once each). Follow-ups (DRLa) react here
 //   waveStart()            a wave of enemies just appeared (wave 1 included)
-//   allyHit(target, attacker, amount)  an enemy's attack hits an ally; `amount` is what gets past its shield (Soloko)
+//   allyHit(target, attacker, amount, hadShield)  an enemy's attack hits an ally; `amount` is what gets past its shield, `hadShield` whether it had one up (Soloko)
 //   debuffApplied(caster, target)  a debuff (or implanted weakness) was just put on `target` by `caster`
 //   healDone(caster, target, healed)  `caster` just restored `healed` HP to `target` (only what was actually missing; Erlyn's [Tailwind])
+//   allyHpLost(unit, amount)  an ally (not a summon) just lost `amount` HP, from a hit, a Burn or Venom, or HP paid for a skill (Saffra's [Pyre])
 // Add a new hook point here when a kit first needs one.
 const runHooks = (state, name, ...args) => {
   for (const owner of living(state.allies)) {
@@ -476,6 +487,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   const boost = caster.side === "ally" && target.side === "enemy" ? supportBoost(state, caster, ability, target, amount, mult) : null;
   if (mult !== 1) amount = Math.max(1, Math.round(amount * mult));
   let remaining = amount, shielded = null;
+  const hadShield = target.effects.some(e => e.type === "shield" && e.value > 0);   // Soloko's [Lucky Seven]: hits on shielded allies
   for (const e of target.effects.filter(e => e.type === "shield")) {
     const soaked = Math.min(e.value, remaining);
     if (soaked > 0 && e.sourceId) (shielded = shielded || {})[e.sourceId] = (shielded[e.sourceId] || 0) + soaked;
@@ -483,8 +495,9 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
     remaining -= soaked;
   }
   target.effects = target.effects.filter(e => e.type !== "shield" || e.value > 0);
-  if (target.side === "ally" && !target.isSummon && caster.side === "enemy") runHooks(state, "allyHit", target, caster, remaining);   // Soloko's [Lucky Seven] (remaining: what got past the shield)
+  if (target.side === "ally" && !target.isSummon && caster.side === "enemy") runHooks(state, "allyHit", target, caster, remaining, hadShield);   // remaining: what got past the shield; hadShield: it had one up when hit (Soloko's [Lucky Seven])
   if (opts.nonLethal) remaining = Math.min(remaining, Math.max(0, target.hp - 1));
+  const hpBefore = target.hp;
   target.hp = Math.max(0, target.hp - remaining);
   const soakedTotal = amount - remaining;
   log(state, remaining > 0 || !soakedTotal
@@ -494,6 +507,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
     shieldAfter: FG.shieldTotal(target), fromId: opts.fromId, ...(boost && { boost }), ...(shielded && { shielded }),
     ...(ability.stackBonus && { stacks: FG.stacksOf(target, ability.stackBonus.id) }) });
   if (target.side === "ally" && !target.isSummon) gainEnergy(target, B().energyOnHit);
+  if (target.side === "ally" && !target.isSummon && hpBefore > target.hp) runHooks(state, "allyHpLost", target, hpBefore - target.hp);   // Saffra's [Pyre]
   if (caster.side === "ally") { runHooks(state, "damageDealt", caster, target, remaining); if (state.actionHits && target.side === "enemy" && !target.isSummon) state.actionHits.push(target); }
   if (state.endless && !target.isSummon) FG.Endless.itemHooks(state, "hit", [caster, target, remaining]);   // Endless items (lifesteal, kills...)
   if (target.hp === 0) {
@@ -762,6 +776,12 @@ const applyEffect = (state, caster, target, effect) => {
       log(state, `  ${target.name}: debuffs +${effect.turns}T`);
       emit(state, { type: "effect", targetId: target.id, label: `Debuffs +${effect.turns}T`, kind: "extend", name: `Debuffs +${effect.turns}T`, good: false });
     }
+  } else if (effect.type === "detonateBurn") {   // Saffra's Ashfall: every Burn on the target deals all its remaining ticks at once, then is gone
+    const burns = target.effects.filter(e => e.type === "burn");
+    if (!burns.length) return;
+    target.effects = target.effects.filter(e => e.type !== "burn");
+    emit(state, { type: "effect", targetId: target.id, label: "Burn erupts!", kind: "burst", name: "Burn", good: false });
+    for (const b of burns) for (let i = 0; i < Math.max(1, b.turns); i++) burnHit(state, target, b, "Burn erupts");
   } else if (effect.type === "consumeStacks") {   // spend the stacks of a type on the target (Godking's Soul Rend: after its hit)
     const share = state.endless && caster ? FG.Endless.tweak(state, caster, "consumeShare", 1) : 1;   // Gauntlet: Hollow Throne eats only half
     const have = FG.stacksOf(target, effect.id), n = Math.ceil(have * share);
@@ -838,6 +858,15 @@ const tickEffects = (state, unit) => {
     other.effects = other.effects.filter(e => e.turns > 0);
   }
 };
+
+// Burn (generic): at the start of the holder's turn, (power% of the inflicter's MATK) Fire Magic damage. Nothing if the inflicter is defeated.
+const burnHit = (state, unit, b, label = "Burn") => {
+  const src = state.allies.concat(state.enemies).find(u => u.id === b.sourceId);
+  if (!unit.alive || !src || !src.alive) return;
+  log(state, `${unit.name}: ${label}`);
+  dealDamage(state, src, { name: "Burn", damageType: "magic", element: b.element || "Fire", power: b.power, target: "enemy", vfx: "burn" }, unit, {});
+};
+const burnTick = (state, unit) => { for (const b of unit.effects.filter(e => e.type === "burn")) burnHit(state, unit, b); };
 
 // [Venom] runs out: one hit from whoever stung (it is gone if they were defeated). A Shield soaks it like any attack.
 const venomBurst = (state, unit, v) => {
@@ -963,6 +992,7 @@ FG.stepEnemy = state => {
   const enemy = state.activeEnemy;
   surface(state, enemy);   // a burrowed enemy comes up to act (its Eruption), before anything at turn start can reach it
   runHooks(state, "enemyTurnStart", enemy);
+  burnTick(state, enemy);   // Burn: fire damage at the start of the holder's turn
   if (!enemy.alive) { afterAction(state); return; }   // knocked out before it could act
   const move = moveFor(state, enemy);
   enemy.moveIndex += 1;
@@ -1081,4 +1111,4 @@ FG.turnOrder = (state, count = 10) => {
 };
 
 // Internals for FG.PASSIVES handlers (js/engine/passives.js).
-FG.engine = { createEnemy: FG.createEnemy, planIntent, runHooks, spawnWaveHooks: state => runHooks(state, "waveStart"), nextTurn, reachable, teamTurn, healUnit, allyReaction, setCharge, applyEffect, implantWeakness, emitAoeFx, dealDamage, expandHits, emit, log, gainEnergy, living, addStacks, takeStacks, neighbours };
+FG.engine = { createEnemy: FG.createEnemy, planIntent, runHooks, spawnWaveHooks: state => runHooks(state, "waveStart"), nextTurn, reachable, teamTurn, healUnit, allyReaction, setCharge, applyEffect, implantWeakness, emitAoeFx, dealDamage, expandHits, emit, log, gainEnergy, gainPyre, living, addStacks, takeStacks, neighbours };

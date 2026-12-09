@@ -20,6 +20,23 @@
     </${opts.button ? "button" : "div"}>`;
   };
 
+  // A yes / no question drawn in the page: the Android app's WebView ignores window.confirm() (it always answers "no").
+  const ask = (title, text, yes, onYes) => {
+    const box = document.createElement("div");
+    box.className = "result endless-overlay";
+    box.innerHTML = `<div class="result-card lost endless-ask">
+      <div class="result-ribbon"><h2>${esc(title)}</h2></div>
+      <p class="result-sub">${esc(text)}</p>
+      <div class="setup-actions"><button class="btn primary" data-a="yes">${esc(yes)}</button><button class="btn" data-a="no">Cancel</button></div></div>`;
+    box.onclick = e => {
+      const a = e.target.closest("[data-a]");
+      if (!a && e.target !== box) return;
+      box.remove();
+      if (a && a.dataset.a === "yes") onYes();
+    };
+    FG.$("screen-endless").append(box);
+  };
+
   // ---- the Endless menu ----
   const renderMenu = () => {
     const saved = FG.Endless.load(), b = best();
@@ -41,12 +58,12 @@
       </div>`;
     FG.$("back-endless").onclick = () => FG.show("home");
     FG.$("e-new").onclick = () => {
-      if (saved && !confirm("Start a new run? The run in progress will be lost.")) return;
-      FG.Endless.clear(); FG.setup.mode = "endless"; FG.setup.team = []; FG.show("team");
+      const go = () => { FG.Endless.clear(); FG.setup.mode = "endless"; FG.setup.team = []; FG.show("team"); };
+      if (saved) ask("Start a new run?", "The run in progress will be lost.", "New run", go); else go();
     };
     if (saved) {
       FG.$("e-continue").onclick = () => continueRun(saved);
-      FG.$("e-abandon").onclick = () => { if (confirm("Abandon this run? It can't be brought back.")) { FG.Endless.clear(); renderMenu(); } };
+      FG.$("e-abandon").onclick = () => ask("Abandon this run?", "It can't be brought back.", "Abandon", () => { FG.Endless.clear(); renderMenu(); });
     }
   };
 
@@ -101,7 +118,7 @@
       <div class="ep-tier" style="--tier:${t.color}">${t.name} ${mini ? "drop" : "pick"}${o.guaranteed ? ` (guaranteed after Round ${run.round})` : ""}</div>
       <div class="ep-cards">${o.items.map(id => itemCard(id, { button: true })).join("")}</div>
       <div class="setup-actions">
-        <button class="btn" id="ep-reroll" ${run.rerolled ? "disabled" : ""} title="Rolls the tier again too">${run.rerolled ? "Rerolled" : "Reroll (1)"}</button>
+        <button class="btn" id="ep-reroll" ${FG.Endless.canReroll(run) ? "" : "disabled"} title="Rolls the tier again too; never the same perks">${run.rerolled ? "Rerolled" : FG.Endless.canReroll(run) ? "Reroll (1)" : "No reroll on Prismatic"}</button>
         <button class="btn" id="ep-leave" title="Your run is saved: continue it from the Gauntlet menu">Save &amp; quit</button>
       </div></div>`;
     box.querySelectorAll("[data-take]").forEach(b => b.onclick = () => {
@@ -127,7 +144,7 @@
         <div class="ep-tier" style="--tier:${t.color}">${t.name} drop</div>
         <div class="ep-cards">${o.items.map(id => itemCard(id, { button: true })).join("")}</div>
         <div class="setup-actions">
-          <button class="btn" id="ep-reroll" ${run.rerolled ? "disabled" : ""} title="Rolls the tier again too">${run.rerolled ? "Rerolled" : "Reroll (1)"}</button>
+          <button class="btn" id="ep-reroll" ${FG.Endless.canReroll(run) ? "" : "disabled"} title="Rolls the tier again too; never the same perks">${run.rerolled ? "Rerolled" : FG.Endless.canReroll(run) ? "Reroll (1)" : "No reroll on Prismatic"}</button>
           <button class="btn" id="ep-leave" title="Your run is saved: continue it from the Gauntlet menu">Save &amp; quit</button>
         </div></div>`;
       box.querySelectorAll("[data-take]").forEach(b => b.onclick = () => {

@@ -107,6 +107,18 @@ FG.NAMED_BUFFS = {
     name: "Asleep", good: false, icon: "sleep", generic: true,
     effects: [{ type: "sleep" }],
   },
+  // Burn: a generic debuff anyone can give with { type: "buff", id: "burn" } (Saffra first). At the start of each of the holder's turns
+  // it takes (power% of the inflicter's MATK) Fire Magic damage (see burnTick in js/engine/battle.js); nothing if the inflicter is defeated.
+  burn: {
+    name: "Burn", good: false, icon: "burn", generic: true,
+    effects: [{ type: "burn", power: 30, element: "Fire" }],
+  },
+  // Saffra's Pyre Ward: on ONE ally per caster (casting it on another ally moves it). See FG.PASSIVES.kindling
+  pyreWard: {
+    name: "Pyre Ward", good: true, icon: "guard", unique: true,
+    description: "An enemy that hits this ally takes (40% MATK) Fire Magic damage from Saffra and gains Burn. HP this ally loses gives Saffra double [Pyre]",
+    effects: [{ type: "pyreWard", power: 40, element: "Fire" }],
+  },
   corrupted: {
     name: "Corrupted", good: false, icon: "corrupt",   // a glitched shield (Mlem is a hacker)
     effects: [
