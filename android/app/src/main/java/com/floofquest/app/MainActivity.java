@@ -1,7 +1,16 @@
 package com.floofquest.app;
 
 import android.app.Activity;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.webkit.JavascriptInterface;
+import android.widget.Toast;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
@@ -33,10 +42,40 @@ public class MainActivity extends Activity {
     s.setAllowFileAccess(false);
     web.setWebViewClient(new WebViewClientCompat() {
       @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return loader.shouldInterceptRequest(r.getUrl()); }
+      // the app only ever shows its own packed pages; anything else opens in the phone's browser
+      @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+        if ("appassets.androidplatform.net".equals(r.getUrl().getHost())) return false;
+        try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (Exception e) { /* no browser */ }
+        return true;
+      }
     });
+    web.addJavascriptInterface(new Bridge(), "FloofApp");   // the game's "Export log" saves through this (FG.battleLog.download)
     setContentView(web);
     if (saved != null) web.restoreState(saved); else web.loadUrl(HOME);
     immersive();
+  }
+
+  /** What the game can ask of the app. */
+  private class Bridge {
+    // Saves a text file (a battle log) to the phone's Downloads folder; older phones (Android 9 and below) share it instead.
+    @JavascriptInterface public void saveFile(String name, String text) {
+      runOnUiThread(() -> {
+        if (Build.VERSION.SDK_INT >= 29) {
+          try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+            v.put(MediaStore.Downloads.MIME_TYPE, "application/json");
+            v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+            Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            try (OutputStream out = getContentResolver().openOutputStream(uri)) { out.write(text.getBytes(StandardCharsets.UTF_8)); }
+            Toast.makeText(MainActivity.this, "Saved to Downloads: " + name, Toast.LENGTH_LONG).show();
+            return;
+          } catch (Exception e) { /* fall through to sharing it */ }
+        }
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, name).putExtra(Intent.EXTRA_TEXT, text);
+        startActivity(Intent.createChooser(send, "Send the battle log"));
+      });
+    }
   }
 
   private void immersive() {   // hide the status and navigation bars (a swipe from the edge shows them for a moment)

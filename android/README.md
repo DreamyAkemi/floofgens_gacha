@@ -32,4 +32,5 @@ allow it once. Play Protect may warn about an unknown developer, because it isn'
 - The phone's Back button calls `FG.backButton()` (`js/main.js`). It closes what is open, or goes to the title screen.
   It never leaves a fight. On the title screen it puts the app in the background.
 - The service worker is not used inside the app (it already has every file).
+- "Export log" saves through `window.FloofApp.saveFile` (MainActivity's Bridge): to Downloads on Android 10+, the share sheet on older phones.
 - For the Play Store later: build an `.aab` with `gradle bundleRelease`, using the same key.
