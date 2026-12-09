@@ -124,7 +124,7 @@ FG.characters = [
     "moves": [
       {
         "name": "Gentle Breeze",
-        "description": "Heals one ally for (12% of Erlyn's Max HP) and removes 1 debuff from them.",
+        "description": "Heals one ally for (12% of Erlyn's Max HP) and removes 1 generic debuff from them.",
         "target": "ally",
         "cost": 1,
         "vfx": "erlynGentleBreeze",
@@ -192,7 +192,7 @@ FG.characters = [
       {
         "name": "Black Mantle",
         "vfx": "godkingMantle",
-        "description": "Costs 8% of Godking's current HP. Inflicts [Provoke] on every enemy for 2T, and Godking gains MDEF +40% for 2T.",
+        "description": "Costs 8% of Godking's current HP. Inflicts Provoke on every enemy for 2T, and Godking gains MDEF +40% for 2T.",
         "target": "allEnemies",
         "cost": 1,
         "hpCost": 0.08,
@@ -627,7 +627,7 @@ FG.characters = [
     },
     "passive": {
       "name": "The House Always Wins",
-      "description": "Soloko gains 3 [Lucky Seven] stacks at the start of each wave, and 1 stack whenever an attack gets through an ally's Shield (or hits an unshielded ally) or Soloko takes an action. At 7 stacks he cashes them all in for Jackpot: he snaps his fingers and gold coins rain down, dealing (105% DEF, Split) Thunder Physical damage to all enemy targets and granting each ally target a Shield worth (45% DEF) that lasts until it breaks. Whenever an enemy hits Soloko, it has a 35% chance to be inflicted with [Paralyzed] for 1T.",
+      "description": "Soloko gains 3 [Lucky Seven] stacks at the start of each wave, and 1 stack whenever an attack gets through an ally's Shield (or hits an unshielded ally) or Soloko takes an action. At 7 stacks he cashes them all in for Jackpot: he snaps his fingers and gold coins rain down, dealing (105% DEF, Split) Thunder Physical damage to all enemy targets and granting each ally target a Shield worth (45% DEF) that lasts until it breaks. Whenever an enemy hits Soloko, it has a 35% chance to be inflicted with Paralyzed for 1T.",
       "hook": "houseAlwaysWins",
       "charge": "luckySeven",
       "chargeStart": 0,

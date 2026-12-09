@@ -266,7 +266,7 @@ const addStacks = (state, target, id, n, ownerId) => {
   if (!target.alive || n <= 0) return 0;
   let e = target.effects.find(x => x.type === "stacks" && x.id === id);
   if (!e) {
-    makeRoom(state, target, def.good, true);
+    if (!makeRoom(state, target, def.good, true)) { noRoom(state, target, def.name, def.good); return 0; }
     e = { type: "stacks", id, count: 0, max, ownerId, turns: Infinity, buffKey: `stacks:${id}`, core: true,
       name: def.name, good: def.good, icon: def.icon, description: def.description.replace("{dmg}", def.damagePerStack) };
     target.effects.push(e);
@@ -313,7 +313,7 @@ const applyCover = (state, caster, target, effect) => {
   if (!target.alive || target === caster) return;
   if (!effect.all) for (const a of state.allies) a.effects = a.effects.filter(e => !(e.type === "cover" && e.sourceId === caster.id));
   target.effects = target.effects.filter(e => !(e.type === "cover" && e.sourceId === caster.id));
-  makeRoom(state, target, true, true);
+  if (!makeRoom(state, target, true, true)) { noRoom(state, target, FG.COVER.name, true); return; }
   target.effects.push({ type: "cover", turns: effect.duration, buffKey: `cover:${caster.id}`, core: true, name: FG.COVER.name, good: true, icon: "guard",
     sourceId: caster.id, tickOn: "source", skipTick: true, description: `Single-target attacks hit ${caster.name} instead (not area attacks)` });
   log(state, `  ${target.name}: ${FG.COVER.name} by ${caster.name}`);
@@ -581,17 +581,26 @@ FG.buffList = (unit, { auras = false } = {}) => {
   return [...out.values()];
 };
 
-// Make room for one more buff (or debuff): the oldest of that kind is dispelled when the unit is full.
-// CORE effects (a character's named effect, Rats, an implanted Weakness, Cover: `core: true`; see data/buffs.js) and GENERIC ones
-// have separate slots on each side: coreSlots core ones, maxBuffs / maxDebuffs generic ones. A new one only ever pushes out the
-// oldest of its own pool, so a generic debuff can never knock off a core one.
+// Make room for one more buff (or debuff). Returns false when there is none (the new one then fails).
+// UNIQUE effects ([bracketed] in kit text: a character's named buff, Rats, Dread, an implanted Weakness, Cover, Venom; `core: true`
+// in the engine, see data/buffs.js) and GENERIC ones (ATK +20%, Provoke, Paralyzed, Asleep...) have separate slots on each side:
+// coreSlots unique ones, maxBuffs / maxDebuffs generic ones.
+//   * generic: when full, the oldest generic one of that side is pushed out to make room
+//   * unique: never pushed out; when full, the new one fails to apply
 const makeRoom = (state, target, good, core = false) => {
   const same = FG.buffList(target).filter(b => b.good === good && !!b.core === core);
-  if (same.length < (core ? B().coreSlots : good ? B().maxBuffs : B().maxDebuffs)) return;
+  if (same.length < (core ? B().coreSlots : good ? B().maxBuffs : B().maxDebuffs)) return true;
+  if (core) return false;
   const oldest = same[0];
   target.effects = target.effects.filter(e => e.buffKey !== oldest.key);
   log(state, `  ${target.name} loses ${oldest.name}`);
   emit(state, { type: "effect", targetId: target.id, label: `${oldest.name} dispelled`, kind: "dispel", name: oldest.name, good, shieldAfter: FG.shieldTotal(target) });
+  return true;
+};
+// A unique effect that found no free unique slot: it fails (shown as "No room for X").
+const noRoom = (state, target, name, good) => {
+  log(state, `  ${target.name}: no room for ${name}`);
+  emit(state, { type: "effect", targetId: target.id, label: `No room for ${name}`, kind: "fail", name, good });
 };
 
 // A buff a unit gives itself during its own action does not lose a turn at the end of that action: it starts counting on its NEXT turn.
@@ -613,7 +622,7 @@ const applyBuff = (state, target, spec, duration, caster) => {
     if (!spec.good && caster) runHooks(state, "debuffApplied", caster, target);
     return;
   }
-  if (!spec.aura) makeRoom(state, target, spec.good, !!spec.core);
+  if (!spec.aura && !makeRoom(state, target, spec.good, !!spec.core)) { noRoom(state, target, spec.name, spec.good); return; }
   for (const part of spec.parts) {
     target.effects.push({ ...part, turns: duration, buffKey: spec.key, name: spec.name, good: spec.good, ...(spec.aura ? { aura: true } : {}),
       icon: spec.icon, description: spec.description, sourceId: caster && caster.id, ...(spec.core ? { core: true } : {}),
@@ -654,7 +663,8 @@ const implantWeakness = (state, caster, target, duration) => {
     return true;
   }
   const element = fresh[Math.floor(state.rng.next() * fresh.length)];
-  if (cur.length >= max) { const old = cur[0]; target.effects = target.effects.filter(e => e !== old); } else makeRoom(state, target, false, true);
+  if (cur.length >= max) { const old = cur[0]; target.effects = target.effects.filter(e => e !== old); }   // Mlem's own rule: a new implant replaces his oldest
+  else if (!makeRoom(state, target, false, true)) { noRoom(state, target, FG.IMPLANT.name, false); return false; }
   const name = `${element} Weakness`;
   target.effects.push({ type: "implant", element, turns: duration, buffKey: max > 1 ? `implant:${element}` : "implant", core: true, name, good: false, icon: `el:${element}`,
     bonus, description: `Weak to ${element}: takes x${B().weaknessEnemy} damage from it and ${Math.round(bonus * 100)}% more`, sourceId: caster.id });
@@ -714,7 +724,7 @@ const applyEffect = (state, caster, target, effect) => {
   if (effect.type === "cover") {
     applyCover(state, caster, target, effect);
   } else if (effect.type === "venom") {   // a delayed hit: when it runs out (duration, the holder's turns) it bursts for `power`% of the stinger's MATK
-    applyBuff(state, target, { key: "venom", name: "Venom", good: false, icon: "venom", description: FG.partText({ type: "venom", power: effect.power, element: effect.element }),
+    applyBuff(state, target, { key: "venom", name: "Venom", good: false, core: true, icon: "venom", description: FG.partText({ type: "venom", power: effect.power, element: effect.element }),
       parts: [{ type: "venom", power: effect.power, element: effect.element || "Earth" }] }, effect.duration, caster);
   } else if (effect.type === "burrow") {   // underground until its next turn (it surfaces when that turn starts): not targetable, not hit by area attacks
     target.effects.push({ type: "burrowed", turns: Infinity, buffKey: "burrowed", name: "Burrowed", good: true, icon: "burrow", description: "Underground: cannot be targeted or hit until its next turn" });
@@ -752,9 +762,9 @@ const applyEffect = (state, caster, target, effect) => {
     for (const next of neighbours(state, target)) addStacks(state, next, effect.id, effect.adjacent || 0, caster.id);
   } else if (effect.type === "heal") {
     healUnit(state, caster, target, Math.round(effect.power / 100 * healStat(caster, effect.scale)));
-  } else if (effect.type === "cleanse") {   // removes the newest debuffs (Venom included), `count` of them
+  } else if (effect.type === "cleanse") {   // removes the newest GENERIC debuffs, `count` of them (unique ones cannot be dispelled)
     for (let i = 0; i < (effect.count || 1); i++) {
-      const bad = target.effects.filter(e => !e.good && !e.aura && e.turns !== Infinity && e.type !== "implant");
+      const bad = target.effects.filter(e => !e.good && !e.aura && !e.core && e.type !== "shield");
       if (!bad.length) break;
       const key = bad[bad.length - 1].buffKey, name = bad[bad.length - 1].name;
       target.effects = target.effects.filter(e => !(e.buffKey === key && !e.good));
@@ -850,7 +860,7 @@ const nextTurn = state => {
     state.time += best;
     if (!state.started) { state.started = true; state.time = 0; }   // the first turn happens at time 0
     const para = !isAsleep(actor) && actor.effects.find(e => e.type === "paralyze");
-    if (isAsleep(actor) || (para && state.rng.next() * 100 < para.chance)) {   // a sleeping unit loses its turn; a paralyzed one may ([Paralyzed])
+    if (isAsleep(actor) || (para && state.rng.next() * 100 < para.chance)) {   // a sleeping unit loses its turn; a paralyzed one may (Paralyzed)
       log(state, `${actor.name} is ${para ? "paralyzed" : "asleep"}`);
       emit(state, { type: "skip", targetId: actor.id, reason: para ? "paralyzed" : "sleep" });
       actor.onMovedTurn = false;
@@ -963,7 +973,7 @@ const chooseEnemyTargets = (state, enemy, move) => {
   return pickEnemyTargets(state, enemy, move);
 };
 
-// Who single-target moves must hit: the ally who [Provoke]d this enemy (if still standing), else a taunting ally.
+// Who single-target moves must hit: the ally who provoked this enemy (if still standing), else a taunting ally.
 const provoker = (state, enemy) => {
   const p = enemy && enemy.effects.find(e => e.type === "provoke");
   const src = p && living(state.allies).find(a => a.id === p.sourceId);

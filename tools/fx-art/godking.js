@@ -93,7 +93,7 @@ const shock = (key, x, y, r, w, sq, seed, pieces = 4) => Object.fromEntries(Arra
   const a0 = i * 360 / pieces + 8 + rnd(seed, i, 1) * 10, a1 = (i + 1) * 360 / pieces - 8 - rnd(seed, i, 2) * 10;
   return [`${key}.s${i}`, taper(arc({ cx: x, cy: y, r, sq, a0, a1, n: 10 }), w, 0.5, seed + i)];
 }));
-// the anger mark of [Provoke]: four flaring pieces with their points toward the middle (the status icon's shape), scale s
+// the anger mark of Provoke: four flaring pieces with their points toward the middle (the status icon's shape), scale s
 const angerPiece = [[2, 17], [15, 16], [19, 19], [16, 15], [17, 2], [21, 0], [25, 3], [23, 18], [28, 28], [18, 23], [3, 25], [0, 21]];
 const anger = (key, x, y, s, deg = 0) => {
   const out = {};

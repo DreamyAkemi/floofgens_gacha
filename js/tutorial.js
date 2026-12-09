@@ -158,7 +158,7 @@ FG.TUTORIALS = [
       <ul>
         <li><b>Core</b> effects are a character's own named effects: ${T.bad("[Rats]")}, ${T.bad("[Marked]")}, Mlem's implanted weakness, ${T.good("[Wildflower Meadow]")}, ${T.good("[Braced]")}… They show as <b>gold-framed squares</b> right on the card's edge.</li>
         <li><b>Generic</b> effects are the plain ones anyone can give: the +X% / −X% stat changes, Asleep and Paralyzed. They are <b>round icons</b> beside the squares.</li>
-        <li>A unit holds up to <b>${B().coreSlots} core</b> and <b>${B().maxBuffs} generic</b> buffs, and as many debuffs. A new effect only pushes out the <b>oldest of its own kind</b>, so a generic debuff can never knock off a core one.</li>
+        <li>A unit holds up to <b>${B().coreSlots} unique</b> and <b>${B().maxBuffs} generic</b> buffs, and as many debuffs. <b>Generic</b> ones (round icons, no brackets: ATK +20%, Provoke, Asleep…) can be pushed out by a newer one or cleansed. <b>Unique</b> ones (rounded squares, [in brackets]) are never pushed out or cleansed; if a unit's unique slots are full, a new one fails.</li>
         <li><b>Asleep</b> skips the unit's turn. <b>Paralyzed</b> slows it and gives it a 40% chance to lose each turn. Erlyn's Gentle Breeze removes a debuff.</li>
       </ul>
       <h4>Stacks</h4>

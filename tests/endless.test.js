@@ -453,10 +453,12 @@ test("Malware.zip: 2 implants per enemy, +2T, +25% weakness damage, Mlem +30% HP
 
 test("new Silvers: Hot Cocoa, Thorny Mittens, Underdog, Boss Hunter, Sticky Notes, Battery Pack, Picnic Basket, Shield Polish", () => {
   const run = FG.Endless.newRun(team(), 52);
-  run.allies[0].effects = [{ type: "statMod", stat: "atk", value: -0.2, turns: 2, buffKey: "atkDown", name: "ATK Down", good: false }];
+  run.allies[0].effects = [{ type: "statMod", stat: "atk", value: -0.2, turns: 2, buffKey: "atkDown", name: "ATK Down", good: false },
+    { type: "buff", turns: 2, buffKey: "corrupted", core: true, name: "Corrupted", good: false }];
   run.items = ["hotCocoa"];
   let s = FG.Endless.startRound(run, { autoEnemies: false });
-  assert.ok(!s.allies[0].effects.some(e => !e.good && !e.aura), "Hot Cocoa cleansed the carried debuff");
+  assert.ok(!s.allies[0].effects.some(e => !e.good && !e.aura && !e.core), "Hot Cocoa cleansed the carried generic debuff");
+  assert.ok(s.allies[0].effects.some(e => e.buffKey === "corrupted"), "a unique debuff is not dispelled");
 
   s = roundWith(["Jello", "Oarebt", "Erlyn"], ["thornyMittens"]);
   const foe = s.enemies[0], hp0 = foe.hp;

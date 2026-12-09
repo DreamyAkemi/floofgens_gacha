@@ -125,10 +125,10 @@ FG.autoChoose = function (state) {
           score += Math.min(amount, gap(t)) * danger(t) * 0.9;
           if (e.to !== "lowestAlly") targetId = t.id;
         }
-      } else if (e.type === "cleanse") {   // a debuff on someone: Venom is worth roughly its burst
-        const hurt = allies.map(a => ({ a, n: a.effects.filter(x => !x.good && !x.aura && x.turns !== Infinity).length, venom: a.effects.some(x => x.type === "venom") }))
-          .sort((x, y) => (y.venom - x.venom) || (y.n - x.n))[0];
-        if (hurt && hurt.n) { score += hurt.venom ? 160 : 50; if (ability.target === "ally") targetId = hurt.a.id; }
+      } else if (e.type === "cleanse") {   // a generic debuff on someone (unique ones such as [Venom] cannot be cleansed)
+        const hurt = allies.map(a => ({ a, n: a.effects.filter(x => !x.good && !x.aura && !x.core && x.type !== "shield").length }))
+          .sort((x, y) => y.n - x.n)[0];
+        if (hurt && hurt.n) { score += 50; if (ability.target === "ally") targetId = hurt.a.id; }
       } else if (e.type === "energy") {
         score += allies.filter(a => a !== unit && a.kit && a.kit.ultimate && a.energy < FG.ultCost(a)).length * 30;
       } else if (e.type === "buff" && FG.NAMED_BUFFS[e.id] && FG.NAMED_BUFFS[e.id].effects.some(x => x.type === "regen" || x.type === "allyRegen")) {   // healing over time: what it would restore

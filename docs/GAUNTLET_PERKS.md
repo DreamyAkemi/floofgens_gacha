@@ -47,7 +47,7 @@ change the perks there, then run it again.
 | **Vampire Fang** | Allies heal 8% of the damage they deal. | always |
 | **Second Wind** | Once per round, the first ally to fall gets back up with 30% HP. | always |
 | **Bubble Wrap** | Every ally starts each round with a Shield of 8% of their Max HP. | always |
-| **Hot Cocoa** | At the start of every round, every ally is cleansed of all debuffs. | always |
+| **Hot Cocoa** | At the start of every round, every ally is cleansed of all generic debuffs. | always |
 | **Thorny Mittens** | When an enemy hits an ally, it takes 20% of that damage back. | always |
 | **Underdog** | Allies below 35% HP deal +30% damage. | always |
 | **Boss Hunter** | Mini-bosses and bosses take +20% damage. | always |

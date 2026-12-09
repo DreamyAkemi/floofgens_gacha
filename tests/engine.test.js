@@ -761,6 +761,47 @@ test("core and generic debuffs have separate pools: generic ones never push out 
   assert.strictEqual(FG.buffList(e).filter(b => !b.good && b.core).length, FG.BATTLE.coreSlots);
 });
 
+test("unique buffs / debuffs are never pushed out: when the unique slots are full a new one fails; generic ones are pushed", () => {
+  const s = start(team(), FG.encounters.meadow, 1), e = s.enemies[0];
+  e.effects = [];
+  for (let i = 0; i < FG.BATTLE.coreSlots; i++) e.effects.push({ type: "x", turns: 3, buffKey: `u${i}`, core: true, name: `U${i}`, good: false });
+  s.events = [];
+  FG.addBuff(s, e, { type: "buff", id: "marked" }, 3);
+  assert.ok(!e.effects.some(x => x.buffKey === "marked"), "no free unique slot: [Marked] fails");
+  assert.strictEqual(e.effects.filter(x => x.core).length, FG.BATTLE.coreSlots, "nothing was pushed out");
+  assert.ok(s.events.some(v => v.type === "effect" && v.kind === "fail" && v.name === "Marked"), "a fail event");
+  FG.addBuff(s, e, { type: "buff", id: "paralyzed" }, 2);
+  assert.ok(e.effects.some(x => x.buffKey === "paralyzed"), "a generic one has its own room");
+  e.effects = e.effects.filter(x => x.buffKey !== "u0");
+  FG.addBuff(s, e, { type: "buff", id: "marked" }, 3);
+  assert.ok(e.effects.some(x => x.buffKey === "marked"), "with a free slot it lands");
+});
+
+test("cleanse removes generic debuffs only; unique ones such as [Venom] stay", () => {
+  const s = manual([char("Erlyn"), char("DRLa"), char("Knotanother")], FG.encounters.desert, 1);
+  const [erlyn, drla] = s.allies, scorpion = s.enemies[0];
+  s.current = scorpion;
+  drla.effects = [];
+  FG.addBuff(s, drla, { type: "statMod", stat: "atk", value: -0.2 }, 3);
+  drla.effects.push({ type: "venom", power: 150, turns: 2, buffKey: "venom", core: true, name: "Venom", good: false, sourceId: scorpion.id });
+  s.current = erlyn; s.active = 0; s.phase = "player"; s.sp = 5;
+  FG.act(s, "move0", drla.id);
+  assert.ok(drla.effects.some(e => e.type === "venom"), "Venom is unique: not cleansed");
+  assert.ok(!drla.effects.some(e => e.type === "statMod" && !e.good), "the generic ATK -20% was cleansed");
+});
+
+test("Venom is a unique debuff; Provoke, Paralyzed and Asleep are generic and written without brackets", () => {
+  const s = desertBattle(), a = s.allies[0];
+  enemyAct(s, s.enemies[0], sting(), a);
+  const v = a.effects.find(e => e.type === "venom");
+  assert.ok(v && v.core, "Venom takes a unique slot");
+  assert.strictEqual(JSON.stringify(FG.genericNames().sort()), JSON.stringify(["Asleep", "Paralyzed", "Provoke"]));
+  assert.ok(FG.provokeLine(2).startsWith("Provoke : "));
+  assert.ok(FG.buffLine("paralyzed", 1).startsWith("Paralyzed : "));
+  assert.ok(FG.lintAbility({ name: "x", description: "Inflicts [Provoke] on every enemy for 2T.", effects: [{ type: "provoke", duration: 2 }] }).some(m => m.includes("without brackets")));
+  assert.ok(!FG.abilityText(char("Godking").moves[0]).includes("[Provoke]"), "no brackets");
+});
+
 
 test("core or generic: named character effects are core, Asleep / Paralyzed and plain +X% / -X% effects are generic", () => {
   for (const id of ["marked", "soaked", "corrupted", "riptide", "braced", "wildflowerMeadow", "rallyingCheer"]) assert.ok(FG.buffSpec({ type: "buff", id }).core, id);
@@ -1302,7 +1343,7 @@ test("a Shield is its own state: no buff slot, never pushed out by a new buff, n
   assert.strictEqual(FG.buffList(jello).length, FG.BATTLE.maxBuffs);
 });
 
-test("Soloko: an enemy that hits him may get [Paralyzed] 1T (SPD -10%, 40% to lose the turn)", () => {
+test("Soloko: an enemy that hits him may get Paralyzed 1T (SPD -10%, 40% to lose the turn)", () => {
   const s = solokoGame(), so = s.allies[0], foe = s.enemies[0];
   s.rng = { next: () => 0.01 };
   enemyUses(s, foe, smack, [so.id]);
@@ -1318,7 +1359,7 @@ test("Soloko: an enemy that hits him may get [Paralyzed] 1T (SPD -10%, 40% to lo
   assert.ok(!foe.effects.some(e => e.buffKey === "paralyzed"), "1T: gone after that turn");
 });
 
-test("[Paralyzed] is generic: an enemy move can give it to an ally, who may then lose a turn", () => {
+test("Paralyzed is generic: an enemy move can give it to an ally, who may then lose a turn", () => {
   const s = manual([char("Mlem"), char("Jello"), char("DRLa")], FG.encounters.cavern, 1), mlem = s.allies[0], foe = s.enemies[0];
   const zap = { name: "Zap", damageType: "magic", power: 10, target: "enemy", effects: [{ type: "buff", id: "paralyzed", duration: 2 }] };
   s.rng = { next: () => 0.01 };
@@ -1343,14 +1384,14 @@ test("Mlem's Scratch.exe hits 3x harder (60% ATK) on a target carrying an implan
   assert.ok(scratch.description.includes("(60% ATK, Single)"));
 });
 
-test("Erlyn: heals scale off his Max HP, Gentle Breeze cleanses Venom, the Meadow regenerates, Healing Wind gives others energy", () => {
+test("Erlyn: heals scale off his Max HP, Gentle Breeze cleanses a generic debuff, the Meadow regenerates, Healing Wind gives others energy", () => {
   const s = manual([char("Erlyn"), char("DRLa"), char("Knotanother")], FG.encounters.cavern, 1);
   const [erlyn, drla, knot] = s.allies;
   s.current = erlyn; s.active = 0; s.phase = "player"; s.sp = 5;
-  drla.hp = 100; drla.effects.push({ type: "venom", power: 150, turns: 2, buffKey: "venom", name: "Venom", good: false, sourceId: s.enemies[0].id });
+  drla.hp = 100; FG.addBuff(s, drla, { type: "statMod", stat: "def", value: -0.2 }, 3);
   FG.act(s, "move0", drla.id);
   assert.strictEqual(drla.hp, 100 + Math.round(0.12 * erlyn.maxHp), "12% of Erlyn's max HP");
-  assert.ok(!drla.effects.some(e => e.type === "venom"), "Venom cleansed");
+  assert.ok(!drla.effects.some(e => e.type === "statMod" && !e.good), "DEF -20% cleansed");
   // the meadow: ONE buff on Erlyn (his turns); while it is up every ally takes 15% less damage and heals 3% of his max HP each of their turns
   const resBefore = FG.damageReduction(knot);
   s.current = erlyn; s.active = 0; s.phase = "player"; s.sp = 5;

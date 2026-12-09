@@ -140,11 +140,11 @@ FG.ENDLESS_ITEMS = {
   secondWind:     { name: "Second Wind", tier: "silver", text: "Once per round, the first ally to fall gets back up with 30% HP." },
   bubbleWrap:     { name: "Bubble Wrap", tier: "silver", text: "Every ally starts each round with a Shield of 8% of their Max HP.",
     hooks: { roundStart(state) { for (const a of FG.engine.living(state.allies)) FG.Endless.shield(state, a, Math.round(a.maxHp * 0.08)); } } },
-  hotCocoa:       { name: "Hot Cocoa", tier: "silver", text: "At the start of every round, every ally is cleansed of all debuffs.",
+  hotCocoa:       { name: "Hot Cocoa", tier: "silver", text: "At the start of every round, every ally is cleansed of all generic debuffs.",
     hooks: { roundStart(state) { for (const a of FG.engine.living(state.allies)) {
-      const bad = a.effects.filter(e => !e.good && !e.aura);
+      const bad = a.effects.filter(e => !e.good && !e.aura && !e.core);   // unique debuffs cannot be dispelled
       if (!bad.length) continue;
-      a.effects = a.effects.filter(e => e.good || e.aura);
+      a.effects = a.effects.filter(e => e.good || e.aura || e.core);
       FG.engine.emit(state, { type: "effect", targetId: a.id, label: "Cleansed", kind: "dispel", name: "Debuffs", good: false });
     } } } },
   thornyMittens:  { name: "Thorny Mittens", tier: "silver", text: "When an enemy hits an ally, it takes 20% of that damage back.",

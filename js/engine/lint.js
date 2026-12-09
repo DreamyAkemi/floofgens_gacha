@@ -11,12 +11,13 @@ FG.lintAbility = a => {
   if (/per \[Rats\] stack, Blast/.test(d) && FG.STACK_TYPES && !d.includes(`(${FG.STACK_TYPES.rats.damagePerStack}% MATK per [Rats] stack, Blast)`)) out.push("rat damage differs from FG.STACK_TYPES.rats.damagePerStack");
   if (/turns? longer|lasts \d turn/.test(d)) out.push('say "increases the duration ... by 1T"');
   if (stats.test(d)) out.push("put the % after the stat value (SPD +20%)");
-  if (/\n\[[^\]]+\] :/.test(d)) out.push("do not write definition lines by hand, they are generated from the buff data");
+  if (/\n\[[^\]]+\] :/.test(d) || (FG.genericNames && FG.genericNames().some(n => d.includes(`\n${n} :`)))) out.push("do not write definition lines by hand, they are generated from the buff data");
+  for (const n of FG.genericNames ? FG.genericNames() : []) if (d.includes(`[${n}]`)) out.push(`${n} is a generic buff/debuff: write it without brackets`);
   let lines = [];
   try { lines = FG.definitionLines(a); } catch (e) { out.push(`a buff or stack named in the effects does not exist (${e.message})`); }
   for (const line of lines) {
     const name = line.split(" : ")[0];
-    if (!d.includes(name)) out.push(`${name} is not named (in brackets) in the text`);
+    if (!d.includes(name)) out.push(`${name} is not named in the text (unique ones in brackets, generic ones without)`);
     if (!FG.abilityText(a).includes("\n" + line)) out.push("definition line missing from the shown text");
   }
   return out;
