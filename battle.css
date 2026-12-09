@@ -677,7 +677,7 @@ button.ei-card:hover{transform:translateY(-4px);box-shadow:0 10px 18px #0004}
    The same board, 600 wide and as tall as the screen (js/battle-board.js fitStage). Top bar: the round label, then the
    Log, Fast, Leave, Options and Sound buttons; then enemies, the banner, the party and the abilities (2x2, always there),
    spaced evenly; the SP drawer on the turn order at the bottom. The log opens as a panel over the board. */
-.table.portrait{--cw:160px;padding:14px 18px 138px}
+.table.portrait{--cw:136px;padding:14px 18px 138px}   /* narrower cards with wide gaps: the buff / debuff icons and stack counters outside each card's edges need room */
 .table.portrait .table-top{grid-template-columns:auto 1fr;gap:8px 10px;min-height:56px;margin:0;align-content:start}
 .table.portrait .table-top .ribbon{grid-column:1;grid-row:1;align-self:center;margin:0}
 .table.portrait .table-top .perk-bar{grid-column:1/-1;grid-row:2}
@@ -685,10 +685,13 @@ button.ei-card:hover{transform:translateY(-4px);box-shadow:0 10px 18px #0004}
 .table.portrait .hint{display:none}
 .table.portrait .perk-bar{justify-self:start;min-height:0;gap:8px}
 .table.portrait .ribbon{font-size:16px}
-.table.portrait .row{gap:22px;flex-wrap:nowrap}
-.table.portrait .enemies[data-n="4"]{--cw:122px}
-.table.portrait .enemies[data-n="5"]{--cw:98px}
-.table.portrait .enemies[data-n="4"],.table.portrait .enemies[data-n="5"]{gap:12px}
+.table.portrait .row{gap:50px;flex-wrap:nowrap}
+.table.portrait .enemies[data-n="4"]{--cw:110px;gap:26px}
+.table.portrait .enemies[data-n="5"]{--cw:92px;gap:14px}
+.table.portrait .has-cardFrame .enemy .fcard-name,.table.portrait .enemy .fcard-name{padding:0 8px 0 24px}   /* clear of the A/B/C badge */
+.table.portrait .fcard.boss{width:calc(var(--cw)*1.1)}   /* a boss is only a little bigger here */
+.table.portrait .enemy-slot:has(.boss) .intent{width:calc(var(--cw)*1.1 + 14px)}
+.table.portrait .enemy-slot:has(.boss){margin-top:-20px}
 .table.portrait .fcard{margin-bottom:22px}
 .table.portrait .mat{max-width:none}
 /* the rows share the height evenly (auto margins), so nothing moves when a panel changes */
