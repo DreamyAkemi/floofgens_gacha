@@ -122,6 +122,8 @@ const partText = p => ({
   regen: () => `Heals ${Math.round(p.value * 100)}% of the giver's Max HP at the end of each of its turns`,
   doubleCounter: () => "Counters twice per hit",
   noSpCost: () => "Abilities cost no SP",
+  burn: () => `Takes (${p.power}% MATK) ${p.element || "Fire"} Magic damage from the inflicter at the start of each of its turns`,
+  pyreWard: () => `An enemy that hits this ally takes (${p.power}% MATK) ${p.element || "Fire"} Magic damage from the caster and gains Burn. HP this ally loses gives double [Pyre]`,
   paralyze: () => `${p.chance}% chance to lose each turn`,
   venom: () => `When it runs out, bursts for (${p.power}% MATK) ${p.element || "Earth"} Magic damage from the one who stung (a Shield absorbs it; it fades if they are defeated). Cannot be refreshed: a new [Venom] does nothing while one is on`,
   sapOnHit: () => `${p.chance}% chance per enemy damaged to inflict ${p.stats.map(s => `${STAT_LABEL[s]} ${signed(p.value)}`).join(", ").replace(/, ([^,]*)$/, " or $1")} for ${p.duration}T (random)`,

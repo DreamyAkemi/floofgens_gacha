@@ -82,6 +82,7 @@ FG.calcDamage = (caster, ability, target) => {
   // `implantedPower`: a different power against a target carrying an implanted weakness (Mlem's Scratch.exe)
   let power = ability.implantedPower !== undefined && target.effects.some(e => e.type === "implant") ? ability.implantedPower : ability.power;
   if (ability.stackBonus) power += ability.stackBonus.power * FG.stacksOf(target, ability.stackBonus.id);   // Godking's Soul Rend: more per [Dread] on the target
+  if (ability.bonusVs && target.effects.some(e => e.type === ability.bonusVs.effect)) power += ability.bonusVs.power;   // Saffra's Flare: more against Burning targets
   const base = (power / 100) * attack * (FG.BATTLE.defScale / (FG.BATTLE.defScale + defence));
   const weakMult = FG.weaknessMultiplier(target, element, caster) + (weak && caster.mods ? caster.mods.weak || 0 : 0);
   const itemRes = target.mods ? 1 - Math.min(0.9, target.mods.res || 0) : 1;   // Endless items: a flat cut of damage taken

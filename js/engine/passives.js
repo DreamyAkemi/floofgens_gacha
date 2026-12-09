@@ -256,3 +256,31 @@ FG.PASSIVES.hollowCrown = {
     return add;
   },
 };
+
+// Saffra: [Pyre] is her ultimate's gauge (her energy; ordinary energy gains never touch it, see gainEnergy in js/engine/battle.js).
+//   perMaxHp  Pyre per 100% of an ally's Max HP lost (50: losing 10% gives 5); double on the ally with her [Pyre Ward]
+//   perAction  most Pyre that HP loss can give during one action (so Godking's HP costs cannot fill it alone)
+//   waveStart  Pyre at the start of each wave;   lowAt / lowBonus  Pyre when an ally drops below that share of its Max HP
+// [Pyre Ward]: an enemy that hits the warded ally (and leaves it standing) takes the ward's hit and gains Burn.
+FG.PASSIVES.kindling = {
+  waveStart(state, owner, p) { FG.engine.gainPyre(state, owner, p.waveStart); },
+  allyHpLost(state, owner, unit, amount, p) {
+    const warded = unit.effects.some(e => e.type === "pyreWard" && e.sourceId === owner.id);
+    if (owner.pyreAction !== state.actionCount) { owner.pyreAction = state.actionCount; owner.pyreThisAction = 0; }
+    const n = Math.min(Math.round(amount / unit.maxHp * p.perMaxHp * (warded ? 2 : 1)), p.perAction - owner.pyreThisAction);
+    if (n > 0) { owner.pyreThisAction += n; FG.engine.gainPyre(state, owner, n); }
+    const line = unit.maxHp * p.lowAt;
+    if (unit.hp > 0 && unit.hp < line && unit.hp + amount >= line) FG.engine.gainPyre(state, owner, p.lowBonus);   // just dropped below the line
+  },
+  unitHit(state, owner, target, attacker, amount, p) {
+    const ward = target.effects.find(e => e.type === "pyreWard" && e.sourceId === owner.id);
+    if (!ward || !attacker.alive) return;
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Pyre Ward", cost: 0, spGain: 0, passive: true, counter: true, vfx: "pyreWard", element: "Fire", dtype: "magic", say: `${owner.name}'s ward flares!` });
+    FG.engine.log(state, `${owner.name}: Pyre Ward`);
+    const hit = { name: "Pyre Ward", damageType: "magic", element: ward.element || "Fire", power: ward.power, target: "enemy", vfx: "pyreWard" };
+    FG.engine.allyReaction(state, owner, hit, () => {
+      FG.engine.dealDamage(state, owner, hit, attacker, {});
+      if (attacker.alive) FG.engine.applyEffect(state, owner, attacker, { type: "buff", id: "burn", duration: p.burnDuration, skipTick: true });   // given during the enemy's action: it still burns at the start of its next two turns
+    });
+  },
+};

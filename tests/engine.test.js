@@ -806,7 +806,7 @@ test("Venom is a unique debuff; Provoke, Paralyzed and Asleep are generic and wr
   enemyAct(s, s.enemies[0], sting(), a);
   const v = a.effects.find(e => e.type === "venom");
   assert.ok(v && v.core, "Venom takes a unique slot");
-  assert.strictEqual(JSON.stringify(FG.genericNames().sort()), JSON.stringify(["Asleep", "Paralyzed", "Provoke"]));
+  assert.strictEqual(JSON.stringify(FG.genericNames().sort()), JSON.stringify(["Asleep", "Burn", "Paralyzed", "Provoke"]));
   assert.ok(FG.provokeLine(2).startsWith("Provoke : "));
   assert.ok(FG.buffLine("paralyzed", 1).startsWith("Paralyzed : "));
   assert.ok(FG.lintAbility({ name: "x", description: "Inflicts [Provoke] on every enemy for 2T.", effects: [{ type: "provoke", duration: 2 }] }).some(m => m.includes("without brackets")));
@@ -1588,6 +1588,70 @@ test("Feast of Sorrows: Communion is up for its own hits and splits part of the 
   const dealt = s.events.slice(ev0).filter(e => e.type === "damage" && e.targetId.startsWith("enemy")).reduce((n, e) => n + e.amount, 0);
   assert.ok(toOthers <= Math.round(dealt * 0.6 * 0.8) + others.length, "split: together the others get 80% of his lifesteal, not 80% each");
   for (const e of FG.engine.living(s.enemies)) assert.ok(FG.stacksOf(e, "dread") >= 2);
+});
+
+// ---- Saffra ----
+const saffraTeam = () => [char("Saffra"), char("Godking"), standIn()];
+const toSaffra = s => { for (let i = 0; i < 60 && !(s.phase === "player" && s.allies[s.active].name === "Saffra"); i++) {
+  if (s.phase === "player") FG.act(s, "basic", FG.targetableEnemies(s)[0].id); else FG.stepEnemy(s); } return s.allies.find(a => a.name === "Saffra"); };
+
+test("Saffra: her ultimate fills only from Pyre (20 at wave start), not from energy, and needs 50 Pyre", () => {
+  const s = manual(saffraTeam(), FG.encounters.alphaEasy, 7);
+  const sa = s.allies.find(a => a.name === "Saffra");
+  assert.ok(sa.energy >= 20, "wave start Pyre");
+  const before = sa.energy;
+  FG.engine.gainEnergy(sa, 50);
+  assert.strictEqual(sa.energy, before, "energy gains do nothing");
+  sa.energy = 40; s.active = s.allies.indexOf(sa); s.phase = "player";
+  assert.strictEqual(FG.getActions(s).find(a => a.key === "ultimate").reason, "Not enough Pyre");
+  sa.energy = 50;
+  assert.ok(FG.getActions(s).find(a => a.key === "ultimate").usable);
+});
+
+test("Saffra: allies' HP loss gives Pyre (5 per 10% Max HP), double on the warded ally, at most 15 per action, +10 below 30%", () => {
+  const s = manual(saffraTeam(), FG.encounters.alphaEasy, 7);
+  const sa = s.allies.find(a => a.name === "Saffra"), g = s.allies.find(a => a.name === "Godking"), o = s.allies[2];
+  const hurt = (u, share) => { s.actionCount += 1; FG.engine.dealDamage(s, s.enemies[0], { name: "T", damageType: "magic", element: "None", power: 1, target: "enemy" }, u, { fixed: Math.round(u.maxHp * share) }); };
+  sa.energy = 0; hurt(o, 0.1); assert.strictEqual(sa.energy, 5);
+  FG.engine.applyEffect(s, sa, g, { type: "buff", id: "pyreWard", duration: 3 });
+  sa.energy = 0; hurt(g, 0.1); assert.strictEqual(sa.energy, 10, "double on the ward");
+  sa.energy = 0; hurt(g, 0.5); assert.strictEqual(sa.energy, 15, "capped per action");
+  sa.energy = 0; o.hp = Math.round(o.maxHp * 0.35); hurt(o, 0.1); assert.strictEqual(sa.energy, 15, "5 + 10 for dropping below 30%");
+  sa.energy = 0; s.actionCount += 1; g.hp = g.maxHp; s.active = s.allies.indexOf(g); s.phase = "player"; s.sp = 5;
+  FG.act(s, "move1", FG.targetableEnemies(s)[0].id);   // Soul Rend: HP paid counts (doubled on the ward)
+  assert.ok(sa.energy > 0, "HP costs count");
+});
+
+test("Burn is generic and deals the inflicter's MATK in Fire at the start of the enemy's turn; Flare hits Burning targets harder", () => {
+  const s = manual(saffraTeam(), FG.encounters.alphaEasy, 7);
+  const sa = s.allies.find(a => a.name === "Saffra"), e = s.enemies[0];
+  FG.engine.applyEffect(s, sa, e, { type: "buff", id: "burn", duration: 2 });
+  const burn = e.effects.find(x => x.type === "burn");
+  assert.ok(burn && !burn.core, "generic");
+  const flare = char("Saffra").moves[1];
+  const cold = FG.calcDamage(sa, flare, s.enemies[1]).amount, hot = FG.calcDamage(sa, flare, e).amount;
+  assert.ok(Math.abs(hot / cold - 1.3) < 0.05 || s.enemies[1].stats.mdef !== e.stats.mdef, "+30 power against Burn");
+  const hp = e.hp; s.phase = "enemy"; s.activeEnemy = e; s.current = e;
+  FG.stepEnemy(s);
+  assert.ok(e.hp < hp, "burned at turn start");
+});
+
+test("Pyre Ward: an enemy hitting the warded ally takes Fire damage and gains Burn; Ashfall spends all Pyre and erupts Burns", () => {
+  const s = manual(saffraTeam(), FG.encounters.alphaEasy, 7);
+  const sa = s.allies.find(a => a.name === "Saffra"), g = s.allies.find(a => a.name === "Godking"), e = s.enemies[0];
+  FG.engine.applyEffect(s, sa, g, { type: "buff", id: "pyreWard", duration: 3 });
+  const hp = e.hp;
+  FG.engine.dealDamage(s, e, { name: "T", damageType: "physical", element: "None", power: 1, target: "enemy" }, g, { fixed: 10 });
+  assert.ok(e.hp < hp && e.effects.some(x => x.type === "burn"), "ward hit back and burned");
+  FG.engine.applyEffect(s, sa, s.allies[2], { type: "buff", id: "pyreWard", duration: 3 });
+  assert.ok(!g.effects.some(x => x.type === "pyreWard"), "one ward at a time");
+  sa.energy = 100; s.active = s.allies.indexOf(sa); s.current = sa; s.phase = "player";
+  e.hp = e.maxHp = 1e6;
+  FG.act(s, "ultimate", e.id);
+  assert.strictEqual(sa.energy, 0);
+  assert.ok(!e.effects.some(x => x.type === "burn"), "Burn erupted");
+  const one = FG.calcDamage(sa, char("Saffra").ultimate, e).amount;
+  assert.ok(1e6 - e.hp > one * 4, "about 520% at 100 Pyre");
 });
 
 let failed = 0;
