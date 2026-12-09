@@ -19,7 +19,7 @@ Pick 3 characters ──► Round 1 ──► choose 1 of 3 items (1 reroll) ─
 - Queue length grows with the round: R1 has 5 enemies, R10 has 10.
 
 ### Between rounds
-- **Item pick:** 3 items are offered and the player keeps 1. They can **reroll once** per pick, which replaces all 3.
+- **Item pick:** 3 items are offered and the player keeps 1. They can **reroll once** per pick, which replaces all 3 with 3 different perks (never one it replaced). Prismatic picks cannot be rerolled.
 - **Health: decided, HP carries over** from round to round, with no free healing in between (only items heal between rounds).
 - **Fallen allies: decided, they stay down** for the rest of the run, unless an item revives them.
 - **Decided: everything on an ally carries over**, like the next wave of a normal fight: energy, buffs, debuffs, Shields,
