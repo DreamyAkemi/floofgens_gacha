@@ -124,7 +124,7 @@ FG.characters = [
     "moves": [
       {
         "name": "Gentle Breeze",
-        "description": "Heals one ally for (12% of Erlyn's Max HP) and removes 1 debuff from them.",
+        "description": "Heals one ally for (12% of Erlyn's Max HP) and removes 1 generic debuff from them.",
         "target": "ally",
         "cost": 1,
         "vfx": "erlynGentleBreeze",
@@ -174,13 +174,64 @@ FG.characters = [
     "name": "Godking",
     "image": "assets/portraits/godking.webp",
     "element": "Dark",
-    "role": "Mage",
+    "role": "Tank",
     "weakness": "Fire",
     "lore": "",
-    "basic": null,
-    "moves": [],
-    "ultimate": null,
-    "passive": null
+    "stats": { "hp": 1550, "atk": 50, "matk": 100, "def": 70, "mdef": 140, "spd": 90 },
+    "basic": {
+      "name": "Grave Touch",
+      "vfx": "godkingGraveTouch",
+      "description": "Reaches a phantom claw through one enemy, dealing (60% MATK, Single) Dark Magic damage and inflicting 2 [Dread].",
+      "damageType": "magic",
+      "power": 60,
+      "target": "enemy",
+      "spGain": 1,
+      "effects": [{ "type": "stacks", "id": "dread", "count": 2 }]
+    },
+    "moves": [
+      {
+        "name": "Black Mantle",
+        "vfx": "godkingMantle",
+        "description": "Costs 8% of Godking's current HP. Inflicts Provoke for 3T and 1 [Dread] on one enemy, and Godking gains MDEF +40% for 2T.",
+        "target": "enemy",
+        "cost": 1,
+        "hpCost": 0.08,
+        "effects": [{ "type": "provoke", "duration": 3 }, { "type": "stacks", "id": "dread", "count": 1 }, { "type": "statMod", "stat": "mdef", "value": 0.4, "duration": 2, "to": "self" }]
+      },
+      {
+        "name": "Soul Rend",
+        "vfx": "godkingSoulRend",
+        "description": "Costs 12% of Godking's current HP. Tears the soul out of one enemy, dealing (130% MATK, Single) Dark Magic damage, plus (35% MATK, Single) more for each [Dread] on it, then consumes all of its [Dread]. The lifesteal counts the [Dread] before it is consumed.",
+        "damageType": "magic",
+        "power": 130,
+        "stackBonus": { "id": "dread", "power": 35 },
+        "target": "enemy",
+        "cost": 2,
+        "hpCost": 0.12,
+        "effects": [{ "type": "consumeStacks", "id": "dread" }]
+      }
+    ],
+    "ultimate": {
+      "name": "Feast of Sorrows",
+      "vfx": "godkingFeast",
+      "description": "Godking gains [Communion] for 2T, then deals (150% MATK, Full) Dark Magic damage to every enemy and inflicts 2 [Dread] on each.",
+      "damageType": "magic",
+      "power": 150,
+      "target": "allEnemies",
+      "energyCost": 100,
+      "effects": [{ "type": "buff", "id": "communion", "duration": 2, "to": "self", "before": true }, { "type": "stacks", "id": "dread", "count": 2 }]
+    },
+    "passive": {
+      "name": "Hunger of the Hollow Crown",
+      "description": "Whenever an enemy hits Godking, it gains 1 [Dread]. Godking's damage heals him for 20% of the damage dealt, +8% per [Dread] on the target. He deals more damage the lower his HP: up to +60% at 25% HP or below.",
+      "hook": "hollowCrown",
+      "aura": "communion",
+      "lifesteal": 0.20,
+      "perDread": 0.08,
+      "dreadOnHit": 1,
+      "lowHp": { "max": 0.6, "at": 0.25 },
+      "definitions": [{ "stack": "dread" }]
+    }
   },
   {
     "name": "Hellhound",
@@ -576,7 +627,7 @@ FG.characters = [
     },
     "passive": {
       "name": "The House Always Wins",
-      "description": "Soloko gains 3 [Lucky Seven] stacks at the start of each wave, and 1 stack whenever an attack gets through an ally's Shield (or hits an unshielded ally) or Soloko takes an action. At 7 stacks he cashes them all in for Jackpot: he snaps his fingers and gold coins rain down, dealing (105% DEF, Split) Thunder Physical damage to all enemy targets and granting each ally target a Shield worth (45% DEF) that lasts until it breaks. Whenever an enemy hits Soloko, it has a 35% chance to be inflicted with [Paralyzed] for 1T.",
+      "description": "Soloko gains 3 [Lucky Seven] stacks at the start of each wave, and 1 stack whenever an attack gets through an ally's Shield (or hits an unshielded ally) or Soloko takes an action. At 7 stacks he cashes them all in for Jackpot: he snaps his fingers and gold coins rain down, dealing (105% DEF, Split) Thunder Physical damage to all enemy targets and granting each ally target a Shield worth (45% DEF) that lasts until it breaks. Whenever an enemy hits Soloko, it has a 35% chance to be inflicted with Paralyzed for 1T.",
       "hook": "houseAlwaysWins",
       "charge": "luckySeven",
       "chargeStart": 0,

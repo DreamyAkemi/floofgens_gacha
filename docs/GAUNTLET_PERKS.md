@@ -6,7 +6,7 @@ change the perks there, then run it again.
 - Each perk can be taken **once** per run (no stacking).
 - "Offered when" = the perk only shows up in picks if the party has that character, role or element.
 - A pick offers 3 perks of one rarity. Odds per round are below.
-- Total: **59 perks**.
+- Total: **60 perks**.
 
 ## Bronze (23)
 
@@ -47,7 +47,7 @@ change the perks there, then run it again.
 | **Vampire Fang** | Allies heal 8% of the damage they deal. | always |
 | **Second Wind** | Once per round, the first ally to fall gets back up with 30% HP. | always |
 | **Bubble Wrap** | Every ally starts each round with a Shield of 8% of their Max HP. | always |
-| **Hot Cocoa** | At the start of every round, every ally is cleansed of all debuffs. | always |
+| **Hot Cocoa** | At the start of every round, every ally is cleansed of all generic debuffs. | always |
 | **Thorny Mittens** | When an enemy hits an ally, it takes 20% of that damage back. | always |
 | **Underdog** | Allies below 35% HP deal +30% damage. | always |
 | **Boss Hunter** | Mini-bosses and bosses take +20% damage. | always |
@@ -66,7 +66,7 @@ change the perks there, then run it again.
 | **Mono Pact** | If your whole party shares one element: +35% damage. Otherwise nothing. | always |
 | **Bounty Board** | +3% damage for each kill this round. | always |
 | **Phoenix Feather** | Once per run, when your party falls, everyone gets back up with 50% HP. Then it burns away. | always |
-| **Curtain Call** | After an ally uses their ultimate, they take a free extra turn straight away. | always |
+| **Curtain Call** | After an ally uses their ultimate, they take a free extra turn straight away. Their buffs and debuffs do not run down during it. | always |
 | **Fighter's Belt** | Fighters' basic attacks deal +150% damage. | a Fighter in the party |
 | **Mage's Hat** | Mages' skills deal +40% damage. | a Mage in the party |
 | **Saboteur's Kit** | Saboteurs deal +60% damage to enemies with a debuff. | a Saboteur in the party |
@@ -75,17 +75,18 @@ change the perks there, then run it again.
 | **Glass Cannon** *(cursed)* | Every ally deals +50% damage, but has 30% less Max HP. | always |
 | **Sugar Rush** *(cursed)* | Every ally: SPD +25, but healing they receive is 30% weaker. | always |
 
-## Prismatic (7)
+## Prismatic (8)
 
 | Perk | What it does | Offered when |
 |---|---|---|
 | **Cheese Wheel** | Jello starts every round with 6 Pocket Rats, and his rat explosions deal +30% damage. [Rats] can now stack to 7. | Jello in the party |
-| **Megaphone** | Oarebt's Baton Pass also gives the ally 25 energy. | Oarebt in the party |
-| **Lucky Dice** | Soloko's own actions give 2 Lucky Seven instead of 1. Jackpot deals 250% DEF instead of 105%. | Soloko in the party |
+| **Megaphone** | Oarebt has +20% Max HP, and her Baton Pass also gives the ally 25 energy. After her ultimate, her next basic attack becomes Encore: (300% MATK, Full) Light Magic damage to every enemy (once; it does not stack). | Oarebt in the party |
+| **Lucky Dice** | Soloko's own actions give 2 Lucky Seven instead of 1. Jackpot deals 250% DEF instead of 105%. An enemy that hits him has a 50% chance (instead of 35%) to be Paralyzed. | Soloko in the party |
 | **Pressed Flower** | Erlyn's healing is 50% stronger, and Wildflower Meadow lasts 1 turn longer. | Erlyn in the party |
 | **Tide Pearl** | DRLa can hold 5 [Tidal Charge] instead of 3, and each enemy kill gives him 1 back. His follow-up attacks deal 200% ATK instead of 140%. | DRLa in the party |
 | **Spiked Collar** | Knotanother's counters deal double damage, and he counters any enemy that hits an ally, not just himself. An attack that hits several allies gets a counter for each. | Knotanother in the party |
-| **Malware.zip** | Mlem's ultimate also implants a random [Weakness] on every enemy it hits. | Mlem in the party |
+| **Hollow Throne** | [Dread] can stack to 9. Soul Rend only consumes half of the target's [Dread] (rounded up) and also hits the adjacent enemies for 25% of its damage. While Godking has [Communion], overhealing from his lifesteal becomes a Shield instead, up to 10% of that ally's Max HP. | Godking in the party |
+| **Malware.zip** | Mlem can implant 2 [Weakness] on a target, and his ultimate implants one on every enemy it hits. His implants last 2T longer and add +25% more weakness damage. Mlem also gets +30% Max HP and +40% Cosmic DMG. | Mlem in the party |
 
 ## Odds
 

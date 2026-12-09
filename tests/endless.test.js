@@ -385,6 +385,48 @@ test("Lucky Dice: Jackpot hits for 250% DEF", () => {
   assert.strictEqual(so.stack.count, 0);
 });
 
+test("Lucky Dice: an enemy that hits Soloko is Paralyzed 50% of the time (35% without it)", () => {
+  const rate = items => {
+    const s = roundWith(["Soloko", "Oarebt", "Erlyn"], items), so = ally(s, "Soloko"), foe = s.enemies[0];
+    let n = 0;
+    for (let i = 0; i < 2000; i++) {
+      foe.effects = foe.effects.filter(e => e.type !== "paralyze" && e.name !== "Paralyzed");
+      FG.engine.runHooks(s, "unitHit", so, foe, 10);
+      if (foe.effects.some(e => e.name === "Paralyzed")) n++;
+    }
+    return n / 2000;
+  };
+  const withIt = rate(["luckyDice"]), without = rate([]);
+  assert.ok(Math.abs(withIt - 0.5) < 0.05, `with Lucky Dice: ${withIt}`);
+  assert.ok(Math.abs(without - 0.35) < 0.05, `without: ${without}`);
+});
+
+test("Megaphone: Oarebt +20% Max HP; after her ultimate her next basic is Encore (300% MATK Light to every enemy), once, not stacking", () => {
+  const s = roundWith(["Oarebt", "DRLa", "Erlyn"], ["megaphone"]), o = ally(s, "Oarebt");
+  assert.strictEqual(o.maxHp, Math.round(FG.getStats(FG.characters.find(c => c.name === "Oarebt")).hp * 1.2));
+  assert.strictEqual(ally(roundWith(["Oarebt", "DRLa", "Erlyn"], ["megaphone"]), "DRLa").maxHp, ally(roundWith(["Oarebt", "DRLa", "Erlyn"], []), "DRLa").maxHp, "only Oarebt's HP");
+  const turn = () => { toPlayer(s); s.phase = "player"; s.active = s.allies.indexOf(o); };
+  turn(); o.energy = FG.ultCost(o);
+  FG.act(s, "ultimate");
+  const encore = o.basicSwap;
+  assert.ok(encore && encore.name === "Encore" && encore.power === 300 && encore.target === "allEnemies" && encore.element === "Light");
+  turn(); o.energy = FG.ultCost(o);
+  FG.act(s, "ultimate");
+  assert.strictEqual(o.basicSwap, encore, "a second ultimate does not stack it");
+  turn();
+  assert.strictEqual(FG.getActions(s).find(a => a.key === "basic").ability.name, "Encore");
+  const from = s.events.length, alive = FG.engine.living(s.enemies).length;
+  FG.act(s, "basic", FG.targetableEnemies(s)[0].id);
+  const hit = new Set(s.events.slice(from).filter(e => e.type === "damage" && e.targetId.startsWith("enemy")).map(e => e.targetId));
+  assert.strictEqual(hit.size, alive, "every enemy is hit");
+  assert.strictEqual(o.basicSwap, null);
+  turn();
+  assert.strictEqual(FG.getActions(s).find(a => a.key === "basic").ability.name, "Sparkle Squeak");
+  const n = roundWith(["Oarebt", "DRLa", "Erlyn"], []), o2 = ally(n, "Oarebt");
+  toPlayer(n); n.active = n.allies.indexOf(o2); o2.energy = FG.ultCost(o2); FG.act(n, "ultimate");
+  assert.ok(!o2.basicSwap, "no Encore without Megaphone");
+});
+
 test("Tide Pearl: DRLa holds 5 Tidal Charge, gets 1 back per kill, and follows up at 200% ATK", () => {
   const s = roundWith(["DRLa", "Oarebt", "Erlyn"], ["tidePearl"]), d = ally(s, "DRLa");
   assert.strictEqual(d.stack.max, 5);
@@ -411,6 +453,40 @@ test("Spiked Collar: Knotanother counters hits on any ally, once per ally hit, a
   assert.strictEqual(s2.events.filter(e => e.type === "act" && e.counter).length, c2, "without it, only his own hits");
 });
 
+const godkingTurn = s => { const g = ally(s, "Godking"); s.active = s.allies.indexOf(g); s.current = g; s.phase = "player"; s.sp = 5; return g; };
+
+test("Hollow Throne: [Dread] stacks to 9; Soul Rend eats half (rounded up) and splashes 25% on adjacent enemies (not without it)", () => {
+  for (const withIt of [true, false]) {
+    const s = roundWith(["Godking", "Oarebt", "Erlyn"], withIt ? ["hollowThrone"] : []), g = godkingTurn(s);
+    const foes = FG.engine.living(s.enemies), mid = foes.find(f => FG.engine.neighbours(s, f).length);
+    assert.ok(mid, "a target with a neighbour");
+    for (const f of foes) { f.hp = f.maxHp = 100000; f.effects = []; }
+    FG.engine.addStacks(s, mid, "dread", 12, g.id);
+    assert.strictEqual(FG.stacksOf(mid, "dread"), withIt ? 9 : 7);
+    const side = FG.engine.neighbours(s, mid)[0], sideHp = side.hp, midHp = mid.hp;
+    FG.act(s, "move1", mid.id);
+    assert.strictEqual(FG.stacksOf(mid, "dread"), withIt ? 4 : 0, "9 -> 5 eaten, 4 left (or all eaten)");
+    const main = midHp - mid.hp, splash = sideHp - side.hp;
+    if (withIt) assert.ok(splash > 0 && Math.abs(splash / main - 0.25) < 0.08, `splash ${splash} vs main ${main}`);
+    else assert.strictEqual(splash, 0);
+  }
+});
+
+test("Hollow Throne: while [Communion] is up, overheal becomes a Shield, never past 10% of Max HP", () => {
+  const s = roundWith(["Godking", "Oarebt", "Erlyn"], ["hollowThrone"]), g = godkingTurn(s);
+  for (const a of s.allies) { a.hp = a.maxHp; a.effects = a.effects.filter(e => e.type !== "shield"); }
+  FG.engine.applyEffect(s, g, g, { type: "buff", id: "communion", duration: 2 });
+  FG.PASSIVES.hollowCrown.drain(s, g, 5000);   // a huge heal on a full team
+  for (const a of s.allies) assert.strictEqual(FG.shieldTotal(a), Math.floor(a.maxHp * 0.1), `${a.name}: capped at 10%`);
+  FG.PASSIVES.hollowCrown.drain(s, g, 5000);
+  for (const a of s.allies) assert.strictEqual(FG.shieldTotal(a), Math.floor(a.maxHp * 0.1), `${a.name}: never more`);
+  // without Communion: no shield
+  const s2 = roundWith(["Godking", "Oarebt", "Erlyn"], ["hollowThrone"]), g2 = godkingTurn(s2);
+  for (const a of s2.allies) { a.hp = a.maxHp; a.effects = a.effects.filter(e => e.type !== "shield" && e.type !== "lifeshare"); }
+  FG.PASSIVES.hollowCrown.drain(s2, g2, 5000);
+  assert.ok(s2.allies.every(a => FG.shieldTotal(a) === 0));
+});
+
 test("Malware.zip: Mlem's ultimate implants a Weakness on every enemy it hits", () => {
   const s = roundWith(["Mlem", "Oarebt", "Erlyn"], ["malwareZip"]), mlem = ally(s, "Mlem");
   const foes = FG.engine.living(s.enemies);
@@ -419,12 +495,46 @@ test("Malware.zip: Mlem's ultimate implants a Weakness on every enemy it hits", 
   assert.ok(foes.every(u => u.effects.some(e => e.type === "implant")));
 });
 
+test("Malware.zip: 2 implants per enemy, +2T, +25% weakness damage, Mlem +30% HP and +40% Cosmic DMG", () => {
+  const s = roundWith(["Mlem", "Oarebt", "Erlyn"], ["malwareZip"]), n = roundWith(["Mlem", "Oarebt", "Erlyn"], []);
+  const mlem = ally(s, "Mlem"), plain = ally(n, "Mlem");
+  assert.strictEqual(mlem.maxHp, Math.round(plain.maxHp * 1.3), "Mlem +30% Max HP");
+  assert.strictEqual(ally(s, "Oarebt").maxHp, ally(n, "Oarebt").maxHp, "the others' HP is untouched");
+  const foe = s.enemies[0], foe2 = n.enemies[0];
+  for (const u of [foe, foe2]) u.effects = u.effects.filter(e => e.type !== "implant");
+  FG.engine.implantWeakness(s, mlem, foe, 3); FG.engine.implantWeakness(s, mlem, foe, 3); FG.engine.implantWeakness(s, mlem, foe, 3);
+  const imps = foe.effects.filter(e => e.type === "implant");
+  assert.strictEqual(imps.length, 2, "two implants at once (a third replaces the oldest)");
+  assert.notStrictEqual(imps[0].element, imps[1].element);
+  assert.ok(imps.every(e => e.turns === 5), "3T + 2T");
+  assert.strictEqual(FG.buffList(foe).filter(b => b.key.startsWith("implant")).length, 2, "both show on the card");
+  FG.engine.implantWeakness(n, plain, foe2, 3); FG.engine.implantWeakness(n, plain, foe2, 3);
+  assert.strictEqual(foe2.effects.filter(e => e.type === "implant").length, 1, "without it: still one");
+  assert.strictEqual(foe2.effects.find(e => e.type === "implant").turns, 3);
+  // the damage: same enemy, same implanted element, with and without the perk
+  const el = imps[0].element, hit = { name: "t", damageType: "magic", power: 100, target: "enemy", element: el };
+  foe2.effects = foe2.effects.filter(e => e.type !== "implant");
+  foe2.effects.push({ ...foe2.effects.find(e => e.type === "implant") || {}, type: "implant", element: el, turns: 3, buffKey: "implant", core: true, name: "w", good: false });
+  foe.effects = foe.effects.filter(e => e.type !== "implant" || e.element === el);
+  const other = ally(s, "Oarebt"), other2 = ally(n, "Oarebt");
+  const dmg = (c, t) => FG.calcDamage(c, hit, t);
+  const r = x => (typeof x === "object" ? x.amount || x.damage || x.value : x);
+  const ratio = r(dmg(other, foe)) / r(dmg(other2, foe2)), want = (1 + 0.4) / (1 + 0.15);
+  assert.ok(Math.abs(ratio - want) < 0.03, `weakness damage +25% (ratio ${ratio.toFixed(3)} vs ${want.toFixed(3)})`);
+  const cosmic = { name: "c", damageType: "magic", power: 100, target: "enemy", element: "Cosmic" };
+  foe.effects = []; foe2.effects = []; mlem.effects = []; plain.effects = []; foe.stats = foe2.stats;
+  const cr = r(FG.calcDamage(mlem, cosmic, foe)) / r(FG.calcDamage(plain, cosmic, foe2));
+  assert.ok(Math.abs(cr - 1.4) < 0.03, `Mlem Cosmic DMG +40% (ratio ${cr.toFixed(3)})`);
+});
+
 test("new Silvers: Hot Cocoa, Thorny Mittens, Underdog, Boss Hunter, Sticky Notes, Battery Pack, Picnic Basket, Shield Polish", () => {
   const run = FG.Endless.newRun(team(), 52);
-  run.allies[0].effects = [{ type: "statMod", stat: "atk", value: -0.2, turns: 2, buffKey: "atkDown", name: "ATK Down", good: false }];
+  run.allies[0].effects = [{ type: "statMod", stat: "atk", value: -0.2, turns: 2, buffKey: "atkDown", name: "ATK Down", good: false },
+    { type: "buff", turns: 2, buffKey: "corrupted", core: true, name: "Corrupted", good: false }];
   run.items = ["hotCocoa"];
   let s = FG.Endless.startRound(run, { autoEnemies: false });
-  assert.ok(!s.allies[0].effects.some(e => !e.good && !e.aura), "Hot Cocoa cleansed the carried debuff");
+  assert.ok(!s.allies[0].effects.some(e => !e.good && !e.aura && !e.core), "Hot Cocoa cleansed the carried generic debuff");
+  assert.ok(s.allies[0].effects.some(e => e.buffKey === "corrupted"), "a unique debuff is not dispelled");
 
   s = roundWith(["Jello", "Oarebt", "Erlyn"], ["thornyMittens"]);
   const foe = s.enemies[0], hp0 = foe.hp;
@@ -466,6 +576,25 @@ test("Curtain Call: an ultimate gives that ally a free extra turn right away", (
   assert.strictEqual(s.phase === "player" ? (s.current.id || s.current) : null, who.id, "the same ally acts again");
   assert.ok(who.effects.some(e => e.buffKey === "curtainCall"));
   assert.strictEqual(s.actionCount, actions + 1, "the free turn has not counted yet");
+});
+
+test("Curtain Call: the free turn freezes durations, so Knot's Unyielding is still up after it", () => {
+  const s = roundWith(["Knotanother", "Oarebt", "Erlyn"], ["curtainCall"]), k = ally(s, "Knotanother");
+  const untilKnot = () => { for (let i = 0; i < 40; i++) { toPlayer(s); if (s.phase === "player" && s.allies[s.active] === k) return; const o = s.allies[s.active]; FG.act(s, "basic", FG.targetableEnemies(s)[0].id); } assert.fail("Knot never got a turn"); };
+  untilKnot();
+  k.energy = FG.ultCost(k);
+  FG.act(s, "ultimate", null);
+  toPlayer(s);
+  assert.strictEqual(s.allies[s.active], k, "the free turn");
+  const braced = () => (k.effects.find(e => e.buffKey === "braced") || {}).turns;
+  const before = braced();
+  FG.act(s, "basic", FG.targetableEnemies(s)[0].id);
+  assert.ok(k.effects.some(e => e.buffKey === "unyielding"), "Unyielding outlives the free turn");
+  assert.strictEqual(braced(), before, "Braced did not lose a turn either");
+  assert.ok(!k.effects.some(e => e.buffKey === "curtainCall"), "the free turn's marker is gone");
+  untilKnot();
+  FG.act(s, "basic", FG.targetableEnemies(s)[0].id);
+  assert.ok(!k.effects.some(e => e.buffKey === "unyielding"), "it ends after his next real turn, as usual");
 });
 
 test("DRLa's ultimate adds 3 Tidal Charge (up to the max), so with Tide Pearl it never lowers him", () => {

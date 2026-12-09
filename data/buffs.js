@@ -15,20 +15,31 @@
 //   description  optional; generated from `effects` when missing
 //   effects      parts, same shapes as generic effects without duration: statMod, damageDealt, damageTaken, taunt
 //
+// GENERIC vs UNIQUE (the rule, also in docs/DESIGN.md "Generic and unique buffs / debuffs"):
+//   * GENERIC buffs / debuffs: anything several allies or enemies can have in their kits: the plain +X% / -X% effects
+//     (statMod, damageDealt, Guard, Vulnerable…), Taunt, Provoke, and named buffs marked generic: true (Paralyzed, Asleep).
+//     Kit text writes them WITHOUT brackets, only coloured ("Inflicts Provoke…", "ATK +20% for 2T"). On the card: small round
+//     icons on the outer side. They CAN be pushed out (a new one replaces the oldest generic one when full) and dispelled (cleanse).
+//   * UNIQUE buffs / debuffs: every other named buff here (Marked, Soaked, Corrupted, Braced…), every STACK type (Rats, Dread),
+//     Mlem's implanted Weakness, Knot's Cover and the enemies' Venom. Kit text writes them in [brackets]. On the card: rounded
+//     squares on the card's edge. They are NEVER pushed out or dispelled (unless a kit says so), and when the unique slots are
+//     full a new one FAILS to apply. In the engine they carry `core: true`.
+//   * A character's UNIQUE EFFECT ([Unyielding], [Communion], [Monsterized]… aura: true, or a unique CHARGE type) is its own
+//     thing: purple, its own painted icon, takes no slot.
 // Stacking rules (see applyBuff in js/engine/battle.js):
 //   * the same buff (same name and same values) is never doubled: applying it again only refreshes its duration
 //   * buffs with a different name or different values stack
 //   * a unit carries at most FG.BATTLE.maxBuffs generic buffs and FG.BATTLE.maxDebuffs generic debuffs, plus FG.BATTLE.coreSlots
-//     core buffs and as many core debuffs; a new one pushes out the oldest of its own pool
-//   * CORE vs GENERIC: every named buff here is CORE (a character's signature effect: Marked, Soaked, Corrupted, Meadow…),
-//     unless it says generic: true (status effects anyone can give: Asleep, Paralyzed). Every STACK type, Mlem's implanted
-//     Weakness and Knot's Cover are core too. The plain +X% / -X% effects (statMod, damageDealt, Guard…) are generic.
-//     Core and generic effects have separate slots, so a generic one never pushes out a core one. On the card the core ones
-//     are rounded squares on the card's edge; the generic ones are round, on the outer side, level with the gaps between them.
-// STACK debuffs (e.g. Jello's rats): a counter on a unit, shown as an icon with "x3". They count toward the
-// debuff limit, never expire by time, and are managed by the owner's passive (see js/engine/passives.js).
+//     unique buffs and as many unique debuffs (separate pools: a generic one never touches a unique one)
+// STACK debuffs (e.g. Jello's rats): a counter on a unit, shown as an icon with "x3". They are unique debuffs (a unique slot,
+// never pushed out), never expire by time, and are managed by the owner's passive (see js/engine/passives.js).
 //   name, icon, max (highest count), description (shown in tooltips; {n} is the current count)
 FG.STACK_TYPES = {
+  // Godking's: put on enemies that hit him (and by his attacks); each stack raises his lifesteal on that enemy. Soul Rend spends them.
+  //   statMods  stat changes the unit has while it carries any of these stacks (however many), counted like debuffs of that stat
+  dread: { name: "Dread", icon: "dread", max: 7, good: false, statMods: { matk: -0.3, mdef: -0.1 },
+    line: "Max 7 stacks. While it has any, MATK -30% and MDEF -10%. Each stack raises Godking's lifesteal on this enemy by 8%. Never runs out by time",
+    description: "{n} {stacks}. MATK -30% and MDEF -10%. Each stack raises Godking's lifesteal on this enemy by 8%." },
   //   damagePerStack  % MATK of Light Magic damage per stack when they detonate (Blast); the one place this number lives
   rats: { name: "Rats", icon: "rat", max: 5, good: false, damagePerStack: 30,
     line: "Max 5 stacks, detonates at the start of the target's turn, dealing ({dmg}% MATK per stack, Blast) Light Magic damage to the target and adjacent targets",
@@ -54,6 +65,10 @@ FG.CHARGE_TYPES = {
 // The implanted weakness (Mlem's Zero-Day / passive): one debuff, text defined once.
 FG.IMPLANT = { name: "Weakness", good: false, takenBonus: 0.15,   // extra damage taken from the implanted element, on top of the usual weakness multiplier
   line: duration => `Implants an elemental weakness and increases DMG taken from that element by ${Math.round(FG.IMPLANT.takenBonus * 100)}%, ${duration}T` };
+
+// Provoke: a GENERIC debuff (no brackets in kit text) anyone can give (Godking's Black Mantle first). The provoked unit's single-target attacks must
+// target whoever provoked it, while they are standing. Area attacks are not affected. Text defined once.
+FG.PROVOKE = { name: "Provoke", good: false, line: duration => `Single-target attacks must target the one who provoked (area attacks are not affected), ${duration}T` };
 
 // Knot's cover: a unique buff on an ally (one Cover at a time), text defined once.
 FG.COVER = { name: "Covered", good: true, line: duration => `Single-target attacks aimed at this ally hit the covering ally instead (area attacks are not stopped), ${duration}T` };
@@ -93,7 +108,7 @@ FG.NAMED_BUFFS = {
     effects: [{ type: "sleep" }],
   },
   corrupted: {
-    name: "Corrupted", good: false, icon: "def",
+    name: "Corrupted", good: false, icon: "corrupt",   // a glitched shield (Mlem is a hacker)
     effects: [
       { type: "statMod", stat: "def", value: -0.2 },
       { type: "statMod", stat: "mdef", value: -0.2 },
@@ -113,6 +128,12 @@ FG.NAMED_BUFFS = {
     name: "Unyielding", good: true, icon: "guard", tickOn: "source", aura: true, uniqueIcon: "assets/unique/unyielding.webp",
     description: "All allies take 50% less damage and Knotanother counters twice per hit, until Knotanother's next turn",
     effects: [{ type: "allyGuard", value: 0.5 }, { type: "doubleCounter" }],
+  },
+  // Godking's ultimate and UNIQUE EFFECT: part of his lifesteal healing (and all of what would overflow his Max HP) is split
+  // between the other allies. Value: the share that goes to them.
+  communion: {
+    name: "Communion", good: true, icon: "regen", aura: true, uniqueIcon: "assets/unique/communion.webp",
+    effects: [{ type: "lifeshare", value: 1 }],
   },
   // Oarebt's UNIQUE EFFECT (aura: no buff slot, shown as her unique icon): her passive gives it after any action she takes, unless it
   // was already up, so it is up every other action. While it is up her abilities cost no SP.

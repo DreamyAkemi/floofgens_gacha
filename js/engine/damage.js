@@ -10,8 +10,14 @@ FG.effectSum = (unit, type, match = () => true) =>
 // Total shield points a unit is carrying (shown as a blue bar over HP).
 FG.shieldTotal = unit => unit.effects.filter(e => e.type === "shield").reduce((n, e) => n + e.value, 0);
 
+// Stat changes from stacks the unit carries (FG.STACK_TYPES' statMods: Dread's MATK and MDEF Down), once per stack type, not per stack.
+FG.stackStatMod = (unit, stat) => unit.effects.reduce((sum, e) => {
+  const mods = e.type === "stacks" && e.count > 0 && FG.STACK_TYPES[e.id] && FG.STACK_TYPES[e.id].statMods;
+  return sum + (mods && mods[stat] || 0);
+}, 0);
+
 FG.statMultiplier = (unit, stat) =>
-  Math.max(FG.BATTLE.statFloor, 1 + FG.effectSum(unit, "statMod", e => e.stat === stat));
+  Math.max(FG.BATTLE.statFloor, 1 + FG.effectSum(unit, "statMod", e => e.stat === stat) + FG.stackStatMod(unit, stat));
 
 FG.currentStat = (unit, stat) => unit.stats[stat] * FG.statMultiplier(unit, stat);
 
@@ -39,7 +45,7 @@ FG.weaknessMultiplier = (target, element, caster) =>
 // Since enemy DEF is high (see docs/BALANCE.md), shred is the strongest damage multiplier, and stacking it pays more and more.
 FG.effectiveDefence = (caster, target, stat) => {
   const up = FG.effectSum(target, "statMod", e => e.stat === stat && e.value > 0);
-  const down = -FG.effectSum(target, "statMod", e => e.stat === stat && e.value < 0);
+  const down = -FG.effectSum(target, "statMod", e => e.stat === stat && e.value < 0) - Math.min(0, FG.stackStatMod(target, stat));
   const shred = Math.min(FG.BATTLE.shredCap, Math.max(0, down + (caster ? FG.effectSum(caster, "ignoreDef") : 0)));
   return target.stats[stat] * (1 + up) * (1 - shred);
 };
@@ -52,22 +58,30 @@ FG.damageReduction = target => {
 };
 
 // Expected damage of an attack ability, before shields.
+// Damage that grows as its owner's HP falls (Godking's passive `lowHp: { max, at }`): 0 at full HP, `max` at `at` share of HP or below.
+FG.lowHpBonus = unit => {
+  const l = unit.char && unit.char.passive && unit.char.passive.lowHp;
+  if (!l || !unit.maxHp) return 0;
+  return l.max * Math.min(1, Math.max(0, (1 - unit.hp / unit.maxHp) / (1 - l.at)));
+};
+
 FG.calcDamage = (caster, ability, target) => {
   const magic = ability.damageType === "magic";
   const attack = FG.currentStat(caster, ability.scale || (magic ? "matk" : "atk"));   // `scale` lets a kit scale off another stat (Knot: DEF)
   const defence = FG.effectiveDefence(caster, target, magic ? "mdef" : "def");
   const element = FG.abilityElement(caster, ability);
 
-  const dealt = Math.max(FG.BATTLE.dealtFloor, 1 + FG.effectSum(caster, "damageDealt", e => !e.element || e.element === element)
+  const dealt = Math.max(FG.BATTLE.dealtFloor, 1 + FG.effectSum(caster, "damageDealt", e => !e.element || e.element === element) + FG.lowHpBonus(caster)
     + (caster.mods ? FG.Endless.dealtBonus(caster, ability, target, element) : 0));   // caster.mods: Endless items only
   const taken = Math.max(FG.BATTLE.takenFloor,   // vulnerability (DMG Taken Up); damage reduction is its own bucket below
     1 + FG.effectSum(target, "damageTaken", e => !e.element || e.element === element)
-      + (target.effects.some(e => e.type === "implant" && e.element === element) ? FG.IMPLANT.takenBonus : 0));   // Mlem's implant: the element also hurts more
+      + target.effects.filter(e => e.type === "implant" && e.element === element).reduce((n, e) => n + (e.bonus != null ? e.bonus : FG.IMPLANT.takenBonus), 0));   // Mlem's implant: the element also hurts more
   const weak = FG.isWeaknessHit(target, element);
   const reduction = FG.damageReduction(target);
 
   // `implantedPower`: a different power against a target carrying an implanted weakness (Mlem's Scratch.exe)
-  const power = ability.implantedPower !== undefined && target.effects.some(e => e.type === "implant") ? ability.implantedPower : ability.power;
+  let power = ability.implantedPower !== undefined && target.effects.some(e => e.type === "implant") ? ability.implantedPower : ability.power;
+  if (ability.stackBonus) power += ability.stackBonus.power * FG.stacksOf(target, ability.stackBonus.id);   // Godking's Soul Rend: more per [Dread] on the target
   const base = (power / 100) * attack * (FG.BATTLE.defScale / (FG.BATTLE.defScale + defence));
   const weakMult = FG.weaknessMultiplier(target, element, caster) + (weak && caster.mods ? caster.mods.weak || 0 : 0);
   const itemRes = target.mods ? 1 - Math.min(0.9, target.mods.res || 0) : 1;   // Endless items: a flat cut of damage taken

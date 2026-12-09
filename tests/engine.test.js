@@ -585,6 +585,17 @@ const enemyAct = (s, foe, move, target) => {   // make `foe` use `move` on `targ
 };
 const sting = () => FG.enemies.dustScorpion.moves.find(m => m.name === "Venom Sting");
 
+test("[Venom] cannot be refreshed: a second sting while it is on leaves its countdown alone", () => {
+  const s = desertBattle(), a = s.allies[0], sc = s.enemies[0];
+  enemyAct(s, sc, sting(), a);
+  const v = a.effects.find(e => e.type === "venom"); v.turns = 1;
+  const ev0 = s.events.length;
+  enemyAct(s, sc, sting(), a);
+  assert.strictEqual(a.effects.filter(e => e.type === "venom").length, 1);
+  assert.strictEqual(a.effects.find(e => e.type === "venom").turns, 1, "still about to burst");
+  assert.ok(s.events.slice(ev0).some(e => e.type === "effect" && e.kind === "keep" && e.name === "Venom"));
+});
+
 test("[Venom]: no hit when stung; it bursts from the stinger when it runs out, a Shield soaks it, and it fades if the stinger falls", () => {
   let s = desertBattle(); const a = s.allies[0], sc = s.enemies[0];
   enemyAct(s, sc, sting(), a);
@@ -759,6 +770,47 @@ test("core and generic debuffs have separate pools: generic ones never push out 
   e.effects = e.effects.filter(x => x.buffKey !== "corrupted");
   FG.engine && FG.addBuff(s, e, { type: "buff", id: "corrupted" }, 3);
   assert.strictEqual(FG.buffList(e).filter(b => !b.good && b.core).length, FG.BATTLE.coreSlots);
+});
+
+test("unique buffs / debuffs are never pushed out: when the unique slots are full a new one fails; generic ones are pushed", () => {
+  const s = start(team(), FG.encounters.meadow, 1), e = s.enemies[0];
+  e.effects = [];
+  for (let i = 0; i < FG.BATTLE.coreSlots; i++) e.effects.push({ type: "x", turns: 3, buffKey: `u${i}`, core: true, name: `U${i}`, good: false });
+  s.events = [];
+  FG.addBuff(s, e, { type: "buff", id: "marked" }, 3);
+  assert.ok(!e.effects.some(x => x.buffKey === "marked"), "no free unique slot: [Marked] fails");
+  assert.strictEqual(e.effects.filter(x => x.core).length, FG.BATTLE.coreSlots, "nothing was pushed out");
+  assert.ok(s.events.some(v => v.type === "effect" && v.kind === "fail" && v.name === "Marked"), "a fail event");
+  FG.addBuff(s, e, { type: "buff", id: "paralyzed" }, 2);
+  assert.ok(e.effects.some(x => x.buffKey === "paralyzed"), "a generic one has its own room");
+  e.effects = e.effects.filter(x => x.buffKey !== "u0");
+  FG.addBuff(s, e, { type: "buff", id: "marked" }, 3);
+  assert.ok(e.effects.some(x => x.buffKey === "marked"), "with a free slot it lands");
+});
+
+test("cleanse removes generic debuffs only; unique ones such as [Venom] stay", () => {
+  const s = manual([char("Erlyn"), char("DRLa"), char("Knotanother")], FG.encounters.desert, 1);
+  const [erlyn, drla] = s.allies, scorpion = s.enemies[0];
+  s.current = scorpion;
+  drla.effects = [];
+  FG.addBuff(s, drla, { type: "statMod", stat: "atk", value: -0.2 }, 3);
+  drla.effects.push({ type: "venom", power: 150, turns: 2, buffKey: "venom", core: true, name: "Venom", good: false, sourceId: scorpion.id });
+  s.current = erlyn; s.active = 0; s.phase = "player"; s.sp = 5;
+  FG.act(s, "move0", drla.id);
+  assert.ok(drla.effects.some(e => e.type === "venom"), "Venom is unique: not cleansed");
+  assert.ok(!drla.effects.some(e => e.type === "statMod" && !e.good), "the generic ATK -20% was cleansed");
+});
+
+test("Venom is a unique debuff; Provoke, Paralyzed and Asleep are generic and written without brackets", () => {
+  const s = desertBattle(), a = s.allies[0];
+  enemyAct(s, s.enemies[0], sting(), a);
+  const v = a.effects.find(e => e.type === "venom");
+  assert.ok(v && v.core, "Venom takes a unique slot");
+  assert.strictEqual(JSON.stringify(FG.genericNames().sort()), JSON.stringify(["Asleep", "Paralyzed", "Provoke"]));
+  assert.ok(FG.provokeLine(2).startsWith("Provoke : "));
+  assert.ok(FG.buffLine("paralyzed", 1).startsWith("Paralyzed : "));
+  assert.ok(FG.lintAbility({ name: "x", description: "Inflicts [Provoke] on every enemy for 2T.", effects: [{ type: "provoke", duration: 2 }] }).some(m => m.includes("without brackets")));
+  assert.ok(!FG.abilityText(char("Godking").moves[0]).includes("[Provoke]"), "no brackets");
 });
 
 
@@ -1302,7 +1354,7 @@ test("a Shield is its own state: no buff slot, never pushed out by a new buff, n
   assert.strictEqual(FG.buffList(jello).length, FG.BATTLE.maxBuffs);
 });
 
-test("Soloko: an enemy that hits him may get [Paralyzed] 1T (SPD -10%, 40% to lose the turn)", () => {
+test("Soloko: an enemy that hits him may get Paralyzed 1T (SPD -10%, 40% to lose the turn)", () => {
   const s = solokoGame(), so = s.allies[0], foe = s.enemies[0];
   s.rng = { next: () => 0.01 };
   enemyUses(s, foe, smack, [so.id]);
@@ -1318,7 +1370,7 @@ test("Soloko: an enemy that hits him may get [Paralyzed] 1T (SPD -10%, 40% to lo
   assert.ok(!foe.effects.some(e => e.buffKey === "paralyzed"), "1T: gone after that turn");
 });
 
-test("[Paralyzed] is generic: an enemy move can give it to an ally, who may then lose a turn", () => {
+test("Paralyzed is generic: an enemy move can give it to an ally, who may then lose a turn", () => {
   const s = manual([char("Mlem"), char("Jello"), char("DRLa")], FG.encounters.cavern, 1), mlem = s.allies[0], foe = s.enemies[0];
   const zap = { name: "Zap", damageType: "magic", power: 10, target: "enemy", effects: [{ type: "buff", id: "paralyzed", duration: 2 }] };
   s.rng = { next: () => 0.01 };
@@ -1343,14 +1395,14 @@ test("Mlem's Scratch.exe hits 3x harder (60% ATK) on a target carrying an implan
   assert.ok(scratch.description.includes("(60% ATK, Single)"));
 });
 
-test("Erlyn: heals scale off his Max HP, Gentle Breeze cleanses Venom, the Meadow regenerates, Healing Wind gives others energy", () => {
+test("Erlyn: heals scale off his Max HP, Gentle Breeze cleanses a generic debuff, the Meadow regenerates, Healing Wind gives others energy", () => {
   const s = manual([char("Erlyn"), char("DRLa"), char("Knotanother")], FG.encounters.cavern, 1);
   const [erlyn, drla, knot] = s.allies;
   s.current = erlyn; s.active = 0; s.phase = "player"; s.sp = 5;
-  drla.hp = 100; drla.effects.push({ type: "venom", power: 150, turns: 2, buffKey: "venom", name: "Venom", good: false, sourceId: s.enemies[0].id });
+  drla.hp = 100; FG.addBuff(s, drla, { type: "statMod", stat: "def", value: -0.2 }, 3);
   FG.act(s, "move0", drla.id);
   assert.strictEqual(drla.hp, 100 + Math.round(0.12 * erlyn.maxHp), "12% of Erlyn's max HP");
-  assert.ok(!drla.effects.some(e => e.type === "venom"), "Venom cleansed");
+  assert.ok(!drla.effects.some(e => e.type === "statMod" && !e.good), "DEF -20% cleansed");
   // the meadow: ONE buff on Erlyn (his turns); while it is up every ally takes 15% less damage and heals 3% of his max HP each of their turns
   const resBefore = FG.damageReduction(knot);
   s.current = erlyn; s.active = 0; s.phase = "player"; s.sp = 5;
@@ -1446,6 +1498,96 @@ test("DEF shred is one additive pool (DEF Down + ignore), DEF Up multiplies on i
   foe.effects = [{ type: "dmgReduction", value: 0.6 }, { type: "dmgReduction", value: 0.6 }];
   assert.strictEqual(FG.damageReduction(foe), FG.BATTLE.reductionCap, "DMG Res stops at the cap");
   assert.strictEqual(FG.partText({ type: "dmgReduction", value: 0.15 }), "DMG Res +15%");
+});
+
+// ---- Godking ----
+const gk = () => start([char("Godking"), standIn(), standIn()], FG.encounters.alphaEasy, 7);
+const toGodking = s => { for (let i = 0; i < 60 && !(s.phase === "player" && s.allies[s.active].name === "Godking"); i++) {
+  if (s.phase === "player") FG.act(s, "basic", FG.targetableEnemies(s)[0].id); else FG.stepEnemy(s); } return s.allies.find(a => a.name === "Godking"); };
+
+test("Godking: Grave Touch inflicts Dread and heals him for 10% +6% per Dread of the damage", () => {
+  const s = gk(), g = toGodking(s), foe = FG.targetableEnemies(s)[0];
+  g.hp = 500; FG.engine.addStacks(s, foe, "dread", 2, g.id);
+  const hp0 = g.hp, ev0 = s.events.length;
+  FG.act(s, "basic", foe.id);
+  const dmg = s.events.slice(ev0).find(e => e.type === "damage" && e.targetId === foe.id).amount;
+  assert.strictEqual(g.hp - hp0, Math.round(dmg * (0.20 + 0.08 * 2)), "lifesteal counts the Dread there when it hits");
+  assert.strictEqual(FG.stacksOf(foe, "dread"), 4, "Grave Touch adds 2");
+});
+
+test("Dread: while an enemy has any, its MATK is -30% and its MDEF -10% (once, not per stack); Black Mantle adds 1", () => {
+  const s = gk(), g = toGodking(s), foe = FG.targetableEnemies(s)[0];
+  const matk0 = FG.currentStat(foe, "matk"), mdef0 = FG.effectiveDefence(g, foe, "mdef");
+  FG.engine.addStacks(s, foe, "dread", 1, g.id);
+  assert.ok(Math.abs(FG.currentStat(foe, "matk") - matk0 * 0.7) < 1e-6);
+  assert.ok(Math.abs(FG.effectiveDefence(g, foe, "mdef") - mdef0 * 0.9) < 1e-6);
+  FG.engine.addStacks(s, foe, "dread", 5, g.id);
+  assert.ok(Math.abs(FG.currentStat(foe, "matk") - matk0 * 0.7) < 1e-6, "more stacks do not lower it further");
+  FG.engine.consumeStacks ? FG.engine.consumeStacks(s, foe, "dread") : foe.effects.splice(foe.effects.findIndex(e => e.id === "dread"), 1);
+  assert.ok(Math.abs(FG.currentStat(foe, "matk") - matk0) < 1e-6, "gone with the stacks");
+  const other = FG.targetableEnemies(s)[1] || foe; s.sp = 5;
+  FG.act(s, "move0", other.id);
+  assert.strictEqual(FG.stacksOf(other, "dread"), 1);
+});
+
+test("Godking: an enemy that hits him gains Dread", () => {
+  const s = gk(), g = toGodking(s), foe = FG.targetableEnemies(s)[0];
+  FG.engine.runHooks(s, "unitHit", g, foe, 50);
+  assert.strictEqual(FG.stacksOf(foe, "dread"), 1);
+});
+
+test("Godking: skills cost a share of current HP (never lethal), and lower HP means more damage", () => {
+  const s = gk(), g = toGodking(s), foe = FG.targetableEnemies(s)[0];
+  s.sp = 5; g.hp = 1000;
+  FG.act(s, "move0", foe.id);
+  assert.strictEqual(g.hp, 920, "Black Mantle: 8% of current HP");
+  toGodking(s); s.sp = 5;
+  g.hp = 1; FG.act(s, "move0", foe.id); assert.strictEqual(g.hp, 1, "a cost never takes his last HP");
+  const hit = { name: "t", damageType: "magic", power: 100, target: "enemy" };
+  g.hp = g.maxHp; const full = FG.calcDamage(g, hit, foe).amount;
+  g.hp = Math.round(g.maxHp * 0.25); const low = FG.calcDamage(g, hit, foe).amount;
+  assert.ok(Math.abs(low / full - 1.6) < 0.03, `+60% at 25% HP (got ${(low / full).toFixed(2)})`);
+});
+
+test("Provoke: Black Mantle provokes ONE enemy for 3T; its single-target moves must target the provoker; its intent follows", () => {
+  const s = gk(), g = toGodking(s); s.sp = 5;
+  const [foe, ...others] = FG.targetableEnemies(s);
+  FG.act(s, "move0", foe.id);
+  const p = foe.effects.find(x => x.type === "provoke" && x.sourceId === g.id);
+  assert.ok(p && p.turns === 3, "the target is provoked for 3T");
+  for (const e of others) assert.ok(!e.effects.some(x => x.type === "provoke"), "only one enemy");
+  if (foe.intent.move.target === "enemy") assert.strictEqual(JSON.stringify(foe.intent.targetIds), JSON.stringify([g.id]));
+  assert.ok(FG.buffList(foe).some(b => b.name === "Provoke" && !b.good && b.icon === "provoke"));
+});
+
+test("Soul Rend: +35% MATK per Dread, then consumes it; lifesteal counts the Dread first", () => {
+  const s = gk(), g = toGodking(s), foe = FG.targetableEnemies(s)[0];
+  s.sp = 5; g.hp = 600; FG.engine.addStacks(s, foe, "dread", 5, g.id);
+  const rend = g.kit.moves[1], plain = { ...rend, stackBonus: null };
+  const ratio = FG.calcDamage(g, rend, foe).amount / FG.calcDamage(g, plain, foe).amount;
+  assert.ok(Math.abs(ratio - 305 / 130) < 0.03, `305% vs 130% (got ${ratio.toFixed(2)})`);
+  const ev0 = s.events.length;
+  FG.act(s, "move1", foe.id);
+  assert.strictEqual(FG.stacksOf(foe, "dread"), 0);
+  const evs = s.events.slice(ev0), dmg = evs.find(e => e.type === "damage" && e.targetId === foe.id);
+  assert.strictEqual(dmg.stacks, 5, "the hit knows how many stacks it tore out (for its effect)");
+  const heal = evs.find(e => e.type === "heal" && e.targetId === g.id);
+  assert.strictEqual(heal.amount, Math.round(dmg.amount * (0.20 + 0.08 * 5)));
+});
+
+test("Feast of Sorrows: Communion is up for its own hits and splits part of the lifesteal between the others", () => {
+  const s = gk(), g = toGodking(s);
+  g.energy = FG.ultCost(g); g.hp = g.maxHp;
+  const others = s.allies.filter(a => a !== g); for (const a of others) a.hp = 100;
+  const ev0 = s.events.length;
+  FG.act(s, "ultimate");
+  assert.ok(g.effects.some(e => e.buffKey === "communion"));
+  const heals = s.events.slice(ev0).filter(e => e.type === "heal");
+  assert.ok(others.every(a => heals.some(h => h.targetId === a.id && h.amount > 0)), "the others were healed");
+  const toOthers = heals.filter(h => h.targetId !== g.id).reduce((n, h) => n + h.amount, 0);
+  const dealt = s.events.slice(ev0).filter(e => e.type === "damage" && e.targetId.startsWith("enemy")).reduce((n, e) => n + e.amount, 0);
+  assert.ok(toOthers <= Math.round(dealt * 0.6 * 0.8) + others.length, "split: together the others get 80% of his lifesteal, not 80% each");
+  for (const e of FG.engine.living(s.enemies)) assert.ok(FG.stacksOf(e, "dread") >= 2);
 });
 
 let failed = 0;

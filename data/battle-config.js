@@ -16,7 +16,7 @@ FG.BATTLE = {
 
   maxBuffs: 5,               // GENERIC slots: a unit can carry this many generic buffs and this many generic debuffs;
   maxDebuffs: 5,             // a new one pushes out the oldest generic one of its kind (see data/buffs.js)
-  coreSlots: 5,              // CORE slots, apart from those: 5 core buffs and 5 core debuffs (a new one pushes out the oldest core one)
+  coreSlots: 5,              // UNIQUE slots, apart from those: 5 unique buffs and 5 unique debuffs; never pushed out: when full, a new one fails
 
   weaknessEnemy: 1.5,   // allies hitting an enemy weakness
   weaknessAlly: 1.25,   // enemies hitting an ally weakness

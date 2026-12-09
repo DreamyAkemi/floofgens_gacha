@@ -110,6 +110,7 @@ FG.autoChoose = function (state) {
         const room = enemies.reduce((n, x) => n + FG.STACK_TYPES[e.stack].max - FG.stacksOf(x, e.stack), 0);
         score += Math.min(unit.stack ? unit.stack.count : 0, room) * per * 0.8;
       }
+      else if (e.type === "stacks" && e.id === "dread") score += e.count * (ability.target === "allEnemies" ? enemies.length : 1) * 35;   // more lifesteal and a bigger Soul Rend later
       else if (e.type === "stacks") {   // rats are worth the damage they will do later, discounted by the chance
         const per = FG.calcDamage(unit, { damageType: "magic", power: FG.STACK_TYPES.rats.damagePerStack }, enemies[0]).amount;
         score += (e.count + (e.adjacent || 0) * 2) * (e.chance === undefined ? 1 : e.chance / 100) * per * 0.8;
@@ -124,10 +125,10 @@ FG.autoChoose = function (state) {
           score += Math.min(amount, gap(t)) * danger(t) * 0.9;
           if (e.to !== "lowestAlly") targetId = t.id;
         }
-      } else if (e.type === "cleanse") {   // a debuff on someone: Venom is worth roughly its burst
-        const hurt = allies.map(a => ({ a, n: a.effects.filter(x => !x.good && !x.aura && x.turns !== Infinity).length, venom: a.effects.some(x => x.type === "venom") }))
-          .sort((x, y) => (y.venom - x.venom) || (y.n - x.n))[0];
-        if (hurt && hurt.n) { score += hurt.venom ? 160 : 50; if (ability.target === "ally") targetId = hurt.a.id; }
+      } else if (e.type === "cleanse") {   // a generic debuff on someone (unique ones such as [Venom] cannot be cleansed)
+        const hurt = allies.map(a => ({ a, n: a.effects.filter(x => !x.good && !x.aura && !x.core && x.type !== "shield").length }))
+          .sort((x, y) => y.n - x.n)[0];
+        if (hurt && hurt.n) { score += 50; if (ability.target === "ally") targetId = hurt.a.id; }
       } else if (e.type === "energy") {
         score += allies.filter(a => a !== unit && a.kit && a.kit.ultimate && a.energy < FG.ultCost(a)).length * 30;
       } else if (e.type === "buff" && FG.NAMED_BUFFS[e.id] && FG.NAMED_BUFFS[e.id].effects.some(x => x.type === "regen" || x.type === "allyRegen")) {   // healing over time: what it would restore
@@ -138,6 +139,15 @@ FG.autoChoose = function (state) {
         score += who.reduce((n, a) => n + Math.max(0, v - FG.shieldTotal(a)) * (heavyIds.has(a.id) ? 1.4 : 1), 0) * 0.7 + 20;
       }
       else if (e.type === "taunt") score += 120;
+      else if (e.type === "provoke") {   // one enemy: the one about to hit someone else hardest with a single-target move (heavy first)
+        const aimedElsewhere = f => f.intent && f.intent.move.target === "enemy" && f.intent.targetIds.some(id => id !== unit.id) && !f.effects.some(x => x.type === "provoke");
+        const threat = f => (f.intent.move.power || 0) * (f.intent.move.heavy ? 2 : 1);
+        const pick = enemies.filter(aimedElsewhere).sort((x, y) => threat(y) - threat(x))[0];
+        if (pick) { if (!targetId) targetId = pick.id; score += (allies.length > 1 ? 90 : 10) + (pick.intent.move.heavy ? 140 : 0); }
+        else score += 10;
+        if (unit.hp / unit.maxHp < 0.35) score -= 150;   // not when he could not take the hits
+      }
+      else if (e.type === "consumeStacks") score += 0;   // (its worth is in the hit's bigger damage)
       else if (e.type === "cover") score += (e.all ? 150 : 110) * (allies.length > 1 ? 1 : 0.2) + ([...heavyIds].some(id => id !== unit.id) ? 120 : 0);
       else if (BUFFISH.has(e.type) || e.type === "batonPass") {
         if (e.to === "self") score += buffValue(state, unit, e, enemies);
@@ -156,6 +166,9 @@ FG.autoChoose = function (state) {
       const best = effectWorth(state, unit, ability, FG.validTargets(state, unit, ability), enemies).sort((a, b) => b.value - a.value)[0];
       if (best) { score += best.value; targetId = best.unit.id; }
     }
+    if (ability.hpCost) score -= ability.hpCost * unit.hp * (unit.hp / unit.maxHp < 0.4 ? 1.2 : 0.3);   // paying HP: cheap when healthy, costly when low
+    const ls = unit.char && unit.char.passive && unit.char.passive.lifesteal;
+    if (ls && ability.damageType && unit.hp < unit.maxHp) score += score * (ls + 0.04) * 0.6;   // lifesteal (Godking): the damage also heals
     if (cost && state.sp - cost < 1) score *= 0.7;       // conserve points
     if (key === "ultimate") score *= 1.5;
     if (!targetId && ability.target === "enemy") {   // no damage to compare: the middle enemy has the most neighbours
@@ -183,6 +196,7 @@ FG.cloneState = state => {
   const { rng, events, log, ...rest } = state;
   const out = copy(rest);
   out.rng = FG.makeRng(rng.state()); out.events = []; out.log = [];
+  out.autoEnemies = true;   // a lookahead copy plays the enemies' turns itself (the battle board steps them one by one)
   return out;
 };
 

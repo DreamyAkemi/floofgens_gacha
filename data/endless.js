@@ -140,11 +140,11 @@ FG.ENDLESS_ITEMS = {
   secondWind:     { name: "Second Wind", tier: "silver", text: "Once per round, the first ally to fall gets back up with 30% HP." },
   bubbleWrap:     { name: "Bubble Wrap", tier: "silver", text: "Every ally starts each round with a Shield of 8% of their Max HP.",
     hooks: { roundStart(state) { for (const a of FG.engine.living(state.allies)) FG.Endless.shield(state, a, Math.round(a.maxHp * 0.08)); } } },
-  hotCocoa:       { name: "Hot Cocoa", tier: "silver", text: "At the start of every round, every ally is cleansed of all debuffs.",
+  hotCocoa:       { name: "Hot Cocoa", tier: "silver", text: "At the start of every round, every ally is cleansed of all generic debuffs.",
     hooks: { roundStart(state) { for (const a of FG.engine.living(state.allies)) {
-      const bad = a.effects.filter(e => !e.good && !e.aura);
+      const bad = a.effects.filter(e => !e.good && !e.aura && !e.core);   // unique debuffs cannot be dispelled
       if (!bad.length) continue;
-      a.effects = a.effects.filter(e => e.good || e.aura);
+      a.effects = a.effects.filter(e => e.good || e.aura || e.core);
       FG.engine.emit(state, { type: "effect", targetId: a.id, label: "Cleansed", kind: "dispel", name: "Debuffs", good: false });
     } } } },
   thornyMittens:  { name: "Thorny Mittens", tier: "silver", text: "When an enemy hits an ally, it takes 20% of that damage back.",
@@ -172,7 +172,7 @@ FG.ENDLESS_ITEMS = {
     dealt: (n, c) => new Set((c.squad || [c]).map(a => a.element)).size === 1 ? 0.35 : 0 },
   bountyBoard:    { name: "Bounty Board", tier: "gold", text: "+3% damage for each kill this round.", dealt: (n, c, a, t, el, state) => 0.03 * ((state && state.endless.kills) || 0) },
   phoenixFeather: { name: "Phoenix Feather", tier: "gold", text: "Once per run, when your party falls, everyone gets back up with 50% HP. Then it burns away." },
-  curtainCall:    { name: "Curtain Call", tier: "gold", text: "After an ally uses their ultimate, they take a free extra turn straight away.",
+  curtainCall:    { name: "Curtain Call", tier: "gold", text: "After an ally uses their ultimate, they take a free extra turn straight away. Their buffs and debuffs do not run down during it.",
     hooks: { allyActionEnd(state, n, caster, ability) {
       if (!caster.kit || ability !== caster.kit.ultimate || !caster.alive || state.actingUnit !== caster) return;   // only their own turn's ultimate
       caster.extraTurnPending = true; caster.nextUp = true;
@@ -198,14 +198,20 @@ FG.ENDLESS_ITEMS = {
     tweaks: { "stackMax:rats": () => 7 },
     hooks: { waveStart(state) { const j = state.allies.find(a => a.name === "Jello" && a.alive); if (j && j.stack) FG.engine.setCharge(state, j, Math.min(j.stack.max, Math.max(6, j.stack.count))); } },
     dealt: (n, c, a) => c.name === "Jello" && a.vfx === "ratExplosion" ? 0.3 : 0 },
-  megaphone:      { name: "Megaphone", tier: "prismatic", only: { character: "Oarebt" }, text: "Oarebt's Baton Pass also gives the ally 25 energy.",
+  megaphone:      { name: "Megaphone", tier: "prismatic", only: { character: "Oarebt" },
+    text: "Oarebt has +20% Max HP, and her Baton Pass also gives the ally 25 energy. After her ultimate, her next basic attack becomes Encore: (300% MATK, Full) Light Magic damage to every enemy (once; it does not stack).",
+    stats: { hp: 0.2 },
     hooks: { allyActionEnd(state, n, caster, ability) {
-      if (caster.name !== "Oarebt" || !(ability.effects || []).some(e => e.type === "batonPass")) return;
+      if (caster.name !== "Oarebt") return;
+      if (caster.basicSwap && ability === caster.basicSwap) { caster.basicSwap = null; return; }   // Encore used: Sparkle Squeak is back
+      if (ability === caster.kit.ultimate && !caster.basicSwap) caster.basicSwap = { name: "Encore", vfx: "oarebtEncore", damageType: "magic", element: "Light", power: 300, target: "allEnemies", spGain: 1,
+        description: "Megaphone (Gauntlet): once after Rallying Cheer, Oarebt's basic attack squeaks a dazzling encore at every enemy, dealing (300% MATK, Full) Light Magic damage." };
+      if (!(ability.effects || []).some(e => e.type === "batonPass")) return;
       const to = state.allies.find(a => a.alive && a !== caster && a.nextUp);
       if (to) FG.engine.gainEnergy(to, 25);
     } } },
-  luckyDice:      { name: "Lucky Dice", tier: "prismatic", only: { character: "Soloko" }, text: "Soloko's own actions give 2 Lucky Seven instead of 1. Jackpot deals 250% DEF instead of 105%.",
-    tweaks: { jackpotPower: (v, u) => u.name === "Soloko" ? 250 : v },
+  luckyDice:      { name: "Lucky Dice", tier: "prismatic", only: { character: "Soloko" }, text: "Soloko's own actions give 2 Lucky Seven instead of 1. Jackpot deals 250% DEF instead of 105%. An enemy that hits him has a 50% chance (instead of 35%) to be Paralyzed.",
+    tweaks: { jackpotPower: (v, u) => u.name === "Soloko" ? 250 : v, paralyzeChance: (v, u) => u.name === "Soloko" ? 50 : v },
     hooks: { allyActionEnd(state, n, caster, ability) { if (caster.name === "Soloko" && caster.stack && !ability.payday && caster.stack.count < caster.stack.max) FG.engine.setCharge(state, caster, caster.stack.count + 1); } } },
   pressedFlower:  { name: "Pressed Flower", tier: "prismatic", only: { character: "Erlyn" }, text: "Erlyn's healing is 50% stronger, and Wildflower Meadow lasts 1 turn longer.",
     healBonus: { character: "Erlyn", value: 0.5 },
@@ -219,7 +225,13 @@ FG.ENDLESS_ITEMS = {
     hooks: { kill(state) { const d = state.allies.find(a => a.name === "DRLa" && a.alive && a.stack && a.stack.id === "tidalCharge"); if (d && d.stack.count < d.stack.max) FG.engine.setCharge(state, d, d.stack.count + 1); } } },
   spikedCollar:   { name: "Spiked Collar", tier: "prismatic", only: { character: "Knotanother" }, text: "Knotanother's counters deal double damage, and he counters any enemy that hits an ally, not just himself. An attack that hits several allies gets a counter for each.",
     tweaks: { counterPower: (v, u) => u.name === "Knotanother" ? v * 2 : v, counterAnyAlly: (v, u) => u.name === "Knotanother" ? true : v } },
-  malwareZip:     { name: "Malware.zip", tier: "prismatic", only: { character: "Mlem" }, text: "Mlem's ultimate also implants a random [Weakness] on every enemy it hits.",
+  hollowThrone:   { name: "Hollow Throne", tier: "prismatic", only: { character: "Godking" }, text: "[Dread] can stack to 9. Soul Rend only consumes half of the target's [Dread] (rounded up) and also hits the adjacent enemies for 25% of its damage. While Godking has [Communion], overhealing from his lifesteal becomes a Shield instead, up to 10% of that ally's Max HP.",
+    tweaks: { "stackMax:dread": () => 9, consumeShare: (v, u) => u.name === "Godking" ? 0.5 : v, stackHitSplash: (v, u) => u.name === "Godking" ? 0.25 : v,
+      communionShield: (v, u) => u.name === "Godking" ? 0.1 : v } },
+  malwareZip:     { name: "Malware.zip", tier: "prismatic", only: { character: "Mlem" }, text: "Mlem can implant 2 [Weakness] on a target, and his ultimate implants one on every enemy it hits. His implants last 2T longer and add +25% more weakness damage. Mlem also gets +30% Max HP and +40% Cosmic DMG.",
+    stats: { hp: 0.3 },   // Mlem only (see only.character)
+    tweaks: { implantMax: (v, u) => u.name === "Mlem" ? 2 : v, implantDuration: (v, u) => u.name === "Mlem" ? v + 2 : v, implantTaken: (v, u) => u.name === "Mlem" ? v + 0.25 : v },
+    dealt: (n, c, a, t, el) => c.name === "Mlem" && el === "Cosmic" ? 0.4 : 0,
     hooks: { allyActionEnd(state, n, caster, ability, hits) {
       if (caster.name !== "Mlem" || !caster.kit || ability !== caster.kit.ultimate) return;
       const d = ((caster.char.passive || {}).definitions || []).find(x => x.implant), turns = d ? d.implant : 3;

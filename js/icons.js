@@ -1,4 +1,4 @@
-// Small line icons for the round corner buttons (Fast, Leave, Log, Options, Sound), all in one style:
+// Small line icons for the round corner buttons (Auto, Fast, Leave, Log, Options, Sound), all in one style:
 // a 24x24 grid, rounded 2px strokes in the button's text colour. FG.icon(name) gives the <svg> markup.
 (() => {
   // the gear's outline: 8 teeth around a ring, worked out once
@@ -12,6 +12,7 @@
     return `<path d="M${pts.join("L")}Z"/><circle cx="12" cy="12" r="3.2"/>`;
   })();
   const PATHS = {
+    auto: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M18.9 1.8v4h-4"/><path class="fill" d="M9.4 7.4l6.8 4.6-6.8 4.6z"/>',
     fast: '<path class="fill" d="M3.5 6.5l7.5 5.5-7.5 5.5z"/><path class="fill" d="M12.5 6.5l7.5 5.5-7.5 5.5z"/>',
     leave: '<path d="M3 21h18"/><path d="M13 3.5h5.5V21"/><path class="fill soft" d="M5 21V5l8-1.5V21z"/><circle class="fill" cx="10.4" cy="12.5" r="1"/>',
     log: '<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h3.5"/>',

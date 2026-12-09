@@ -10,6 +10,7 @@
   let pendingKey = null;        // ability waiting for a target
   let busy = false;
   let fast = false;
+  let auto = false;             // Auto: the AI (FG.smartChoose) plays the party's turns; stays on between fights until turned off
 
   const root = () => FG.$("battle-board");
   // Fast mode plays everything FAST times as fast (2x) (waits, the canvas and painted effects, the CSS animations), and the
@@ -75,7 +76,7 @@
 
   const buildBoard = () => {
     root().innerHTML = `
-      <div class="battle-btns" id="battle-btns"><button class="rbtn" id="fast-btn" type="button" title="Fast">${FG.icon("fast")}</button><button class="rbtn" id="leave-btn" type="button" title="Leave battle">${FG.icon("leave")}</button></div>
+      <div class="battle-btns" id="battle-btns"><button class="rbtn" id="auto-btn" type="button" title="Auto: the party plays by itself">${FG.icon("auto")}</button><button class="rbtn" id="fast-btn" type="button" title="Fast">${FG.icon("fast")}</button><button class="rbtn" id="leave-btn" type="button" title="Leave battle">${FG.icon("leave")}</button></div>
       <div class="stage-box" id="stage-box"><div class="table">
         <div class="table-top">
           <span class="ribbon" id="wave-label"></span>
@@ -83,6 +84,7 @@
           <span class="perk-bar" id="perk-bar"></span>
           <span class="top-btns" id="top-btns">
             <button class="tbtn opt-proxy" id="p-log" type="button" title="Battle log">${FG.icon("log")}</button>
+            <button class="tbtn" id="p-auto" type="button" title="Auto: the party plays by itself">${FG.icon("auto")}</button>
             <button class="tbtn" id="p-fast" type="button" title="Fast">${FG.icon("fast")}</button>
             <button class="tbtn" id="p-leave" type="button" title="Leave battle">${FG.icon("leave")}</button>
             <button class="tbtn opt-proxy" id="p-opt" type="button" title="Options">${FG.icon("options")}</button>
@@ -119,6 +121,8 @@
     const setFast = on => { fast = on; FG.$("fast-btn").classList.toggle("on", fast); FG.$("p-fast").classList.toggle("on", fast); applySpeed(); };
     FG.$("fast-btn").onclick = FG.$("p-fast").onclick = () => setFast(!fast);
     setFast(fast);   // Fast stays on from the last fight: the buttons show it
+    FG.$("auto-btn").onclick = FG.$("p-auto").onclick = () => setAuto(!auto);
+    setAuto(auto, false);   // so does Auto (the board is drawn right after)
     FG.$("leave-btn").onclick = FG.$("p-leave").onclick = () => run ? FG.show("endless") : FG.showSetup();   // an Endless round is saved after every action
     if (run) FG.$("leave-btn").title = FG.$("p-leave").title = "Your run is saved: continue it from the Gauntlet menu";
     // the phone board's top bar: the log opens as a panel over the board (newest at the bottom, in view);
@@ -400,7 +404,7 @@
     FG.$("sp-pips").innerHTML = Array.from({ length: FG.maxSp(S) }, (_, i) =>
       `<i class="pip ${i < S.sp ? "full" : ""}"></i>`).join("");
     drawActions();
-    if (!busy) setBanner(playing ? `${S.allies[S.active].name}'s turn` : "");
+    if (!busy) setBanner(playing ? `${S.allies[S.active].name}'s turn${auto ? " · Auto" : ""}` : "");
     if (!busy) setRibbon(S.phase === "enemy" ? "enemy" : pendingKey ? "target" : "turn");
     if (S.phase === "won" || S.phase === "lost") showResult();
   };
@@ -409,7 +413,7 @@
   const intentTargets = e => {
     const { move } = e.intent;
     if (move.target === "allEnemies") return null;
-    const taunter = FG.findTaunter(S);
+    const taunter = FG.findTaunter(S, e);
     if (taunter) return [taunter];
     return e.intent.targetIds.map(id => S.allies.concat(S.summons).find(a => a.id === id)).filter(t => t && t.alive);   // the original target: a cover is shown on the cards, not by changing the name here
   };
@@ -487,6 +491,7 @@
 
   const onAbility = key => {
     if (busy || S.phase !== "player") return;
+    if (auto) setAuto(false);   // picking a move yourself takes over from Auto
     const entry = FG.getActions(S).find(a => a.key === key);
     if (!entry || !entry.usable) return;
     const kind = entry.ability.target;
@@ -561,7 +566,8 @@
       const real = move.target === "allEnemies" ? t : FG.coverRedirect(S, [t])[0];
       return dmgLine(real === t ? t.name : `${t.name} (covered: ${real.name} takes it)`, FG.calcDamage(enemy, move, real));
     }).join("") : "";
-    const forced = targets && FG.findTaunter(S) ? '<div class="pop-note">A taunt is forcing this target.</div>' : "";
+    const forced = targets && FG.provoker(S, enemy) ? `<div class="pop-note">Provoked: it must target ${FG.escapeText(FG.provoker(S, enemy).name)}.</div>`
+      : targets && FG.findTaunter(S, enemy) ? '<div class="pop-note">A taunt is forcing this target.</div>' : "";
     return `<div class="pop-title">${FG.escapeText(move.name)}</div>
       <div class="pop-meta">${FG.escapeText(enemy.name)} · ${move.damageType ? `${move.damageType === "magic" ? "Magic" : "Physical"} · ${FG.elementIcon(move.element)} ${move.element}` : "Support"}</div>
       <div class="desc">${FG.richText(FG.describeAbility(move, "enemy"))}</div>
@@ -641,7 +647,7 @@
     }, HOLD_MS) };
   }, true);
   document.addEventListener("pointermove", e => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) endHold(); }, true);
-  document.addEventListener("pointerup", () => { touchAt = Date.now(); endHold(); }, true);
+  document.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") touchAt = Date.now(); endHold(); }, true);   // a mouse is never a finger: on Windows the right-click menu comes after this
   document.addEventListener("pointercancel", endHold, true);
   addEventListener("click", e => {   // runs before the document's own click handlers (the one that closes the box among them)
     if (!eatClick) return;
@@ -649,6 +655,28 @@
     e.stopPropagation();
     e.preventDefault();
   }, true);
+
+  // ---- Auto: whenever it is the party's turn and the board is idle (nothing replaying, no pick or result screen open), the AI
+  // picks the move after a short beat, and it is played like a click. It waits on perk / drop picks and result screens for you.
+  const setAuto = (on, redraw = true) => {
+    auto = on;
+    for (const id of ["auto-btn", "p-auto"]) { const b = FG.$(id); if (b) b.classList.toggle("on", auto); }
+    if (redraw && !busy) refreshAll();   // the turn banner shows "· Auto"
+  };
+  let autoReady = 0;
+  setInterval(() => {
+    const idle = auto && S && !busy && S.phase === "player" && !root().hidden && !FG.$("battle-main").hidden && FG.$("result") && FG.$("result").hidden;
+    if (!idle) { autoReady = 0; return; }
+    if (!autoReady) { autoReady = performance.now(); return; }
+    if (performance.now() - autoReady < 450 / rate()) return;   // a short beat, so each turn can be followed
+    autoReady = 0;
+    let move;
+    try { move = FG.smartChoose(S); } catch (err) { console.warn("auto:", err.message); move = FG.autoChoose(S); }
+    if (!move || !move.key) return;
+    hidePop();
+    if (pendingKey) { pendingKey = null; markTargets(null); }
+    perform(move.key, move.targetId);
+  }, 120);
 
   const onCardClick = id => {
     if (pendingKey && cards[id].classList.contains("targetable")) perform(pendingKey, id);
@@ -843,7 +871,9 @@
           }
           const fxTags = (FG.VFX && FG.VFX.fx && FG.VFX.fx[ev.vfx] && FG.VFX.fx[ev.vfx].tags) || [];
           const onAllies = ["fortress", "batonPass", "pepTalk", "rallyingCheer"].includes(ev.vfx) || fxTags.includes("allies");   // casts aimed at the caster's own side
-          castMs = FG.vfx.cast(ev.vfx, { caster, targets: (onAllies ? aheadIds : foes).slice(0, 5).map(id => cards[id]), color: actCtx.color, opt: ev.vfxOpt });
+          castMs = FG.vfx.cast(ev.vfx, { caster, targets: (onAllies ? aheadIds : foes).slice(0, 5).map(id => cards[id]), color: actCtx.color,
+            opt: ev.stacks != null ? Object.assign({}, ev.vfxOpt, { count: ev.stacks }) : ev.vfxOpt });   // stacks: an attack that grows with them plays for their count (Soul Rend)
+          if (castMs && ev.stacks && ev.vfx === "godkingSoulRend") { const main = cards[foes[0]]; setTimeout(() => main && FG.floatText(main, `Dread ×${ev.stacks}!`, "combo"), castMs); }
           if (castMs && ["batonPass", "pepTalk"].includes(ev.vfx) && !FG.fx.sounds(ev.vfx).cast) FG.audio.play("cheer");
           if (castMs && ev.vfx === "rallyingCheer") FG.audio.play("cheerBig");
           if (castMs && ev.vfx === "swarm") FG.audio.play("squeakSwarm");   // squeaks for as long as the rats run
@@ -875,6 +905,12 @@
           chatSay({ sub: true, cls: "heal", unit, text: `Recovers <b>+${ev.amount}</b> HP` });
           await sleep(350);
         }
+      } else if (ev.type === "hpCost" && card) {   // an ability paid for with HP (Godking's skills)
+        view.hp[ev.targetId] = ev.hpAfter;
+        FG.updateCard(card, unit, view);
+        FG.floatText(card, `-${ev.amount}`, "dmg");
+        chatSay({ sub: true, cls: "dmg", unit, text: `Pays <b>−${ev.amount}</b> HP` });
+        await sleep(300);
       } else if (ev.type === "skip" && card) {   // a sleeping unit loses its turn
         const para = ev.reason === "paralyzed";
         FG.floatText(card, para ? "Paralyzed!" : "Zzz...", "bad");
@@ -911,7 +947,7 @@
         if (ev.kind === "gain" || (ev.kind === "extend" && ev.good)) FG.vfx.effect(card, ev, actCtx.caster, actCtx.color);
         const nm = `<b>${FG.escapeText(ev.name || ev.label)}</b>`;
         chatSay({ sub: true, cls: ev.good ? "good" : "bad", unit, text: ev.kind === "refresh" ? `${nm} refreshed` : ev.kind === "extend" ? `${nm}`
-          : ev.kind === "dispel" ? `Loses ${nm} (pushed out)` : ev.good ? `Gains ${nm}` : `Suffers ${nm}` });
+          : ev.kind === "dispel" ? `Loses ${nm} (pushed out)` : ev.kind === "fail" ? `${nm} fails (no free unique slot)` : ev.kind === "keep" ? `Already has ${nm} (it cannot be refreshed)` : ev.good ? `Gains ${nm}` : `Suffers ${nm}` });
         await sleep(ev.stackId ? 320 : 180);
       } else if (ev.type === "down" && card) {
         view.down[ev.targetId] = true;

@@ -198,7 +198,7 @@ FG.vfx = (() => {
       if (!sleepers.size) { clearInterval(zTimer); zTimer = 0; return; }
       for (const c of sleepers) { if (!c.isConnected || !c.classList.contains("asleep")) { sleepers.delete(c); continue; }
         const r = R(c), z = ["Z", "z", "Z"][Math.floor(Math.random() * 3)];
-        particle(r.x + r.w * rand(0.6, 0.85), r.y + r.h * 0.22, { vx: rand(8, 26), vy: -rand(28, 46), drag: 0.995, life: rand(1.5, 2.1), s0: rand(12, 16), s1: rand(26, 34), shape: "text", text: z, color: "#9cc0ea", spin: 0 }); }
+        particle(r.x + r.w * rand(0.6, 0.85), r.y + r.h * 0.22, { vx: rand(8, 26), vy: -rand(28, 46), drag: 0.995, life: rand(1.5, 2.1), s0: rand(12, 16), s1: rand(26, 34), shape: "text", text: z, color: "#9cc0ea", spin: 0 }).persist = true; }   // ambient: the battle never waits for the Zs (settle)
     }, 650);
   };
   const explode = (card, scale) => { if (!reduced()) explosion(card, scale); };

@@ -108,6 +108,8 @@ const partText = p => ({
   damageDealt: () => `${p.element ? p.element + " " : ""}DMG ${signed(p.value)}`,
   damageTaken: () => `${p.element ? p.element + " " : ""}DMG Taken ${signed(p.value)}`,
   taunt: () => "Taunt",
+  provoke: () => "Single-target attacks must target the one who provoked",
+  lifeshare: () => `The other allies also get ${Math.round(p.value * 100)}% of what Godking's lifesteal heals (split between them), plus anything beyond his Max HP`,
   allyGuard: () => `Allies DMG Res ${signed(p.value)}`,
   dmgReduction: () => `DMG Res ${signed(p.value)}`,
   sleep: () => "Skips its next turn",
@@ -121,19 +123,23 @@ const partText = p => ({
   doubleCounter: () => "Counters twice per hit",
   noSpCost: () => "Abilities cost no SP",
   paralyze: () => `${p.chance}% chance to lose each turn`,
-  venom: () => `When it runs out, bursts for (${p.power}% MATK) ${p.element || "Earth"} Magic damage from the one who stung (a Shield absorbs it; it fades if they are defeated)`,
+  venom: () => `When it runs out, bursts for (${p.power}% MATK) ${p.element || "Earth"} Magic damage from the one who stung (a Shield absorbs it; it fades if they are defeated). Cannot be refreshed: a new [Venom] does nothing while one is on`,
   sapOnHit: () => `${p.chance}% chance per enemy damaged to inflict ${p.stats.map(s => `${STAT_LABEL[s]} ${signed(p.value)}`).join(", ").replace(/, ([^,]*)$/, " or $1")} for ${p.duration}T (random)`,
 }[p.type]());
 
 FG.partText = partText;   // also used for relic texts
 
 // The definition line of a unique (named) buff or debuff: "[Monsterized] : SPD +20%, Cosmic DMG +20%, 2T"
+// GENERIC buffs / debuffs (anyone's: Paralyzed, Asleep, Provoke) are written without brackets, only coloured; UNIQUE ones in [brackets].
+FG.genericNames = () => [...Object.values(FG.NAMED_BUFFS).filter(b => b.generic).map(b => b.name), FG.PROVOKE.name];
+FG.statusName = (name, generic) => generic ? name : `[${name}]`;
 FG.buffLine = (id, duration) => {
   const def = FG.NAMED_BUFFS[id];
-  return `[${def.name}] : ${def.effects.map(partText).join(", ")}, ${duration}T`;
+  return `${FG.statusName(def.name, def.generic)} : ${def.effects.map(partText).join(", ")}, ${duration}T`;
 };
 // The definition line of the implanted weakness (Mlem): one text, used by every ability that names [Weakness]
 FG.implantLine = duration => `[${FG.IMPLANT.name}] : ${FG.IMPLANT.line(duration)}`;
+FG.provokeLine = duration => `${FG.PROVOKE.name} : ${FG.PROVOKE.line(duration)}`;   // generic: no brackets
 FG.coverLine = duration => `[${FG.COVER.name}] : ${FG.COVER.line(duration)}`;
 // The definition line of a stack debuff: "[Rats] : Max 5 stacks, ..."
 // The definition line of a character's own resource: "[Tidal Charge] : Max 3 stacks. ..."
@@ -150,6 +156,8 @@ FG.definitionLines = ability => {
     else if (e.type === "stacks") out.push(FG.stackLine(e.id));
     else if (e.type === "implant") out.push(FG.implantLine(e.duration));
     else if (e.type === "cover") out.push(FG.coverLine(e.duration));
+    else if (e.type === "provoke") out.push(FG.provokeLine(e.duration));
+    else if (e.type === "consumeStacks") out.push(FG.stackLine(e.id));
     else if (e.type === "setCharge") out.push(FG.chargeLine(e.id));
     else if (e.type === "releaseCharge") out.push(FG.chargeLine(e.id), FG.stackLine(e.stack));
   }
@@ -158,8 +166,10 @@ FG.definitionLines = ability => {
     else if (d.implant) out.push(FG.implantLine(d.implant));
     else if (d.stack) out.push(FG.stackLine(d.stack));
     else if (d.charge) out.push(FG.chargeLine(d.charge));
+    else if (d.provoke) out.push(FG.provokeLine(d.provoke));
   }
   if (ability.perStack) out.push(FG.stackLine(ability.perStack.id));
+  if (ability.stackBonus) out.push(FG.stackLine(ability.stackBonus.id));
   if (ability.detonate) out.push(FG.stackLine(ability.detonate));
   return [...new Set(out)];
 };
@@ -203,14 +213,15 @@ FG.describeAbility = (a, side = "ally", element = null) => {
   const generic = new Map();   // generic buffs / debuffs given to the same targets read as one sentence: "Grants ATK +20% for 3T and MATK +20% for 3T to ..."
   for (const e of a.effects || []) {
     if (e.type === "heal") parts.push(`Heals ${e.to === "lowestAlly" ? "the ally with the lowest HP" : who} for (${e.power}% ${e.scale === "maxhp" ? "Max HP" : (e.scale || "matk").toUpperCase()})`);
-    else if (e.type === "cleanse") parts.push(`Removes ${e.count || 1} debuff${(e.count || 1) > 1 ? "s" : ""} from ${who}`);
+    else if (e.type === "cleanse") parts.push(`Removes ${e.count || 1} generic debuff${(e.count || 1) > 1 ? "s" : ""} from ${who}`);
     else if (e.type === "energy") parts.push(`${e.othersOnly ? "Every other ally" : who} gains ${e.value} energy`);
     else if (e.type === "shield") parts.push(apply(e, `(Shield ${e.power}% ${(e.scale || "def").toUpperCase()})`, true));
     else if (["statMod", "damageDealt", "damageTaken", "dmgReduction", "taunt"].includes(e.type)) {
       const good = FG.buffSpec(e).good, key = `${e.to || ""}|${good}|${e.chance}`, one = `${partText(e)} for ${e.duration}T`;
       if (generic.has(key)) { const g = generic.get(key); g.texts.push(one); parts[g.at] = apply(g.first, g.texts.join(" and "), good); }
       else { generic.set(key, { first: e, texts: [one], at: parts.length }); parts.push(apply(e, one, good)); }
-    } else if (e.type === "buff") parts.push(apply(e, `[${FG.NAMED_BUFFS[e.id].name}]`, FG.NAMED_BUFFS[e.id].good !== false));
+    } else if (e.type === "buff") { const d = FG.NAMED_BUFFS[e.id]; parts.push(apply(e, d.generic ? `${d.name} for ${e.duration}T` : `[${d.name}]`, d.good !== false)); }
+    else if (e.type === "provoke") parts.push(apply(e, `${FG.PROVOKE.name} for ${e.duration}T`, false));
     else if (e.type === "cover") parts.push(apply(e, `[${FG.COVER.name}]`, true));
     else if (e.type === "venom") parts.push(apply(e, `[Venom] for ${e.duration}T`, false) + ` ([Venom] : ${partText(e)})`);
     else if (e.type === "burrow") parts.push("Burrows underground: it cannot be targeted or hit until its next turn");
@@ -250,9 +261,16 @@ FG.richParts = text => {
   for (const c of Object.values(FG.CHARGE_TYPES || {})) good[c.name] = c.good;
   good[FG.IMPLANT.name] = FG.IMPLANT.good;
   good[FG.COVER.name] = FG.COVER.good;
+  good[FG.PROVOKE.name] = FG.PROVOKE.good;
+  good.Venom = false;
+  const genericNames = FG.genericNames(), genericGood = Object.fromEntries(genericNames.map(n => [n, good[n]]));
   const unique = new Set([...Object.values(FG.CHARGE_TYPES || {}).filter(c => c.unique), ...Object.values(FG.NAMED_BUFFS).filter(b => b.aura)].map(c => c.name));   // a character's unique effect: purple
   const nameSpan = n => `<span class="${unique.has(n) ? "bf-unique" : good[n] ? "bf-good" : "bf-bad"}">[${n}]</span>`;
   const name = s => s.replace(/\[([^\]]+)\]/g, (m, n) => good[n] === undefined ? m : nameSpan(n));
+  // generic ones (no brackets): the bare word is coloured
+  const genSpan = n => `<span class="${genericGood[n] ? "bf-good" : "bf-bad"}">${n}</span>`;
+  const genRe = genericNames.length ? new RegExp(`(?<![\\[\\w])(${genericNames.join("|")})(?![\\]\\w])`, "g") : null;
+  const genericName = s => genRe ? s.replace(genRe, n => genSpan(n)) : s;
   // generic buffs read "SPD +20% for 2T": coloured by whether the change helps (damage TAKEN going down helps)
   const els = Object.keys(FG.ELEMENTS).join("|");
   const genericRe = new RegExp(`((?:(?:${els}) )?(?:ATK|MATK|DEF|MDEF|SPD|DMG Taken|DMG) ([+-])\\d+%)( for \\d+T)`, "g");
@@ -261,10 +279,12 @@ FG.richParts = text => {
     return `<span class="${(whole.includes("DMG Taken") ? !up : up) ? "bf-good" : "bf-bad"}">${whole}</span>${dur}`;
   });
   const lines = String(text).split("\n");
-  const isDef = l => /^\[[^\]]+\] :/.test(l);
+  const isGenDef = l => genericNames.some(n => l.startsWith(`${n} : `));
+  const isDef = l => /^\[[^\]]+\] :/.test(l) || isGenDef(l);
   return {
-    body: lines.filter(l => !isDef(l)).map(l => generic(name(esc(l)))).join("<br>"),
+    body: lines.filter(l => !isDef(l)).map(l => genericName(generic(name(esc(l))))).join("<br>"),
     defs: lines.filter(isDef).map(l => {
+      if (isGenDef(l)) { const n = genericNames.find(n => l.startsWith(`${n} : `)); return { name: genSpan(n), text: esc(l.slice(n.length + 3)) }; }
       const [, n, rest] = l.match(/^\[([^\]]+)\] : (.*)$/);
       return { name: good[n] === undefined ? esc(`[${n}]`) : nameSpan(n), text: esc(rest) };
     }),

@@ -53,11 +53,14 @@ FG.fx = (() => {
   const R = el => { const r = el.getBoundingClientRect(), o = moved.get(el) || { x: 0, y: 0 }; return { x: r.left - o.x, y: r.top - o.y, w: r.width, h: r.height, cx: r.left - o.x + r.width / 2, cy: r.top - o.y + r.height / 2 }; };
   const fieldEl = () => document.querySelector("#stage-box .table") || document.querySelector("#stage-box") || document.body;
   const unitOf = inst => { const el = inst.ctx.targets[0] || inst.ctx.caster || document.querySelector(".fcard"); return el ? R(el).w / 111.4 : 1; };   // board pixels -> screen pixels
-  // anchor.from "caster": the layer rides the caster -> anchor line (its travel track: 0 at the caster, 1 at the anchor), lifted by anchor.lob px
+  // anchor.from "caster": the layer rides the caster -> anchor line (its travel track: 0 at the caster, 1 at the anchor), lifted by anchor.lob px;
+  // anchor.fromOy moves the caster's end of that line up or down (board px, like oy: Godking's crown floats above his card)
+  const fromPoint = (L, inst) => { const c = R(inst.ctx.caster), oy = (L.anchor && L.anchor.fromOy) || 0;
+    return oy ? Object.assign({}, c, { cy: c.cy + oy * unitOf(inst) * (inst.mirror ? -1 : 1) }) : c; };
   const points = (L, inst, lt) => {
     const P = anchorPoints(L, inst), A = L.anchor || {};
     if (A.from !== "caster" || !inst.ctx.caster || lt === undefined) return P;
-    const c = R(inst.ctx.caster), k = C.transformAt(L, lt).travel, lift = Math.sin(Math.PI * Math.max(0, Math.min(1, k))) * (A.lob || 0) * unitOf(inst);
+    const c = fromPoint(L, inst), k = C.transformAt(L, lt).travel, lift = Math.sin(Math.PI * Math.max(0, Math.min(1, k))) * (A.lob || 0) * unitOf(inst);
     return P.map(p => Object.assign({}, p, { cx: c.cx + (p.cx - c.cx) * k, cy: c.cy + (p.cy - c.cy) * k - lift }));
   };
   const anchorPoints = (L, inst) => {
@@ -85,7 +88,7 @@ FG.fx = (() => {
   const aimOf = (L, inst, A) => {
     if (!(L.anchor && L.anchor.aim)) return 0;
     let l = lineOf(inst), m = inst.mirror ? -1 : 1;
-    if (A && L.anchor.from === "caster" && inst.ctx.caster) { const c = R(inst.ctx.caster), dx = A.cx - c.cx, dy = A.cy - c.cy, n = Math.hypot(dx, dy); if (n > 2) l = { x: dx / n, y: dy / n }; }
+    if (A && L.anchor.from === "caster" && inst.ctx.caster) { const c = fromPoint(L, inst), dx = A.cx - c.cx, dy = A.cy - c.cy, n = Math.hypot(dx, dy); if (n > 2) l = { x: dx / n, y: dy / n }; }
     return Math.atan2(l.y, l.x) - Math.atan2(-m, 0);
   };
 

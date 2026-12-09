@@ -91,7 +91,7 @@ FG.PASSIVES.cheerleader = {
     if (caster !== owner || owner.effects.some(e => e.buffKey === p.companion)) return;
     FG.engine.applyEffect(state, owner, owner, { type: "buff", id: p.companion, duration: 1 });
   },
-  damageDealt(state, owner, caster, target, p) {
+  damageDealt(state, owner, caster, target, amount, p) {
     if (!caster.effects.some(e => e.good && e.sourceId === owner.id)) return;
     const key = `${state.actionCount}:${caster.id}`;
     if (owner._cheerKey === key) return;
@@ -103,7 +103,7 @@ FG.PASSIVES.cheerleader = {
 // Soloko: [Lucky Seven] (his own resource, FG.CHARGE_TYPES.luckySeven) fills up and pays out.
 //   +1 whenever an enemy attack takes HP from an ally (each ally an area attack hurts counts; a hit a Shield fully soaks does not), +1 per action he takes, +`waveGain` at each wave start.
 //   At 7 (checked when his action or an enemy's turn ends): all stacks go, "Jackpot" hits every enemy (`payday`: Split, % of DEF)
-//   and every ally gets the `shield` again. When an enemy hits him and he is still standing, `paralyzeChance`% to give it [Paralyzed] 1T.
+//   and every ally gets the `shield` again. When an enemy hits him and he is still standing, `paralyzeChance`% to give it Paralyzed 1T.
 const soloko = {
   gain(state, owner, n) { if (owner.stack && n) FG.engine.setCharge(state, owner, Math.min(owner.stack.max, owner.stack.count + n)); },
   payout(state, owner, p) {
@@ -128,7 +128,8 @@ FG.PASSIVES.houseAlwaysWins = {
   waveStart(state, owner, p) { soloko.gain(state, owner, p.waveGain || 0); },
   allyHit(state, owner, target, attacker, amount, p) { if (amount > 0 || !p.onlyHurt) soloko.gain(state, owner, 1); },
   unitHit(state, owner, target, attacker, amount, p) {
-    if (target !== owner || !attacker.alive || state.rng.next() * 100 >= p.paralyzeChance) return;
+    const chance = state.endless ? FG.Endless.tweak(state, owner, "paralyzeChance", p.paralyzeChance) : p.paralyzeChance;   // Lucky Dice (Gauntlet)
+    if (target !== owner || !attacker.alive || state.rng.next() * 100 >= chance) return;
     FG.engine.applyEffect(state, owner, attacker, { type: "buff", id: "paralyzed", duration: 1, skipTick: true });   // the turn it is given on does not count: it is up for the attacker's next turn
   },
   allyActionEnd(state, owner, caster, ability, hits, p) {
@@ -209,5 +210,49 @@ FG.PASSIVES.tailwind = {
     FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Tailwind", cost: 0, spGain: 0, passive: true, cast: true, vfx: p.vfx, approach: "ranged", say: "Tailwind! Everyone, go!" });
     FG.engine.log(state, `${owner.name}: Tailwind (the whole team acts)`);
     FG.engine.teamTurn(state, "tailwindTurn");
+  },
+};
+
+// Godking: every enemy that hits him gains [Dread]; his damage heals him (lifesteal), more per [Dread] on the target; while
+// [Communion] (his ultimate) is up, the other allies also share `lifeshare` of that healing (a copy, split between them), plus whatever overflowed his Max HP.
+// His damage rising as his HP falls is the passive's `lowHp` (FG.lowHpBonus); his skills' HP costs are `hpCost` on each ability.
+//   lifesteal  share of the damage he deals that heals him;   perDread  added per [Dread] on the target
+//   dreadOnHit  [Dread] stacks an enemy gains each time it hits him
+FG.PASSIVES.hollowCrown = {
+  unitHit(state, owner, target, attacker, amount, p) {
+    if (target === owner && attacker.alive && attacker.side === "enemy") FG.engine.addStacks(state, attacker, "dread", p.dreadOnHit, owner.id);
+  },
+  damageDealt(state, owner, caster, target, amount, p) {
+    if (caster !== owner || target.side !== "enemy" || amount <= 0) return;
+    const rate = p.lifesteal + p.perDread * FG.stacksOf(target, "dread");
+    FG.PASSIVES.hollowCrown.drain(state, owner, Math.round(amount * rate));
+  },
+  drain(state, owner, heal) {
+    if (heal <= 0 || !owner.alive) return;
+    const share = FG.effectSum(owner, "lifeshare");
+    const others = FG.engine.living(state.allies).filter(a => a !== owner);
+    // Gauntlet, Hollow Throne: while [Communion] is up, overhealing becomes a Shield, up to `cap` of that ally's Max HP in all
+    const cap = share && state.endless ? FG.Endless.tweak(state, owner, "communionShield", 0) : 0;
+    const give = (unit, amount) => {   // heal; what is left over (overheal) becomes a shield if allowed; returns the overheal not used
+      const over = Math.max(0, amount - (unit.maxHp - unit.hp));
+      FG.engine.healUnit(state, owner, unit, amount);
+      return over > 0 && cap ? over - FG.PASSIVES.hollowCrown.shieldUp(state, owner, unit, over, cap) : over;
+    };
+    if (!share || !others.length) { FG.engine.healUnit(state, owner, owner, heal); return; }
+    const overflow = give(owner, heal);   // his overheal: his own shield first (Hollow Throne), the rest passes on
+    const each = Math.floor((Math.round(heal * share) + overflow) / others.length);   // a copy of `share` of it, plus what overflowed him, split between them
+    if (each > 0) for (const a of others) give(a, each);
+  },
+  // Grow `unit`'s Shield by up to `amount`, never past `cap` × its Max HP in all (a bigger Shield it already has is left alone). Returns what was used.
+  shieldUp(state, owner, unit, amount, cap) {
+    if (!unit.alive) return 0;
+    const room = Math.max(0, Math.floor(unit.maxHp * cap) - FG.shieldTotal(unit)), add = Math.min(room, Math.round(amount));
+    if (add <= 0) return 0;
+    const have = unit.effects.find(e => e.type === "shield");
+    if (have) have.value += add;
+    else unit.effects.push({ type: "shield", value: add, turns: Infinity, buffKey: "shield", name: "Shield", good: true, icon: "shield", sourceId: owner.id });
+    FG.engine.log(state, `  ${unit.name}: overheal becomes a ${add} shield`);
+    FG.engine.emit(state, { type: "effect", targetId: unit.id, label: "Shield", kind: "gain", name: "Shield", good: true, shieldAfter: FG.shieldTotal(unit) });
+    return add;
   },
 };
