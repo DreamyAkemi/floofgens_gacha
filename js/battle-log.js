@@ -48,11 +48,13 @@
     download(state, extra) {
       const data = this.build(state, extra);
       if (!data) return;
+      const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+      const name = `floofquest-${data.encounter.id}-${data.result}-${stamp}.json`;
+      if (window.FloofApp && window.FloofApp.saveFile) { window.FloofApp.saveFile(name, JSON.stringify(data)); return; }   // the Android app: saved to Downloads (it has no browser downloads)
       const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
       const a = document.createElement("a");
-      const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
       a.href = URL.createObjectURL(blob);
-      a.download = `floofquest-${data.encounter.id}-${data.result}-${stamp}.json`;
+      a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     },

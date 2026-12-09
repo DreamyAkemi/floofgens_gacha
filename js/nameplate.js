@@ -94,9 +94,11 @@
       el.style.fontSize = "";
       plate.classList.toggle("empty", !text);
       if (!text) return;
+      // the text's room: 700px, or less on a narrow (portrait) board
+      const room = plate.parentElement ? Math.min(MAX_TEXT, plate.parentElement.offsetWidth - PAD * 2 - END * 2) : MAX_TEXT;
       let w = el.offsetWidth, size = parseFloat(getComputedStyle(el).fontSize);
-      while (w > MAX_TEXT && size > MIN_FONT) { size -= 0.5; el.style.fontSize = `${size}px`; w = el.offsetWidth; }
-      animate(plate, Math.max(MIN_TEXT, Math.min(MAX_TEXT, w)) + PAD * 2 + END * 2);
+      while (w > room && size > MIN_FONT) { size -= 0.5; el.style.fontSize = `${size}px`; w = el.offsetWidth; }
+      animate(plate, Math.max(MIN_TEXT, Math.min(room, w)) + PAD * 2 + END * 2);
     },
     // "turn" | "target" | "enemy" | "ult"
     state(s) { const plate = FG.$("nameplate"); if (plate) plate.dataset.state = s; },

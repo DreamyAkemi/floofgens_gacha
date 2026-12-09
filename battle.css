@@ -389,9 +389,8 @@
 .has-skillPoint .sp-row .pip{width:34px;height:34px}
 
 /* the stage keeps a fixed 16:9 shape and is scaled to fit; a note asks phones held upright to turn */
-.stage-box{position:relative;margin:10px auto}
-.rotate-note{display:none;min-height:60vh;place-items:center;text-align:center;padding:24px;color:var(--cream);font:700 20px var(--serif)}
-@media(orientation:portrait) and (max-width:760px){.stage-box{display:none}.rotate-note{display:grid}}
+.stage-box{position:relative;margin:10px auto;overflow:hidden}   /* the board never widens the page (a phone would zoom out) */
+/* (phones held upright get the portrait board instead: .table.portrait at the end of this file) */
 
 
 /* Summons (rats) riding on an ally's card: left edge, same look as the buff badges */
@@ -471,7 +470,8 @@
 .action-band .action-panel{justify-content:flex-start;padding-top:30px;box-sizing:border-box}   /* the abilities sit halfway between the allies and the SP drawer */
 
 /* bottom row: chat log on the left, turn order in the middle with the skill points sitting on top of it */
-.table>.chat{position:absolute;left:62px;bottom:16px;width:250px;height:180px;margin:0}
+.table>.chat-wrap{position:absolute;left:62px;bottom:16px;width:250px;height:180px;margin:0}
+.chat-wrap>.chat{width:100%;height:100%}
 /* the skill points: a drawer pulled out from behind the turn order panel (its rim stays whole), "SP" then the orbs */
 .turn-order{position:relative;z-index:2}
 .sp-row{position:absolute;left:50%;bottom:calc(100% - 10px);transform:translateX(-50%);z-index:1;margin:0;display:flex;align-items:center;gap:10px;white-space:nowrap;
@@ -671,3 +671,88 @@ button.ei-card:hover{transform:translateY(-4px);box-shadow:0 10px 18px #0004}
 .ee-chip.t-silver{border-color:#aab5c2}.ee-chip.t-gold{border-color:#e0b43a}
 .ee-chip.t-prismatic{border-color:transparent;background:linear-gradient(#fffaf0,#fffaf0) padding-box,linear-gradient(135deg,#ff9be4,#7ccfff,#a8f08a,#b07cff) border-box}
 .ee-chip:hover{filter:brightness(1.05);transform:translateY(-1px)}
+
+/* ================= the portrait board (a phone held upright) =================
+   The same board, 600 wide and as tall as the screen (js/battle-board.js fitStage). Top bar: the round label, then the
+   Log, Fast, Leave, Options and Sound buttons; then enemies, the banner, the party and the abilities (2x2, always there),
+   spaced evenly; the SP drawer on the turn order at the bottom. The log opens as a panel over the board. */
+.table.portrait{--cw:136px;padding:14px 18px 132px;border:0}   /* narrower cards with wide gaps: the buff / debuff icons and stack counters outside each card's edges need room */
+.table.portrait .table-top{grid-template-columns:auto 1fr;gap:8px 10px;min-height:56px;margin:0;align-content:start;position:static}   /* (static: the perk row below places itself on the board) */
+.table.portrait .table-top>:not(.perk-bar){position:relative;z-index:1}
+.table.portrait .table-top .ribbon{grid-column:1;grid-row:1;align-self:center;margin:0}
+.table.portrait .table-top .perk-bar:empty{display:none}
+.table.portrait .hint{display:none}
+/* Gauntlet perks: a centred row under the abilities, just above the SP drawer */
+.table.portrait .perk-bar{position:absolute;left:0;right:0;justify-self:stretch;bottom:134px;justify-content:center;min-height:0;gap:8px;padding:0;z-index:4}
+.table.portrait:has(.perk-bar:not(:empty)){padding-bottom:192px}
+.table.portrait .ribbon{font-size:16px}
+.table.portrait .row{gap:50px;flex-wrap:nowrap}
+.table.portrait .enemies[data-n="4"]{--cw:110px;gap:26px}
+.table.portrait .enemies[data-n="5"]{--cw:92px;gap:14px}
+.table.portrait .has-cardFrame .enemy .fcard-name,.table.portrait .enemy .fcard-name{padding:0 8px 0 24px}   /* clear of the A/B/C badge */
+.table.portrait .fcard.boss{width:calc(var(--cw)*1.1)}   /* a boss is only a little bigger here */
+.table.portrait .enemy-slot:has(.boss) .intent{width:calc(var(--cw)*1.1 + 14px)}
+.table.portrait .enemy-slot:has(.boss){margin-top:-20px}
+.table.portrait .fcard{margin-bottom:22px}
+.table.portrait .mat{max-width:none}
+/* the party sits just above the abilities; the spare height is shared out above the enemies, between them and the
+   banner, and between the banner and the party (each at least a small gap) */
+.table.portrait>.enemies{margin-top:auto}
+.table.portrait>.mat{margin:auto 0 0;padding:12px 0}
+.table.portrait>.allies{margin-top:auto}
+.table.portrait>.action-band{margin-top:22px}
+/* the top bar's round buttons, all in one style (FG.icon) */
+.top-btns{display:none}
+.table.portrait .top-btns{display:flex;gap:8px;grid-column:2;grid-row:1;justify-self:end}
+.tbtn{width:52px;height:52px;border-radius:50%;border:2.5px solid #e2c27a;background:#3b2614e6;color:#fff3cf;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 2px 0 #0006}
+.tbtn.on{background:#7a4f22;color:#ffd77a}
+.tbtn:active{transform:translateY(1px)}
+.tbtn .ui-icon{width:56%;height:56%}
+/* the log: a panel over the board, newest line at the bottom */
+.chat-head{display:none}
+.table.portrait>.chat-wrap{display:none;position:absolute;left:14px;right:14px;top:84px;bottom:132px;width:auto;height:auto;z-index:30;flex-direction:column;
+  background:#3a2412f5;border:3px solid #5b3a1e;border-radius:14px;box-shadow:0 0 0 1px #d9b97a,0 10px 40px #000b}
+.table.portrait>.chat-wrap.open{display:flex}
+.table.portrait .chat-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 8px 16px;font:700 20px var(--display,Georgia);color:#f3d48a;border-bottom:1px solid #d9b97a55}
+.chat-close{width:40px;height:40px;border-radius:50%;border:2px solid #e2c27a;background:#2a1a0e;color:#fff3cf;font-size:18px;cursor:pointer}
+.table.portrait .chat-wrap .chat{flex:1;min-height:0;height:auto;overflow-y:auto;background:none;border:0;box-shadow:none;border-radius:0;padding:10px 12px;font-size:16px;-webkit-overflow-scrolling:touch}
+.table.portrait .chat-line.sub{font-size:14px}
+.table.portrait .chat-line.system{font-size:14px}
+/* the abilities: a 2x2 grid as wide as the board */
+.table.portrait .action-band{display:block;flex:0 0 auto}
+.table.portrait .action-panel{min-height:0;padding:0}
+.table.portrait .actions{display:grid;grid-template-columns:1fr 1fr;gap:20px 16px;width:100%;min-height:192px}
+.table.portrait .actions.idle{opacity:.55;filter:saturate(.6)}
+.table.portrait .ability-row{display:contents}
+.table.portrait .ability{width:auto;min-height:86px;padding-left:22px}
+.table.portrait .ability .a-name{font-size:21px}
+.table.portrait .ability .a-cost{font-size:15px;padding:2px 12px}
+.table.portrait .ability .a-icon{width:44px;height:46px}
+.table.portrait .ability .a-el{width:74px;height:74px}
+/* the bottom: SP drawer on the turn order, as wide as it can be */
+/* the turn order: the whole width of the screen, flush with its bottom (a rim on top only) */
+.table.portrait .bottom-bar{left:0;right:0;bottom:0;width:auto;transform:none}
+.table.portrait .turn-order{justify-content:flex-start;overflow:hidden;border-width:3px 0 0;border-radius:16px 16px 0 0;box-shadow:0 -1px 0 1px #d9b97a,0 -4px 14px #0004;padding:10px 18px 14px}
+.table.portrait .to-track{overflow:hidden;flex:1;min-width:0}
+.table.portrait .sp-row .mat-label{font-size:26px}
+.table.portrait .sp-row .pip,.has-skillPoint .table.portrait .sp-row .pip{width:28px;height:28px}
+/* overlays on the portrait board (results, Gauntlet picks, run end): the board's width, not the screen's (vw is too small here) */
+.table.portrait .result-card{max-width:none;width:calc(100% - 24px);box-sizing:border-box;max-height:calc(100% - 40px);padding:18px 16px}
+.table.portrait .ep-cards,.table.portrait .ee-items{gap:10px}
+.table.portrait .ep-cards .ei-card{width:calc((100% - 20px) / 3);min-width:0;box-sizing:border-box}
+.table.portrait .stat-table{overflow-x:auto;-webkit-overflow-scrolling:touch}   /* the per-ally columns swipe sideways */
+.table.portrait .stat-row{width:max-content;min-width:100%}
+
+/* touch: a long press shows info, so the phone's own long-press menu, text selection and image drag stay out of the way */
+@media (hover:none){.table{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.table img{-webkit-user-drag:none}}
+
+/* phones: the team pick shows four characters per row */
+@media(max-width:520px){
+  .roster-mini{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .chip{padding:6px 2px 5px;gap:2px}
+  .chip img{width:min(52px,100%);height:auto;aspect-ratio:1}
+  .chip-name{font-size:12.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chip-role{font-size:8.5px;letter-spacing:.4px}
+  .chip-meta{top:3px;left:3px;width:15px;height:15px;padding:1.5px}
+  .chip-meta .element-icon{width:12px;height:12px}
+}

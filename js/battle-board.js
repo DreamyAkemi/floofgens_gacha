@@ -12,7 +12,20 @@
   let fast = false;
 
   const root = () => FG.$("battle-board");
-  const sleep = ms => new Promise(r => setTimeout(r, fast ? ms / 5 : ms));
+  // Fast mode plays everything FAST times as fast (2x) (waits, the canvas and painted effects, the CSS animations), and the
+  // replay still waits for each animation to finish before the next step starts, so nothing overlaps.
+  const FAST = 2;
+  const rate = () => (fast ? FAST : 1);
+  const sleep = ms => new Promise(r => setTimeout(r, ms / rate()));
+  let rateRaf = 0;
+  const speedCss = () => {   // the effects' clocks and every running CSS / Web animation (dashes, hits, numbers, the cut-in...) at that rate
+    const r = fast && !FG.$("battle-board").hidden ? FAST : 1;   // (back to normal on the menus)
+    if (FG.vfx.ctl) FG.vfx.ctl.speed = r;
+    if (FG.fx && FG.fx.ctl) FG.fx.ctl.speed = r;
+    for (const a of document.getAnimations()) if (a.playbackRate !== r) a.playbackRate = r;
+    rateRaf = fast ? requestAnimationFrame(speedCss) : 0;
+  };
+  const applySpeed = () => { cancelAnimationFrame(rateRaf); speedCss(); };
   const unitsById = () => Object.fromEntries([...S.allies, ...S.summons, ...shownEnemies, ...S.enemies].map(u => [u.id, u]));
 
   // opts.endless: an Endless run (this board plays its current round); opts.resume: replay the round's saved choices first
@@ -62,13 +75,19 @@
 
   const buildBoard = () => {
     root().innerHTML = `
-      <div class="rotate-note">Please turn your device sideways to play.</div>
-      <div class="battle-btns" id="battle-btns"><button class="btn small" id="fast-btn">⏩ Fast</button><button class="btn small" id="leave-btn">Leave battle</button></div>
+      <div class="battle-btns" id="battle-btns"><button class="rbtn" id="fast-btn" type="button" title="Fast">${FG.icon("fast")}</button><button class="rbtn" id="leave-btn" type="button" title="Leave battle">${FG.icon("leave")}</button></div>
       <div class="stage-box" id="stage-box"><div class="table">
         <div class="table-top">
           <span class="ribbon" id="wave-label"></span>
           <span class="hint">Hover abilities, enemy moves and buffs for details. Right-click a character for their profile</span>
           <span class="perk-bar" id="perk-bar"></span>
+          <span class="top-btns" id="top-btns">
+            <button class="tbtn opt-proxy" id="p-log" type="button" title="Battle log">${FG.icon("log")}</button>
+            <button class="tbtn" id="p-fast" type="button" title="Fast">${FG.icon("fast")}</button>
+            <button class="tbtn" id="p-leave" type="button" title="Leave battle">${FG.icon("leave")}</button>
+            <button class="tbtn opt-proxy" id="p-opt" type="button" title="Options">${FG.icon("options")}</button>
+            <button class="tbtn opt-proxy" id="p-mute" type="button" title="Sound"></button>
+          </span>
         </div>
         <div class="row enemies" id="enemy-row"></div>
         <div class="mat">${FG.nameplate.markup()}</div>
@@ -78,7 +97,7 @@
             <div class="actions" id="actions"></div>
           </div>
         </div>
-        <div class="chat" id="chat" title="Battle log"></div>
+        <div class="chat-wrap" id="chat-wrap"><div class="chat-head">Battle log<button class="chat-close" id="chat-close" type="button" title="Close">✕</button></div><div class="chat" id="chat" title="Battle log"></div></div>
         <div class="bottom-bar">
           <div class="turn-order" id="turn-order" title="Turn order"></div>
           <div class="sp-row" title="Skill points"><span class="mat-label">SP</span><span id="sp-pips"></span></div>
@@ -97,9 +116,24 @@
     chatSay({ system: run ? `Round ${run.round}: ${S.enemies.map(e => e.name).join(", ")} (${S.endless.queue.length} more to come)` : `Wave 1: ${S.enemies.map(e => e.name).join(", ")}` });
     fitStage();
     fitNames();
-    FG.$("fast-btn").onclick = e => { fast = !fast; e.target.classList.toggle("on", fast); };
-    FG.$("leave-btn").onclick = () => run ? FG.show("endless") : FG.showSetup();   // an Endless round is saved after every action
-    if (run) FG.$("leave-btn").title = "Your run is saved: continue it from the Gauntlet menu";
+    const setFast = on => { fast = on; FG.$("fast-btn").classList.toggle("on", fast); FG.$("p-fast").classList.toggle("on", fast); applySpeed(); };
+    FG.$("fast-btn").onclick = FG.$("p-fast").onclick = () => setFast(!fast);
+    setFast(fast);   // Fast stays on from the last fight: the buttons show it
+    FG.$("leave-btn").onclick = FG.$("p-leave").onclick = () => run ? FG.show("endless") : FG.showSetup();   // an Endless round is saved after every action
+    if (run) FG.$("leave-btn").title = FG.$("p-leave").title = "Your run is saved: continue it from the Gauntlet menu";
+    // the phone board's top bar: the log opens as a panel over the board (newest at the bottom, in view);
+    // Options and Sound work the page's own buttons (hidden on this board), with the options panel dropping below
+    const logWrap = FG.$("chat-wrap");
+    FG.$("p-log").onclick = () => { logWrap.classList.toggle("open"); FG.$("p-log").classList.toggle("on", logWrap.classList.contains("open")); FG.$("chat").scrollTop = 1e9; };
+    FG.$("chat-close").onclick = () => { logWrap.classList.remove("open"); FG.$("p-log").classList.remove("on"); };
+    FG.$("p-opt").onclick = () => {
+      const panel = FG.$("options-panel"), b = FG.$("p-opt").getBoundingClientRect();
+      FG.$("options-btn").click();
+      if (!panel.hidden) Object.assign(panel.style, { top: `${b.bottom + 8}px`, right: `${Math.max(8, innerWidth - b.right)}px`, bottom: "auto" });
+    };
+    const muteIcon = () => { const m = FG.$("mute-btn"); FG.$("p-mute").innerHTML = m ? m.innerHTML : FG.icon("sound"); };
+    FG.$("p-mute").onclick = () => { FG.$("mute-btn").click(); };
+    muteIcon();
     // a fight can have its own painted battlefield (encounter.background, set in FloofStudio's Encounters tab); else the wooden table
     const tb = root().querySelector(".table"), bg = encounter && encounter.background;
     tb.classList.toggle("stage-bg", !!bg);
@@ -138,7 +172,7 @@
     slot.dataset.closing = "1";
     const close = () => { slot.style.width = `${slot.offsetWidth}px`; void slot.offsetWidth; slot.classList.add("gone"); };
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) { slot.classList.add("gone"); return; }
-    setTimeout(close, fast ? 120 : 650);
+    setTimeout(close, 650 / rate());
   };
   // Endless: after an action, a spot whose enemy fell and that nobody dropped into is empty for good (the queue ran out): close it.
   const closeEmptySpots = () => {
@@ -156,22 +190,38 @@
   };
   // The board is drawn at a fixed 1600x900 and scaled to the space available (see .table in battle.css).
   const STAGE_W = 1600, STAGE_H = 900;
+  // A phone held upright gets the portrait board: 600 wide, as tall as the screen's shape allows (battle.css .table.portrait).
+  const PORTRAIT_W = 600, PORTRAIT_H = [980, 1400];
+  const isPortrait = () => innerHeight > innerWidth * 1.1;
   const fitStage = () => {
     const box = FG.$("stage-box");
     if (!box || FG.$("battle-board").hidden) return;
+    const tb = box.firstElementChild, portrait = isPortrait();
+    tb.classList.toggle("portrait", portrait);
+    document.body.classList.toggle("portrait-board", portrait);
     const availW = box.parentElement.clientWidth;
-    const availH = innerHeight - box.getBoundingClientRect().top - 12;
-    const s = Math.max(0.3, Math.min(availW / STAGE_W, availH / STAGE_H, 1.5));
-    box.style.width = `${STAGE_W * s}px`;
-    box.style.height = `${STAGE_H * s}px`;
-    box.firstElementChild.style.setProperty("--s", s);
+    const availH = portrait ? innerHeight : innerHeight - box.getBoundingClientRect().top - 12;   // portrait: the board is the whole screen
+    const W = portrait ? PORTRAIT_W : STAGE_W;
+    const H = portrait ? Math.round(Math.max(PORTRAIT_H[0], Math.min(PORTRAIT_H[1], W * availH / availW))) : STAGE_H;
+    tb.style.width = `${W}px`;
+    tb.style.height = `${H}px`;
+    const s = Math.max(0.3, Math.min(availW / W, availH / H, portrait ? 3 : 1.5));
+    box.style.width = `${W * s}px`;
+    box.style.height = `${H * s}px`;
+    tb.style.setProperty("--s", s);
+    if (portrait && box.getBoundingClientRect().top !== 0) box.scrollIntoView({ block: "start" });
+    if (!portrait) { FG.$("chat-wrap").classList.remove("open"); FG.$("p-log").classList.remove("on"); }
     // the corner buttons (Fast, Leave, Options, Sound) are fixed to the page: tell them where the stage's corner is
     const r = box.getBoundingClientRect(), root = document.documentElement.style;
     root.setProperty("--stage-r", `${Math.max(0, innerWidth - r.right)}px`);
     root.setProperty("--stage-b", `${Math.max(0, innerHeight - r.bottom)}px`);
+    root.setProperty("--stage-t", `${Math.max(0, r.top)}px`);
+    root.setProperty("--stage-s", s);
+    if (FG.nameplate.refit) FG.nameplate.refit();
   };
   const refit = () => { fitStage(); if (!FG.$("battle-board").hidden) fitNames(); };
   addEventListener("resize", refit);
+  document.addEventListener("fg-mute", () => { const p = FG.$("p-mute"), m = FG.$("mute-btn"); if (p && m) p.innerHTML = m.innerHTML; });   // keep the phone board's Sound icon in step
   addEventListener("orientationchange", refit);
   // The banner across the middle (js/nameplate.js): its message, and its state (green: our turn, parchment: picking a
   // target, burgundy: an enemy acts, purple: an ultimate).
@@ -280,7 +330,7 @@
     if (num.textContent !== String(order.action)) { num.textContent = order.action; if (!fresh && num.animate) num.animate([{ transform: "scale(1.35)", color: "#ffe08a" }, { transform: "none" }], { duration: 350 }); }
     const track = bar.querySelector(".to-track");
     const motion = !fresh && track.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const ms = fast ? 260 : 480;
+    const ms = 480 / rate();
     const before = new Map();
     if (motion) for (const [k, el] of toNodes) before.set(k, el.getBoundingClientRect());
     const oldOrder = [...toNodes.keys()];
@@ -408,7 +458,12 @@
 
   const drawActions = () => {
     const box = FG.$("actions");
-    if (S.phase !== "player") { box.innerHTML = ""; return; }
+    if (S.phase !== "player") {   // between your turns: the phone board keeps the last buttons, greyed out, so nothing jumps around
+      if (isPortrait() && box.firstChild) { box.classList.add("idle"); box.querySelectorAll(".ability").forEach(b => b.classList.add("disabled")); }
+      else box.innerHTML = "";
+      return;
+    }
+    box.classList.remove("idle");
     const unit = S.allies[S.active];
     const actions = FG.getActions(S);
     box.innerHTML = `<div class="ability-row">` +
@@ -513,16 +568,20 @@
       ${move.damageType ? `<div class="pop-sub">Estimated damage to ${targets ? "its target" : "each of you"}</div>${rows}${forced}` : ""}`;
   };
 
+  const openCardProfile = card => {
+    hidePop();
+    const unit = [...S.allies, ...shownEnemies].find(u => cards[u.id] === card);
+    if (unit) unit.side === "ally" ? FG.openProfile(unit.char, unit) : FG.openEnemyInfo(unit);
+  };
+  let touchAt = 0;   // when a finger last touched the board: the browser's own long-press menu and its fake hover are ignored around it
+  const touchy = () => Date.now() - touchAt < 900;
   document.addEventListener("contextmenu", e => {
     const board = FG.$("battle-board");
     if (board.hidden || !board.contains(e.target)) return;
     e.preventDefault();
+    if (touchy()) return;   // a finger: the long-press below already handled it
     const card = e.target.closest(".fcard");
-    if (card) {
-      hidePop();
-      const unit = [...S.allies, ...shownEnemies].find(u => cards[u.id] === card);
-      if (unit) unit.side === "ally" ? FG.openProfile(unit.char, unit) : FG.openEnemyInfo(unit);
-    }
+    if (card) openCardProfile(card);
   });
 
   // ---- hover info: abilities, enemy intents and buff/debuff icons (right-click on a card still opens its profile) ----
@@ -533,21 +592,63 @@
     if (intent) { const enemy = shownEnemies.find(en => cards[en.id].parentElement.contains(intent)); if (enemy && enemy.alive && enemy.intent && S.enemies.includes(enemy)) return intentInfo(enemy); }
     return "";
   };
+  const TIP_SEL = ".ability, .intent, .st[data-tip-name], .perk[data-tip-name], .ee-chip[data-tip-name]";
+  const popAt = (el, html) => {   // the info box just above the element (below it when there is no room)
+    const r = el.getBoundingClientRect();
+    showPop(html, r.left, r.top - 8);
+    const below = r.top < pop.offsetHeight + 24;
+    pop.style.top = `${Math.max(8, Math.min(below ? r.bottom + 6 : r.top - pop.offsetHeight - 6, innerHeight - pop.offsetHeight - 8))}px`;
+    pop.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - pop.offsetWidth / 2, innerWidth - pop.offsetWidth - 8))}px`;
+  };
   document.addEventListener("mouseover", e => {
     const board = FG.$("battle-board");
-    if (board.hidden || !board.contains(e.target)) return;
-    const el = e.target.closest(".ability, .intent, .st[data-tip-name], .perk[data-tip-name], .ee-chip[data-tip-name]");
+    if (board.hidden || !board.contains(e.target) || touchy()) return;   // a tap fakes a hover: ignore it
+    const el = e.target.closest(TIP_SEL);
     if (el === hoverEl) return;
     hoverEl = el;
     if (!el) { hidePop(); return; }
     const html = hoverHtml(el);
     if (!html) { hidePop(); return; }
-    const r = el.getBoundingClientRect();
-    showPop(html, r.left, r.top - 8);
-    const below = r.top < pop.offsetHeight + 24;   // not enough room above: drop below the element
-    pop.style.top = `${Math.max(8, Math.min(below ? r.bottom + 6 : r.top - pop.offsetHeight - 6, innerHeight - pop.offsetHeight - 8))}px`;
-    pop.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - pop.offsetWidth / 2, innerWidth - pop.offsetWidth - 8))}px`;
+    popAt(el, html);
   });
+
+  // ---- touch: a long press stands in for hover (info box) and for right-click (a card's profile) ----
+  // Press and hold an ability, intent, buff or perk to read it (the box stays up after you let go; the next tap
+  // closes it). Hold anywhere else on a card to open its profile. A plain tap still works as a click.
+  const HOLD_MS = 420;
+  let hold = null, eatClick = false;
+  const endHold = () => { if (hold) { clearTimeout(hold.timer); hold = null; } };
+  document.addEventListener("pointerdown", e => {
+    eatClick = false;   // a long press that never ended in a click must not eat this one
+    endHold();
+    if (e.pointerType === "mouse") return;
+    const board = FG.$("battle-board");
+    if (board.hidden || !board.contains(e.target)) return;
+    touchAt = Date.now();
+    const target = e.target;
+    hold = { x: e.clientX, y: e.clientY, timer: setTimeout(() => {
+      hold = null;
+      touchAt = Date.now();
+      const tipEl = target.closest(TIP_SEL), html = tipEl && hoverHtml(tipEl);
+      const titled = !html && target.closest("[title]");
+      const card = target.closest(".fcard");
+      if (html) popAt(tipEl, html);
+      else if (card && S) openCardProfile(card);
+      else if (titled && titled.title) popAt(titled, `<div class="desc">${FG.escapeText(titled.title).replace(/\n/g, "<br>")}</div>`);
+      else return;
+      eatClick = true;   // letting go must not also use the ability / pick the target
+      if (navigator.vibrate) navigator.vibrate(12);
+    }, HOLD_MS) };
+  }, true);
+  document.addEventListener("pointermove", e => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) endHold(); }, true);
+  document.addEventListener("pointerup", () => { touchAt = Date.now(); endHold(); }, true);
+  document.addEventListener("pointercancel", endHold, true);
+  addEventListener("click", e => {   // runs before the document's own click handlers (the one that closes the box among them)
+    if (!eatClick) return;
+    eatClick = false;
+    e.stopPropagation();
+    e.preventDefault();
+  }, true);
 
   const onCardClick = id => {
     if (pendingKey && cards[id].classList.contains("targetable")) perform(pendingKey, id);
@@ -655,7 +756,9 @@
     card.classList.remove("jolt", "jolt-big"); void card.offsetWidth; card.classList.add(big ? "jolt-big" : "jolt");
     setTimeout(() => card.classList.remove("jolt", "jolt-big"), 450);
   };
-  const settle = () => (fast ? Promise.resolve() : FG.vfx.settle(1400));
+  // before an action plays. Fast: every effect, painted ones included, must have finished (at most 2 s of effect time), so
+  // sped-up actions never pile onto each other. Normal speed keeps its usual pacing (the canvas effects only).
+  const settle = () => (fast ? FG.vfx.settle(2000 / FAST, true) : FG.vfx.settle(1400));
   const replay = async (events, before) => {
     const units = unitsById();
     let dashed = null;   // the attacker that has stepped forward
@@ -716,7 +819,7 @@
         }
       } else if (ev.type === "act") {
         if (!ev.passive) ratChain = 0;   // a new action: Jello's chain of rat explosions starts over
-        if (ix > 0) await settle();   // the previous action's effects must finish before this one starts
+        if (ix > 0 || fast) await settle();   // the previous action's effects must finish before this one starts (Fast: the last replay's too)
         const enemyActs = ev.casterId.startsWith("enemy");
         setRibbon(enemyActs ? "enemy" : ev.ult ? "ult" : "turn");
         const sp = ev.spGain ? ` (+${ev.spGain} SP)` : ev.cost ? ` (−${ev.cost} SP)` : ev.ult ? " (Ultimate)" : "";
@@ -819,7 +922,7 @@
       } else if (ev.type === "reinforce") {   // Endless: the next enemy drops into the spot of the one that fell
         const fresh = S.enemies.find(e => e.id === ev.id);
         const old = shownEnemies[ev.slot], oldSlot = old && cards[old.id] && cards[old.id].closest(".enemy-slot");
-        await sleep(fast ? 80 : 380);
+        await sleep(380);
         const slot = document.createElement("div");
         slot.className = "enemy-slot dropping";
         slot.innerHTML = '<div class="intent"></div>';
@@ -837,7 +940,7 @@
         if (ev.boss) { FG.vfx.banner(ev.name, "Boss"); FG.audio.music("boss"); }
         else if (ev.mini) FG.vfx.banner(ev.name, "Mini-boss");
         setTimeout(() => slot.classList.remove("dropping"), 700);
-        await sleep(fast ? 120 : 520);
+        await sleep(520);
       } else if (ev.type === "flee" && card) {
         FG.vfx.vanish(card, "#c9b48a");
         card.closest(".enemy-slot").classList.add("leaving");
@@ -853,7 +956,7 @@
         if (card) FG.floatText(card, "Perk dropped!", "unique");
         const now = S.phase === "player" || S.phase === "enemy";   // it fell on the round's last action: picked after the round
         chatSay({ system: now ? "The mini-boss dropped a perk!" : "The mini-boss dropped a perk! Pick it once the round is won." });
-        await sleep(fast ? 250 : 650);
+        await sleep(650);
         if (now && S.endless.dropsPending > 0) await dropPick();
       } else if (ev.type === "item") {
         flashItem(ev.id);

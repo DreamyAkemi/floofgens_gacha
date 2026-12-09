@@ -26,10 +26,12 @@ FG.fx = (() => {
     const table = document.querySelector("#stage-box .table"); if (!table) return null;
     if (!back || !back.isConnected || back.parentNode !== table) {
       back = document.createElement("canvas"); back.className = "fxlib-back";
-      back.style.cssText = "position:absolute;left:0;top:0;width:1600px;height:900px;z-index:0;pointer-events:none";
+      back.style.cssText = "position:absolute;left:0;top:0;z-index:0;pointer-events:none";
       table.prepend(back); bg = back.getContext("2d");
     }
-    const r = table.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1) * r.width / 1600, w = Math.round(1600 * k), h2 = Math.round(900 * k);
+    const TW = table.offsetWidth || 1600, TH = table.offsetHeight || 900;   // the board's own size (1600x900, or the portrait board)
+    if (back.style.width !== `${TW}px` || back.style.height !== `${TH}px`) { back.style.width = `${TW}px`; back.style.height = `${TH}px`; }
+    const r = table.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1) * r.width / TW, w = Math.round(TW * k), h2 = Math.round(TH * k);
     if (back.width !== w || back.height !== h2) { back.width = w; back.height = h2; }
     const s = back.width / r.width;
     bg.setTransform(1, 0, 0, 1, 0, 0); bg.clearRect(0, 0, back.width, back.height);
@@ -395,5 +397,7 @@ FG.fx = (() => {
   };
   // which of the battle's generic sounds this effect replaces with its own (none when effects are off: the generic ones play then)
   const sounds = id => has(id) && !reduced() ? C.ownSounds(lib()[id]) : { cast: false, hit: false };
-  return { has, playAction, playHit, playOn, sounds, covers, preview, stage, ctl, render };
+  // a painted effect is still playing, its last fade (tail seconds of effect time) aside; the editor's preview does not count
+  const busy = (tail = 0.3) => insts.some(o => !o.loop && !o.keep && !o.paused && C.duration(o.def) - o.t > tail);
+  return { has, playAction, playHit, playOn, sounds, covers, busy, preview, stage, ctl, render };
 })();

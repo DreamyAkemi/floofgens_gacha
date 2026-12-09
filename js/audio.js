@@ -19,6 +19,9 @@
 
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
 
+  // sound stops while the game is out of sight (another tab, the phone's home screen, the screen off) and comes back with it
+  document.addEventListener("visibilitychange", () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });
+
   const start = () => {
     if (ctx) { if (ctx.state === "suspended") ctx.resume(); return ctx; }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -465,7 +468,7 @@
   // every button gets a click sound (FloofStudio sets FG.IN_STUDIO and has no sounds on its own buttons)
   if (!FG.IN_STUDIO) {
     document.addEventListener("click", e => {
-      if (e.target.closest("#mute-btn, #options-btn, #options-panel")) return;
+      if (e.target.closest("#mute-btn, #options-btn, #options-panel, .opt-proxy")) return;
       const b = e.target.closest("button, .ccard, .chip, .enc");
       if (b && !b.disabled) A.play("click");
     });
@@ -473,14 +476,14 @@
     // the mute button, in the corner of every screen
     const btn = document.createElement("button");
     btn.id = "mute-btn"; btn.type = "button";
-    const label = () => { btn.textContent = muted ? "🔇" : "🔊"; btn.title = muted ? "Sound off (click to turn on)" : "Sound on (click to mute)"; };
-    btn.onclick = () => { A.toggle(); label(); };
+    const label = () => { btn.innerHTML = FG.icon(muted ? "muted" : "sound"); btn.classList.toggle("muted", muted); btn.title = muted ? "Sound off (click to turn on)" : "Sound on (click to mute)"; };
+    btn.onclick = () => { A.toggle(); label(); document.dispatchEvent(new Event("fg-mute")); };   // (the phone board's own Sound button listens)
     label();
     document.body.appendChild(btn);
 
     // the Options button next to it: a small panel with a music slider and a sound-effects slider
     const opt = document.createElement("button");
-    opt.id = "options-btn"; opt.type = "button"; opt.textContent = "⚙"; opt.title = "Options";
+    opt.id = "options-btn"; opt.type = "button"; opt.innerHTML = FG.icon("options"); opt.title = "Options";
     const panel = document.createElement("div");
     panel.id = "options-panel"; panel.hidden = true;
     const row = (which, name) => `<label class="opt-row"><span>${name}</span><input type="range" min="0" max="100" step="1" data-level="${which}" value="${Math.round(level[which] * 100)}"><b data-pct="${which}">${Math.round(level[which] * 100)}%</b></label>`;
@@ -491,8 +494,8 @@
       panel.querySelector(`[data-pct="${which}"]`).textContent = `${e.target.value}%`;
     });
     panel.addEventListener("change", e => { if (e.target.dataset && e.target.dataset.level === "sfx") A.play("click"); });   // hear the new loudness
-    opt.onclick = () => { panel.hidden = !panel.hidden; opt.classList.toggle("on", !panel.hidden); };
-    document.addEventListener("pointerdown", e => { if (!panel.hidden && !e.target.closest("#options-panel, #options-btn")) { panel.hidden = true; opt.classList.remove("on"); } });
+    opt.onclick = () => { panel.style.cssText = ""; panel.hidden = !panel.hidden; opt.classList.toggle("on", !panel.hidden); };
+    document.addEventListener("pointerdown", e => { if (!panel.hidden && !e.target.closest("#options-panel, #options-btn, .opt-proxy")) { panel.hidden = true; opt.classList.remove("on"); } });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hidden) { panel.hidden = true; opt.classList.remove("on"); } });
     document.body.appendChild(opt); document.body.appendChild(panel);
   }

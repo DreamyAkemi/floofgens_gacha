@@ -163,7 +163,19 @@ dialog::backdrop{background:#0b0603cc}
 .t-roles>div{display:flex;align-items:center;gap:10px;padding:8px 12px;border:2px solid #b9935e;border-radius:10px;background:#e4cf9f}
 .t-roles .role-ico{width:34px;height:34px;margin:0}
 .t-roles b{min-width:90px;font:small-caps 800 17px var(--display)}
-@media(max-width:860px){.tut-grid{grid-template-columns:1fr}.tut-list{position:static;flex-direction:row;flex-wrap:wrap}.t-aoe{grid-template-columns:1fr}}
+.tut-close{display:none}
+/* narrow screens: the topics fill the width, one under the other; tapping one opens it as a popup with a close button */
+@media(max-width:860px){
+  .tut-grid{grid-template-columns:1fr}
+  .tut-list{position:static}
+  .t-aoe{grid-template-columns:1fr}
+  .tut-body{display:none}
+  .tut-open .tut-body{display:block;position:fixed;inset:max(10px,env(safe-area-inset-top)) 10px 10px;z-index:70;min-height:0;margin:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-shadow:0 10px 50px #000c}
+  .tut-open::before{content:"";position:fixed;inset:0;z-index:69;background:#000a}
+  .tut-open .tut-body h3{padding-right:48px}
+  body:has(#screen-tutorial.tut-open:not([hidden])){overflow:hidden}
+  .tut-close{display:grid;place-items:center;position:sticky;top:0;float:right;margin:-6px -6px 0 0;width:42px;height:42px;border-radius:50%;border:2px solid #8a5b32;background:#4a2f1a;color:#fff3cf;font-size:18px;cursor:pointer;z-index:2}
+}
 .t-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0}
 .t-stats>div{display:flex;align-items:center;gap:8px;padding:8px 12px;border:2px solid #b9935e;border-radius:10px;background:#e4cf9f;font-size:13.5px;line-height:1.3}
 .t-stats b{min-width:48px;font:small-caps 800 17px var(--display)}
@@ -209,14 +221,15 @@ dialog::backdrop{background:#0b0603cc}
 #options-btn{position:fixed;right:56px;bottom:10px;z-index:50;width:38px;height:38px;border-radius:50%;border:2px solid #e2c27a;background:#3b2614cc;color:#fff3cf;font-size:20px;line-height:1;cursor:pointer;padding:0;display:grid;place-items:center}
 #options-btn:hover,#options-btn.on{background:#5a3a20}
 /* the battle's Fast and Leave buttons sit with Options and Sound in the bottom-right corner (they hide with the board) */
-.battle-btns{position:fixed;right:calc(var(--stage-r,0px) + 112px);bottom:calc(var(--stage-b,0px) + 16px);z-index:50;display:flex;gap:8px}
+.battle-btns{position:fixed;right:calc(var(--stage-r,0px) + 110px);bottom:calc(var(--stage-b,0px) + 16px);z-index:50;display:flex;gap:8px}
 /* in a battle, Options and Sound move inside the board's corner too (--stage-r / --stage-b are set by the board) */
 body:has(#battle-board:not([hidden])) #mute-btn{right:calc(var(--stage-r,0px) + 18px);bottom:calc(var(--stage-b,0px) + 16px)}
 body:has(#battle-board:not([hidden])) #options-btn{right:calc(var(--stage-r,0px) + 64px);bottom:calc(var(--stage-b,0px) + 16px)}
 body:has(#battle-board:not([hidden])) #options-panel{right:calc(var(--stage-r,0px) + 18px);bottom:calc(var(--stage-b,0px) + 62px)}
-#battle-btns .btn.small{height:38px;border-radius:19px;padding:0 14px;border:2px solid #e2c27a;background:#3b2614cc;color:#fff3cf;box-shadow:none;filter:none;text-shadow:none}
-#battle-btns .btn.small:hover{background:#5a3a20}
-#battle-btns .btn.small.on{background:#7a4f1c;border-color:#ffd77a}
+/* Fast and Leave: round icon buttons like Options and Sound (js/icons.js) */
+#battle-btns .rbtn{width:38px;height:38px;border-radius:50%;border:2px solid #e2c27a;background:#3b2614cc;color:#fff3cf;padding:0;cursor:pointer;display:grid;place-items:center}
+#battle-btns .rbtn:hover{background:#5a3a20}
+#battle-btns .rbtn.on{background:#7a4f1c;border-color:#ffd77a;color:#ffd77a}
 #options-panel{position:fixed;right:10px;bottom:56px;z-index:51;width:270px;padding:10px 14px 12px;border-radius:12px;border:2px solid #e2c27a;background:#3b2614f2;color:#fff3cf;box-shadow:0 6px 18px #0008;font-size:14px}
 #options-panel[hidden]{display:none}
 #options-panel .opt-title{font-weight:bold;letter-spacing:.04em;color:#f3d48a;margin-bottom:6px}
@@ -290,3 +303,26 @@ body:has(#battle-board:not([hidden])) #options-panel{right:calc(var(--stage-r,0p
 .es-info{display:flex;flex-direction:column;flex:1;min-width:160px}
 .endless-best{margin:0}
 .endless-note{margin:0;font-size:13px}
+
+/* the portrait battle board has its own round buttons in its top bar (.top-btns, battle.css): the page's corner buttons hide */
+body.portrait-board:has(#battle-board:not([hidden])){overflow:hidden}
+body.portrait-board:has(#battle-board:not([hidden])) .stage-box{margin:0 auto}
+body.portrait-board:has(#battle-board:not([hidden])) :is(.battle-btns,#options-btn,#mute-btn){display:none}
+/* the line icons (js/icons.js) */
+.ui-icon{display:block;width:60%;height:60%}
+.ui-icon .fill{fill:currentColor}
+.ui-icon .soft{fill-opacity:.3}
+/* phones: two characters per row on the Characters screen */
+/* phones: three characters per row on the Characters screen, the filters in a tidy grid */
+@media(max-width:520px){
+  .char-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;row-gap:26px}
+  .char-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .char-filters input{grid-column:1/-1;min-width:0;width:100%;box-sizing:border-box}
+  .char-filters select{min-width:0;width:100%}
+  .char-filters .c-sort{grid-column:1/-1;margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px}
+  .ccard .nm{font-size:15px;letter-spacing:1px;word-spacing:1px}
+}
+/* touch screens: no double-tap zoom or grey tap flash in the game (pinch zoom still works) */
+html{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+/* fullscreen app on a notched phone: keep the board clear of the camera cut-out */
+body.portrait-board:has(#battle-board:not([hidden])) #battle-main{padding-top:env(safe-area-inset-top,0px);box-sizing:border-box}

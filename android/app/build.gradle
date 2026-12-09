@@ -1,0 +1,40 @@
+// The Android app: a fullscreen WebView that runs the game from files packed inside the APK (plays offline).
+// Build: see android/README.md. The game files are copied in from the repo at build time (never edited here).
+plugins { id "com.android.application" }
+
+def gameDir = layout.buildDirectory.dir("game")
+def versionName = (file("../../data/alpha.js").text =~ /VERSION\s*=\s*"([^"]+)"/)[0][1]
+
+android {
+  namespace "com.floofquest.app"
+  compileSdk 35
+  defaultConfig {
+    applicationId "com.floofquest.app"
+    minSdk 24
+    targetSdk 35
+    versionCode Integer.parseInt(versionName.split("\\.").collect { it.padLeft(2, "0") }.join("").padRight(6, "0"))
+    it.versionName versionName
+  }
+  sourceSets.main.assets.srcDirs += gameDir
+  // a release key can be given in android/keystore.properties (never committed); without one the build uses the debug key
+  def ks = rootProject.file("keystore.properties")
+  if (ks.exists()) {
+    def p = new Properties(); ks.withInputStream { p.load(it) }
+    signingConfigs { release { storeFile rootProject.file(p.storeFile); storePassword p.storePassword; keyAlias p.keyAlias; keyPassword p.keyPassword } }
+    buildTypes.release.signingConfig signingConfigs.release
+  } else buildTypes.release.signingConfig signingConfigs.debug
+  buildTypes.release.minifyEnabled false
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies { implementation "androidx.webkit:webkit:1.12.1" }
+
+// copy the game (what index.html loads) into the APK's assets
+def copyGame = tasks.register("copyGame", Sync) {
+  from("../..") {
+    include "index.html", "style.css", "battle.css", "vfx.css", "manifest.webmanifest"
+    include "js/**", "data/**", "assets/**", "studio/asset-manifest.js"
+  }
+  into gameDir
+}
+tasks.named("preBuild") { dependsOn copyGame }
