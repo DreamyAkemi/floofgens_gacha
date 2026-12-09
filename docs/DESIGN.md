@@ -84,7 +84,9 @@ Every fight (`FG.encounters`) can have its own painted battlefield (`background`
 - Tabletop look: wood table, felt mat in the middle with skill-point coins and the battle log.
 - Cards follow the mockup: one frame for everyone, name on top, portrait on an element-tinted background. Element icon (top-left) and role icon (top-right) sit on the frame corners, the HP bar hangs below the frame, allies have an ultimate gauge and enemies a round weakness badge at the bottom of the frame.
 - Enemies have placeholder creature art. Give an enemy an `image` field in data/enemies.js to use real art.
-- Controls: click an ability (or press 1-4), then click a highlighted target. Esc cancels. "Fast" speeds up the replay.
+- Controls: click an ability (or press 1-4), then click a highlighted target. Esc cancels. "Fast" speeds up the replay. "Auto" plays the
+  party's turns with the lookahead bot (`FG.smartChoose`) whenever the board is idle; it stays on between fights, Gauntlet rounds and waves
+  until turned off, waits on perk / drop picks and result screens, and choosing a move yourself turns it off.
 
 ### Battle art (wooden table, parchment cards)
 - Look: wooden table with props in the corners, parchment cards (one card for every character, no change by rarity), green ribbons, parchment labels and buttons.

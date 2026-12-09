@@ -30,7 +30,7 @@ FG.TUTORIALS = [
         <li>The character whose turn it is glows, and their four abilities appear at the bottom. Click one (or press <b>1</b> to <b>4</b>), then click the target.</li>
         <li><b>Hover</b> any ability, enemy move or effect icon to read exactly what it does, and <b>right-click</b> a character for their profile. In this game the text is the rule, so read it.</li>
         <li>The <b>battle log</b> on the left lists every hit, heal and effect, and warns you about big enemy attacks.</li>
-        <li><b>Fast</b> speeds up the animations and <b>Leave battle</b> takes you back to team select. Both sit in the bottom-right corner, next to Options and Sound.</li>
+        <li><b>Auto</b> lets your party play by itself (it stays on between fights until you turn it off, and never picks perks for you; picking a move yourself takes over). <b>Fast</b> speeds up the animations and <b>Leave battle</b> takes you back to team select. They sit in the bottom-right corner, next to Options and Sound.</li>
       </ul>` },
 
   { id: "fights", title: "Fights, Difficulty & Score", sub: "Easy or Hard, grades S to D", icon: "♛",

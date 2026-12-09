@@ -196,6 +196,7 @@ FG.cloneState = state => {
   const { rng, events, log, ...rest } = state;
   const out = copy(rest);
   out.rng = FG.makeRng(rng.state()); out.events = []; out.log = [];
+  out.autoEnemies = true;   // a lookahead copy plays the enemies' turns itself (the battle board steps them one by one)
   return out;
 };
 
