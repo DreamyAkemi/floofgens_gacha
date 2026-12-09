@@ -108,6 +108,8 @@ const partText = p => ({
   damageDealt: () => `${p.element ? p.element + " " : ""}DMG ${signed(p.value)}`,
   damageTaken: () => `${p.element ? p.element + " " : ""}DMG Taken ${signed(p.value)}`,
   taunt: () => "Taunt",
+  provoke: () => "Single-target attacks must target the one who provoked",
+  lifeshare: () => `The other allies also get ${Math.round(p.value * 100)}% of what Godking's lifesteal heals (split between them), plus anything beyond his Max HP`,
   allyGuard: () => `Allies DMG Res ${signed(p.value)}`,
   dmgReduction: () => `DMG Res ${signed(p.value)}`,
   sleep: () => "Skips its next turn",
@@ -134,6 +136,7 @@ FG.buffLine = (id, duration) => {
 };
 // The definition line of the implanted weakness (Mlem): one text, used by every ability that names [Weakness]
 FG.implantLine = duration => `[${FG.IMPLANT.name}] : ${FG.IMPLANT.line(duration)}`;
+FG.provokeLine = duration => `[${FG.PROVOKE.name}] : ${FG.PROVOKE.line(duration)}`;
 FG.coverLine = duration => `[${FG.COVER.name}] : ${FG.COVER.line(duration)}`;
 // The definition line of a stack debuff: "[Rats] : Max 5 stacks, ..."
 // The definition line of a character's own resource: "[Tidal Charge] : Max 3 stacks. ..."
@@ -150,6 +153,8 @@ FG.definitionLines = ability => {
     else if (e.type === "stacks") out.push(FG.stackLine(e.id));
     else if (e.type === "implant") out.push(FG.implantLine(e.duration));
     else if (e.type === "cover") out.push(FG.coverLine(e.duration));
+    else if (e.type === "provoke") out.push(FG.provokeLine(e.duration));
+    else if (e.type === "consumeStacks") out.push(FG.stackLine(e.id));
     else if (e.type === "setCharge") out.push(FG.chargeLine(e.id));
     else if (e.type === "releaseCharge") out.push(FG.chargeLine(e.id), FG.stackLine(e.stack));
   }
@@ -158,8 +163,10 @@ FG.definitionLines = ability => {
     else if (d.implant) out.push(FG.implantLine(d.implant));
     else if (d.stack) out.push(FG.stackLine(d.stack));
     else if (d.charge) out.push(FG.chargeLine(d.charge));
+    else if (d.provoke) out.push(FG.provokeLine(d.provoke));
   }
   if (ability.perStack) out.push(FG.stackLine(ability.perStack.id));
+  if (ability.stackBonus) out.push(FG.stackLine(ability.stackBonus.id));
   if (ability.detonate) out.push(FG.stackLine(ability.detonate));
   return [...new Set(out)];
 };

@@ -1448,6 +1448,80 @@ test("DEF shred is one additive pool (DEF Down + ignore), DEF Up multiplies on i
   assert.strictEqual(FG.partText({ type: "dmgReduction", value: 0.15 }), "DMG Res +15%");
 });
 
+// ---- Godking ----
+const gk = () => start([char("Godking"), standIn(), standIn()], FG.encounters.alphaEasy, 7);
+const toGodking = s => { for (let i = 0; i < 60 && !(s.phase === "player" && s.allies[s.active].name === "Godking"); i++) {
+  if (s.phase === "player") FG.act(s, "basic", FG.targetableEnemies(s)[0].id); else FG.stepEnemy(s); } return s.allies.find(a => a.name === "Godking"); };
+
+test("Godking: Grave Touch inflicts Dread and heals him for 10% +6% per Dread of the damage", () => {
+  const s = gk(), g = toGodking(s), foe = FG.targetableEnemies(s)[0];
+  g.hp = 500; FG.engine.addStacks(s, foe, "dread", 2, g.id);
+  const hp0 = g.hp, ev0 = s.events.length;
+  FG.act(s, "basic", foe.id);
+  const dmg = s.events.slice(ev0).find(e => e.type === "damage" && e.targetId === foe.id).amount;
+  assert.strictEqual(g.hp - hp0, Math.round(dmg * (0.20 + 0.08 * 2)), "lifesteal counts the Dread there when it hits");
+  assert.strictEqual(FG.stacksOf(foe, "dread"), 3);
+});
+
+test("Godking: an enemy that hits him gains Dread", () => {
+  const s = gk(), g = toGodking(s), foe = FG.targetableEnemies(s)[0];
+  FG.engine.runHooks(s, "unitHit", g, foe, 50);
+  assert.strictEqual(FG.stacksOf(foe, "dread"), 1);
+});
+
+test("Godking: skills cost a share of current HP (never lethal), and lower HP means more damage", () => {
+  const s = gk(), g = toGodking(s), foe = FG.targetableEnemies(s)[0];
+  s.sp = 5; g.hp = 1000;
+  FG.act(s, "move0");
+  assert.strictEqual(g.hp, 920, "Black Mantle: 8% of current HP");
+  toGodking(s); s.sp = 5;
+  g.hp = 1; FG.act(s, "move0"); assert.strictEqual(g.hp, 1, "a cost never takes his last HP");
+  const hit = { name: "t", damageType: "magic", power: 100, target: "enemy" };
+  g.hp = g.maxHp; const full = FG.calcDamage(g, hit, foe).amount;
+  g.hp = Math.round(g.maxHp * 0.25); const low = FG.calcDamage(g, hit, foe).amount;
+  assert.ok(Math.abs(low / full - 1.6) < 0.03, `+60% at 25% HP (got ${(low / full).toFixed(2)})`);
+});
+
+test("Provoke: a provoked enemy's single-target moves must target the provoker; its intent follows", () => {
+  const s = gk(), g = toGodking(s); s.sp = 5;
+  FG.act(s, "move0");
+  for (const e of FG.engine.living(s.enemies)) {
+    assert.ok(e.effects.some(x => x.type === "provoke" && x.sourceId === g.id), "every enemy is provoked");
+    if (e.intent.move.target === "enemy") assert.strictEqual(JSON.stringify(e.intent.targetIds), JSON.stringify([g.id]));
+  }
+  assert.ok(FG.buffList(s.enemies[0]).some(b => b.name === "Provoke" && !b.good && b.icon === "provoke"));
+});
+
+test("Soul Rend: +30% MATK per Dread, then consumes it; lifesteal counts the Dread first", () => {
+  const s = gk(), g = toGodking(s), foe = FG.targetableEnemies(s)[0];
+  s.sp = 5; g.hp = 600; FG.engine.addStacks(s, foe, "dread", 5, g.id);
+  const rend = g.kit.moves[1], plain = { ...rend, stackBonus: null };
+  const ratio = FG.calcDamage(g, rend, foe).amount / FG.calcDamage(g, plain, foe).amount;
+  assert.ok(Math.abs(ratio - 280 / 130) < 0.03, `280% vs 130% (got ${ratio.toFixed(2)})`);
+  const ev0 = s.events.length;
+  FG.act(s, "move1", foe.id);
+  assert.strictEqual(FG.stacksOf(foe, "dread"), 0);
+  const evs = s.events.slice(ev0), dmg = evs.find(e => e.type === "damage" && e.targetId === foe.id);
+  assert.strictEqual(dmg.stacks, 5, "the hit knows how many stacks it tore out (for its effect)");
+  const heal = evs.find(e => e.type === "heal" && e.targetId === g.id);
+  assert.strictEqual(heal.amount, Math.round(dmg.amount * (0.20 + 0.08 * 5)));
+});
+
+test("Feast of Sorrows: Communion is up for its own hits and splits part of the lifesteal between the others", () => {
+  const s = gk(), g = toGodking(s);
+  g.energy = FG.ultCost(g); g.hp = g.maxHp;
+  const others = s.allies.filter(a => a !== g); for (const a of others) a.hp = 100;
+  const ev0 = s.events.length;
+  FG.act(s, "ultimate");
+  assert.ok(g.effects.some(e => e.buffKey === "communion"));
+  const heals = s.events.slice(ev0).filter(e => e.type === "heal");
+  assert.ok(others.every(a => heals.some(h => h.targetId === a.id && h.amount > 0)), "the others were healed");
+  const toOthers = heals.filter(h => h.targetId !== g.id).reduce((n, h) => n + h.amount, 0);
+  const dealt = s.events.slice(ev0).filter(e => e.type === "damage" && e.targetId.startsWith("enemy")).reduce((n, e) => n + e.amount, 0);
+  assert.ok(toOthers <= Math.round(dealt * 0.6 * 0.8) + others.length, "split: together the others get 80% of his lifesteal, not 80% each");
+  for (const e of FG.engine.living(s.enemies)) assert.ok(FG.stacksOf(e, "dread") >= 2);
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

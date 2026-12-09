@@ -29,6 +29,10 @@
 // debuff limit, never expire by time, and are managed by the owner's passive (see js/engine/passives.js).
 //   name, icon, max (highest count), description (shown in tooltips; {n} is the current count)
 FG.STACK_TYPES = {
+  // Godking's: put on enemies that hit him (and by his attacks); each stack raises his lifesteal on that enemy. Soul Rend spends them.
+  dread: { name: "Dread", icon: "dread", max: 7, good: false,
+    line: "Max 7 stacks. Each stack raises Godking's lifesteal on this enemy by 8%. Never runs out by time",
+    description: "{n} {stacks}. Each stack raises Godking's lifesteal on this enemy by 8%." },
   //   damagePerStack  % MATK of Light Magic damage per stack when they detonate (Blast); the one place this number lives
   rats: { name: "Rats", icon: "rat", max: 5, good: false, damagePerStack: 30,
     line: "Max 5 stacks, detonates at the start of the target's turn, dealing ({dmg}% MATK per stack, Blast) Light Magic damage to the target and adjacent targets",
@@ -54,6 +58,10 @@ FG.CHARGE_TYPES = {
 // The implanted weakness (Mlem's Zero-Day / passive): one debuff, text defined once.
 FG.IMPLANT = { name: "Weakness", good: false, takenBonus: 0.15,   // extra damage taken from the implanted element, on top of the usual weakness multiplier
   line: duration => `Implants an elemental weakness and increases DMG taken from that element by ${Math.round(FG.IMPLANT.takenBonus * 100)}%, ${duration}T` };
+
+// Provoke: a generic debuff anyone can give (Godking's Black Mantle first). The provoked unit's single-target attacks must
+// target whoever provoked it, while they are standing. Area attacks are not affected. Text defined once.
+FG.PROVOKE = { name: "Provoke", good: false, line: duration => `Single-target attacks must target the one who provoked (area attacks are not affected), ${duration}T` };
 
 // Knot's cover: a unique buff on an ally (one Cover at a time), text defined once.
 FG.COVER = { name: "Covered", good: true, line: duration => `Single-target attacks aimed at this ally hit the covering ally instead (area attacks are not stopped), ${duration}T` };
@@ -113,6 +121,12 @@ FG.NAMED_BUFFS = {
     name: "Unyielding", good: true, icon: "guard", tickOn: "source", aura: true, uniqueIcon: "assets/unique/unyielding.webp",
     description: "All allies take 50% less damage and Knotanother counters twice per hit, until Knotanother's next turn",
     effects: [{ type: "allyGuard", value: 0.5 }, { type: "doubleCounter" }],
+  },
+  // Godking's ultimate and UNIQUE EFFECT: part of his lifesteal healing (and all of what would overflow his Max HP) is split
+  // between the other allies. Value: the share that goes to them.
+  communion: {
+    name: "Communion", good: true, icon: "regen", aura: true, uniqueIcon: "assets/unique/communion.svg",
+    effects: [{ type: "lifeshare", value: 1 }],
   },
   // Oarebt's UNIQUE EFFECT (aura: no buff slot, shown as her unique icon): her passive gives it after any action she takes, unless it
   // was already up, so it is up every other action. While it is up her abilities cost no SP.

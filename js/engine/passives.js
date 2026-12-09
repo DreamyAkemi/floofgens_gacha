@@ -91,7 +91,7 @@ FG.PASSIVES.cheerleader = {
     if (caster !== owner || owner.effects.some(e => e.buffKey === p.companion)) return;
     FG.engine.applyEffect(state, owner, owner, { type: "buff", id: p.companion, duration: 1 });
   },
-  damageDealt(state, owner, caster, target, p) {
+  damageDealt(state, owner, caster, target, amount, p) {
     if (!caster.effects.some(e => e.good && e.sourceId === owner.id)) return;
     const key = `${state.actionCount}:${caster.id}`;
     if (owner._cheerKey === key) return;
@@ -209,5 +209,31 @@ FG.PASSIVES.tailwind = {
     FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Tailwind", cost: 0, spGain: 0, passive: true, cast: true, vfx: p.vfx, approach: "ranged", say: "Tailwind! Everyone, go!" });
     FG.engine.log(state, `${owner.name}: Tailwind (the whole team acts)`);
     FG.engine.teamTurn(state, "tailwindTurn");
+  },
+};
+
+// Godking: every enemy that hits him gains [Dread]; his damage heals him (lifesteal), more per [Dread] on the target; while
+// [Communion] (his ultimate) is up, the other allies also share `lifeshare` of that healing (a copy, split between them), plus whatever overflowed his Max HP.
+// His damage rising as his HP falls is the passive's `lowHp` (FG.lowHpBonus); his skills' HP costs are `hpCost` on each ability.
+//   lifesteal  share of the damage he deals that heals him;   perDread  added per [Dread] on the target
+//   dreadOnHit  [Dread] stacks an enemy gains each time it hits him
+FG.PASSIVES.hollowCrown = {
+  unitHit(state, owner, target, attacker, amount, p) {
+    if (target === owner && attacker.alive && attacker.side === "enemy") FG.engine.addStacks(state, attacker, "dread", p.dreadOnHit, owner.id);
+  },
+  damageDealt(state, owner, caster, target, amount, p) {
+    if (caster !== owner || target.side !== "enemy" || amount <= 0) return;
+    const rate = p.lifesteal + p.perDread * FG.stacksOf(target, "dread");
+    FG.PASSIVES.hollowCrown.drain(state, owner, Math.round(amount * rate));
+  },
+  drain(state, owner, heal) {
+    if (heal <= 0 || !owner.alive) return;
+    const share = FG.effectSum(owner, "lifeshare");
+    const others = FG.engine.living(state.allies).filter(a => a !== owner);
+    if (!share || !others.length) { FG.engine.healUnit(state, owner, owner, heal); return; }
+    const overflow = Math.max(0, heal - (owner.maxHp - owner.hp));
+    FG.engine.healUnit(state, owner, owner, heal);
+    const each = Math.floor((Math.round(heal * share) + overflow) / others.length);   // a copy of `share` of it, plus what overflowed him, split between them
+    if (each > 0) for (const a of others) FG.engine.healUnit(state, owner, a, each);
   },
 };

@@ -650,6 +650,60 @@ FG.AUDIO = {
       { "type": "note", "inst": "glock", "notes": [79, 83, 86, 91, 95, 98], "gap": 0.04, "vol": 0.1, "at": 0.06 },
       { "type": "note", "inst": "bell", "notes": [91, 86, 95, 91], "gap": 0.09, "vol": 0.06, "at": 0.3 },
       { "type": "noise", "len": 0.3, "vol": 0.14, "freq": 4800, "q": 1.4, "filter": "bandpass", "lfo": 60, "lfoDepth": 2400, "at": 0.02 } ] },
+    // ---- Godking (C minor: C Eb G Bb, MIDI 48 / 51 / 55 / 58 / 60 / 63 / 67 …): a hollow-crowned wraith who drinks souls: breathy
+    //      ghost whooshes (slow-wobbling low noise), a choir that moans in the minor, deep taiko and a gong for the weight, a wet "drink"
+    //      (a falling sine gulp) when a soul is pulled into him. Never bright: his cracks are short and his tails are low ----
+    godkingTouchCast: { name: "Godking · Grave Touch (wisps rise)", layers: [
+      { "type": "noise", "len": 0.3, "vol": 0.5, "freq": 500, "q": 1.2, "filter": "bandpass", "sweep": 1300, "attack": 0.12, "lfo": 7, "lfoDepth": 200 } ] },
+    godkingTouchHit: { name: "Godking · Grave Touch (cold claw)", vary: 0.6, layers: [
+      { "type": "noise", "len": 0.02, "vol": 0.8, "freq": 4200, "q": 0.7, "filter": "highpass" },
+      { "type": "noise", "len": 0.12, "vol": 0.6, "freq": 2200, "q": 1.4, "filter": "bandpass", "sweep": 700, "drive": 0.4 },
+      { "type": "thump", "f": 160, "to": 55, "drop": 0.04, "len": 0.18, "vol": 1, "drive": 0.4 },
+      { "type": "tone", "f": 330, "to": 140, "len": 0.16, "vol": 0.06, "wave": "sine", "at": 0.04 } ] },
+    godkingMantleSwirl: { name: "Godking · Black Mantle (the cloak swells)", layers: [
+      { "type": "noise", "len": 0.55, "vol": 0.55, "freq": 350, "q": 0.9, "filter": "lowpass", "sweep": 900, "attack": 0.25, "lfo": 5, "lfoDepth": 250 },
+      { "type": "note", "inst": "choir", "notes": [48, 51, 55], "len": 0.6, "vol": 0.12, "at": 0.08 } ] },
+    godkingProvoke: { name: "Godking · Black Mantle (Provoke: a growl and a gong)", layers: [
+      { "type": "noise", "len": 0.03, "vol": 0.5, "freq": 3600, "q": 0.8, "filter": "highpass" },
+      { "type": "note", "inst": "gong", "notes": [36], "vol": 0.35 },
+      { "type": "noise", "len": 0.45, "vol": 0.35, "freq": 180, "q": 1.5, "filter": "bandpass", "lfo": 28, "lfoDepth": 90, "drive": 0.6 },
+      { "type": "note", "inst": "brass", "notes": [36, 43], "len": 0.35, "vol": 0.14, "at": 0.03 } ] },
+    godkingRendCast: { name: "Godking · Soul Rend (the claw draws back)", layers: [
+      { "type": "noise", "len": 0.35, "vol": 0.6, "freq": 600, "q": 1.1, "filter": "bandpass", "sweep": 2600, "attack": 0.2 },
+      { "type": "tone", "f": 110, "to": 220, "len": 0.32, "vol": 0.05, "wave": "sawtooth", "attack": 0.2 } ] },
+    godkingRendHit: { name: "Godking · Soul Rend (rip)", vary: 0.6, duck: 0.5, layers: [
+      { "type": "noise", "len": 0.03, "vol": 0.95, "freq": 4500, "q": 0.7, "filter": "highpass" },
+      { "type": "note", "inst": "taiko", "notes": [36], "vol": 0.6 },
+      { "type": "noise", "len": 0.22, "vol": 0.5, "freq": 1800, "q": 1.2, "filter": "bandpass", "sweep": 400, "drive": 0.6 },
+      { "type": "note", "inst": "choir", "notes": [60, 63], "len": 0.35, "vol": 0.1, "at": 0.03 },
+      { "type": "tone", "f": 520, "to": 180, "len": 0.3, "vol": 0.05, "wave": "sine", "at": 0.05 } ] },
+    godkingRendHitBig: { name: "Godking · Soul Rend (rip at 5+ Dread: the whole choir screams)", duck: 0.8, layers: [
+      { "type": "noise", "len": 0.05, "vol": 1, "freq": 4200, "q": 0.7, "filter": "highpass" },
+      { "type": "note", "inst": "taiko", "notes": [31], "vol": 0.95 },
+      { "type": "note", "inst": "timpani", "notes": [36], "vol": 0.6, "at": 0.01 },
+      { "type": "note", "inst": "gong", "notes": [36], "vol": 0.3, "at": 0.01 },
+      { "type": "noise", "len": 0.4, "vol": 0.8, "freq": 1500, "q": 1, "filter": "bandpass", "sweep": 250, "drive": 0.7 },
+      { "type": "note", "inst": "choir", "notes": [48, 55, 60, 63, 67], "len": 0.7, "vol": 0.16, "at": 0.03 },
+      { "type": "tone", "f": 700, "to": 160, "len": 0.5, "vol": 0.06, "wave": "sine", "at": 0.05 } ] },
+    godkingDevour: { name: "Godking · the soul is drunk (Soul Rend, Feast)", layers: [
+      { "type": "noise", "len": 0.4, "vol": 0.35, "freq": 1600, "q": 1.4, "filter": "bandpass", "sweep": 300, "attack": 0.15 },
+      { "type": "tone", "f": 240, "to": 70, "len": 0.25, "vol": 0.12, "wave": "sine", "at": 0.3 },
+      { "type": "thump", "f": 90, "to": 40, "drop": 0.08, "len": 0.3, "vol": 0.4, "at": 0.32 },
+      { "type": "note", "inst": "choir", "notes": [51, 55], "len": 0.5, "vol": 0.07, "at": 0.32 } ] },
+    godkingFeastCall: { name: "Godking · Feast of Sorrows (the crown ignites, the choir rises)", duck: 1.2, layers: [
+      { "type": "noise", "len": 1.0, "vol": 0.3, "freq": 300, "q": 1, "filter": "lowpass", "sweep": 1200, "attack": 0.6, "lfo": 4, "lfoDepth": 200 },
+      { "type": "note", "inst": "choir", "notes": [48, 51, 55], "len": 1.0, "vol": 0.14, "at": 0.05 },
+      { "type": "note", "inst": "strings", "notes": [36, 43, 48], "len": 1.0, "vol": 0.1, "at": 0.1 },
+      { "type": "note", "inst": "timpani", "notes": [36, 36, 36], "gap": 0.18, "vol": 0.35, "at": 0.4 } ] },
+    godkingFeastHit: { name: "Godking · Feast of Sorrows (every soul torn out)", duck: 1.2, layers: [
+      { "type": "noise", "len": 0.08, "vol": 0.95, "freq": 3800, "q": 0.7, "filter": "highpass" },
+      { "type": "note", "inst": "taiko", "notes": [31], "vol": 1 },
+      { "type": "note", "inst": "gong", "notes": [36], "vol": 0.4, "at": 0.01 },
+      { "type": "note", "inst": "orchhit", "notes": [48, 51, 55], "vol": 0.45 },
+      { "type": "note", "inst": "crash", "vol": 0.22, "at": 0.01 },
+      { "type": "noise", "len": 0.8, "vol": 0.5, "freq": 1200, "q": 1, "filter": "bandpass", "sweep": 200, "drive": 0.6, "at": 0.02 },
+      { "type": "note", "inst": "choir", "notes": [48, 55, 60, 63, 67], "len": 1.1, "vol": 0.18, "at": 0.05 },
+      { "type": "note", "inst": "brass", "notes": [36, 43, 48, 51], "len": 0.8, "vol": 0.2, "at": 0.1 } ] },
   },
   songs: {
     // Title theme: imported from a MIDI file in FloofStudio. The tracks are piano-roll notes ([step, MIDI note, length, velocity]);

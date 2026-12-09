@@ -167,6 +167,22 @@ lands and again when a paralyzed unit loses its turn.
 A Shield (anyone's) is also generic: `statusShield`, Knot's Brace shield drawn in blue (`PAL.azure`) that settles into the card instead of
 breaking. Shields are a state of their own, not a buff: they take no buff slot, are never pushed out, and show only on the HP bar.
 
+## Godking (Dark, wraith tank)
+
+`data/fx-godking.js`, drawn by `tools/fx-art/godking.js`. A hollow-crowned wraith who drinks souls: everything is blood red and ink
+black, with a pale soul white for what he tears out (never bright gold, never blue). Pigments: blood, ink, soul white, a little ember
+for the hottest cores. The Dread souls (`ghost`) are little pale ghosts with ink eyes and a wailing mouth; when they fly, they go head
+first with a wisp trail. Grave Touch: dark wisps curl up from the enemy, a three-finger claw rakes it, and one blood drop floats back to
+him. Black Mantle: a ragged ink cloak swells around him with eye glints and embers, then a red anger mark (the Provoke icon's shape)
+stamps on every enemy. Soul Rend scales with the Dread it eats (the cast's `count` is the target's Dread, read before the hit):
+0: a claw and a red star; 2 to 4: a bigger star, more burst lines, the soul tears out; 5 to 7: the board darkens, extra blood, the
+biggest star, and one ghost per Dread is ripped out and flown into him, with a longer hit-stop (70 / 90 / 110 ms) and the big hit
+sound. A "Dread ×n!" stamp lands on the card. Feast of Sorrows: the board goes blood dark, a crown of red and black flame rises over
+him, a soul is pulled out of every enemy and flies to him, and a red pulse ring spreads from his card. Sounds are in C minor: breathy
+ghost whooshes, a moaning choir, deep taiko and a gong, a wet falling "gulp" when he drinks a soul.
+
+Provoke is anyone's debuff, so its icon is generic (`assets/ui/status-provoke.svg`, the shape of the anger mark 💢).
+
 ## How to make a new kit
 
 1. Write `tools/fx-art/<character>.js` like `drla.js`: draw each ability with the kit in `tools/fx-art/water-kit.js` (crests, slivers,

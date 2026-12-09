@@ -145,6 +145,7 @@ FG.act = (state, key, targetId) => {
   if (key === "ultimate") unit.energy = 0;
   else gainEnergy(unit, FG.energyGain(key, entry.ability));
 
+  if (entry.ability.hpCost) payHp(state, unit, entry.ability.hpCost);   // Godking: his skills cost a share of his current HP
   state.actionHits = [];
   useAbility(state, unit, entry.ability, targets);
   const hits = [...new Set(state.actionHits)]; state.actionHits = null;
@@ -319,6 +320,15 @@ const applyCover = (state, caster, target, effect) => {
   emit(state, { type: "effect", targetId: target.id, label: FG.COVER.name, kind: "gain", name: FG.COVER.name, good: true });
 };
 
+// An ability that costs HP (`hpCost`: a share of the CURRENT HP, so it can never defeat its user).
+const payHp = (state, unit, share) => {
+  const cost = Math.min(unit.hp - 1, Math.floor(unit.hp * share));
+  if (cost <= 0) return;
+  unit.hp -= cost;
+  log(state, `  ${unit.name} pays ${cost} HP`);
+  emit(state, { type: "hpCost", targetId: unit.id, amount: cost, hpAfter: unit.hp });
+};
+
 // ---- passive hooks ----
 // A character's passive can name a handler in FG.PASSIVES (js/engine/passives.js): { id, hookName(state, owner, ...args, passive) }.
 // Hooks run for every living ally whose passive has that hook. Hook points so far:
@@ -326,7 +336,7 @@ const applyCover = (state, caster, target, effect) => {
 //   enemyTurnEnd(enemy)    after an enemy acted and is still alive
 //   unitDown(unit)         a unit just reached 0 HP (its effects are still there)
 //   unitHit(target, attacker, amount)  an ally was hit by an enemy and is still standing
-//   damageDealt(caster, target)  an ally just dealt damage to `target` (before it is removed if that was lethal)
+//   damageDealt(caster, target, amount)  an ally just dealt `amount` damage to `target` (before it is removed if that was lethal; Godking's lifesteal)
 //   allyActionEnd(caster, ability, hits)  an ally's action just finished; `hits` lists the living enemies it damaged (once each). Follow-ups (DRLa) react here
 //   waveStart()            a wave of enemies just appeared (wave 1 included)
 //   allyHit(target, attacker, amount)  an enemy's attack hits an ally; `amount` is what gets past its shield (Soloko)
@@ -376,9 +386,11 @@ const useAbility = (state, caster, ability, targets) => {
 const useAbilityNow = (state, caster, ability, targets) => {
   log(state, `${caster.name} uses ${ability.name}`);
   emit(state, { type: "act", casterId: caster.id, name: ability.name, cost: FG.abilityCost(caster, ability), spGain: ability.spGain || 0, dtype: ability.damageType, vfx: ability.vfx, element: FG.abilityElement(caster, ability),
-    ...(ability.approach ? { approach: ability.approach } : {}), ...(ability.vfxOpt ? { vfxOpt: ability.vfxOpt } : {}), ult: Boolean(caster.kit && caster.kit.ultimate === ability) });
+    ...(ability.approach ? { approach: ability.approach } : {}), ...(ability.vfxOpt ? { vfxOpt: ability.vfxOpt } : {}), ult: Boolean(caster.kit && caster.kit.ultimate === ability),
+    ...(ability.stackBonus && targets[0] ? { stacks: FG.stacksOf(targets[0], ability.stackBonus.id) } : {}) });
   const host = targets[0] || caster;
   const fx = ability.effects || [];
+  for (const effect of fx.filter(e => e.before && e.to === "self")) applyEffect(state, caster, caster, effect);   // up before the hits (Godking's [Communion])
   for (const effect of fx.filter(e => e.type === "summon")) addSummons(state, caster, host, effect);
 
   let effectTargets = targets;   // a Blast's effects land on everything it hits, adjacent enemies included
@@ -411,7 +423,7 @@ const useAbilityNow = (state, caster, ability, targets) => {
       applyEffect(state, caster, target, effect);
     }
   }
-  for (const effect of fx.filter(e => e.to === "self" && e.type !== "summon")) applyEffect(state, caster, caster, effect);
+  for (const effect of fx.filter(e => e.to === "self" && e.type !== "summon" && !e.before)) applyEffect(state, caster, caster, effect);
   for (const effect of fx.filter(e => e.to === "allies")) for (const ally of living(sideOf(state, caster))) applyEffect(state, caster, ally, effect);
   for (const effect of fx.filter(e => e.to === "lowestAlly")) {   // the caster's ally with the lowest HP % (Erlyn's Leaf Gust)
     const pick = living(sideOf(state, caster)).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
@@ -474,9 +486,10 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
     ? `  ${target.name} takes ${remaining} ${element} damage${weak ? " (weakness!)" : ""}${soakedTotal ? ` (shield absorbs ${soakedTotal})` : ""}`
     : `  ${target.name}'s shield absorbs ${soakedTotal} ${element} damage`);
   emit(state, { type: "damage", targetId: target.id, amount: remaining, weak, element, dtype: ability.damageType, vfx: ability.vfx, hpAfter: target.hp,
-    shieldAfter: FG.shieldTotal(target), fromId: opts.fromId, ...(boost && { boost }), ...(shielded && { shielded }) });
+    shieldAfter: FG.shieldTotal(target), fromId: opts.fromId, ...(boost && { boost }), ...(shielded && { shielded }),
+    ...(ability.stackBonus && { stacks: FG.stacksOf(target, ability.stackBonus.id) }) });
   if (target.side === "ally" && !target.isSummon) gainEnergy(target, B().energyOnHit);
-  if (caster.side === "ally") { runHooks(state, "damageDealt", caster, target); if (state.actionHits && target.side === "enemy" && !target.isSummon) state.actionHits.push(target); }
+  if (caster.side === "ally") { runHooks(state, "damageDealt", caster, target, remaining); if (state.actionHits && target.side === "enemy" && !target.isSummon) state.actionHits.push(target); }
   if (state.endless && !target.isSummon) FG.Endless.itemHooks(state, "hit", [caster, target, remaining]);   // Endless items (lifesteal, kills...)
   if (target.hp === 0) {
     if (target.isSummon) { killSummon(state, target, "enemy"); return; }
@@ -547,8 +560,9 @@ FG.buffSpec = effect => {
   else if (effect.type === "damageTaken") { name = v < 0 ? `Guard${el}` : `Vulnerable${el}`; good = v < 0; icon = v < 0 ? "guard" : "vuln"; }
   else if (effect.type === "summonBoost") { name = "Summon Damage Up"; good = true; icon = "dmg"; }
   else if (effect.type === "taunt") { name = "Taunt"; good = true; icon = "taunt"; }
+  else if (effect.type === "provoke") { name = FG.PROVOKE.name; good = false; icon = "provoke"; }
   else throw new Error(`Bad effect type ${effect.type}`);
-  return { key: effect.type === "taunt" ? "taunt" : `${name}:${v}`, name, good, icon,
+  return { key: effect.type === "taunt" || effect.type === "provoke" ? effect.type : `${name}:${v}`, name, good, icon,
     parts: [{ type: effect.type, stat: effect.stat, element: effect.element, value: v }] };
 };
 
@@ -728,6 +742,10 @@ const applyEffect = (state, caster, target, effect) => {
       log(state, `  ${target.name}: debuffs +${effect.turns}T`);
       emit(state, { type: "effect", targetId: target.id, label: `Debuffs +${effect.turns}T`, kind: "extend", name: `Debuffs +${effect.turns}T`, good: false });
     }
+  } else if (effect.type === "consumeStacks") {   // spend every stack of a type on the target (Godking's Soul Rend: after its hit)
+    const n = takeStacks(target, effect.id);
+    if (n) { log(state, `  ${target.name}: ${FG.STACK_TYPES[effect.id].name} x${n} consumed`);
+      emit(state, { type: "stacks", targetId: target.id, stackId: effect.id, stackCount: 0, consumed: n }); }
   } else if (effect.type === "stacks") {
     if (effect.chance !== undefined && state.rng.next() * 100 >= effect.chance) return;
     addStacks(state, target, effect.id, effect.count, caster.id);
@@ -760,6 +778,7 @@ const applyEffect = (state, caster, target, effect) => {
     emit(state, { type: "effect", targetId: target.id, label: "Shield", kind: "gain", name: "Shield", good: true, shieldAfter: FG.shieldTotal(target) });
   } else {
     applyBuff(state, target, FG.buffSpec(effect), effect.duration, caster);
+    if (effect.type === "provoke" && target.side === "enemy" && target.intent && target.intent.move.target === "enemy") planIntent(state, target);   // its announced target becomes the provoker
   }
 };
 
@@ -936,7 +955,7 @@ FG.stepEnemy = state => {
 
 // Use the announced target if it is still standing; a taunt or a fallen target changes it.
 const chooseEnemyTargets = (state, enemy, move) => {
-  if (move.target === "enemy" && !enemyTaunter(state)) {
+  if (move.target === "enemy" && !enemyTaunter(state, enemy)) {
     const announced = enemy.intent && enemy.intent.targetIds
       .map(id => state.allies.concat(state.summons).find(a => a.id === id)).filter(t => t && t.alive);
     if (announced && announced.length) return FG.coverRedirect(state, announced);
@@ -944,7 +963,13 @@ const chooseEnemyTargets = (state, enemy, move) => {
   return pickEnemyTargets(state, enemy, move);
 };
 
-const enemyTaunter = state => living(state.allies).find(a => a.effects.some(e => e.type === "taunt"));
+// Who single-target moves must hit: the ally who [Provoke]d this enemy (if still standing), else a taunting ally.
+const provoker = (state, enemy) => {
+  const p = enemy && enemy.effects.find(e => e.type === "provoke");
+  const src = p && living(state.allies).find(a => a.id === p.sourceId);
+  return src || null;
+};
+const enemyTaunter = (state, enemy) => provoker(state, enemy) || living(state.allies).find(a => a.effects.some(e => e.type === "taunt"));
 
 // Enemy AI: a taunting ally must be hit by single-target moves; otherwise weighted random,
 // slightly preferring allies weak to the move's element.
@@ -955,7 +980,7 @@ const pickEnemyTargets = (state, enemy, move, redirect = true) => {
   const pool = allies.concat(living(state.summons));
   if (move.target === "self") return [enemy];
   if (move.target === "allEnemies") return pool;
-  const taunter = enemyTaunter(state);
+  const taunter = enemyTaunter(state, enemy);
   if (taunter) return [taunter];
   const weights = pool.map(a => a.isSummon ? B().summonTargetWeight : a.weakness === move.element ? 1.5 : 1);
   let roll = state.rng.next() * weights.reduce((s, w) => s + w, 0);
@@ -980,7 +1005,8 @@ const planIntent = (state, enemy) => {
 };
 const planIntents = state => { for (const enemy of living(state.enemies)) planIntent(state, enemy); };
 FG.planIntents = planIntents;
-FG.findTaunter = state => enemyTaunter(state);   // for the UI: who is forcing single-target attacks
+FG.findTaunter = (state, enemy) => enemyTaunter(state, enemy);
+FG.provoker = provoker;   // for the UI: who is forcing single-target attacks
 
 // Turn order for display: the unit acting now, then the next turns projected from current speeds
 // (no side effects). The projection also counts buffs and debuffs down the way the battle will (end of each

@@ -409,7 +409,7 @@
   const intentTargets = e => {
     const { move } = e.intent;
     if (move.target === "allEnemies") return null;
-    const taunter = FG.findTaunter(S);
+    const taunter = FG.findTaunter(S, e);
     if (taunter) return [taunter];
     return e.intent.targetIds.map(id => S.allies.concat(S.summons).find(a => a.id === id)).filter(t => t && t.alive);   // the original target: a cover is shown on the cards, not by changing the name here
   };
@@ -561,7 +561,8 @@
       const real = move.target === "allEnemies" ? t : FG.coverRedirect(S, [t])[0];
       return dmgLine(real === t ? t.name : `${t.name} (covered: ${real.name} takes it)`, FG.calcDamage(enemy, move, real));
     }).join("") : "";
-    const forced = targets && FG.findTaunter(S) ? '<div class="pop-note">A taunt is forcing this target.</div>' : "";
+    const forced = targets && FG.provoker(S, enemy) ? `<div class="pop-note">Provoked: it must target ${FG.escapeText(FG.provoker(S, enemy).name)}.</div>`
+      : targets && FG.findTaunter(S, enemy) ? '<div class="pop-note">A taunt is forcing this target.</div>' : "";
     return `<div class="pop-title">${FG.escapeText(move.name)}</div>
       <div class="pop-meta">${FG.escapeText(enemy.name)} · ${move.damageType ? `${move.damageType === "magic" ? "Magic" : "Physical"} · ${FG.elementIcon(move.element)} ${move.element}` : "Support"}</div>
       <div class="desc">${FG.richText(FG.describeAbility(move, "enemy"))}</div>
@@ -843,7 +844,9 @@
           }
           const fxTags = (FG.VFX && FG.VFX.fx && FG.VFX.fx[ev.vfx] && FG.VFX.fx[ev.vfx].tags) || [];
           const onAllies = ["fortress", "batonPass", "pepTalk", "rallyingCheer"].includes(ev.vfx) || fxTags.includes("allies");   // casts aimed at the caster's own side
-          castMs = FG.vfx.cast(ev.vfx, { caster, targets: (onAllies ? aheadIds : foes).slice(0, 5).map(id => cards[id]), color: actCtx.color, opt: ev.vfxOpt });
+          castMs = FG.vfx.cast(ev.vfx, { caster, targets: (onAllies ? aheadIds : foes).slice(0, 5).map(id => cards[id]), color: actCtx.color,
+            opt: ev.stacks != null ? Object.assign({}, ev.vfxOpt, { count: ev.stacks }) : ev.vfxOpt });   // stacks: an attack that grows with them plays for their count (Soul Rend)
+          if (castMs && ev.stacks && ev.vfx === "godkingSoulRend") { const main = cards[foes[0]]; setTimeout(() => main && FG.floatText(main, `Dread ×${ev.stacks}!`, "combo"), castMs); }
           if (castMs && ["batonPass", "pepTalk"].includes(ev.vfx) && !FG.fx.sounds(ev.vfx).cast) FG.audio.play("cheer");
           if (castMs && ev.vfx === "rallyingCheer") FG.audio.play("cheerBig");
           if (castMs && ev.vfx === "swarm") FG.audio.play("squeakSwarm");   // squeaks for as long as the rats run
@@ -875,6 +878,12 @@
           chatSay({ sub: true, cls: "heal", unit, text: `Recovers <b>+${ev.amount}</b> HP` });
           await sleep(350);
         }
+      } else if (ev.type === "hpCost" && card) {   // an ability paid for with HP (Godking's skills)
+        view.hp[ev.targetId] = ev.hpAfter;
+        FG.updateCard(card, unit, view);
+        FG.floatText(card, `-${ev.amount}`, "dmg");
+        chatSay({ sub: true, cls: "dmg", unit, text: `Pays <b>−${ev.amount}</b> HP` });
+        await sleep(300);
       } else if (ev.type === "skip" && card) {   // a sleeping unit loses its turn
         const para = ev.reason === "paralyzed";
         FG.floatText(card, para ? "Paralyzed!" : "Zzz...", "bad");

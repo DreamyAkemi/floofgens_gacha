@@ -174,13 +174,64 @@ FG.characters = [
     "name": "Godking",
     "image": "assets/portraits/godking.webp",
     "element": "Dark",
-    "role": "Mage",
+    "role": "Tank",
     "weakness": "Fire",
     "lore": "",
-    "basic": null,
-    "moves": [],
-    "ultimate": null,
-    "passive": null
+    "stats": { "hp": 1550, "atk": 50, "matk": 100, "def": 70, "mdef": 140, "spd": 90 },
+    "basic": {
+      "name": "Grave Touch",
+      "vfx": "godkingGraveTouch",
+      "description": "Reaches a phantom claw through one enemy, dealing (60% MATK, Single) Dark Magic damage and inflicting 1 [Dread].",
+      "damageType": "magic",
+      "power": 60,
+      "target": "enemy",
+      "spGain": 1,
+      "effects": [{ "type": "stacks", "id": "dread", "count": 1 }]
+    },
+    "moves": [
+      {
+        "name": "Black Mantle",
+        "vfx": "godkingMantle",
+        "description": "Costs 8% of Godking's current HP. Inflicts [Provoke] on every enemy for 2T, and Godking gains MDEF +40% for 2T.",
+        "target": "allEnemies",
+        "cost": 1,
+        "hpCost": 0.08,
+        "effects": [{ "type": "provoke", "duration": 2 }, { "type": "statMod", "stat": "mdef", "value": 0.4, "duration": 2, "to": "self" }]
+      },
+      {
+        "name": "Soul Rend",
+        "vfx": "godkingSoulRend",
+        "description": "Costs 12% of Godking's current HP. Tears the soul out of one enemy, dealing (130% MATK, Single) Dark Magic damage, plus (30% MATK, Single) more for each [Dread] on it, then consumes all of its [Dread]. The lifesteal counts the [Dread] before it is consumed.",
+        "damageType": "magic",
+        "power": 130,
+        "stackBonus": { "id": "dread", "power": 30 },
+        "target": "enemy",
+        "cost": 2,
+        "hpCost": 0.12,
+        "effects": [{ "type": "consumeStacks", "id": "dread" }]
+      }
+    ],
+    "ultimate": {
+      "name": "Feast of Sorrows",
+      "vfx": "godkingFeast",
+      "description": "Godking gains [Communion] for 3T, then deals (150% MATK, Full) Dark Magic damage to every enemy and inflicts 2 [Dread] on each.",
+      "damageType": "magic",
+      "power": 150,
+      "target": "allEnemies",
+      "energyCost": 100,
+      "effects": [{ "type": "buff", "id": "communion", "duration": 3, "to": "self", "before": true }, { "type": "stacks", "id": "dread", "count": 2 }]
+    },
+    "passive": {
+      "name": "Hunger of the Hollow Crown",
+      "description": "Whenever an enemy hits Godking, it gains 1 [Dread]. Godking's damage heals him for 20% of the damage dealt, +8% per [Dread] on the target. He deals more damage the lower his HP: up to +60% at 25% HP or below. His skills cost HP (a share of his current HP, so they can never defeat him).",
+      "hook": "hollowCrown",
+      "aura": "communion",
+      "lifesteal": 0.20,
+      "perDread": 0.08,
+      "dreadOnHit": 1,
+      "lowHp": { "max": 0.6, "at": 0.25 },
+      "definitions": [{ "stack": "dread" }]
+    }
   },
   {
     "name": "Hellhound",
