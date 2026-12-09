@@ -66,7 +66,7 @@ change the perks there, then run it again.
 | **Mono Pact** | If your whole party shares one element: +35% damage. Otherwise nothing. | always |
 | **Bounty Board** | +3% damage for each kill this round. | always |
 | **Phoenix Feather** | Once per run, when your party falls, everyone gets back up with 50% HP. Then it burns away. | always |
-| **Curtain Call** | After an ally uses their ultimate, they take a free extra turn straight away. | always |
+| **Curtain Call** | After an ally uses their ultimate, they take a free extra turn straight away. Their buffs and debuffs do not run down during it. | always |
 | **Fighter's Belt** | Fighters' basic attacks deal +150% damage. | a Fighter in the party |
 | **Mage's Hat** | Mages' skills deal +40% damage. | a Mage in the party |
 | **Saboteur's Kit** | Saboteurs deal +60% damage to enemies with a debuff. | a Saboteur in the party |
@@ -85,7 +85,7 @@ change the perks there, then run it again.
 | **Pressed Flower** | Erlyn's healing is 50% stronger, and Wildflower Meadow lasts 1 turn longer. | Erlyn in the party |
 | **Tide Pearl** | DRLa can hold 5 [Tidal Charge] instead of 3, and each enemy kill gives him 1 back. His follow-up attacks deal 200% ATK instead of 140%. | DRLa in the party |
 | **Spiked Collar** | Knotanother's counters deal double damage, and he counters any enemy that hits an ally, not just himself. An attack that hits several allies gets a counter for each. | Knotanother in the party |
-| **Malware.zip** | Mlem's ultimate also implants a random [Weakness] on every enemy it hits. | Mlem in the party |
+| **Malware.zip** | Mlem can implant 2 [Weakness] on a target, and his ultimate implants one on every enemy it hits. His implants last 2T longer and add +25% more weakness damage. Mlem also gets +30% Max HP and +40% Cosmic DMG. | Mlem in the party |
 
 ## Odds
 

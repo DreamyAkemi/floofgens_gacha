@@ -219,7 +219,10 @@ FG.ENDLESS_ITEMS = {
     hooks: { kill(state) { const d = state.allies.find(a => a.name === "DRLa" && a.alive && a.stack && a.stack.id === "tidalCharge"); if (d && d.stack.count < d.stack.max) FG.engine.setCharge(state, d, d.stack.count + 1); } } },
   spikedCollar:   { name: "Spiked Collar", tier: "prismatic", only: { character: "Knotanother" }, text: "Knotanother's counters deal double damage, and he counters any enemy that hits an ally, not just himself. An attack that hits several allies gets a counter for each.",
     tweaks: { counterPower: (v, u) => u.name === "Knotanother" ? v * 2 : v, counterAnyAlly: (v, u) => u.name === "Knotanother" ? true : v } },
-  malwareZip:     { name: "Malware.zip", tier: "prismatic", only: { character: "Mlem" }, text: "Mlem's ultimate also implants a random [Weakness] on every enemy it hits.",
+  malwareZip:     { name: "Malware.zip", tier: "prismatic", only: { character: "Mlem" }, text: "Mlem can implant 2 [Weakness] on a target, and his ultimate implants one on every enemy it hits. His implants last 2T longer and add +25% more weakness damage. Mlem also gets +30% Max HP and +40% Cosmic DMG.",
+    stats: { hp: 0.3 },   // Mlem only (see only.character)
+    tweaks: { implantMax: (v, u) => u.name === "Mlem" ? 2 : v, implantDuration: (v, u) => u.name === "Mlem" ? v + 2 : v, implantTaken: (v, u) => u.name === "Mlem" ? v + 0.25 : v },
+    dealt: (n, c, a, t, el) => c.name === "Mlem" && el === "Cosmic" ? 0.4 : 0,
     hooks: { allyActionEnd(state, n, caster, ability, hits) {
       if (caster.name !== "Mlem" || !caster.kit || ability !== caster.kit.ultimate) return;
       const d = ((caster.char.passive || {}).definitions || []).find(x => x.implant), turns = d ? d.implant : 3;

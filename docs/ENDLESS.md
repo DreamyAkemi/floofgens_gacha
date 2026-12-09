@@ -219,7 +219,7 @@ One for each character, built around their kit, and really strong. To theorycraf
 | Pressed Flower (Erlyn) | Wildflower Meadow lasts 1 turn longer and heals 5% instead of 3% |
 | Tide Pearl (DRLa) | Follow-up attacks apply Soaked |
 | Spiked Collar (Knotanother) | Counters deal +40% and apply DEF Down |
-| Malware.zip (Mlem) | Implants are 2 weaknesses instead of 1 |
+| Malware.zip (Mlem) | 2 implants per enemy, ultimate implants on every enemy hit, implants +2T and +25% weakness damage, Mlem +30% Max HP and +40% Cosmic DMG |
 
 ### Cursed items (Gold, big upside with a catch)
 | Item | Effect |

@@ -419,6 +419,38 @@ test("Malware.zip: Mlem's ultimate implants a Weakness on every enemy it hits", 
   assert.ok(foes.every(u => u.effects.some(e => e.type === "implant")));
 });
 
+test("Malware.zip: 2 implants per enemy, +2T, +25% weakness damage, Mlem +30% HP and +40% Cosmic DMG", () => {
+  const s = roundWith(["Mlem", "Oarebt", "Erlyn"], ["malwareZip"]), n = roundWith(["Mlem", "Oarebt", "Erlyn"], []);
+  const mlem = ally(s, "Mlem"), plain = ally(n, "Mlem");
+  assert.strictEqual(mlem.maxHp, Math.round(plain.maxHp * 1.3), "Mlem +30% Max HP");
+  assert.strictEqual(ally(s, "Oarebt").maxHp, ally(n, "Oarebt").maxHp, "the others' HP is untouched");
+  const foe = s.enemies[0], foe2 = n.enemies[0];
+  for (const u of [foe, foe2]) u.effects = u.effects.filter(e => e.type !== "implant");
+  FG.engine.implantWeakness(s, mlem, foe, 3); FG.engine.implantWeakness(s, mlem, foe, 3); FG.engine.implantWeakness(s, mlem, foe, 3);
+  const imps = foe.effects.filter(e => e.type === "implant");
+  assert.strictEqual(imps.length, 2, "two implants at once (a third replaces the oldest)");
+  assert.notStrictEqual(imps[0].element, imps[1].element);
+  assert.ok(imps.every(e => e.turns === 5), "3T + 2T");
+  assert.strictEqual(FG.buffList(foe).filter(b => b.key.startsWith("implant")).length, 2, "both show on the card");
+  FG.engine.implantWeakness(n, plain, foe2, 3); FG.engine.implantWeakness(n, plain, foe2, 3);
+  assert.strictEqual(foe2.effects.filter(e => e.type === "implant").length, 1, "without it: still one");
+  assert.strictEqual(foe2.effects.find(e => e.type === "implant").turns, 3);
+  // the damage: same enemy, same implanted element, with and without the perk
+  const el = imps[0].element, hit = { name: "t", damageType: "magic", power: 100, target: "enemy", element: el };
+  foe2.effects = foe2.effects.filter(e => e.type !== "implant");
+  foe2.effects.push({ ...foe2.effects.find(e => e.type === "implant") || {}, type: "implant", element: el, turns: 3, buffKey: "implant", core: true, name: "w", good: false });
+  foe.effects = foe.effects.filter(e => e.type !== "implant" || e.element === el);
+  const other = ally(s, "Oarebt"), other2 = ally(n, "Oarebt");
+  const dmg = (c, t) => FG.calcDamage(c, hit, t);
+  const r = x => (typeof x === "object" ? x.amount || x.damage || x.value : x);
+  const ratio = r(dmg(other, foe)) / r(dmg(other2, foe2)), want = (1 + 0.4) / (1 + 0.15);
+  assert.ok(Math.abs(ratio - want) < 0.03, `weakness damage +25% (ratio ${ratio.toFixed(3)} vs ${want.toFixed(3)})`);
+  const cosmic = { name: "c", damageType: "magic", power: 100, target: "enemy", element: "Cosmic" };
+  foe.effects = []; foe2.effects = []; mlem.effects = []; plain.effects = []; foe.stats = foe2.stats;
+  const cr = r(FG.calcDamage(mlem, cosmic, foe)) / r(FG.calcDamage(plain, cosmic, foe2));
+  assert.ok(Math.abs(cr - 1.4) < 0.03, `Mlem Cosmic DMG +40% (ratio ${cr.toFixed(3)})`);
+});
+
 test("new Silvers: Hot Cocoa, Thorny Mittens, Underdog, Boss Hunter, Sticky Notes, Battery Pack, Picnic Basket, Shield Polish", () => {
   const run = FG.Endless.newRun(team(), 52);
   run.allies[0].effects = [{ type: "statMod", stat: "atk", value: -0.2, turns: 2, buffKey: "atkDown", name: "ATK Down", good: false }];

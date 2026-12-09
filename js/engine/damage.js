@@ -62,7 +62,7 @@ FG.calcDamage = (caster, ability, target) => {
     + (caster.mods ? FG.Endless.dealtBonus(caster, ability, target, element) : 0));   // caster.mods: Endless items only
   const taken = Math.max(FG.BATTLE.takenFloor,   // vulnerability (DMG Taken Up); damage reduction is its own bucket below
     1 + FG.effectSum(target, "damageTaken", e => !e.element || e.element === element)
-      + (target.effects.some(e => e.type === "implant" && e.element === element) ? FG.IMPLANT.takenBonus : 0));   // Mlem's implant: the element also hurts more
+      + target.effects.filter(e => e.type === "implant" && e.element === element).reduce((n, e) => n + (e.bonus != null ? e.bonus : FG.IMPLANT.takenBonus), 0));   // Mlem's implant: the element also hurts more
   const weak = FG.isWeaknessHit(target, element);
   const reduction = FG.damageReduction(target);
 

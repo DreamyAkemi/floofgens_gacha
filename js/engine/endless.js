@@ -91,11 +91,12 @@
   };
 
   // Every ally's numbers for this run: base stats x items. Used at round start and between rounds (Max HP).
-  const allyStats = (run, base) => {
+  const allyStats = (run, base, name) => {
     const c = counts(run), stats = Object.assign({}, base), mult = { atk: 0, matk: 0, def: 0, mdef: 0, hp: 0 };
     let spd = 0;
     for (const [id, n] of Object.entries(c)) {
       const it = ITEMS()[id]; if (!it || !it.stats) continue;
+      if (it.only && it.only.character && name && it.only.character !== name) continue;   // a character's own perk (Malware.zip: Mlem's HP)
       for (const k of Object.keys(mult)) mult[k] += (it.stats[k] || 0) * n;
       spd += (it.stats.spd || 0) * n;
     }
@@ -103,7 +104,7 @@
     stats.spd = base.spd + spd;
     return stats;
   };
-  const maxHpOf = (run, i) => allyStats(run, FG.getStats(charByName(run.team[i]))).hp;
+  const maxHpOf = (run, i) => allyStats(run, FG.getStats(charByName(run.team[i])), run.team[i]).hp;
 
   // ---- a round ----
 
@@ -121,7 +122,7 @@
       state.allies.forEach((a, i) => {
         a.endlessBase = Object.assign({}, a.stats);   // the stats before perks (a perk taken mid-round recomputes from these)
         if (a.stack) a.endlessStackMax = a.stack.max;
-        a.stats = allyStats(run, a.stats);
+        a.stats = allyStats(run, a.stats, a.name);
         a.maxHp = a.stats.hp;
         const carry = run.allies[i];
         a.alive = carry.alive;
@@ -436,7 +437,7 @@
     state.allies.forEach(a => {
       if (!a.endlessBase) return;
       const oldMax = a.maxHp;
-      a.stats = allyStats(run, a.endlessBase);
+      a.stats = allyStats(run, a.endlessBase, a.name);
       a.maxHp = a.stats.hp;
       if (a.alive) a.hp = Math.max(1, Math.min(a.maxHp, a.hp + Math.max(0, a.maxHp - oldMax)));
       a.mods = modsFor(state, a, en.counts);

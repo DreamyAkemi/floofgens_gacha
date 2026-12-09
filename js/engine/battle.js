@@ -620,25 +620,30 @@ FG.partyElements = state => {
   return [...out].filter(e => FG.WEAKNESS_ELEMENTS.includes(e));
 };
 
-// Implant a random weakness on `target` for `duration` of its turns. Only one implant per unit: a new one replaces the old.
-// Picks from the party's elements that the target is not already weak to (and is not the current implant);
-// if nothing is left the current implant is refreshed instead. Returns true if something happened.
+// Implant a random weakness on `target` for `duration` of its turns. One implant per unit (two with Malware.zip in the Gauntlet):
+// a new one replaces the oldest once the target is full.
+// Picks from the party's elements that the target is not already weak to (and is not a current implant);
+// if nothing is left the oldest implant is refreshed instead. Returns true if something happened.
 const implantWeakness = (state, caster, target, duration) => {
   if (!target.alive) return false;
-  const cur = target.effects.find(e => e.type === "implant");
-  const fresh = FG.partyElements(state).filter(el => !FG.weaknessList(target).includes(el));   // natural weaknesses and the current implant are out
+  const tw = (key, v) => state.endless ? FG.Endless.tweak(state, caster, key, v) : v;   // Malware.zip (Gauntlet): 2 implants, +2T, hurt more
+  duration = tw("implantDuration", duration);
+  const max = tw("implantMax", 1), bonus = tw("implantTaken", FG.IMPLANT.takenBonus);
+  const cur = target.effects.filter(e => e.type === "implant");
+  const fresh = FG.partyElements(state).filter(el => !FG.weaknessList(target).includes(el));   // natural weaknesses and current implants are out
   if (!fresh.length) {
-    if (!cur) return false;
-    cur.turns = Math.max(cur.turns, duration);
-    emit(state, { type: "effect", targetId: target.id, label: `${cur.name} refreshed`, kind: "refresh", name: cur.name, good: false });
+    if (!cur.length) return false;
+    const old = cur.reduce((a, b) => (b.turns < a.turns ? b : a));
+    old.turns = Math.max(old.turns, duration);
+    emit(state, { type: "effect", targetId: target.id, label: `${old.name} refreshed`, kind: "refresh", name: old.name, good: false });
     runHooks(state, "debuffApplied", caster, target);
     return true;
   }
   const element = fresh[Math.floor(state.rng.next() * fresh.length)];
-  if (cur) target.effects = target.effects.filter(e => e !== cur); else makeRoom(state, target, false, true);
+  if (cur.length >= max) { const old = cur[0]; target.effects = target.effects.filter(e => e !== old); } else makeRoom(state, target, false, true);
   const name = `${element} Weakness`;
-  target.effects.push({ type: "implant", element, turns: duration, buffKey: "implant", core: true, name, good: false, icon: `el:${element}`,
-    description: `Weak to ${element}: takes x${B().weaknessEnemy} damage from it and ${Math.round(FG.IMPLANT.takenBonus * 100)}% more`, sourceId: caster.id });
+  target.effects.push({ type: "implant", element, turns: duration, buffKey: max > 1 ? `implant:${element}` : "implant", core: true, name, good: false, icon: `el:${element}`,
+    bonus, description: `Weak to ${element}: takes x${B().weaknessEnemy} damage from it and ${Math.round(bonus * 100)}% more`, sourceId: caster.id });
   log(state, `  ${target.name}: ${name}`);
   emit(state, { type: "effect", targetId: target.id, label: name, kind: "gain", name, good: false });
   runHooks(state, "debuffApplied", caster, target);
