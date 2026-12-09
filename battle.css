@@ -390,7 +390,6 @@
 
 /* the stage keeps a fixed 16:9 shape and is scaled to fit; a note asks phones held upright to turn */
 .stage-box{position:relative;margin:10px auto;overflow:hidden}   /* the board never widens the page (a phone would zoom out) */
-.rotate-note{display:none;min-height:60vh;place-items:center;text-align:center;padding:24px;color:var(--cream);font:700 20px var(--serif)}
 /* (phones held upright get the portrait board instead: .table.portrait at the end of this file) */
 
 
