@@ -108,7 +108,7 @@ FG.NAMED_BUFFS = {
     effects: [{ type: "sleep" }],
   },
   corrupted: {
-    name: "Corrupted", good: false, icon: "def",
+    name: "Corrupted", good: false, icon: "corrupt",   // a glitched shield (Mlem is a hacker)
     effects: [
       { type: "statMod", stat: "def", value: -0.2 },
       { type: "statMod", stat: "mdef", value: -0.2 },

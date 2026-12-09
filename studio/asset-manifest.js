@@ -92,6 +92,7 @@ FG.ASSET_MANIFEST = [
  { "path": "assets/ui/skillpoint.webp", "bytes": 52168 },
  { "path": "assets/ui/status-atk.svg", "bytes": 199 },
  { "path": "assets/ui/status-burrow.svg", "bytes": 570 },
+ { "path": "assets/ui/status-corrupt.svg", "bytes": 2780 },
  { "path": "assets/ui/status-def.svg", "bytes": 151 },
  { "path": "assets/ui/status-dmg.svg", "bytes": 165 },
  { "path": "assets/ui/status-dread.svg", "bytes": 287 },

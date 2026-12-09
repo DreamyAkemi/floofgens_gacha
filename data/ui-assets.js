@@ -32,7 +32,7 @@ FG.UI_ASSETS = {
   statusIcons: {
     atk: "assets/ui/status-atk.svg", matk: "assets/ui/status-matk.svg", def: "assets/ui/status-def.svg", mdef: "assets/ui/status-mdef.svg",
     dmg: "assets/ui/status-dmg.svg", taunt: "assets/ui/status-taunt.svg", shield: "assets/ui/status-shield.svg",
-    venom: "assets/ui/status-venom.svg", burrow: "assets/ui/status-burrow.svg",
+    venom: "assets/ui/status-venom.svg", burrow: "assets/ui/status-burrow.svg", corrupt: "assets/ui/status-corrupt.svg",
     guard: "assets/ui/status-guard.svg", vuln: "assets/ui/status-vuln.svg", rat: "assets/ui/status-rat.svg", sleep: "assets/ui/status-sleep.svg",
     spd: "assets/ui/status-spd.svg", regen: "assets/ui/status-regen.svg", paralyze: "assets/ui/status-paralyze.svg", mark: "assets/ui/status-mark.svg",
     provoke: "assets/ui/status-provoke.svg", dread: "assets/ui/status-dread.svg",
