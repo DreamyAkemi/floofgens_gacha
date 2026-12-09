@@ -473,7 +473,6 @@
 /* bottom row: chat log on the left, turn order in the middle with the skill points sitting on top of it */
 .table>.chat-wrap{position:absolute;left:62px;bottom:16px;width:250px;height:180px;margin:0}
 .chat-wrap>.chat{width:100%;height:100%}
-.chat-toggle{display:none}
 /* the skill points: a drawer pulled out from behind the turn order panel (its rim stays whole), "SP" then the orbs */
 .turn-order{position:relative;z-index:2}
 .sp-row{position:absolute;left:50%;bottom:calc(100% - 10px);transform:translateX(-50%);z-index:1;margin:0;display:flex;align-items:center;gap:10px;white-space:nowrap;
@@ -675,37 +674,47 @@ button.ei-card:hover{transform:translateY(-4px);box-shadow:0 10px 18px #0004}
 .ee-chip:hover{filter:brightness(1.05);transform:translateY(-1px)}
 
 /* ================= the portrait board (a phone held upright) =================
-   The same board, 600 wide and as tall as the screen (js/battle-board.js fitStage): enemies, the banner, the party,
-   a one-line log (tap to open it), the abilities in a 2x2 grid, then the SP drawer on the turn order at the bottom.
-   The corner buttons (Fast, Leave, Options, Sound) sit in the top-right corner (style.css). */
-.table.portrait{--cw:160px;padding:14px 18px 138px;justify-content:space-between}
-.table.portrait .table-top{grid-template-columns:auto 1fr;gap:6px 10px;min-height:56px;margin:0;align-content:start}
-.table.portrait .table-top .ribbon{grid-column:1;grid-row:1;align-self:start;margin-top:4px}
+   The same board, 600 wide and as tall as the screen (js/battle-board.js fitStage). Top bar: the round label, then the
+   Log, Fast, Leave, Options and Sound buttons; then enemies, the banner, the party and the abilities (2x2, always there),
+   spaced evenly; the SP drawer on the turn order at the bottom. The log opens as a panel over the board. */
+.table.portrait{--cw:160px;padding:14px 18px 138px}
+.table.portrait .table-top{grid-template-columns:auto 1fr;gap:8px 10px;min-height:56px;margin:0;align-content:start}
+.table.portrait .table-top .ribbon{grid-column:1;grid-row:1;align-self:center;margin:0}
 .table.portrait .table-top .perk-bar{grid-column:1/-1;grid-row:2}
 .table.portrait .table-top .perk-bar:empty{display:none}
 .table.portrait .hint{display:none}
 .table.portrait .perk-bar{justify-self:start;min-height:0;gap:8px}
-.table.portrait .ribbon{font-size:17px}
+.table.portrait .ribbon{font-size:16px}
 .table.portrait .row{gap:22px;flex-wrap:nowrap}
 .table.portrait .enemies[data-n="4"]{--cw:122px}
 .table.portrait .enemies[data-n="5"]{--cw:98px}
 .table.portrait .enemies[data-n="4"],.table.portrait .enemies[data-n="5"]{gap:12px}
 .table.portrait .fcard{margin-bottom:22px}
-.table.portrait .mat{margin:4px auto 0;max-width:none}
-.table.portrait .row.allies{margin-top:8px}
-/* the log: one line, the latest; tap it to open the whole log over the board */
-.table.portrait>.chat-wrap{position:relative;left:auto;bottom:auto;width:100%;height:42px;margin:6px 0 0;z-index:6;cursor:pointer;order:1}
-.table.portrait .chat{overflow:hidden;padding:8px 86px 8px 12px;font-size:15px}
+.table.portrait .mat{max-width:none}
+/* the rows share the height evenly (auto margins), so nothing moves when a panel changes */
+.table.portrait>:is(.enemies,.mat,.allies,.action-band){margin-block:auto}
+/* the top bar's round buttons, all in one style (FG.icon) */
+.top-btns{display:none}
+.table.portrait .top-btns{display:flex;gap:8px;grid-column:2;grid-row:1;justify-self:end}
+.tbtn{width:52px;height:52px;border-radius:50%;border:2.5px solid #e2c27a;background:#3b2614e6;color:#fff3cf;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 2px 0 #0006}
+.tbtn.on{background:#7a4f22;color:#ffd77a}
+.tbtn:active{transform:translateY(1px)}
+.tbtn .ui-icon{width:56%;height:56%}
+/* the log: a panel over the board, newest line at the bottom */
+.chat-head{display:none}
+.table.portrait>.chat-wrap{display:none;position:absolute;left:14px;right:14px;top:84px;bottom:132px;width:auto;height:auto;z-index:30;flex-direction:column;
+  background:#3a2412f5;border:3px solid #5b3a1e;border-radius:14px;box-shadow:0 0 0 1px #d9b97a,0 10px 40px #000b}
+.table.portrait>.chat-wrap.open{display:flex}
+.table.portrait .chat-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 8px 16px;font:700 20px var(--display,Georgia);color:#f3d48a;border-bottom:1px solid #d9b97a55}
+.chat-close{width:40px;height:40px;border-radius:50%;border:2px solid #e2c27a;background:#2a1a0e;color:#fff3cf;font-size:18px;cursor:pointer}
+.table.portrait .chat-wrap .chat{flex:1;min-height:0;height:auto;overflow-y:auto;background:none;border:0;box-shadow:none;border-radius:0;padding:10px 12px;font-size:16px;-webkit-overflow-scrolling:touch}
+.table.portrait .chat-line.sub{font-size:14px}
 .table.portrait .chat-line.system{font-size:14px}
-.table.portrait .chat-toggle{display:block;position:absolute;right:10px;top:50%;transform:translateY(-50%);border:0;background:none;color:#e6cf9f;font:700 15px var(--serif);cursor:pointer;padding:4px 6px}
-.table.portrait .chat-wrap.open{z-index:8}
-.table.portrait .chat-wrap.open .chat{position:absolute;left:0;right:0;top:0;height:min(70vh,620px);background:#3a2412;overflow-y:auto;padding-right:12px;box-shadow:0 0 0 1px #d9b97a,0 -6px 30px #000a}
-.table.portrait .chat-wrap.open .chat-toggle{top:21px;z-index:2}
-.table.portrait .chat-wrap.open .chat-toggle span{display:inline-block;transform:rotate(180deg)}
 /* the abilities: a 2x2 grid as wide as the board */
-.table.portrait .action-band{display:block;flex:0 0 auto;margin:10px 0 0;order:2}
+.table.portrait .action-band{display:block;flex:0 0 auto}
 .table.portrait .action-panel{min-height:0;padding:0}
-.table.portrait .actions{display:grid;grid-template-columns:1fr 1fr;gap:20px 16px;width:100%}
+.table.portrait .actions{display:grid;grid-template-columns:1fr 1fr;gap:20px 16px;width:100%;min-height:192px}
+.table.portrait .actions.idle{opacity:.55;filter:saturate(.6)}
 .table.portrait .ability-row{display:contents}
 .table.portrait .ability{width:auto;min-height:86px;padding-left:22px}
 .table.portrait .ability .a-name{font-size:21px}

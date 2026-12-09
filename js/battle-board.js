@@ -63,12 +63,19 @@
   const buildBoard = () => {
     root().innerHTML = `
       <div class="rotate-note">Please turn your device sideways to play.</div>
-      <div class="battle-btns" id="battle-btns"><button class="btn small" id="fast-btn" title="Fast">⏩<span class="lb"> Fast</span></button><button class="btn small" id="leave-btn" title="Leave battle"><span class="ic">✕</span><span class="lb">Leave battle</span></button></div>
+      <div class="battle-btns" id="battle-btns"><button class="btn small" id="fast-btn">⏩ Fast</button><button class="btn small" id="leave-btn">Leave battle</button></div>
       <div class="stage-box" id="stage-box"><div class="table">
         <div class="table-top">
           <span class="ribbon" id="wave-label"></span>
           <span class="hint">Hover abilities, enemy moves and buffs for details. Right-click a character for their profile</span>
           <span class="perk-bar" id="perk-bar"></span>
+          <span class="top-btns" id="top-btns">
+            <button class="tbtn opt-proxy" id="p-log" type="button" title="Battle log">${FG.icon("log")}</button>
+            <button class="tbtn" id="p-fast" type="button" title="Fast">${FG.icon("fast")}</button>
+            <button class="tbtn" id="p-leave" type="button" title="Leave battle">${FG.icon("leave")}</button>
+            <button class="tbtn opt-proxy" id="p-opt" type="button" title="Options">${FG.icon("options")}</button>
+            <button class="tbtn opt-proxy" id="p-mute" type="button" title="Sound"></button>
+          </span>
         </div>
         <div class="row enemies" id="enemy-row"></div>
         <div class="mat">${FG.nameplate.markup()}</div>
@@ -78,7 +85,7 @@
             <div class="actions" id="actions"></div>
           </div>
         </div>
-        <div class="chat-wrap" id="chat-wrap"><div class="chat" id="chat" title="Battle log"></div><button class="chat-toggle" id="chat-toggle" type="button">Log <span>↑</span></button></div>
+        <div class="chat-wrap" id="chat-wrap"><div class="chat-head">Battle log<button class="chat-close" id="chat-close" type="button" title="Close">✕</button></div><div class="chat" id="chat" title="Battle log"></div></div>
         <div class="bottom-bar">
           <div class="turn-order" id="turn-order" title="Turn order"></div>
           <div class="sp-row" title="Skill points"><span class="mat-label">SP</span><span id="sp-pips"></span></div>
@@ -97,16 +104,23 @@
     chatSay({ system: run ? `Round ${run.round}: ${S.enemies.map(e => e.name).join(", ")} (${S.endless.queue.length} more to come)` : `Wave 1: ${S.enemies.map(e => e.name).join(", ")}` });
     fitStage();
     fitNames();
-    FG.$("fast-btn").onclick = e => { fast = !fast; e.currentTarget.classList.toggle("on", fast); };
-    // portrait: the log is one line (the latest); tap it to open the whole log over the board, tap again to close
-    FG.$("chat-wrap").onclick = () => {
-      if (!isPortrait()) return;
-      const w = FG.$("chat-wrap"), chat = FG.$("chat");
-      w.classList.toggle("open");
-      chat.scrollTop = chat.scrollHeight;
+    const setFast = on => { fast = on; FG.$("fast-btn").classList.toggle("on", fast); FG.$("p-fast").classList.toggle("on", fast); };
+    FG.$("fast-btn").onclick = FG.$("p-fast").onclick = () => setFast(!fast);
+    FG.$("leave-btn").onclick = FG.$("p-leave").onclick = () => run ? FG.show("endless") : FG.showSetup();   // an Endless round is saved after every action
+    if (run) FG.$("leave-btn").title = FG.$("p-leave").title = "Your run is saved: continue it from the Gauntlet menu";
+    // the phone board's top bar: the log opens as a panel over the board (newest at the bottom, in view);
+    // Options and Sound work the page's own buttons (hidden on this board), with the options panel dropping below
+    const logWrap = FG.$("chat-wrap");
+    FG.$("p-log").onclick = () => { logWrap.classList.toggle("open"); FG.$("p-log").classList.toggle("on", logWrap.classList.contains("open")); FG.$("chat").scrollTop = 1e9; };
+    FG.$("chat-close").onclick = () => { logWrap.classList.remove("open"); FG.$("p-log").classList.remove("on"); };
+    FG.$("p-opt").onclick = () => {
+      const panel = FG.$("options-panel"), b = FG.$("p-opt").getBoundingClientRect();
+      FG.$("options-btn").click();
+      if (!panel.hidden) Object.assign(panel.style, { top: `${b.bottom + 8}px`, right: `${Math.max(8, innerWidth - b.right)}px`, bottom: "auto" });
     };
-    FG.$("leave-btn").onclick = () => run ? FG.show("endless") : FG.showSetup();   // an Endless round is saved after every action
-    if (run) FG.$("leave-btn").title = "Your run is saved: continue it from the Gauntlet menu";
+    const muteIcon = () => { const m = FG.$("mute-btn"); FG.$("p-mute").innerHTML = m ? m.innerHTML : FG.icon("sound"); };
+    FG.$("p-mute").onclick = () => { FG.$("mute-btn").click(); };
+    muteIcon();
     // a fight can have its own painted battlefield (encounter.background, set in FloofStudio's Encounters tab); else the wooden table
     const tb = root().querySelector(".table"), bg = encounter && encounter.background;
     tb.classList.toggle("stage-bg", !!bg);
@@ -183,7 +197,7 @@
     box.style.height = `${H * s}px`;
     tb.style.setProperty("--s", s);
     if (portrait && box.getBoundingClientRect().top !== 0) box.scrollIntoView({ block: "start" });
-    if (!portrait) FG.$("chat-wrap").classList.remove("open");
+    if (!portrait) { FG.$("chat-wrap").classList.remove("open"); FG.$("p-log").classList.remove("on"); }
     // the corner buttons (Fast, Leave, Options, Sound) are fixed to the page: tell them where the stage's corner is
     const r = box.getBoundingClientRect(), root = document.documentElement.style;
     root.setProperty("--stage-r", `${Math.max(0, innerWidth - r.right)}px`);
@@ -194,6 +208,7 @@
   };
   const refit = () => { fitStage(); if (!FG.$("battle-board").hidden) fitNames(); };
   addEventListener("resize", refit);
+  document.addEventListener("fg-mute", () => { const p = FG.$("p-mute"), m = FG.$("mute-btn"); if (p && m) p.innerHTML = m.innerHTML; });   // keep the phone board's Sound icon in step
   addEventListener("orientationchange", refit);
   // The banner across the middle (js/nameplate.js): its message, and its state (green: our turn, parchment: picking a
   // target, burgundy: an enemy acts, purple: an ultimate).
@@ -430,7 +445,12 @@
 
   const drawActions = () => {
     const box = FG.$("actions");
-    if (S.phase !== "player") { box.innerHTML = ""; return; }
+    if (S.phase !== "player") {   // between your turns: the phone board keeps the last buttons, greyed out, so nothing jumps around
+      if (isPortrait() && box.firstChild) { box.classList.add("idle"); box.querySelectorAll(".ability").forEach(b => b.classList.add("disabled")); }
+      else box.innerHTML = "";
+      return;
+    }
+    box.classList.remove("idle");
     const unit = S.allies[S.active];
     const actions = FG.getActions(S);
     box.innerHTML = `<div class="ability-row">` +
