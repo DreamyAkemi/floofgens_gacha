@@ -118,7 +118,7 @@
       <div class="ep-tier" style="--tier:${t.color}">${t.name} ${mini ? "drop" : "pick"}${o.guaranteed ? ` (guaranteed after Round ${run.round})` : ""}</div>
       <div class="ep-cards">${o.items.map(id => itemCard(id, { button: true })).join("")}</div>
       <div class="setup-actions">
-        <button class="btn" id="ep-reroll" ${run.rerolled ? "disabled" : ""} title="Rolls the tier again too">${run.rerolled ? "Rerolled" : "Reroll (1)"}</button>
+        <button class="btn" id="ep-reroll" ${FG.Endless.canReroll(run) ? "" : "disabled"} title="Rolls the tier again too; never the same perks">${run.rerolled ? "Rerolled" : FG.Endless.canReroll(run) ? "Reroll (1)" : "No reroll on Prismatic"}</button>
         <button class="btn" id="ep-leave" title="Your run is saved: continue it from the Gauntlet menu">Save &amp; quit</button>
       </div></div>`;
     box.querySelectorAll("[data-take]").forEach(b => b.onclick = () => {
@@ -144,7 +144,7 @@
         <div class="ep-tier" style="--tier:${t.color}">${t.name} drop</div>
         <div class="ep-cards">${o.items.map(id => itemCard(id, { button: true })).join("")}</div>
         <div class="setup-actions">
-          <button class="btn" id="ep-reroll" ${run.rerolled ? "disabled" : ""} title="Rolls the tier again too">${run.rerolled ? "Rerolled" : "Reroll (1)"}</button>
+          <button class="btn" id="ep-reroll" ${FG.Endless.canReroll(run) ? "" : "disabled"} title="Rolls the tier again too; never the same perks">${run.rerolled ? "Rerolled" : FG.Endless.canReroll(run) ? "Reroll (1)" : "No reroll on Prismatic"}</button>
           <button class="btn" id="ep-leave" title="Your run is saved: continue it from the Gauntlet menu">Save &amp; quit</button>
         </div></div>`;
       box.querySelectorAll("[data-take]").forEach(b => b.onclick = () => {

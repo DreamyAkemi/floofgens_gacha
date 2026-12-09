@@ -142,7 +142,7 @@ test("perk picks: one rarity per offer, the round's odds, better later, no Bronz
   }
 });
 
-test("the picks after Rounds 3, 6 and 9 are Prismatic (the party's character items), the others never; the reroll keeps it Prismatic", () => {
+test("the picks after Rounds 3, 6 and 9 are Prismatic (the party's character items), the others never; Prismatic picks cannot be rerolled", () => {
   const after = round => {
     const run = FG.Endless.newRun(team(), 21);
     run.round = round;
@@ -155,11 +155,16 @@ test("the picks after Rounds 3, 6 and 9 are Prismatic (the party's character ite
   for (const r of [3, 6, 9]) assert.strictEqual(after(r).offer.tier, "prismatic", `after R${r}`);
   const run = after(3);
   assert.strictEqual(JSON.stringify(run.offer.items.slice().sort()), JSON.stringify(["cheeseWheel", "megaphone", "pressedFlower"]));
+  const shown = JSON.stringify(run.offer);
+  assert.ok(!FG.Endless.canReroll(run), "Prismatic picks cannot be rerolled");
   FG.Endless.reroll(run);
-  assert.strictEqual(run.offer.tier, "prismatic");
-  const again = JSON.stringify(run.offer);
-  FG.Endless.reroll(run);
-  assert.strictEqual(JSON.stringify(run.offer), again, "only one reroll per pick");
+  assert.strictEqual(JSON.stringify(run.offer), shown);
+  const plain = after(2), first = plain.offer.items.slice();
+  FG.Endless.reroll(plain);
+  assert.ok(plain.rerolled && !plain.offer.items.some(id => first.includes(id)));
+  const again = JSON.stringify(plain.offer);
+  FG.Endless.reroll(plain);
+  assert.strictEqual(JSON.stringify(plain.offer), again, "only one reroll per pick");
 });
 
 test("a mini-boss drop is picked mid-round: the fight waits, the perk works at once, and a resumed round replays it at the same moment", () => {
@@ -245,6 +250,18 @@ test("Pressed Flower: Tailwind fills 1.5x faster, and when it goes off a Hurrica
   FG.PASSIVES.tailwind.release(s, e, char("Erlyn").passive);
   foes.forEach((f, i) => assert.strictEqual(hp[i] - f.hp, Math.min(hp[i], 300), "30% of 1000 healed, to every enemy"));
   assert.strictEqual(e.tailHealed, 0);
+});
+
+test("a reroll never offers any of the perks it replaces", () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const run = FG.Endless.newRun(team(), seed);
+    run.round = [1, 3, 5, 6][seed % 4]; run.status = "picking"; run.rerolled = false;
+    run.offer = FG.Endless.rollOffer ? FG.Endless.rollOffer(run) : run.offer;
+    if (!FG.Endless.canReroll(run)) continue;   // a Prismatic pick: no reroll
+    const first = run.offer.items.slice();
+    FG.Endless.reroll(run);
+    assert.ok(!run.offer.items.some(id => first.includes(id)), `seed ${seed}: ${first} -> ${run.offer.items}`);
+  }
 });
 
 test("items are not buffs: no buff slot, nothing on the cards", () => {
