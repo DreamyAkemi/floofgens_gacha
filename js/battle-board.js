@@ -76,7 +76,7 @@
   const buildBoard = () => {
     root().innerHTML = `
       <div class="rotate-note">Please turn your device sideways to play.</div>
-      <div class="battle-btns" id="battle-btns"><button class="btn small" id="fast-btn">⏩ Fast</button><button class="btn small" id="leave-btn">Leave battle</button></div>
+      <div class="battle-btns" id="battle-btns"><button class="rbtn" id="fast-btn" type="button" title="Fast">${FG.icon("fast")}</button><button class="rbtn" id="leave-btn" type="button" title="Leave battle">${FG.icon("leave")}</button></div>
       <div class="stage-box" id="stage-box"><div class="table">
         <div class="table-top">
           <span class="ribbon" id="wave-label"></span>
