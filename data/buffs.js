@@ -127,13 +127,13 @@ FG.NAMED_BUFFS = {
   },
   // Polar's. [Spotlight]: more dodge chance and double [Flourish] from dodges (see FG.PASSIVES.showoff).
   spotlight: {
-    name: "Spotlight", good: true, icon: "spd",
+    name: "Spotlight", good: true, icon: "dodge",
     description: "Dodge chance +20% (up to 70%). Each dodge gives 2 [Flourish] instead of 1",
     effects: [{ type: "dodgeBonus", value: 20 }],
   },
   // Polar's ultimate, on every ally: any enemy attack, area attacks included, has a 70% chance to miss them (see dodgeRoll in js/engine/battle.js)
   waltz: {
-    name: "Waltz", good: true, icon: "spd",
+    name: "Waltz", good: true, icon: "dodge",
     description: "70% chance to dodge enemy attacks, area attacks included",
     effects: [{ type: "dodge", value: 70 }],
   },
