@@ -90,6 +90,9 @@ FG.ENDLESS = {
 const elementBadge = (el, name) => ({ name, tier: "bronze", only: { element: el },
   text: `${el} allies deal +20% damage.`, dealt: (n, c) => c.element === el ? 0.2 * n : 0 });
 const skillOf = (caster, ability) => caster.kit && caster.kit.moves.includes(ability);
+const basicOf = (caster, ability) => caster.kit && caster.kit.basic === ability;
+// a debuff for Hex Ledger: anything bad on the target, [stacks] and implants included (one each)
+const isDebuff = e => e.good === false || e.type === "stacks" || e.type === "implant" || (e.type === "statMod" && e.value < 0);
 
 FG.ENDLESS_ITEMS = {
   // ---- Bronze: plain power ----
@@ -102,7 +105,7 @@ FG.ENDLESS_ITEMS = {
   // ---- Bronze: skill points, energy ----
   piggyBank:      { name: "Piggy Bank", tier: "bronze", text: "Max SP +1.", maxSp: 1 },
   headStart:      { name: "Head Start", tier: "bronze", text: "Start every round with +2 SP.",
-    hooks: { roundStart(state, n) { state.sp = Math.min(FG.maxSp(state), state.sp + 2 * n); } } },
+    hooks: { roundStart(state, n) { FG.Endless.addSp(state, 2 * n); } } },
   chargedBell:    { name: "Charged Bell", tier: "bronze", text: "At the start of every round, every ally gains 30% of their ultimate.",
     hooks: { roundStart(state, n) { for (const a of FG.engine.living(state.allies)) FG.engine.gainEnergy(a, Math.round(FG.ultCost(a) * 0.3 * n)); } } },
   staticSocks:    { name: "Static Socks", tier: "bronze", text: "An ally gains +3 energy each time they are hit.",
@@ -127,12 +130,30 @@ FG.ENDLESS_ITEMS = {
     hooks: { betweenRounds(run, n, ally, maxHp) { ally.hp = Math.min(maxHp, ally.hp + Math.round(maxHp * 0.15 * n)); } } },
   herbalTea:      { name: "Herbal Tea", tier: "bronze", text: "All healing your party does is 15% stronger.", mods: { healDone: 0.15 } },
 
+  // ---- Bronze: more (added after the first batch) ----
+  matchbox:       { name: "Matchbox", tier: "bronze", text: "Basic attacks have a 25% chance to inflict Burn for 2T on the enemy they hit.",
+    hooks: { allyActionEnd(state, n, caster, ability, hits) {
+      const t = (hits || [])[0];
+      if (basicOf(caster, ability) && t && t.alive && state.rng.next() < 0.25) FG.engine.applyEffect(state, caster, t, { type: "buff", id: "burn", duration: 2 });
+    } } },
+  warmUp:         { name: "Warm-Up Stretches", tier: "bronze", text: "Each ally's first action every round deals +40% damage.",
+    dealt: (n, c, a, t, el, state) => c.kit && state && !(state.endless.warmed || {})[c.id] ? 0.4 : 0,
+    hooks: { allyActionEnd(state, n, caster) { (state.endless.warmed = state.endless.warmed || {})[caster.id] = true; } } },
+  pointyStick:    { name: "Pointy Stick", tier: "bronze", text: "+20% damage to enemies above 75% HP.", dealt: (n, c, a, t) => t && t.hp > t.maxHp * 0.75 ? 0.2 : 0 },
+  elbowPads:      { name: "Elbow Pads", tier: "bronze", text: "Allies take 15% less damage from area attacks.", mods: { aoeRes: 0.15 } },
+  looseChange:    { name: "Loose Change", tier: "bronze", text: "Every 3rd basic attack your party uses gives 1 extra SP.",
+    hooks: { allyActionEnd(state, n, caster, ability) {
+      if (!basicOf(caster, ability)) return;
+      const en = state.endless; en.basics = (en.basics || 0) + 1;
+      if (en.basics % 3 === 0) { FG.Endless.addSp(state, 1); FG.Endless.flash(state, "looseChange", "+1 SP"); }
+    } } },
+
   // ---- Silver ----
   fortuneCookie:  { name: "Fortune Cookie", tier: "silver", text: "Each skill has a 20% chance to cost no SP.", freeSkillChance: 20 },
   encore:         { name: "Encore", tier: "silver", text: "After an ally uses their ultimate, the other allies gain 10 energy.",
     hooks: { allyActionEnd(state, n, caster, ability) { if (caster.kit && ability === caster.kit.ultimate) for (const a of FG.engine.living(state.allies)) if (a !== caster) FG.engine.gainEnergy(a, 10 * n); } } },
   spoils:         { name: "Spoils", tier: "silver", text: "Each kill restores 1 SP.",
-    hooks: { kill(state) { state.sp = Math.min(FG.maxSp(state), state.sp + 1); } } },
+    hooks: { kill(state) { FG.Endless.addSp(state, 1); } } },
   ambush:         { name: "Ambush", tier: "silver", text: "Enemies that drop into the field lose 10% of their Max HP straight away.",
     hooks: { enemyArrives(state, n, enemy) { FG.Endless.chip(state, enemy, Math.round(enemy.maxHp * 0.1)); } } },
   vampireFang:    { name: "Vampire Fang", tier: "silver", text: "Allies heal 8% of the damage they deal.",
@@ -163,6 +184,33 @@ FG.ENDLESS_ITEMS = {
     } } },
   shieldPolish:   { name: "Shield Polish", tier: "silver", text: "Shields your party gives are 20% stronger.", tweaks: { shieldPower: v => v * 1.2 } },
 
+  // ---- Silver: more ----
+  chainReaction:  { name: "Chain Reaction", tier: "silver", text: "When an enemy dies, the enemies next to it lose 10% of their Max HP (this can set off another).",
+    hooks: { kill(state, n, caster, dead) {
+      const row = state.enemies, i = row.indexOf(dead);
+      const next = [row[i - 1], row[i + 1]].filter(u => u && u.alive && !FG.isHidden(u));
+      for (const u of next) if (u.alive) FG.engine.dealDamage(state, caster && caster.side === "ally" ? caster : u, { name: "Chain Reaction", damageType: "magic", element: "None", target: "enemy" }, u, { fixed: Math.max(1, Math.round(u.maxHp * 0.1)) });
+    } } },
+  tagTeam:        { name: "Tag Team", tier: "silver", text: "After an ally uses a skill, the next ally to act deals +20% damage with that action.",
+    dealt: (n, c, a, t, el, state) => { const tag = state && state.endless.tag; return tag && tag !== (c.isSummon ? c.ownerId : c.id) ? 0.2 : 0; },
+    hooks: { allyActionEnd(state, n, caster, ability) {
+      const en = state.endless;
+      if (en.tag && en.tag !== caster.id) en.tag = null;   // used up by this action
+      if (skillOf(caster, ability)) en.tag = caster.id;
+    } } },
+  rallyFlag:      { name: "Rally Flag", tier: "silver", text: "When an ally drops below 30% HP, every other ally gains 20 energy (once per ally each round).",
+    hooks: { allyHpLost(state, n, unit, amount) {
+      const en = state.endless, line = unit.maxHp * 0.3;
+      if (!(unit.hp > 0 && unit.hp < line && unit.hp + amount >= line)) return;
+      const done = en.rallied = en.rallied || {};
+      if (done[unit.id]) return;
+      done[unit.id] = true;
+      for (const a of FG.engine.living(state.allies)) if (a !== unit) FG.engine.gainEnergy(a, 20);
+      FG.Endless.flash(state, "rallyFlag", `${unit.name} rallies the team`);
+    } } },
+  ironWill:       { name: "Iron Will", tier: "silver", text: "Debuffs on your allies last 1 turn less (never less than 1).", tweaks: { debuffTakenDuration: v => v - 1 } },
+  overflow:       { name: "Overflow", tier: "silver", text: "SP an ally would gain above the max becomes 10 energy each for that ally.", tweaks: { spOverflow: () => 10 } },
+
   // ---- Gold ----
   goldenAcorn:    { name: "Golden Acorn", tier: "gold", text: "Every 3rd skill each round costs no SP.", everyThirdFree: true },
   overcharge:     { name: "Overcharge", tier: "gold", text: "Ultimates cost 20% less energy.", mods: { ultCost: 0.8 } },
@@ -179,6 +227,26 @@ FG.ENDLESS_ITEMS = {
       FG.engine.applyEffect(state, null, caster, { type: "buff", id: "curtainCall", duration: 1, skipTick: true });
       FG.engine.log(state, `  ${caster.name} takes a free turn (Curtain Call)`);
     } } },
+  // ---- Gold: more ----
+  rippleEffect:   { name: "Ripple Effect", tier: "gold", text: "Single-target attacks also hit the enemies next to the target for 15% of the damage.", tweaks: { ripple: () => 0.15 } },
+  hexLedger:      { name: "Hex Ledger", tier: "gold", text: "+12% damage for each debuff on the target, up to +60% ([stacks] and implants count, one each).",
+    dealt: (n, c, a, t) => t ? Math.min(0.6, 0.12 * t.effects.filter(isDebuff).length) : 0 },
+  guillotine:     { name: "Guillotine", tier: "gold", text: "A hit that leaves an enemy (not a mini-boss or boss) below 10% HP finishes it off.",
+    hooks: { hit(state, n, caster, target) {
+      if (!caster || caster.side !== "ally" || target.side !== "enemy" || !target.alive || target.boss || target.mini || target.hp <= 0 || target.hp >= target.maxHp * 0.1) return;
+      FG.Endless.flash(state, "guillotine", `${target.name} is finished off`);
+      FG.Endless.chip(state, target, target.hp, true);   // the hit that called this sees 0 HP and handles the defeat
+    } } },
+  timeSkip:       { name: "Time Skip", tier: "gold", text: "Once per round, after an ally uses their ultimate, every enemy's next turn is pushed back by 30% of a turn.",
+    hooks: { allyActionEnd(state, n, caster, ability) {
+      const en = state.endless;
+      if (en.timeSkipped || !caster.kit || ability !== caster.kit.ultimate) return;
+      en.timeSkipped = true;
+      for (const e of FG.engine.living(state.enemies)) FG.shiftTurn(e, -30);
+      FG.Endless.flash(state, "timeSkip", "Enemies pushed back");
+    } } },
+  bloodPact:      { name: "Blood Pact", tier: "gold", cursed: true, text: "Skills cost 1 SP less, but each one costs its user 8% of their current HP.", tweaks: { skillHpCost: () => 0.08 } },
+
   // role items: offered only if the party has that role
   fightersBelt:   { name: "Fighter's Belt", tier: "gold", only: { role: "Fighter" }, text: "Fighters' basic attacks deal +150% damage.",
     dealt: (n, c, a) => c.role === "Fighter" && c.kit && a === c.kit.basic ? 1.5 : 0 },

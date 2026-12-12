@@ -151,12 +151,12 @@
 
   // The `mods` an ally carries for the round (read by the damage formula and healing).
   const modsFor = (state, ally, c) => {
-    const m = { dealt: 0, res: 0, weak: 0, healDone: 0, healTaken: 0, energyGain: 0, ultCost: 1, fns: [] };
+    const m = { dealt: 0, res: 0, aoeRes: 0, weak: 0, healDone: 0, healTaken: 0, energyGain: 0, ultCost: 1, fns: [] };
     for (const [id, n] of Object.entries(c)) {
       const it = ITEMS()[id]; if (!it) continue;
       const mods = it.mods || {};
       m.dealt += (mods.dealt || 0) * n; m.res += (mods.res || 0) * n; m.weak += (mods.weak || 0) * n;
-      m.healDone += (mods.healDone || 0) * n; m.healTaken += (mods.healTaken || 0) * n; m.energyGain += (mods.energyGain || 0) * n;
+      m.aoeRes += (mods.aoeRes || 0) * n; m.healDone += (mods.healDone || 0) * n; m.healTaken += (mods.healTaken || 0) * n; m.energyGain += (mods.energyGain || 0) * n;
       if (mods.ultCost) m.ultCost *= Math.pow(mods.ultCost, n);
       if (it.tankRes && ally.role === "Tank") m.res += it.tankRes;
       if (it.healBonus && ally.name === it.healBonus.character) m.healDone += it.healBonus.value;
@@ -193,7 +193,8 @@
   const dealtBonus = (caster, ability, target, element) => caster.mods.dealt + caster.mods.fns.reduce((s, f) => s + (f(caster, ability, target, element) || 0), 0);
 
   // A perk's `tweaks` change a number (or a rule) of a kit, in the Gauntlet only: tweak(state, unit, "jackpotPower", 105) -> 250 with Lucky Dice.
-  // Keys used: stackMax:<stack id>, chargeMax:<charge id>, jackpotPower, paralyzeChance, followUpPower, counterPower, counterAnyAlly, consumeShare, stackHitSplash, communionShield, pyreRefund, burnRefresh.
+  // Keys used: stackMax:<stack id>, chargeMax:<charge id>, jackpotPower, paralyzeChance, followUpPower, counterPower, counterAnyAlly, consumeShare, stackHitSplash, communionShield, pyreRefund, burnRefresh,
+  // debuffTakenDuration (Iron Will), spOverflow (Overflow), skillHpCost (Blood Pact), ripple (Ripple Effect).
   const tweak = (state, unit, key, value) => {
     if (!state || !state.endless) return value;
     for (const [id, n] of Object.entries(state.endless.counts)) { const t = ((ITEMS()[id] || {}).tweaks || {})[key]; if (t) value = t(value, unit || {}, n, state); }
@@ -213,6 +214,7 @@
     en.skillsUsed += 1;
     if (cost > 0 && c.goldenAcorn && en.skillsUsed % 3 === 0) { itemFlash(state, "goldenAcorn", "Free skill!"); return 0; }
     if (cost > 0 && c.fortuneCookie && state.rng.next() * 100 < ITEMS().fortuneCookie.freeSkillChance) { itemFlash(state, "fortuneCookie", "Free skill!"); return 0; }
+    if (c.bloodPact) return Math.max(0, cost - 1);   // Blood Pact: 1 SP less (and HP: see FG.act)
     return cost;
   };
 
@@ -279,10 +281,13 @@
     return false;
   };
 
+  // SP from a perk (Head Start, Spoils, Loose Change): up to the max.
+  const addSp = (state, n) => { state.sp = Math.min(FG.maxSp(state), state.sp + n); };
+
   // Items that act on an enemy (Welcome Mat, Ambush).
   const debuff = (state, enemy, effects) => { for (const e of effects) FG.engine.applyEffect(state, null, enemy, e); };
-  const chip = (state, enemy, amount) => {
-    enemy.hp = Math.max(1, enemy.hp - amount);
+  const chip = (state, enemy, amount, lethal = false) => {   // lethal: may take it to 0 (Guillotine: only from inside a hit, which then handles the defeat)
+    enemy.hp = Math.max(lethal ? 0 : 1, enemy.hp - amount);
     FG.engine.log(state, `  ${enemy.name} loses ${amount} HP`);
     FG.engine.emit(state, { type: "damage", targetId: enemy.id, amount, weak: false, element: "None", hpAfter: enemy.hp, shieldAfter: FG.shieldTotal(enemy), item: true });
   };
@@ -490,5 +495,5 @@
   const itemIcon = id => E().icons[ITEMS()[id].tier];
 
   FG.Endless = { tweak, newRun, startRound, resumeRound, endRound, reroll, canReroll, pick, openDrop, takeDrop, rollOffer, offerable, counts, maxHpOf, encounterFor, biomeOf, tierChances,
-    itemHooks, dealtBonus, healMod, costHook, allyDown, checkRound, debuff, chip, shield, itemIcon, save, load, clear };
+    itemHooks, dealtBonus, healMod, costHook, allyDown, checkRound, debuff, chip, shield, addSp, flash: itemFlash, itemIcon, save, load, clear };
 })();

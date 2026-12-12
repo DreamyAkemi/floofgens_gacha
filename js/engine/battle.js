@@ -154,13 +154,17 @@ FG.act = (state, key, targetId) => {
   state.actingUnit = unit;
   if (!unit.effects.some(e => e.type === "freeAction")) state.actionCount += 1;   // a turn given by Baton Pass ([Fired Up]) does not count as an action
   const cost = state.endless ? FG.Endless.costHook(state, unit, key, entry) : FG.abilityCost(unit, entry.ability);   // Endless items can make a skill free
-  state.sp = cap(state.sp - cost + (entry.ability.spGain || 0), FG.maxSp(state));
+  const spRaw = state.sp - cost + (entry.ability.spGain || 0);
+  if (state.endless && spRaw > FG.maxSp(state)) { const per = FG.Endless.tweak(state, unit, "spOverflow", 0);   // Gauntlet: Overflow (SP past the max becomes energy)
+    if (per) { gainEnergy(unit, per * (spRaw - FG.maxSp(state))); FG.Endless.flash(state, "overflow", `+${per * (spRaw - FG.maxSp(state))} energy`); } }
+  state.sp = cap(spRaw, FG.maxSp(state));
   let ability = entry.ability;
   if (key === "ultimate" && ability.pyre) ability = FG.pyreAbility(unit, ability);   // Ashfall: stronger per [Pyre] spent, Full AoE at 100
   if (key === "ultimate") unit.energy = 0;
   else gainEnergy(unit, FG.energyGain(key, entry.ability));
 
-  if (entry.ability.hpCost) payHp(state, unit, entry.ability.hpCost);   // Godking: his skills cost a share of his current HP
+  if (entry.ability.hpCost) payHp(state, unit, entry.ability.hpCost);
+  if (state.endless && key.startsWith("move")) { const pact = FG.Endless.tweak(state, unit, "skillHpCost", 0); if (pact) payHp(state, unit, pact); }   // Gauntlet: Blood Pact   // Godking: his skills cost a share of his current HP
   state.actionHits = [];
   useAbility(state, unit, ability, targets);
   if (ability.pyreSpent >= FG.ultCost(unit)) { const back = state.endless ? FG.Endless.tweak(state, unit, "pyreRefund", 0) : 0;   // Gauntlet: Undying Ember gives half back after a full-Pyre Ashfall
@@ -384,6 +388,9 @@ const expandHits = (state, caster, ability, targets) => {
     return [{ unit: targets[0], mult: 1 },
       ...[row[i - 1], row[i + 1]].filter(u => u && !FG.isHidden(u)).map(unit => ({ unit, mult: share }))];
   }
+  const ripple = state.endless && caster.side === "ally" && !ability.aoe && ability.target === "enemy" && targets.length === 1 && ability.power
+    ? FG.Endless.tweak(state, caster, "ripple", 0) : 0;   // Gauntlet: Ripple Effect (single-target hits splash the neighbours)
+  if (ripple) return [{ unit: targets[0], mult: 1 }, ...neighbours(state, targets[0]).map(unit => ({ unit, mult: ripple }))];
   return targets.map(unit => ({ unit, mult: 1 }));
 };
 
@@ -752,6 +759,8 @@ const applyEffect = (state, caster, target, effect) => {
   if (!target.alive) return;
   if (state.endless && effect.duration && caster && caster.side === "ally" && target.side === "enemy")   // Gauntlet: Sticky Notes (debuffs last longer)
     effect = { ...effect, duration: FG.Endless.tweak(state, caster, "debuffDuration", effect.duration) };
+  if (state.endless && effect.duration && caster && caster.side === "enemy" && target.side === "ally" && effect.duration !== Infinity)   // Gauntlet: Iron Will (shorter debuffs on allies)
+    effect = { ...effect, duration: Math.max(1, FG.Endless.tweak(state, target, "debuffTakenDuration", effect.duration)) };
   if (effect.othersOnly && target === caster) return;
   if (effect.chance !== undefined && effect.type !== "stacks" && state.rng.next() * 100 >= effect.chance) return;   // (stacks roll their own chance)
   if (effect.type === "cover") {

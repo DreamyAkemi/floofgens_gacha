@@ -6,9 +6,9 @@ change the perks there, then run it again.
 - Each perk can be taken **once** per run (no stacking).
 - "Offered when" = the perk only shows up in picks if the party has that character, role or element.
 - A pick offers 3 perks of one rarity. Odds per round are below.
-- Total: **61 perks**.
+- Total: **76 perks**.
 
-## Bronze (23)
+## Bronze (28)
 
 | Perk | What it does | Offered when |
 |---|---|---|
@@ -35,8 +35,13 @@ change the perks there, then run it again.
 | **Welcome Mat** | Enemies that drop into the field get DEF and MDEF -20% for 2 turns. | always |
 | **Comfy Blanket** | Between rounds, every standing ally heals 15% of their Max HP. | always |
 | **Herbal Tea** | All healing your party does is 15% stronger. | always |
+| **Matchbox** | Basic attacks have a 25% chance to inflict Burn for 2T on the enemy they hit. | always |
+| **Warm-Up Stretches** | Each ally's first action every round deals +40% damage. | always |
+| **Pointy Stick** | +20% damage to enemies above 75% HP. | always |
+| **Elbow Pads** | Allies take 15% less damage from area attacks. | always |
+| **Loose Change** | Every 3rd basic attack your party uses gives 1 extra SP. | always |
 
-## Silver (15)
+## Silver (20)
 
 | Perk | What it does | Offered when |
 |---|---|---|
@@ -55,8 +60,13 @@ change the perks there, then run it again.
 | **Battery Pack** | Allies gain 20% more energy from every source. | always |
 | **Picnic Basket** | Each kill heals the ally with the lowest HP for 6% of their Max HP. | always |
 | **Shield Polish** | Shields your party gives are 20% stronger. | always |
+| **Chain Reaction** | When an enemy dies, the enemies next to it lose 10% of their Max HP (this can set off another). | always |
+| **Tag Team** | After an ally uses a skill, the next ally to act deals +20% damage with that action. | always |
+| **Rally Flag** | When an ally drops below 30% HP, every other ally gains 20 energy (once per ally each round). | always |
+| **Iron Will** | Debuffs on your allies last 1 turn less (never less than 1). | always |
+| **Overflow** | SP an ally would gain above the max becomes 10 energy each for that ally. | always |
 
-## Gold (14)
+## Gold (19)
 
 | Perk | What it does | Offered when |
 |---|---|---|
@@ -67,6 +77,11 @@ change the perks there, then run it again.
 | **Bounty Board** | +3% damage for each kill this round. | always |
 | **Phoenix Feather** | Once per run, when your party falls, everyone gets back up with 50% HP. Then it burns away. | always |
 | **Curtain Call** | After an ally uses their ultimate, they take a free extra turn straight away. Their buffs and debuffs do not run down during it. | always |
+| **Ripple Effect** | Single-target attacks also hit the enemies next to the target for 15% of the damage. | always |
+| **Hex Ledger** | +12% damage for each debuff on the target, up to +60% ([stacks] and implants count, one each). | always |
+| **Guillotine** | A hit that leaves an enemy (not a mini-boss or boss) below 10% HP finishes it off. | always |
+| **Time Skip** | Once per round, after an ally uses their ultimate, every enemy's next turn is pushed back by 30% of a turn. | always |
+| **Blood Pact** *(cursed)* | Skills cost 1 SP less, but each one costs its user 8% of their current HP. | always |
 | **Fighter's Belt** | Fighters' basic attacks deal +150% damage. | a Fighter in the party |
 | **Mage's Hat** | Mages' skills deal +40% damage. | a Mage in the party |
 | **Saboteur's Kit** | Saboteurs deal +60% damage to enemies with a debuff. | a Saboteur in the party |
