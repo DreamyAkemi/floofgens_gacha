@@ -40,7 +40,7 @@ for (const [id, enc] of Object.entries(FG.encounters)) {
         else if (e.type === "damage") {
           const t = s.allies.findIndex(x => x.id === e.targetId);
           if (t >= 0) per[t].taken += e.amount;
-          else { const c = s.allies.findIndex(x => x.id === caster); if (c >= 0) per[c].dmg += e.amount; }
+          else { const c = s.allies.findIndex(x => x.id === (e.by || caster)); if (c >= 0) per[c].dmg += e.amount; }   // Burn, rats bursting on enemy turns: whoever dealt it
         }
       }
     }

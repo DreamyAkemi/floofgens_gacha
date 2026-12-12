@@ -280,7 +280,7 @@ FG.PASSIVES.hollowCrown = {
 //   perMaxHp  Pyre per 100% of an ally's Max HP lost (50: losing 10% gives 5); double on the ally with her [Pyre Ward]
 //   perAction  most Pyre that HP loss can give during one action (so Godking's HP costs cannot fill it alone)
 //   waveStart  Pyre at the start of each wave;   lowAt / lowBonus  Pyre when an ally drops below that share of its Max HP
-// [Pyre Ward]: an enemy that hits the warded ally (and leaves it standing) takes the ward's hit and gains Burn.
+// [Pyre Ward]: an enemy that hits the warded ally (and leaves it standing) takes the ward's hit and is inflicted with Burn.
 FG.PASSIVES.kindling = {
   waveStart(state, owner, p) { FG.engine.gainPyre(state, owner, p.waveStart); },
   allyHpLost(state, owner, unit, amount, p) {

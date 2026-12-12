@@ -136,6 +136,10 @@ FG.getActions = state => {
 
 // ---- acting ----
 
+// Saffra's Ashfall as it would be cast now: +perEnergy% per [Pyre] she has (all of it is spent), Split below a full bar, Full at a full bar.
+FG.pyreAbility = (unit, ability) => ({ ...ability, power: ability.power + (ability.perEnergy || 0) * unit.energy, pyreSpent: unit.energy,
+  aoe: unit.energy >= FG.ultCost(unit) ? undefined : ability.aoe });
+
 FG.act = (state, key, targetId) => {
   if (state.phase !== "player") throw new Error("Not the player phase");
   const unit = state.allies[state.active];
@@ -151,7 +155,7 @@ FG.act = (state, key, targetId) => {
   const cost = state.endless ? FG.Endless.costHook(state, unit, key, entry) : FG.abilityCost(unit, entry.ability);   // Endless items can make a skill free
   state.sp = cap(state.sp - cost + (entry.ability.spGain || 0), FG.maxSp(state));
   let ability = entry.ability;
-  if (key === "ultimate" && ability.pyre) ability = { ...ability, power: ability.power + (ability.perEnergy || 0) * unit.energy, pyreSpent: unit.energy };   // Ashfall: stronger per [Pyre] spent
+  if (key === "ultimate" && ability.pyre) ability = FG.pyreAbility(unit, ability);   // Ashfall: stronger per [Pyre] spent, Full AoE at 100
   if (key === "ultimate") unit.energy = 0;
   else gainEnergy(unit, FG.energyGain(key, entry.ability));
 
@@ -506,7 +510,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
     ? `  ${target.name} takes ${remaining} ${element} damage${weak ? " (weakness!)" : ""}${soakedTotal ? ` (shield absorbs ${soakedTotal})` : ""}`
     : `  ${target.name}'s shield absorbs ${soakedTotal} ${element} damage`);
   emit(state, { type: "damage", targetId: target.id, amount: remaining, weak, element, dtype: ability.damageType, vfx: ability.vfx, hpAfter: target.hp,
-    shieldAfter: FG.shieldTotal(target), fromId: opts.fromId, ...(boost && { boost }), ...(shielded && { shielded }),
+    shieldAfter: FG.shieldTotal(target), fromId: opts.fromId, by: caster.isSummon ? caster.ownerId : caster.id, ...(boost && { boost }), ...(shielded && { shielded }),   // by: who dealt it (a summon counts for its owner)
     ...(ability.stackBonus && { stacks: FG.stacksOf(target, ability.stackBonus.id) }) });
   if (target.side === "ally" && !target.isSummon) gainEnergy(target, B().energyOnHit);
   if (target.side === "ally" && !target.isSummon && hpBefore > target.hp) runHooks(state, "allyHpLost", target, hpBefore - target.hp);   // Saffra's [Pyre]

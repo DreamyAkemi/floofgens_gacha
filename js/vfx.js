@@ -309,6 +309,13 @@ FG.vfx = (() => {
     chk();
   });
   const paralyzed = card => { if (!reduced() && card) playEffect("paralyze", card); };
-  return { ctl, settle, embers, impact, cast: castFor, effect, heal, paralyzed, explode, setSleeping, vanish, ratsAppear, setCovered, clearTethers, setBubble, dash, undash, cutIn, banner, confetti, defeat };
+  // a damage-over-time tick or a lost turn: the whole card flashes the debuff's colour for a moment (FG.DOT_FLASH)
+  const dotFlash = (card, color) => {
+    if (reduced() || !card || !color) return;
+    const el = document.createElement("div");
+    el.className = "dot-flash"; el.style.setProperty("--dot", color);
+    card.appendChild(el); setTimeout(() => el.remove(), 520);
+  };
+  return { ctl, settle, embers, impact, cast: castFor, effect, heal, paralyzed, dotFlash, explode, setSleeping, vanish, ratsAppear, setCovered, clearTethers, setBubble, dash, undash, cutIn, banner, confetti, defeat };
 })();
 if (!FG.IN_STUDIO) FG.vfx.embers();   // FloofStudio shows no ambient embers

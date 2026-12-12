@@ -193,10 +193,11 @@ const flare = (() => {
   ], [{ t: 0.01, type: "sound", name: "saffraFlareCast" }, { t: IMP, type: "impact" }, { t: IMP, type: "sound", name: "saffraFlareHit" }, { t: IMP, type: "hitstop", ms: 70 }, { t: ms(IMP + 0.02), type: "number" }]);
 })();
 
-// ================= Ashfall (ultimate): the sky goes smoky amber, ash drifts down, burning cinders streak onto the target, a pillar of fire erupts =================
+// ================= Ashfall (ultimate): the sky goes smoky amber, ash drifts down, burning cinders streak onto every enemy, each one explodes into a pillar of fire =================
 // One effect for every [Pyre] spent (50 to 100): the battle plays it with { count } and layers with minCount / maxCount fit the tier.
+// It hits every enemy (Split below 100 [Pyre], Full at 100), so everything lands on each of them ("each").
 const ashfall = (() => {
-  const tiers = [[0, 69, 3, 1], [70, 89, 5, 1.2], [90, 999, 7, 1.45]];   // Pyre range, cinders, size
+  const tiers = [[0, 74, 3, 1], [75, 99, 5, 1.2], [100, 999, 7, 1.45]];   // Pyre range, cinders, size (the top tier is the Full AoE one)
   const FALL = 0.36, FIRST = 0.55, IMP = 1.42;   // each cinder's fall, when the first one starts, when the last one lands (the same for every tier: more cinders fall faster)
   const layers = [], markers = [];
   tiers.forEach(([lo, hi, n, k], ti) => {
@@ -207,9 +208,9 @@ const ashfall = (() => {
       const t0 = ms(FIRST + i * GAP), land = ms(t0 + FALL), dx = r1(60 + rnd(9, i, 4) * 50);
       const fall = Array.from({ length: 5 }, (_, f) => D(f * T, meteor(`m${i}`, s, f)));
       const burst = [D(0, bloom(`b${i}`, 0, 0, 8, 22 * s, 0.42, -90, i)), D(T, bloom(`b${i}`, 0, -2, 9, 32 * s, 0.36, -80, i + 2), burstLines(`l${i}`, 0, -2, 7, 28 * s, 46 * s, 2.4, i)), D(2 * T, smoke(`s${i}`, 0, -18 * s, 12 * s, i)), D(3 * T, {})];
-      layers.push(Object.assign(layer(`fall${ti}_${i}`, `Cinder ${i + 1} falls (${lo}-${hi} Pyre)`, t0, FALL, { at: "target", ox: x, oy: y }, fall, FIRE,
+      layers.push(Object.assign(layer(`fall${ti}_${i}`, `Cinder ${i + 1} falls (${lo}-${hi} Pyre)`, t0, FALL, { at: "each", ox: x, oy: y }, fall, FIRE,
         { keys: { x: [[0, dx], [FALL, 0, "in"]], y: [[0, -460], [FALL, 0, "in"]] } }), fit),
-        Object.assign(layer(`land${ti}_${i}`, `Cinder ${i + 1} lands (${lo}-${hi})`, land, 4 * T, { at: "target", ox: x, oy: y }, burst, FIRE), fit));
+        Object.assign(layer(`land${ti}_${i}`, `Cinder ${i + 1} lands (${lo}-${hi})`, land, 4 * T, { at: "each", ox: x, oy: y }, burst, FIRE), fit));
       markers.push(Object.assign({ t: ms(t0 + 0.02), type: "sound", name: "saffraCinderFall" }, fit));
       if (!last) markers.push(Object.assign({ t: land, type: "sound", name: "saffraCinderLand" }, fit));
     }
@@ -218,16 +219,25 @@ const ashfall = (() => {
       return D(f * T, g ? merge(fireRow("p", 70, 110 * k, 6, H * g, 15 * k, 1, f, 3 + ti), ...[0, 1, 2].map(j => flame(`c${j}`, (j - 1) * 22 * k, 40 - j % 2 * 30, H * g * 0.9, 20 * k, (j - 1) * 6, f, j * 5))) : {}); });
     const ringD = [D(0, shock("r", 0, 60, 60 * k, 7, 0.32, 2)), D(T, shock("r", 0, 60, 110 * k, 5, 0.32, 3)), D(2 * T, shock("r", 0, 60, 160 * k, 3.4, 0.32, 4)), D(3 * T, shock("r", 0, 60, 200 * k, 1.8, 0.32, 5)), D(4 * T, {})];
     const cloud = Array.from({ length: 12 }, (_, f) => D(f * T, f < 11 ? merge(...[-1, 0, 1].map(j => smoke(`k${j}`, r1(j * (26 + f * 4) * k), r1(-H * 0.75 - f * 8 + Math.abs(j) * 10), (22 + f * 1.5 - Math.abs(j) * 5) * k * (f > 7 ? (11 - f) / 4 : 1), j + 4))) : {}));
+    // the explosion where the last cinder lands: a white-hot core, a fireball tearing apart with rays, a double shockwave
+    const blast = [D(0, bloom("x", 0, -10, 12, 56 * k, 0.4, -90, 1, "D"), { "Yx0.core": move(puff(11 * k, 6, 2), 0, -10) }),
+      D(T, bloom("x", 0, -14, 13, 88 * k, 0.3, -84, 3), burstLines("xl", 0, -14, 14, 44 * k, 160 * k, 4.4, 2), shock("xs", 0, 40, 84 * k, 8, 0.4, 3, 6), { "Yx0.core": move(puff(8 * k, 6, 3), 0, -14) }),
+      D(2 * T, bloom("x", 0, -20, 11, 74 * k, 0.36, -76, 5), burstLines("xl", 0, -20, 14, 90 * k, 200 * k, 2.6, 3), shock("xs", 0, 40, 150 * k, 5, 0.4, 4, 6)),
+      D(3 * T, bloom("x", 0, -26, 9, 58 * k, 0.5, -66, 7), shock("xs", 0, 40, 200 * k, 2.6, 0.4, 5, 6)), D(4 * T, smoke("xm", 0, -40, 26 * k, 3)), D(5 * T, {})];
     layers.push(
-      Object.assign(layer(`pillar${ti}`, `Pillar of fire (${lo}-${hi})`, IMP, 12 * T, { at: "target" }, pillar, { size: 3, edge: 0.35, bites: 0.2, streaks: 0.6, seed: 7 }), fit),
-      Object.assign(layer(`ring${ti}`, `Shockwave (${lo}-${hi})`, IMP, 4 * T, { at: "target" }, ringD, FIRE), fit),
-      Object.assign(layer(`cloud${ti}`, `Smoke mushroom (${lo}-${hi})`, ms(IMP + 2 * T), 12 * T, { at: "target" }, cloud, { style: "dry", size: 2.6, seed: 5 }), fit),
-      Object.assign(particles(`embers${ti}`, `Embers fly (${lo}-${hi})`, IMP, 1.1, { at: "target", oy: -40 }, { count: 20 + ti * 12, seed: 6 + ti, shape: "shard", colors: [PALS.F.base, PALS.Y.light, PALS.F.light, PALS.A.light],
+      Object.assign(layer(`blast${ti}`, `It explodes (${lo}-${hi})`, IMP, 6 * T, { at: "each" }, blast, { size: 3.2, edge: 0.4, bites: 0.22, streaks: 0.65, seed: 8 }), fit),
+      Object.assign({ id: `flash${ti}`, name: `White-hot flash (${lo}-${hi})`, type: "flash", start: IMP, dur: 0.1 + ti * 0.03, anchor: { at: "field" }, transform: { scale: 1, alpha: 0.28 + ti * 0.08 }, flash: { shape: "tint", color: "#ffe2a8" } }, fit),
+      Object.assign(particles(`debris${ti}`, `Burning debris flies (${lo}-${hi})`, IMP, 1, { at: "each", oy: -10 }, { count: 10 + ti * 6, seed: 9 + ti, shape: "shard", colors: [PALS.A.dark, PALS.A.base, PALS.F.dark, PALS.F.base],
+        dir: -90, spread: 240, speed: [320 + ti * 80, 640 + ti * 140], gravity: 900, drag: 0.8, life: [0.5, 0.85], size: [4, 8 + ti * 2], spin: [-700, 700], highlight: 0 }), fit),
+      Object.assign(layer(`pillar${ti}`, `Pillar of fire (${lo}-${hi})`, ms(IMP + T), 12 * T, { at: "each" }, pillar, { size: 3, edge: 0.35, bites: 0.2, streaks: 0.6, seed: 7 }), fit),
+      Object.assign(layer(`ring${ti}`, `Shockwave (${lo}-${hi})`, IMP, 4 * T, { at: "each" }, ringD, FIRE), fit),
+      Object.assign(layer(`cloud${ti}`, `Smoke mushroom (${lo}-${hi})`, ms(IMP + 2 * T), 12 * T, { at: "each" }, cloud, { style: "dry", size: 2.6, seed: 5 }), fit),
+      Object.assign(particles(`embers${ti}`, `Embers fly (${lo}-${hi})`, IMP, 1.1, { at: "each", oy: -40 }, { count: 20 + ti * 12, seed: 6 + ti, shape: "shard", colors: [PALS.F.base, PALS.Y.light, PALS.F.light, PALS.A.light],
         dir: -90, spread: 200, speed: [220 + ti * 60, 520 + ti * 120], gravity: 600, drag: 1, life: [0.5, 0.9], size: [2.5, 5 + ti], spin: [-500, 500], highlight: 0 }), fit),
-      Object.assign(motion(`recoil${ti}`, "Target recoil", IMP, 0.32 + ti * 0.06, { kind: "recoil", who: "targets", amp: 12 + ti * 6 }), fit),
-      Object.assign(motion(`shake${ti}`, "Camera shake", IMP, 0.3 + ti * 0.12, { kind: "shake", who: "camera", amp: 6 + ti * 4, freq: 22, seed: 4 }), fit));
-    markers.push(Object.assign({ t: IMP, type: "sound", name: ti === 2 ? "saffraAshfallHitBig" : "saffraAshfallHit" }, fit), Object.assign({ t: IMP, type: "hitstop", ms: 90 + ti * 20 }, fit));
-    if (ti === 2) layers.push(Object.assign({ id: "redsky", name: "The sky glows red (90+ Pyre)", type: "flash", start: IMP, dur: 0.3, anchor: { at: "field" }, transform: { scale: 1, alpha: 0.3 }, flash: { shape: "tint", color: "#8a2a0e" } }, fit));
+      Object.assign(motion(`recoil${ti}`, "Target recoil", IMP, 0.32 + ti * 0.06, { kind: "recoil", who: "targets", amp: 16 + ti * 8 }), fit),
+      Object.assign(motion(`shake${ti}`, "Camera shake", IMP, 0.3 + ti * 0.12, { kind: "shake", who: "camera", amp: 9 + ti * 5, freq: 22, seed: 4 }), fit));
+    markers.push(Object.assign({ t: IMP, type: "sound", name: ti === 2 ? "saffraAshfallHitBig" : "saffraAshfallHit" }, fit), Object.assign({ t: IMP, type: "hitstop", ms: 110 + ti * 30 }, fit));
+    if (ti === 2) layers.push(Object.assign({ id: "redsky", name: "The sky glows red (100 Pyre)", type: "flash", start: IMP, dur: 0.3, anchor: { at: "field" }, transform: { scale: 1, alpha: 0.3 }, flash: { shape: "tint", color: "#8a2a0e" } }, fit));
   });
   const END = ms(IMP + 1.25);
   return effect("Saffra: Ashfall (ash and burning cinders fall from a smoky sky; a pillar of fire; more cinders for more Pyre)", ["saffra", "fire", "ashfall", "ultimate", "painted"], END, [
@@ -240,13 +250,22 @@ const ashfall = (() => {
   ], [{ t: 0.01, type: "sound", name: "saffraAshfallCall" }, { t: IMP, type: "impact" }, ...markers, { t: ms(IMP + 0.02), type: "number" }]);
 })();
 
-// ================= Burn (generic debuff): at the start of the holder's turn, little flames lick up its card and embers float off =================
+// ================= Burn (generic debuff): at the start of the holder's turn, fire bursts from the card's centre and spreads out over it =================
+// (the board also flashes the card orange: see FG.vfx.dotFlash)
 const burnTick = (() => {
-  const lick = Array.from({ length: 7 }, (_, f) => D(f * T, f < 5 ? fireRow("k", 70, 96, 5, [16, 34, 42, 30, 16][f], 8, 1, f, 6) : merge(ember("e0", -24, 40 - f * 8, 4), ember("e1", 6, 34 - f * 9, 3.5), ember("e2", 28, 42 - f * 7, 3))));
-  return effect("Burn: flames lick up the card (start of the holder's turn)", ["burn", "fire", "status", "painted"], 0.8, [
-    layer("lick", "Flames lick up", 0, 8 * T, { at: "target" }, lick, FIRE),
-    motion("flinch", "The holder flinches", 0.1, 0.18, { kind: "shake", who: "targets", amp: 3, freq: 30, seed: 2 }),
-  ], [{ t: 0.01, type: "sound", name: "burnCrackle" }, { t: 0.1, type: "impact" }, { t: 0.12, type: "number" }]);
+  const Y0 = -6, dirs = [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * 45 + 22);
+  // tongues of flame racing out from the centre, each pointing the way it goes
+  const spread = (g, f) => merge(...dirs.map((d, i) => { const a = (d - 90) * Math.PI / 180, r = 10 + g * 56, len = 20 + g * 22 - Math.max(0, g - 0.7) * 40;
+    return len > 3 ? flame(`r${i}`, r1(Math.cos(a) * r * 0.8), r1(Y0 + Math.sin(a) * r), len, 9, d, f, i * 3) : {}; }));
+  const draws = [D(0, bloom("c", 0, Y0, 8, 20, 0.45, -90, 2)), D(T, bloom("c", 0, Y0, 9, 32, 0.38, -84, 3), spread(0.25, 1)),
+    D(2 * T, bloom("c", 0, Y0, 8, 22, 0.45, -76, 4), spread(0.55, 2)), D(3 * T, spread(0.85, 3), fireRow("k", 72, 90, 5, 30, 8, 1, 3, 6)),
+    D(4 * T, spread(1.05, 4), fireRow("k", 72, 90, 5, 22, 7, 1, 4, 6)), D(5 * T, merge(ember("e0", -30, -40, 5), ember("e1", 34, -26, 4.5), ember("e2", -36, 30, 4), ember("e3", 30, 40, 4.5), ember("e4", 0, -56, 4))),
+    D(6 * T, merge(ember("e0", -34, -52, 3.5), ember("e1", 38, -38, 3), ember("e3", 32, 28, 3), ember("e4", 2, -68, 3))), D(7 * T, {})];
+  return effect("Burn: fire bursts from the card's centre and spreads over it (start of the holder's turn)", ["burn", "fire", "status", "painted"], 0.8, [
+    layer("burst", "Fire bursts from the centre and spreads out", 0, 8 * T, { at: "target" }, draws, FIRE),
+    particles("sparks", "Sparks", 0.04, 0.5, { at: "target", oy: Y0 }, { count: 12, seed: 5, shape: "shard", colors: [PALS.F.base, PALS.Y.light, PALS.F.light], dir: -90, spread: 360, speed: [120, 280], gravity: 260, drag: 1.4, life: [0.3, 0.5], size: [2, 4.5], spin: [-500, 500], highlight: 0 }),
+    motion("flinch", "The holder flinches", 0.06, 0.24, { kind: "shake", who: "targets", amp: 5, freq: 30, seed: 2 }),
+  ], [{ t: 0.01, type: "sound", name: "burnCrackle" }, { t: 0.08, type: "impact" }, { t: 0.1, type: "number" }]);
 })();
 
 const out = { saffraFlick: flick, saffraWard: ward, saffraWardHit: wardHit, saffraFlare: flare, saffraAshfall: ashfall, burnTick };

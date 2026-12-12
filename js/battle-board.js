@@ -895,6 +895,7 @@
           ? `Loses <b>−${ev.amount}</b> HP${ev.weak ? " (weak!)" : ""}` : "Takes no damage (shield)" });
         card.classList.add("hit"); setTimeout(() => card.classList.remove("hit"), 400);
         if (ev.amount) jolt(card, ev.weak || ev.amount >= unit.maxHp * 0.15);   // the card shakes a little when it takes damage
+        if (FG.DOT_FLASH[ev.vfx]) FG.vfx.dotFlash(card, FG.DOT_FLASH[ev.vfx]);   // Burn, Venom...: the card flashes the debuff's colour
         if (ev.amount && ev.vfx !== "ratExplosion") FG.vfx.impact(card, { vfx: ev.vfx, dtype: ev.dtype, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color, element: ev.element, caster: actCtx.caster, weak: ev.weak, amount: ev.amount });
         await sleep(420);
       } else if (ev.type === "heal" && card) {
@@ -915,7 +916,7 @@
       } else if (ev.type === "skip" && card) {   // a sleeping unit loses its turn
         const para = ev.reason === "paralyzed";
         FG.floatText(card, para ? "Paralyzed!" : "Zzz...", "bad");
-        if (para) FG.vfx.paralyzed(card);
+        if (para) { FG.vfx.paralyzed(card); FG.vfx.dotFlash(card, FG.DOT_FLASH.paralyzed); }
         chatSay({ sub: true, cls: "down", unit, text: para ? "Is paralyzed and loses the turn" : "Is asleep and loses the turn" });
         if (!unit.effects.some(x => x.type === "sleep")) { card.classList.remove("asleep"); FG.vfx.setSleeping(card, false); }
         await sleep(700);

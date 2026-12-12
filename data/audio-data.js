@@ -779,9 +779,10 @@ FG.AUDIO = {
       { "type": "note", "inst": "brass", "notes": [45, 52, 57, 60, 64], "len": 1.1, "vol": 0.22, "at": 0.08 },
       { "type": "note", "inst": "choir", "notes": [57, 64, 69], "len": 1.0, "vol": 0.12, "at": 0.1 } ] },
     // Burn (generic, anyone's): a short soft crackle, quieter than a hit (it happens often)
-    burnCrackle: { name: "Burn · flames lick (start of the holder's turn)", vary: 0.8, layers: [
-      { "type": "noise", "len": 0.25, "vol": 0.5, "freq": 400, "q": 0.7, "filter": "lowpass", "sweep": 1600, "attack": 0.05, "drive": 0.4 },
-      { "type": "crackle", "n": 6, "spread": 0.3, "freq": 3400, "filter": "highpass", "vol": 0.5, "at": 0.02 } ] },
+    burnCrackle: { name: "Burn · fire bursts over the card (start of the holder's turn)", vary: 0.8, layers: [
+      { "type": "thump", "f": 110, "to": 45, "drop": 0.06, "len": 0.18, "vol": 0.5, "drive": 0.3 },
+      { "type": "noise", "len": 0.35, "vol": 0.8, "freq": 300, "q": 0.7, "filter": "lowpass", "sweep": 2400, "attack": 0.03, "drive": 0.5 },
+      { "type": "crackle", "n": 10, "spread": 0.35, "freq": 3400, "filter": "highpass", "vol": 0.65, "at": 0.02 } ] },
   },
   songs: {
     // Title theme: imported from a MIDI file in FloofStudio. The tracks are piano-roll notes ([step, MIDI note, length, velocity]);

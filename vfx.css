@@ -192,3 +192,6 @@ body.portrait-board .cutin img{height:min(300px,40vh);margin:0 0 -18px}
 body.portrait-board .cutin-text{text-align:center;max-width:100%}
 body.portrait-board .cutin-text strong{white-space:normal;font-size:clamp(30px,10vw,60px)}
 body.portrait-board .cutin-text .cutin-band{left:-8%;right:-8%}
+/* a damage-over-time tick (Burn, Venom) or a turn lost to Paralyzed: the card flashes the debuff's colour (FG.vfx.dotFlash) */
+.dot-flash{position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:inherit;background:radial-gradient(circle at 50% 46%,var(--dot) 0%,color-mix(in srgb,var(--dot) 70%,transparent) 55%,transparent 100%);mix-blend-mode:screen;box-shadow:0 0 22px 6px var(--dot);animation:dotFlash .5s ease-out forwards}
+@keyframes dotFlash{0%{opacity:0}12%{opacity:.9}40%{opacity:.55}100%{opacity:0}}
