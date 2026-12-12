@@ -627,18 +627,6 @@ FG.characters = [
     "passive": null
   },
   {
-    "name": "Saffra",
-    "image": "assets/portraits/saffra.webp",
-    "element": "Fire",
-    "role": "Mage",
-    "weakness": "Dark",
-    "lore": "",
-    "basic": null,
-    "moves": [],
-    "ultimate": null,
-    "passive": null
-  },
-  {
     "name": "Soloko",
     "image": "assets/portraits/soloko.webp",
     "element": "Thunder",

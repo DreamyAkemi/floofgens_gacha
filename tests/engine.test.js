@@ -28,6 +28,11 @@ const strike = { damageType: "physical", power: 100, target: "enemy" };
 // run a slot-limit test with a given number of buff / debuff slots (the mechanism, whatever the current config says)
 const capped = (n, fn) => { const B = FG.BATTLE, old = [B.maxBuffs, B.maxDebuffs]; B.maxBuffs = B.maxDebuffs = n; try { fn(); } finally { [B.maxBuffs, B.maxDebuffs] = old; } };
 
+test("every character is listed once", () => {
+  const names = FG.characters.map(c => c.name);
+  assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
+});
+
 test("damage formula: power x ATK x 100/(100+DEF)", () => {
   const ally = FG.createAlly(char("DRLa"), 0); ally.stats.atk = 120;   // Fighter, pinned ATK
   const foe = enemy([], { def: 100 });
