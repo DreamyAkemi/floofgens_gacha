@@ -242,6 +242,7 @@ FG.PASSIVES.tailwind = {
 //   lifesteal  share of the damage he deals that heals him;   perDread  added per [Dread] on the target
 //   dreadOnHit  [Dread] stacks an enemy gains each time it hits him
 FG.PASSIVES.hollowCrown = {
+  sleepless: ["unitHit"],   // [Dread] on whoever hits him is not a reaction: it still happens while he sleeps
   unitHit(state, owner, target, attacker, amount, p) {
     if (target === owner && attacker.alive && attacker.side === "enemy") FG.engine.addStacks(state, attacker, "dread", p.dreadOnHit, owner.id);
   },

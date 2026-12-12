@@ -108,7 +108,7 @@ FG.NAMED_BUFFS = {
     description: "SPD -10% and a 40% chance to lose each turn",
     effects: [{ type: "statMod", stat: "spd", value: -0.1 }, { type: "paralyze", chance: 40 }],
   },
-  // Asleep: skips its next turn (what else sleep should do is still to be decided)
+  // Asleep: skips its next turn; cannot dodge or react (counters, Riposte, follow-ups...); any hit (not Burn or Venom) wakes it
   asleep: {
     name: "Asleep", good: false, icon: "sleep", generic: true,
     effects: [{ type: "sleep" }],

@@ -112,7 +112,7 @@ const partText = p => ({
   lifeshare: () => `The other allies also get ${Math.round(p.value * 100)}% of what Godking's lifesteal heals (split between them), plus anything beyond his Max HP`,
   allyGuard: () => `Allies DMG Res ${signed(p.value)}`,
   dmgReduction: () => `DMG Res ${signed(p.value)}`,
-  sleep: () => "Skips its next turn",
+  sleep: () => "Skips its next turn, cannot dodge or react; a hit wakes it up",
   counterBoost: () => `Counter DMG ${signed(p.value)}`,
   weaknessMod: () => `Weakness DMG x${p.value}`,
   ignoreDef: () => `Ignores ${Math.round(p.value * 100)}% of the target's DEF and MDEF`,

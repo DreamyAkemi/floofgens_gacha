@@ -359,7 +359,7 @@ FG.coverRedirect = (state, targets, consume = false) => {
 // Reactions to a dodge (Polar's Riposte) wait until the enemy's action is over, like counters: the unitDodge hook.
 // Returns null (no roll: this unit cannot dodge) or { dodged, taken, done() }.
 const dodgeRoll = (state, caster, ability, target) => {
-  if (caster.side !== "enemy" || target.side !== "ally" || target.isSummon || !target.alive) return null;
+  if (caster.side !== "enemy" || target.side !== "ally" || target.isSummon || !target.alive || isAsleep(target)) return null;   // asleep: no dodging (and [Waltz] is kept)
   const p = passiveOf(target), own = p && p.hook && FG.PASSIVES[p.hook];
   let chance = Math.max(0, ...target.effects.filter(e => e.type === "dodge").map(e => e.value || 0)), sure = false, taken = 1;
   if (own && own.dodgeChance) { const r = own.dodgeChance(state, target, ability, p); chance = Math.max(chance, r.chance || 0); sure = Boolean(r.sure); taken = r.taken ?? 1; }
@@ -420,10 +420,15 @@ const payHp = (state, unit, share) => {
 //   healDone(caster, target, healed)  `caster` just restored `healed` HP to `target` (only what was actually missing; Erlyn's [Tailwind])
 //   allyHpLost(unit, amount)  an ally (not a summon) just lost `amount` HP, from a hit, a Burn or Venom, or HP paid for a skill (Saffra's [Pyre])
 // Add a new hook point here when a kit first needs one.
+// Asleep: a sleeping ally does not react (no counter, Riposte, Pyre Ward, follow-up, Tailwind...): its unitHit, unitDodge and
+// allyActionEnd (for others' actions) hooks are skipped. A passive lists in `sleepless` the hooks that are not reactions (Godking's Dread).
+const REACTIONS = ["unitHit", "unitDodge", "allyActionEnd"];
 const runHooks = (state, name, ...args) => {
   for (const owner of living(state.allies)) {
     const p = passiveOf(owner), handler = p && p.hook && FG.PASSIVES[p.hook];
-    if (handler && handler[name]) handler[name](state, owner, ...args, p);
+    if (!handler || !handler[name]) continue;
+    if (REACTIONS.includes(name) && isAsleep(owner) && !(name === "allyActionEnd" && args[0] === owner) && !(handler.sleepless || []).includes(name)) continue;
+    handler[name](state, owner, ...args, p);
   }
   if (state.endless) FG.Endless.itemHooks(state, name, args);   // Endless items react at the same moments (normal fights: no state.endless)
 };
@@ -457,7 +462,7 @@ const emitAoeFx = (state, caster, ability, targets, hits) => {
 const useAbility = (state, caster, ability, targets) => {
   if (caster.side === "enemy" && !state.queuedHits) {   // run the action, then the reactions to it
     state.queuedHits = [];
-    try { useAbilityNow(state, caster, ability, targets); } finally { const q = state.queuedHits; state.queuedHits = null; for (const [t, c, amount, hook] of q) if (c.alive) runHooks(state, hook || "unitHit", t, c, amount); }
+    try { useAbilityNow(state, caster, ability, targets); } finally { const q = state.queuedHits; state.queuedHits = null; for (const [t, c, amount, hook] of q) { if (hook === "wake") wake(state, t); else if (c.alive) runHooks(state, hook || "unitHit", t, c, amount); } }
     return;
   }
   useAbilityNow(state, caster, ability, targets);
@@ -627,6 +632,17 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
     if (state.queuedHits) state.queuedHits.push([target, caster, remaining]);   // an enemy action finishes before any reaction (Knot's counter) happens
     else runHooks(state, "unitHit", target, caster, remaining);
   }
+  if (target.alive && !opts.dot && isAsleep(target)) {   // a hit wakes it, once the attacker's action is over (so the waking hit draws no counter)
+    if (state.queuedHits) state.queuedHits.push([target, caster, 0, "wake"]);
+    else wake(state, target);
+  }
+};
+const wake = (state, unit) => {
+  const sleep = unit.alive && unit.effects.find(e => e.type === "sleep");
+  if (!sleep) return;
+  unit.effects = unit.effects.filter(e => e.type !== "sleep");
+  log(state, `  ${unit.name} wakes up`);
+  emit(state, { type: "effect", targetId: unit.id, label: "Wakes up", kind: "dispel", name: sleep.name || "Asleep", good: false });
 };
 
 // A boss with `enrage: { at, moves, effects, say }` (data/enemies.js) changes at that share of its HP: new move cycle (from its start),
@@ -958,7 +974,7 @@ const burnHit = (state, unit, b, label = "Burn") => {
   const src = state.allies.concat(state.enemies).find(u => u.id === b.sourceId);
   if (!unit.alive || !src || !src.alive) return;
   log(state, `${unit.name}: ${label}`);
-  dealDamage(state, src, { name: "Burn", damageType: "magic", element: b.element || "Fire", power: b.power, target: "enemy", vfx: "burnTick" }, unit, {});
+  dealDamage(state, src, { name: "Burn", damageType: "magic", element: b.element || "Fire", power: b.power, target: "enemy", vfx: "burnTick" }, unit, { dot: true });
 };
 const burnTick = (state, unit) => { for (const b of unit.effects.filter(e => e.type === "burn")) burnHit(state, unit, b); };
 
@@ -968,7 +984,7 @@ const venomBurst = (state, unit, v) => {
   if (!unit.alive || !src || !src.alive) return;
   log(state, `${unit.name}: Venom bursts`);
   emit(state, { type: "effect", targetId: unit.id, label: "Venom bursts!", kind: "burst", name: "Venom", good: false });
-  dealDamage(state, src, { name: "Venom", damageType: "magic", element: v.element || "Earth", power: v.power, target: "enemy", vfx: "venomBurst" }, unit, {});
+  dealDamage(state, src, { name: "Venom", damageType: "magic", element: v.element || "Earth", power: v.power, target: "enemy", vfx: "venomBurst" }, unit, { dot: true });
 };
 
 // ---- turn flow ----
