@@ -314,6 +314,18 @@ const takeStacks = (unit, id) => {
 };
 
 // Enemies standing next to `unit` in the row (living ones; `unit` itself may still count as standing).
+// Gauntlet: Ripple Effect's share of a single-target hit that splashes onto the target's neighbours (0 without it). Allies only
+// (not summons: the rats' strikes do not ripple), and only real attacks (a Burn or Venom tick is not one).
+const rippleOf = (state, caster, ability) => state.endless && caster.side === "ally" && !caster.isSummon && ability.power && ability.damageType
+  ? FG.Endless.tweak(state, caster, "ripple", 0) : 0;
+// One single-target hit that does not come from picking the ability's targets: a volley shot (Bullet Ballet), a counter, a follow-up
+// (DRLa), a Riposte, Pyre Ward. It ripples like any single-target attack (the neighbours are taken before the hit: it may fall).
+const singleHit = (state, caster, ability, target, opts = {}) => {
+  const ripple = rippleOf(state, caster, ability), hood = ripple && target.side === "enemy" ? neighbours(state, target) : [];
+  dealDamage(state, caster, ability, target, opts);
+  for (const unit of hood) if (unit.alive) dealDamage(state, caster, ability, unit, { mult: ripple });
+};
+
 const neighbours = (state, unit) => {
   const row = living(state.enemies);
   const i = row.indexOf(unit);
@@ -430,8 +442,7 @@ const expandHits = (state, caster, ability, targets) => {
     return [{ unit: targets[0], mult: 1 },
       ...[row[i - 1], row[i + 1]].filter(u => u && !FG.isHidden(u)).map(unit => ({ unit, mult: share }))];
   }
-  const ripple = state.endless && caster.side === "ally" && !ability.aoe && ability.target === "enemy" && targets.length === 1 && ability.power
-    ? FG.Endless.tweak(state, caster, "ripple", 0) : 0;   // Gauntlet: Ripple Effect (single-target hits splash the neighbours)
+  const ripple = !ability.aoe && ability.target === "enemy" && targets.length === 1 ? rippleOf(state, caster, ability) : 0;   // Gauntlet: Ripple Effect (single-target hits splash the neighbours)
   if (ripple) return [{ unit: targets[0], mult: 1 }, ...neighbours(state, targets[0]).map(unit => ({ unit, mult: ripple }))];
   return targets.map(unit => ({ unit, mult: 1 }));
 };
@@ -472,7 +483,7 @@ const useAbilityNow = (state, caster, ability, targets) => {
     for (let i = 0; i < n; i++) {
       const foes = reachable(opposingSide(state, caster));
       if (!foes.length) break;
-      dealDamage(state, caster, ability, foes[Math.floor(state.rng.next() * foes.length)], {});
+      singleHit(state, caster, ability, foes[Math.floor(state.rng.next() * foes.length)], {});
     }
   } else if (ability.byRats) {
     last = summonStrikes(state, caster, ability, targets[0]);
@@ -1194,4 +1205,4 @@ FG.turnOrder = (state, count = 10) => {
 };
 
 // Internals for FG.PASSIVES handlers (js/engine/passives.js).
-FG.engine = { createEnemy: FG.createEnemy, planIntent, runHooks, spawnWaveHooks: state => runHooks(state, "waveStart"), nextTurn, reachable, teamTurn, healUnit, allyReaction, setCharge, applyEffect, implantWeakness, emitAoeFx, dealDamage, expandHits, emit, log, gainEnergy, gainPyre, living, addStacks, takeStacks, neighbours };
+FG.engine = { createEnemy: FG.createEnemy, planIntent, runHooks, spawnWaveHooks: state => runHooks(state, "waveStart"), nextTurn, reachable, teamTurn, healUnit, allyReaction, setCharge, applyEffect, implantWeakness, emitAoeFx, dealDamage, singleHit, expandHits, emit, log, gainEnergy, gainPyre, living, addStacks, takeStacks, neighbours };
