@@ -27,6 +27,18 @@
     rateRaf = fast ? requestAnimationFrame(speedCss) : 0;
   };
   const applySpeed = () => { cancelAnimationFrame(rateRaf); speedCss(); };
+  // Voice lines (js/voice.js picks them): one bubble per card at a time; minor lines wait for a quiet moment on that card.
+  let voice = FG.Voice.tracker(), spokeAt = {}, minorAt = 0;
+  const speakAll = list => {
+    const now = performance.now();
+    for (const v of list) {
+      const card = cards[v.id];
+      if (!card) continue;
+      if (!v.priority && (now - (spokeAt[v.id] || -1e9) < 3000 || now - minorAt < 1200)) continue;
+      spokeAt[v.id] = now; if (!v.priority) minorAt = now;
+      FG.speak(card, v.text, fast ? { ms: Math.min(2000, 900 + v.text.length * 22) } : {});
+    }
+  };
   const unitsById = () => Object.fromEntries([...S.allies, ...S.summons, ...shownEnemies, ...S.enemies].map(u => [u.id, u]));
 
   // opts.endless: an Endless run (this board plays its current round); opts.resume: replay the round's saved choices first
@@ -52,6 +64,8 @@
     syncView();
     refreshAll();
     waveMusic();
+    voice = FG.Voice.tracker(); spokeAt = {}; minorAt = 0;
+    { const mine = S; setTimeout(() => { if (S === mine && !root().hidden) speakAll(voice.start(unitsById())); }, 700); }   // a line or two as the fight opens
     const pickFirst = run && S.endless.dropsPending > 0 && (S.phase === "player" || S.phase === "enemy");   // reopened mid-pick
     if (S.phase === "enemy" || pickFirst) {   // a fast enemy can open the fight
       busy = true;
@@ -798,6 +812,7 @@
       const unit = units[ev.targetId], card = cards[ev.targetId], caster = cards[ev.casterId];
       const say = narrate(ev, units);
       if (say) setBanner(say);
+      speakAll(voice.see(ev, units, events.slice(ix + 1, ix + 60)));
       sfxFor(ev);
       const rat = ev.targetId && view.rats[ev.targetId];
       if (ev.type === "summon") {

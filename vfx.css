@@ -200,3 +200,24 @@ body.portrait-board .cutin-text .cutin-band{left:-8%;right:-8%}
 /* a damage-over-time tick (Burn, Venom) or a turn lost to Paralyzed: the card flashes the debuff's colour (FG.vfx.dotFlash) */
 .dot-flash{position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:inherit;background:radial-gradient(circle at 50% 46%,var(--dot) 0%,color-mix(in srgb,var(--dot) 70%,transparent) 55%,transparent 100%);mix-blend-mode:screen;box-shadow:0 0 22px 6px var(--dot);animation:dotFlash .5s ease-out forwards}
 @keyframes dotFlash{0%{opacity:0}12%{opacity:.9}40%{opacity:.55}100%{opacity:0}}
+
+/* voice lines (FG.speak): a parchment speech bubble with an inked outline and a tail pointing at the speaker */
+.speech{position:absolute;left:50%;bottom:calc(100% + 14px);z-index:30;width:max-content;max-width:190px;
+  translate:-50% 0;rotate:var(--tilt,0deg);transform-origin:30% 120%;
+  padding:8px 13px 9px;border:2.5px solid #3b2614;border-radius:16px 18px 17px 15px;
+  background:radial-gradient(120% 140% at 30% 20%,#fffaf0 0%,#f6e7c4 70%,#ecd6a4 100%);
+  box-shadow:0 3px 0 #3b261433,0 6px 14px #0006;
+  font:italic 600 14px/1.25 Georgia,"Palatino Linotype",serif;color:#2c1a0c;text-align:center;
+  animation:speechPop .42s cubic-bezier(.25,1.6,.5,1) both,speechOut .35s ease-in calc(var(--life,2000ms) - 350ms) forwards;pointer-events:none}
+.speech span{position:relative;z-index:1}
+/* the tail: an inked triangle with a parchment triangle over it */
+.speech::before,.speech::after{content:"";position:absolute;left:30%;width:0;height:0;border-style:solid}
+.speech::before{bottom:-14px;border-width:14px 7px 0 9px;border-color:#3b2614 transparent transparent transparent;translate:-2px 0}
+.speech::after{bottom:-9px;border-width:10px 5px 0 6px;border-color:#f0dcae transparent transparent transparent;translate:0 0}
+.speech.below{bottom:auto;top:calc(100% + 14px);transform-origin:30% -20%}
+.speech.below::before{bottom:auto;top:-14px;border-width:0 7px 14px 9px;border-color:transparent transparent #3b2614 transparent}
+.speech.below::after{bottom:auto;top:-9px;border-width:0 5px 10px 6px;border-color:transparent transparent #fffaf0 transparent}
+@keyframes speechPop{0%{opacity:0;transform:scale(.2)}55%{opacity:1}100%{opacity:1;transform:scale(1)}}
+@keyframes speechOut{to{opacity:0;transform:scale(.92) translateY(-4px)}}
+.portrait-board .speech,.table.portrait .speech{max-width:140px;font-size:12px;padding:6px 10px 7px}
+@media (prefers-reduced-motion:reduce){.speech{animation:speechOut .3s ease-in calc(var(--life,2000ms) - 300ms) forwards}}

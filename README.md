@@ -20,6 +20,7 @@ Open index.html in your browser (no build or server required).
 - tools/extract-portrait-colors.py: finds two dominant colours per portrait and writes data/portrait-colors.js (card background gradients); re-run after adding portraits
 - tools/simulate.js: auto-plays thousands of battles to check balance (`node tools/simulate.js`)
 - tests/engine.test.js: rule tests (`node tests/engine.test.js`)
+- docs/VOICE_LINES.md: the speech-bubble lines; `node tools/voice-lines.js` turns it into data/voice-lines.js, and js/voice.js decides who speaks when (tests/voice.test.js)
 - docs/DESIGN.md: game design rules
 - js/audio.js: all sound (effects and music), synthesized in the browser with the Web Audio API, no audio files; mute button bottom-right
 - assets/: element icons and WebP portraits

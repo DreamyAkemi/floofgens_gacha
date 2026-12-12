@@ -47,7 +47,9 @@ const gainEnergy = (unit, n) => {
   unit.energy = cap(unit.energy + n, FG.ultCost(unit));
 };
 const gainPyre = (state, unit, n) => {
-  unit.energy = cap(unit.energy + n, FG.ultCost(unit));
+  const full = FG.ultCost(unit), was = unit.energy;
+  unit.energy = cap(unit.energy + n, full);
+  if (was < full && unit.energy >= full) emit(state, { type: "pyreFull", targetId: unit.id });   // (a voice line: [Pyre] reached 100)
 };
 
 // Ids are `enemy<slot>` in wave 1 and `enemy<slot>w<wave>` after, so a new wave never reuses an id.
@@ -444,7 +446,7 @@ const useAbility = (state, caster, ability, targets) => {
 const useAbilityNow = (state, caster, ability, targets) => {
   log(state, `${caster.name} uses ${ability.name}`);
   emit(state, { type: "act", casterId: caster.id, name: ability.name, cost: FG.abilityCost(caster, ability), spGain: ability.spGain || 0, dtype: ability.damageType, vfx: ability.vfx, element: FG.abilityElement(caster, ability),
-    ...(ability.approach ? { approach: ability.approach } : {}), ...(ability.vfxOpt ? { vfxOpt: ability.vfxOpt } : {}), ult: Boolean(caster.kit && caster.kit.ultimate === ability),
+    ...(ability.approach ? { approach: ability.approach } : {}), ...(ability.vfxOpt ? { vfxOpt: ability.vfxOpt } : {}), ult: Boolean(caster.kit && caster.kit.ultimate === ability), skill: Boolean(caster.kit && caster.kit.moves && caster.kit.moves.some(m => m.name === ability.name)),
     ...(ability.stackBonus && targets[0] ? { stacks: FG.stacksOf(targets[0], ability.stackBonus.id) } : {}),
     ...(ability.pyreSpent != null ? { stacks: ability.pyreSpent } : {}),   // Ashfall plays for the [Pyre] it spends
     ...(ability.volley ? { stacks: Math.min(ability.volley.max, ability.volley.base + ability.volley.per * (caster.stack ? caster.stack.count : 0)) } : {}),   // Bullet Ballet: its shot count

@@ -192,3 +192,19 @@ FG.floatText = (card, text, kind) => {
   host.append(span);
   setTimeout(() => span.remove(), 2300);
 };
+
+// A voice line: a speech bubble pops out of the card (above an ally's card, below an enemy's, so it stays on the board),
+// holds for a moment and fades. One per card: a new line replaces the one still showing. opts.ms: how long it stays (Fast mode: shorter).
+FG.speak = (card, text, opts = {}) => {
+  const host = card && card.querySelector(".fcard-float"); if (!host) return;
+  host.querySelectorAll(".speech").forEach(b => b.remove());
+  const below = card.classList.contains("enemy") || opts.below;
+  const ms = opts.ms || Math.min(3200, 1400 + text.length * 35);
+  const b = document.createElement("div");
+  b.className = `speech${below ? " below" : ""}`;
+  b.style.setProperty("--life", `${ms}ms`);
+  b.style.setProperty("--tilt", `${(Math.random() * 4 - 2).toFixed(1)}deg`);
+  b.innerHTML = `<span>${FG.escapeText(text)}</span>`;
+  host.append(b);
+  setTimeout(() => b.remove(), ms + 50);
+};
