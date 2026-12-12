@@ -189,8 +189,6 @@
     box.innerHTML = `<div class="result-card ${won ? "won" : "lost"} endless-end">
       <div class="result-ribbon"><h2>${won ? "Gauntlet cleared!" : "Run over"}</h2></div>
       <p class="result-sub">${won ? `All ${E().rounds} rounds beaten!` : `Your party fell in <b>Round ${run.round}</b>.`}</p>
-      ${(run.ascended || []).map(id => { const sk = FG.ascensionSkin(id), t = FG.ASCENSIONS[id];
-        return sk ? `<div class="ee-ascend"><img src="${FG.asset(sk.image)}" alt=""><div><b>Ascension unlocked!</b><span>${esc(t.character)}: ${esc(sk.name)}. Pick it on ${esc(t.character)}'s profile.</span></div></div>` : ""; }).join("")}
       <div class="ee-stats">${stats}</div>
       <h3 class="ee-head">Whole run, per ally</h3>
       ${FG.statTable(st, { cls: "ee-table" })}
@@ -206,6 +204,28 @@
     FG.$("ee-new").onclick = () => { FG.setup.mode = "endless"; FG.setup.team = teamOf(run); FG.show("team"); };
     FG.$("ee-menu").onclick = () => FG.show("endless");
     FG.$("export-log").onclick = () => FG.battleLog.download(S, { endless: { round: run.round, items: run.items, status: run.status } });
+    showAscensions(box, (run.ascended || []).slice());
+  };
+
+  // A trial done in this run: a popup over the scoreboard with the new skin (its portrait with its particles), one per skin.
+  const showAscensions = (box, ids) => {
+    const id = ids.shift(), sk = id && FG.ascensionSkin(id), t = id && FG.ASCENSIONS[id];
+    if (!sk) return;
+    const c = charByName(t.character);
+    const pop = document.createElement("div");
+    pop.className = "asc-pop";
+    pop.innerHTML = `<div class="asc-pop-card" role="dialog" aria-label="New skin unlocked">
+      <div class="asc-pop-rays" aria-hidden="true"></div>
+      <div class="asc-pop-eyebrow">Skin unlocked!</div>
+      <div class="asc-portrait asc-pop-art">${FG.ascendHalo(sk.ascended)}<img src="${FG.asset(sk.image)}" alt="">${FG.ascendFx(sk.ascended, 14)}</div>
+      <h2>${esc(sk.name)}</h2>
+      <p>${esc(t.character)}'s new skin</p>
+      <div class="setup-actions"><button class="btn primary" data-act="wear">Wear it now</button><button class="btn" data-act="later">Later</button></div>
+    </div>`;
+    box.appendChild(pop);
+    const close = () => { pop.remove(); showAscensions(box, ids); };
+    pop.querySelector("[data-act=wear]").onclick = () => { if (c) FG.setSkin(c, sk.id); close(); };
+    pop.querySelector("[data-act=later]").onclick = close;
   };
 
   FG.EndlessUI = { renderMenu, startNew, roundOver, showPick, dropPick, itemCard };
