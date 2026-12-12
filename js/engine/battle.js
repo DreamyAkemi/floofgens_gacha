@@ -194,7 +194,7 @@ const opposingSide = (state, unit) => unit.side === "ally" ? state.enemies : sta
 // Who can be chosen for this ability (the UI highlights these). Abilities that feed on stacks need a target with some.
 FG.validTargets = (state, caster, ability) => {
   let pool = ability.target === "enemy" ? reachable(state.enemies) : ability.target === "ally" ? living(state.allies) : [];
-  if ((ability.effects || []).some(e => (e.type === "cover" && !e.all) || e.type === "batonPass")) pool = pool.filter(u => u !== caster);   // you cannot cover or pass the baton to yourself
+  if ((ability.effects || []).some(e => (e.type === "cover" && !e.all) || e.type === "batonPass" || (e.type === "buff" && e.othersOnly))) pool = pool.filter(u => u !== caster);   // you cannot cover, pass the baton or Cut In for yourself
   return ability.perStack ? pool.filter(u => FG.stacksOf(u, ability.perStack.id)) : pool;
 };
 
@@ -318,15 +318,46 @@ const neighbours = (state, unit) => {
 
 // ---- cover (Knot): single-target attacks on a covered ally hit its protector instead ----
 
-FG.coverRedirect = (state, targets) => {
+// Polar's [Cut In] works the same way, once: `consume` (the enemy's action is happening now) uses it up.
+FG.coverRedirect = (state, targets, consume = false) => {
   const out = [];
   for (const t of targets) {
-    const e = t.effects && t.effects.find(x => x.type === "cover");
+    const e = t.effects && (t.effects.find(x => x.type === "cover") || t.effects.find(x => x.type === "cutIn"));
     const guard = e && state.allies.find(a => a.id === e.sourceId && a.alive);
     const hit = guard && guard !== t ? guard : t;
+    if (consume && hit !== t && e.type === "cutIn") {
+      t.effects = t.effects.filter(x => x.buffKey !== e.buffKey);
+      log(state, `  ${guard.name} cuts in for ${t.name}`);
+      emit(state, { type: "effect", targetId: t.id, label: `${e.name} used`, kind: "dispel", name: e.name, good: true });
+    }
     if (!out.includes(hit)) out.push(hit);
   }
   return out;
+};
+
+// ---- dodging (Polar) ----
+// An enemy attack on an ally can miss: no damage, none of its effects, and it is not a hit (no energy, no [Pyre], no [Lucky Seven]).
+// The chance is the best of the ally's `dodge` effects (`value` %, [Waltz]) and of its passive's `dodgeChance(state, owner, ability, p)`,
+// which returns { chance, sure, taken } (Polar's Showoff: `sure` = a dodge for certain, `taken` = damage multiplier if it lands).
+// The passive's `dodgeResult(state, owner, attacker, dodged, p)` hears how each roll on its owner went (after the damage when it lands).
+// Reactions to a dodge (Polar's Riposte) wait until the enemy's action is over, like counters: the unitDodge hook.
+// Returns null (no roll: this unit cannot dodge) or { dodged, taken, done() }.
+const dodgeRoll = (state, caster, ability, target) => {
+  if (caster.side !== "enemy" || target.side !== "ally" || target.isSummon || !target.alive) return null;
+  const p = passiveOf(target), own = p && p.hook && FG.PASSIVES[p.hook];
+  let chance = Math.max(0, ...target.effects.filter(e => e.type === "dodge").map(e => e.value || 0)), sure = false, taken = 1;
+  if (own && own.dodgeChance) { const r = own.dodgeChance(state, target, ability, p); chance = Math.max(chance, r.chance || 0); sure = Boolean(r.sure); taken = r.taken ?? 1; }
+  if (chance <= 0 && !sure) return null;
+  const dodged = sure || state.rng.next() * 100 < chance;
+  const done = () => { if (own && own.dodgeResult) own.dodgeResult(state, target, caster, dodged, p); };
+  if (dodged) {
+    log(state, `  ${target.name} dodges!`);
+    emit(state, { type: "dodge", targetId: target.id, attackerId: caster.id });
+    done();
+    if (state.queuedHits) state.queuedHits.push([target, caster, 0, "unitDodge"]);
+    else runHooks(state, "unitDodge", target, caster, 0);
+  }
+  return { dodged, taken, done };
 };
 
 // Cover redirects single-target hits (never area attacks). One cover per protector (a new one replaces the old).
@@ -358,6 +389,7 @@ const payHp = (state, unit, share) => {
 //   enemyTurnEnd(enemy)    after an enemy acted and is still alive
 //   unitDown(unit)         a unit just reached 0 HP (its effects are still there)
 //   unitHit(target, attacker, amount)  an ally was hit by an enemy and is still standing
+//   unitDodge(target, attacker)  an ally dodged an enemy attack (after that enemy's action; Polar's Riposte)
 //   damageDealt(caster, target, amount)  an ally just dealt `amount` damage to `target` (before it is removed if that was lethal; Godking's lifesteal)
 //   allyActionEnd(caster, ability, hits)  an ally's action just finished; `hits` lists the living enemies it damaged (once each). Follow-ups (DRLa) react here
 //   waveStart()            a wave of enemies just appeared (wave 1 included)
@@ -404,7 +436,7 @@ const emitAoeFx = (state, caster, ability, targets, hits) => {
 const useAbility = (state, caster, ability, targets) => {
   if (caster.side === "enemy" && !state.queuedHits) {   // run the action, then the reactions to it
     state.queuedHits = [];
-    try { useAbilityNow(state, caster, ability, targets); } finally { const q = state.queuedHits; state.queuedHits = null; for (const [t, c, amount] of q) if (c.alive) runHooks(state, "unitHit", t, c, amount); }
+    try { useAbilityNow(state, caster, ability, targets); } finally { const q = state.queuedHits; state.queuedHits = null; for (const [t, c, amount, hook] of q) if (c.alive) runHooks(state, hook || "unitHit", t, c, amount); }
     return;
   }
   useAbilityNow(state, caster, ability, targets);
@@ -415,6 +447,7 @@ const useAbilityNow = (state, caster, ability, targets) => {
     ...(ability.approach ? { approach: ability.approach } : {}), ...(ability.vfxOpt ? { vfxOpt: ability.vfxOpt } : {}), ult: Boolean(caster.kit && caster.kit.ultimate === ability),
     ...(ability.stackBonus && targets[0] ? { stacks: FG.stacksOf(targets[0], ability.stackBonus.id) } : {}),
     ...(ability.pyreSpent != null ? { stacks: ability.pyreSpent } : {}),   // Ashfall plays for the [Pyre] it spends
+    ...(ability.volley ? { stacks: Math.min(ability.volley.max, ability.volley.base + ability.volley.per * (caster.stack ? caster.stack.count : 0)) } : {}),   // Bullet Ballet: its shot count
     ...(ability.bonusVs && targets[0] ? { stacks: targets[0].effects.some(e => e.type === ability.bonusVs.effect) ? 1 : 0 } : {}) });   // Flare: count 1 on a Burning target
   const host = targets[0] || caster;
   const fx = ability.effects || [];
@@ -423,7 +456,15 @@ const useAbilityNow = (state, caster, ability, targets) => {
 
   let effectTargets = targets;   // a Blast's effects land on everything it hits, adjacent enemies included
   let last = targets[targets.length - 1];
-  if (ability.byRats) {
+  const dodged = new Set();   // allies who dodged this attack: its effects miss them too
+  if (ability.volley) {   // Polar's Bullet Ballet: `base` shots + `per` per stack of his own resource (up to `max`), each at a random enemy
+    const v = ability.volley, n = Math.min(v.max, v.base + v.per * (caster.stack ? caster.stack.count : 0));
+    for (let i = 0; i < n; i++) {
+      const foes = reachable(opposingSide(state, caster));
+      if (!foes.length) break;
+      dealDamage(state, caster, ability, foes[Math.floor(state.rng.next() * foes.length)], {});
+    }
+  } else if (ability.byRats) {
     last = summonStrikes(state, caster, ability, targets[0]);
   } else {
     if (ability.perStack) {   // damage grows with the target's stacks; the stacks stay
@@ -438,7 +479,12 @@ const useAbilityNow = (state, caster, ability, targets) => {
       const splash = ability.stackBonus && state.endless && caster.side === "ally" ? FG.Endless.tweak(state, caster, "stackHitSplash", 0) : 0;   // Gauntlet: Hollow Throne
       const splashDread = splash && targets[0] ? FG.stacksOf(targets[0], ability.stackBonus.id) : 0;   // the splash is a share of the MAIN hit (its stacks)
       for (const { unit, mult } of hits) {   // an enemy's single-target hit on a covered ally lands on the protector instead (area attacks are not stopped)
-        if (ability.damageType && ability.power) dealDamage(state, caster, ability, caster.side === "enemy" && ability.target !== "allEnemies" ? FG.coverRedirect(state, [unit])[0] : unit, { mult });
+        if (!(ability.damageType && ability.power)) continue;
+        const t = caster.side === "enemy" && ability.target !== "allEnemies" ? FG.coverRedirect(state, [unit])[0] : unit;
+        const roll = dodgeRoll(state, caster, ability, t);   // Polar / [Waltz]: the attack may miss
+        if (roll && roll.dodged) { dodged.add(t); continue; }
+        dealDamage(state, caster, ability, t, { mult: mult * (roll ? roll.taken : 1) });
+        if (roll) roll.done();
       }
       if (splash && targets[0]) for (const next of neighbours(state, targets[0]))
         dealDamage(state, caster, { ...ability, power: ability.power + ability.stackBonus.power * splashDread, stackBonus: null }, next, { mult: splash });
@@ -448,6 +494,7 @@ const useAbilityNow = (state, caster, ability, targets) => {
     }
   }
   if (caster.side === "enemy" && ability.target !== "allEnemies") effectTargets = [...new Set(effectTargets.map(u => FG.coverRedirect(state, [u])[0]))];   // single-target debuffs go to the protector too
+  if (dodged.size) effectTargets = effectTargets.filter(u => !dodged.has(u));
   for (const target of effectTargets) {
     for (const effect of fx) {
       if (effect.type === "summon" || effect.to === "self" || effect.to === "allies" || effect.to === "boss" || effect.to === "lowestAlly") continue;
@@ -1032,9 +1079,9 @@ const chooseEnemyTargets = (state, enemy, move) => {
   if (move.target === "enemy" && !enemyTaunter(state, enemy)) {
     const announced = enemy.intent && enemy.intent.targetIds
       .map(id => state.allies.concat(state.summons).find(a => a.id === id)).filter(t => t && t.alive);
-    if (announced && announced.length) return FG.coverRedirect(state, announced);
+    if (announced && announced.length) return FG.coverRedirect(state, announced, true);
   }
-  return pickEnemyTargets(state, enemy, move);
+  return pickEnemyTargets(state, enemy, move, true, true);
 };
 
 // Who single-target moves must hit: the ally who provoked this enemy (if still standing), else a taunting ally.
@@ -1048,7 +1095,7 @@ const enemyTaunter = (state, enemy) => provoker(state, enemy) || living(state.al
 // Enemy AI: a taunting ally must be hit by single-target moves; otherwise weighted random,
 // slightly preferring allies weak to the move's element.
 // `redirect` false = the enemy's own pick, before Cover (intents store this, so a cover that ends or begins later is respected)
-const pickEnemyTargets = (state, enemy, move, redirect = true) => {
+const pickEnemyTargets = (state, enemy, move, redirect = true, consume = false) => {
   const allies = living(state.allies);
   if (!allies.length) return [];
   const pool = allies.concat(living(state.summons));
@@ -1060,9 +1107,9 @@ const pickEnemyTargets = (state, enemy, move, redirect = true) => {
   let roll = state.rng.next() * weights.reduce((s, w) => s + w, 0);
   for (let i = 0; i < pool.length; i++) {
     roll -= weights[i];
-    if (roll <= 0) return redirect ? FG.coverRedirect(state, [pool[i]]) : [pool[i]];
+    if (roll <= 0) return redirect ? FG.coverRedirect(state, [pool[i]], consume) : [pool[i]];
   }
-  return redirect ? FG.coverRedirect(state, [pool[pool.length - 1]]) : [pool[pool.length - 1]];
+  return redirect ? FG.coverRedirect(state, [pool[pool.length - 1]], consume) : [pool[pool.length - 1]];
 };
 
 // The enemy's next move in its cycle. A move with `alone` (Burrow) is swapped for that move when no other enemy is standing,

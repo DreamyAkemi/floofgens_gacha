@@ -60,6 +60,8 @@ FG.CHARGE_TYPES = {
     line: "Max 100. Erlyn gains Tailwind from the HP his healing actually restores (healing a full-HP ally gives none). At 100, every ally takes an extra turn right away, before the enemies act: these turns do not count as actions, and their hits ignore 20% of the target's DEF / MDEF." },
   luckySeven: { name: "Lucky Seven", good: true, unique: true, max: 7, display: "fraction", icon: "assets/unique/lucky-seven.webp",
     line: "Max 7 stacks. Gains 3 stacks at the start of each wave, 1 stack whenever an ally is hit by an attack, and 1 stack per action Soloko takes. At 7 stacks, all stacks are spent on Jackpot" },
+  flourish: { name: "Flourish", good: true, unique: true, max: 5,
+    line: "Max 5 stacks. Each stack raises Polar's dodge chance by 10% (10% base). Gains 1 stack per dodge, Trick Shot and Center Stage; loses 2 stacks whenever he is hit. At 5 stacks, area attacks that hit him deal 25% less damage" },
 };
 
 // Saffra's [Pyre]: her ultimate's bar (unit.energy), shown as her unique icon: grey below 50 (Ashfall can't be used), half lit from 50, fully lit at 100.
@@ -122,6 +124,24 @@ FG.NAMED_BUFFS = {
     name: "Pyre Ward", good: true, icon: "guard", unique: true,
     description: "An enemy that hits this ally takes (40% MATK) Fire Magic damage from Saffra and is inflicted with Burn for 2T. HP this ally loses gives Saffra double [Pyre]",
     effects: [{ type: "pyreWard", power: 40, element: "Fire" }],
+  },
+  // Polar's. [Spotlight]: more dodge chance and double [Flourish] from dodges (see FG.PASSIVES.showoff).
+  spotlight: {
+    name: "Spotlight", good: true, icon: "spd",
+    description: "Dodge chance +20% (up to 80%). Each dodge gives 2 [Flourish] instead of 1",
+    effects: [{ type: "dodgeBonus", value: 20 }],
+  },
+  // Polar's ultimate, on every ally: any enemy attack, area attacks included, has a 70% chance to miss them (see dodgeRoll in js/engine/battle.js)
+  waltz: {
+    name: "Waltz", good: true, icon: "spd",
+    description: "70% chance to dodge enemy attacks, area attacks included",
+    effects: [{ type: "dodge", value: 70 }],
+  },
+  // Polar's Cut In: on ONE other ally per caster. The next single-target attack aimed at it hits Polar instead (then it is gone)
+  cutIn: {
+    name: "Cut In", good: true, icon: "guard", unique: true,
+    description: "The next single-target attack aimed at this ally hits Polar instead, who can dodge it",
+    effects: [{ type: "cutIn" }],
   },
   corrupted: {
     name: "Corrupted", good: false, icon: "corrupt",   // a glitched shield (Mlem is a hacker)

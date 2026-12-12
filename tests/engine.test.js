@@ -1678,6 +1678,120 @@ test("Ashfall: Split between every enemy below 100 Pyre, Full on every enemy at 
   assert.ok(hit(full) < hit(half) * half.foes.length, "but each enemy takes less than the whole Split total");
 });
 
+// ---- Polar ----
+const polarTeam = () => [char("Polar"), standIn(), Object.assign({}, char("Erlyn"), { passive: null })];
+const polarSetup = (flourish = 0) => {
+  const s = manual(polarTeam(), FG.encounters.alphaEasy, 7);
+  const po = s.allies.find(a => a.name === "Polar");
+  po.stack.count = flourish;
+  return { s, po, e: s.enemies[0] };
+};
+// make enemy `e` attack now with `move` aimed at `target` (single-target) or everyone (allEnemies)
+const enemyAttack = (s, e, target, extra = {}) => {
+  const move = { name: "Swipe", damageType: "physical", element: "None", power: 100, target: target ? "enemy" : "allEnemies", ...extra };
+  e.moves = [move]; e.moveIndex = 0; e.intent = { move, targetIds: target ? [target.id] : [] };
+  s.phase = "enemy"; s.activeEnemy = e; s.current = e;
+  FG.stepEnemy(s);
+};
+
+test("Polar: dodge chance is 10% + 10% per [Flourish]; a dodge is no damage, +1 [Flourish], +10 energy and a Riposte", () => {
+  let { s, po, e } = polarSetup(0);
+  s.rng = rng(0.15);   // above 10%: hit
+  let hp = po.hp; enemyAttack(s, e, po);
+  assert.ok(po.hp < hp, "0 Flourish: 15 is not under 10");
+  ({ s, po, e } = polarSetup(1));
+  s.rng = rng(0.15); po.energy = 0;
+  hp = po.hp; const ehp = e.hp, from = s.events.length;
+  enemyAttack(s, e, po);
+  assert.strictEqual(po.hp, hp, "dodged: no damage");
+  assert.ok(s.events.slice(from).some(ev => ev.type === "dodge" && ev.targetId === po.id), "dodge event");
+  assert.strictEqual(po.stack.count, 2, "+1 Flourish");
+  assert.strictEqual(po.energy, 10, "10 energy and none for being hit");
+  assert.ok(e.hp < ehp, "Riposte hit the attacker");
+});
+
+test("Polar: each hit costs 2 [Flourish]; after 2 hits in a row the next attack is dodged for sure", () => {
+  const { s, po, e } = polarSetup(4);
+  s.rng = rng(0.99);
+  enemyAttack(s, e, po); assert.strictEqual(po.stack.count, 2);
+  po.hp = po.maxHp; enemyAttack(s, e, po); assert.strictEqual(po.stack.count, 0);
+  po.hp = po.maxHp; const hp = po.hp;
+  enemyAttack(s, e, po);
+  assert.strictEqual(po.hp, hp, "third attack dodged by the pity rule");
+  assert.strictEqual(po.hitStreak, 0);
+});
+
+test("Polar: dodges area attacks; at 5 [Flourish] the area hits that land deal 25% less; [Spotlight] adds 20% (80% max) and doubles the gain", () => {
+  const ref = polarSetup(0), full = polarSetup(5);
+  ref.s.rng = rng(0.99); full.s.rng = rng(0.99);
+  const a = ref.po.hp, b = full.po.hp;
+  enemyAttack(ref.s, ref.e, null); enemyAttack(full.s, full.e, null);
+  const lostRef = a - ref.po.hp, lostFull = b - full.po.hp;
+  assert.ok(Math.abs(lostFull / lostRef - 0.75) < 0.02, `${lostFull} vs ${lostRef}`);
+  const { s, po, e } = polarSetup(1);
+  FG.engine.applyEffect(s, po, po, { type: "buff", id: "spotlight", duration: 2 });
+  assert.strictEqual(FG.PASSIVES.showoff.dodgeChance(s, po, {}, po.char.passive).chance, 40);
+  po.stack.count = 5;
+  assert.strictEqual(FG.PASSIVES.showoff.dodgeChance(s, po, {}, po.char.passive).chance, 80, "capped");
+  po.stack.count = 1; s.rng = rng(0.3);
+  enemyAttack(s, e, null);   // area attack: 30 < 40, dodged
+  assert.strictEqual(po.stack.count, 3, "Spotlight: +2 per dodge");
+});
+
+test("Polar: Center Stage taunts and gives [Spotlight] and 1 [Flourish]; Trick Shot gives 1 [Flourish]", () => {
+  const { s, po } = polarSetup(0);
+  s.active = s.allies.indexOf(po); s.phase = "player"; s.sp = 3;
+  FG.act(s, "move0", po.id);
+  assert.ok(po.effects.some(x => x.type === "taunt") && po.effects.some(x => x.buffKey === "spotlight"));
+  assert.strictEqual(po.stack.count, 1);
+  s.active = s.allies.indexOf(po); s.phase = "player";
+  FG.act(s, "basic", FG.targetableEnemies(s)[0].id);
+  assert.strictEqual(po.stack.count, 2);
+});
+
+test("Polar: [Cut In] sends the next single-target attack on that ally to Polar (who can dodge it), then ends", () => {
+  const { s, po, e } = polarSetup(0);
+  const friend = s.allies[1];
+  FG.engine.applyEffect(s, po, friend, { type: "buff", id: "cutIn", duration: 2 });
+  s.rng = rng(0.99);
+  const fh = friend.hp, ph = po.hp;
+  enemyAttack(s, e, friend);
+  assert.strictEqual(friend.hp, fh, "friend untouched");
+  assert.ok(po.hp < ph, "Polar took it");
+  assert.ok(!friend.effects.some(x => x.type === "cutIn"), "used up");
+  enemyAttack(s, s.enemies[1] || e, friend);
+  assert.ok(friend.hp < fh, "the next one lands on the friend");
+});
+
+test("Polar: Bullet Ballet fires 3 + [Flourish] shots (8 max) without spending it, then +2 [Flourish] and [Waltz] on every ally", () => {
+  const shots = n => {
+    const { s, po } = polarSetup(n);
+    s.active = s.allies.indexOf(po); s.phase = "player"; po.energy = 100;
+    const from = s.events.length;
+    FG.act(s, "ultimate", FG.targetableEnemies(s)[0].id);
+    return { s, po, n: s.events.slice(from).filter(ev => ev.type === "damage" && ev.by === po.id).length };
+  };
+  assert.strictEqual(shots(0).n, 3);
+  assert.strictEqual(shots(2).n, 5);
+  const r = shots(5);
+  assert.strictEqual(r.n, 8);
+  assert.strictEqual(r.po.stack.count, 5, "capped at 5 after +2");
+  assert.ok(r.s.allies.filter(a => a.alive).every(a => a.effects.some(x => x.buffKey === "waltz")));
+  assert.strictEqual(shots(1).po.stack.count, 3, "+2 after the shots");
+});
+
+test("[Waltz]: an ally dodges any attack 70% of the time (no Riposte: only Polar ripostes)", () => {
+  const { s, po, e } = polarSetup(0);
+  const friend = s.allies[1];
+  FG.engine.applyEffect(s, po, friend, { type: "buff", id: "waltz", duration: 1 });
+  s.rng = rng(0.65);
+  const fh = friend.hp, ehp = e.hp;
+  enemyAttack(s, e, null);
+  assert.strictEqual(friend.hp, fh, "dodged the area attack");
+  assert.ok(po.hp < po.maxHp, "Polar without Waltz at 0 Flourish was hit");
+  assert.strictEqual(e.hp, ehp, "no riposte");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

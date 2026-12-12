@@ -599,10 +599,65 @@ FG.characters = [
     "role": "Tank",
     "weakness": "Thunder",
     "lore": "",
-    "basic": null,
-    "moves": [],
-    "ultimate": null,
-    "passive": null
+    "stats": { "hp": 1250, "atk": 105, "matk": 40, "def": 80, "mdef": 80, "spd": 112 },
+    "basic": {
+      "name": "Trick Shot",
+      "description": "Deals (90% ATK, Single) Light Physical damage to one enemy target. Gains 1 [Flourish].",
+      "damageType": "physical",
+      "power": 90,
+      "target": "enemy",
+      "spGain": 1,
+      "effects": [{ "type": "setCharge", "id": "flourish", "add": 1, "to": "self" }]
+    },
+    "moves": [
+      {
+        "name": "Center Stage",
+        "description": "Polar gains Taunt for 2T, [Spotlight] for 2T and 1 [Flourish].",
+        "target": "self",
+        "cost": 1,
+        "effects": [
+          { "type": "taunt", "duration": 2, "to": "self" },
+          { "type": "buff", "id": "spotlight", "duration": 2, "to": "self" },
+          { "type": "setCharge", "id": "flourish", "add": 1, "to": "self" }
+        ]
+      },
+      {
+        "name": "Cut In",
+        "description": "Gives [Cut In] to one other ally for 2T, or until it is used. Only one ally can have it at a time.",
+        "target": "ally",
+        "cost": 1,
+        "effects": [{ "type": "buff", "id": "cutIn", "duration": 2, "othersOnly": true }]
+      }
+    ],
+    "ultimate": {
+      "name": "Bullet Ballet",
+      "description": "Fires 3 shots, plus 1 per [Flourish] (8 at most), each dealing (45% ATK, Single) Light Physical damage to a random enemy target. [Flourish] is not spent. Then Polar gains 2 [Flourish], and every ally gains [Waltz] for 1T.",
+      "damageType": "physical",
+      "power": 45,
+      "target": "allEnemies",
+      "volley": { "base": 3, "per": 1, "max": 8 },
+      "energyCost": 100,
+      "effects": [
+        { "type": "setCharge", "id": "flourish", "add": 2, "to": "self" },
+        { "type": "buff", "id": "waltz", "duration": 1, "to": "allies" }
+      ]
+    },
+    "passive": {
+      "name": "Showoff",
+      "description": "Polar has a 10% chance to dodge enemy attacks, area attacks included, plus 10% per [Flourish] (80% at most). A dodged attack deals no damage and is not a hit. Each dodge gives 1 [Flourish] and 10 energy, and Polar ripostes, dealing (50% ATK, Single) Light Physical damage to the attacker. Each hit he takes costs 2 [Flourish]. After 2 hits in a row, he dodges the next attack for sure.",
+      "hook": "showoff",
+      "charge": "flourish",
+      "chargeStart": 0,
+      "baseDodge": 10,
+      "perFlourish": 10,
+      "maxDodge": 80,
+      "pity": 2,
+      "hitLoss": 2,
+      "aoeTaken": 0.75,
+      "energy": 10,
+      "riposte": { "name": "Riposte", "power": 50 },
+      "definitions": [{ "charge": "flourish" }]
+    }
   },
   {
     "name": "Power",

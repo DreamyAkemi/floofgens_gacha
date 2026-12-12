@@ -303,3 +303,37 @@ FG.PASSIVES.kindling = {
     });
   },
 };
+
+// Polar: [Flourish] (his own resource, FG.CHARGE_TYPES.flourish) is his dodge chance. Dodging is handled by dodgeRoll in js/engine/battle.js.
+//   baseDodge / perFlourish / maxDodge  dodge chance: base + per stack (+ [Spotlight]'s dodgeBonus), never above maxDodge
+//   pity          after this many hits in a row, the next attack on him is dodged for sure
+//   hitLoss       [Flourish] lost per hit;   aoeTaken  damage multiplier for area attacks that land while [Flourish] is full
+//   energy        energy per dodge;   riposte  { name, power, vfx }: % ATK Light Physical at the attacker after each of HIS dodges
+FG.PASSIVES.showoff = {
+  dodgeChance(state, owner, ability, p) {
+    const n = owner.stack ? owner.stack.count : 0;
+    const chance = Math.min(p.maxDodge, p.baseDodge + p.perFlourish * n + FG.effectSum(owner, "dodgeBonus"));
+    const area = Boolean(ability.aoe) || ability.target === "allEnemies";
+    return { chance, sure: (owner.hitStreak || 0) >= p.pity, taken: area && owner.stack && n >= owner.stack.max ? p.aoeTaken : 1 };
+  },
+  dodgeResult(state, owner, attacker, dodged, p) {
+    if (!owner.stack) return;
+    if (dodged) {
+      owner.hitStreak = 0;
+      const gain = owner.effects.some(e => e.type === "dodgeBonus") ? 2 : 1;   // [Spotlight]: 2 per dodge
+      FG.engine.setCharge(state, owner, owner.stack.count + gain);
+      FG.engine.gainEnergy(owner, p.energy);
+    } else {
+      owner.hitStreak = (owner.hitStreak || 0) + 1;
+      FG.engine.setCharge(state, owner, owner.stack.count - p.hitLoss);
+    }
+  },
+  unitDodge(state, owner, target, attacker, amount, p) {
+    if (target !== owner || !attacker.alive || !owner.alive) return;   // only Polar ripostes ([Waltz] dodges by others do not)
+    const r = p.riposte;
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: r.name, cost: 0, spGain: 0, passive: true, counter: true, vfx: r.vfx, element: "Light", dtype: "physical", approach: "ranged", say: `${owner.name}: ${r.name}!` });
+    FG.engine.log(state, `${owner.name}: ${r.name}`);
+    const hit = { name: r.name, damageType: "physical", element: "Light", power: r.power, target: "enemy", vfx: r.vfx };
+    FG.engine.allyReaction(state, owner, hit, () => FG.engine.dealDamage(state, owner, hit, attacker, {}));
+  },
+};

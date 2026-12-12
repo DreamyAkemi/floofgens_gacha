@@ -907,6 +907,13 @@
           chatSay({ sub: true, cls: "heal", unit, text: `Recovers <b>+${ev.amount}</b> HP` });
           await sleep(350);
         }
+      } else if (ev.type === "dodge" && card) {   // an enemy attack missed (Polar's dodge, [Waltz]): no damage, the card side-steps
+        FG.floatText(card, "Dodged!", "dodge");
+        chatSay({ sub: true, cls: "heal", unit, text: "Dodges the attack!" });
+        card.classList.remove("dodging"); void card.offsetWidth; card.classList.add("dodging");
+        setTimeout(() => card.classList.remove("dodging"), 520);
+        FG.audio && FG.audio.play && FG.audio.play("swingPhys");
+        await sleep(420);
       } else if (ev.type === "hpCost" && card) {   // an ability paid for with HP (Godking's skills)
         view.hp[ev.targetId] = ev.hpAfter;
         FG.updateCard(card, unit, view);
