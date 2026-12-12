@@ -63,13 +63,20 @@ FG.buffsHtml = unit => {
 };
 
 // c: a character from the roster. unit (optional): that character's live battle unit.
+// One skin button on the profile. A locked Ascended skin is a black silhouette with a "?", named "???"; hovering it shows the trial.
+const skinButton = (c, sk) => {
+  const locked = FG.skinLocked(sk), trial = locked && FG.ASCENSIONS[sk.unlock];
+  const lock = trial ? `Ascended skin (locked). ${trial.text.replace(/\[|\]/g, "")}` : "";
+  return `<button class="skin ${FG.skinOf(c) === sk.id ? "on" : ""}${locked ? " locked" : ""}${sk.ascended ? " asc" : ""}" data-skin="${sk.id}"${locked ? ` aria-disabled="true" data-lock="${FG.escapeText(lock)}" aria-label="${FG.escapeText(lock)}"` : ` title="${FG.escapeText(sk.name)}"`}><img src="${FG.asset(sk.image)}" alt="" onerror="this.closest('.skin').hidden=true">${locked ? '<b class="skin-q">?</b>' : ""}<span>${locked ? "???" : FG.escapeText(sk.name)}</span></button>`;
+};
+
 FG.openProfile = (c, unit) => {
   const roleIcon = `<img class="role-ico" src="${FG.asset(FG.UI_ASSETS.roleIcons[c.role])}" alt="">`;
+  const asc = FG.ascendedOf ? FG.ascendedOf(c) : null;   // an Ascended skin: gold frame and the element's particles
   FG.$("detail").innerHTML = `
     <div class="detail">
-      <div class="detail-art"><img src="${c.image}" alt="${FG.escapeText(c.name)}">${!unit && FG.skinsOf && FG.skinsOf(c).length > 1 ? `
-        <div class="skin-pick"><div class="skin-label">Skins</div><div class="skin-row">${FG.skinsOf(c).map(sk => `
-          <button class="skin ${FG.skinOf(c) === sk.id ? "on" : ""}" data-skin="${sk.id}" title="${FG.escapeText(sk.name)}"><img src="${FG.asset(sk.image)}" alt="" onerror="this.closest('.skin').hidden=true"><span>${FG.escapeText(sk.name)}</span></button>`).join("")}</div></div>` : ""}</div>
+      <div class="detail-art">${asc ? `<div class="asc-portrait">${FG.ascendHalo(asc)}<img src="${c.image}" alt="${FG.escapeText(c.name)}">${FG.ascendFx(asc, 14)}<span class="asc-frame"></span></div>` : `<img src="${c.image}" alt="${FG.escapeText(c.name)}">`}${!unit && FG.skinsOf && FG.skinsOf(c).length > 1 ? `
+        <div class="skin-pick"><div class="skin-label">Skins</div><div class="skin-row">${FG.skinsOf(c).map(sk => skinButton(c, sk)).join("")}</div></div>` : ""}</div>
       <div>
         <div class="eyebrow">${unit ? "IN BATTLE" : "CHARACTER PROFILE"}</div>
         <h2>${FG.escapeText(c.name)}</h2>
@@ -88,6 +95,7 @@ FG.openProfile = (c, unit) => {
     <div class="kit-grid">${FG.kitHtml(c, unit ? unit.kit : c)}</div>
     <div class="notice">Fan-made concept • Gameplay attributes are fictional.</div>`;
   FG.$("detail").querySelectorAll("[data-skin]").forEach(b => b.onclick = () => {   // pick a portrait: the profile and the roster behind it update
+    if (b.classList.contains("locked")) return;   // a locked Ascended skin only shows its trial
     FG.setSkin(c, b.dataset.skin);
     FG.openProfile(c);
     if (!FG.$("screen-characters").hidden && FG.renderCharacters) FG.renderCharacters();
@@ -106,6 +114,7 @@ FG.openEnemyInfo = unit => {
   const moves = moveHtml(unit.moves || def.moves);
   const rage = def.enrage && !unit.enraged ? `<h3 class="wide">Below ${Math.round(def.enrage.at * 100)}% HP: enraged</h3>
     <p class="muted">${FG.escapeText(def.enrage.note || "It gets faster and stronger, and switches to these moves:")}</p>${moveHtml(def.enrage.moves)}` : "";
+  const asc = FG.ascendedOf ? FG.ascendedOf(c) : null;   // an Ascended skin: gold frame and the element's particles
   FG.$("detail").innerHTML = `
     <div class="detail">
       <img src="${def.image || FG.enemyArt(def, !!def.boss || unit.maxHp > 2000)}" alt="${FG.escapeText(unit.name)}">

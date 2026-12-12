@@ -706,6 +706,27 @@ test("Showstopper: the 6th [Flourish] adds dodge (80% cap with [Spotlight]), Bul
   assert.strictEqual(ballet([]), 8);
 });
 
+test("Jello's Ascension: rats detonated count per round into run.feats, a boss felled by rats is recorded, and the trial needs all three", () => {
+  const s = roundWith(["Jello", "Oarebt", "Erlyn"], []), j = ally(s, "Jello"), [a, b] = FG.engine.living(s.enemies);
+  a.hp = a.maxHp = 1e6;
+  FG.engine.addStacks(s, a, "rats", 4, j.id);
+  FG.STACK_TYPES.rats.detonate(s, j, a);
+  assert.strictEqual(s.endless.ratsBlown, 4);
+  b.boss = true; b.hp = 1; FG.engine.addStacks(s, b, "rats", 1, j.id);
+  FG.STACK_TYPES.rats.detonate(s, j, b);
+  assert.ok(!b.alive && s.endless.lastBossByRats === true, "the boss fell to rats");
+  const other = FG.engine.living(s.enemies).find(e => e !== a);
+  if (other) { other.boss = true; kill(s, other); assert.strictEqual(s.endless.lastBossByRats, false, "a boss felled by anything else resets it"); }
+  const run = s.endless.run; FG.Endless.endRound(run, s);
+  assert.ok(run.feats.rats >= 5, `counted into the run: ${run.feats.rats}`);
+  const T = FG.ASCENSIONS.jello, won = { status: "won", team: ["Jello", "DRLa", "Erlyn"] };
+  assert.ok(T.met({ ...won, feats: { rats: 1000, lastBossByRats: true } }));
+  assert.ok(!T.met({ ...won, feats: { rats: 999, lastBossByRats: true } }), "1,000 rats");
+  assert.ok(!T.met({ ...won, feats: { rats: 2000, lastBossByRats: false } }), "the last boss by rats");
+  assert.ok(!T.met({ ...won, status: "lost", feats: { rats: 2000, lastBossByRats: true } }), "the run must be won");
+  assert.ok(!T.met({ ...won, team: ["DRLa", "Erlyn", "Soloko"], feats: { rats: 2000, lastBossByRats: true } }), "Jello in the party");
+});
+
 // ---- the second batch of perks ----
 const turnOf = (s, name) => { const u = ally(s, name); s.active = s.allies.indexOf(u); s.current = u; s.phase = "player"; s.sp = 5; return u; };
 const tough = s => { for (const e of FG.engine.living(s.enemies)) { e.hp = e.maxHp = 1e6; } return FG.engine.living(s.enemies); };

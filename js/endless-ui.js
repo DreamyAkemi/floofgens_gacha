@@ -92,7 +92,7 @@
       S.endlessHandled = true;
       FG.Endless.endRound(run, S);
       if (run.status === "picking") FG.Endless.save(run);
-      else { FG.Endless.clear(); recordBest(run); }
+      else { FG.Endless.clear(); recordBest(run); run.ascended = FG.checkAscensions ? FG.checkAscensions(run) : []; }   // a trial done: its Ascended skin unlocks
     }
     if (run.status === "picking") return showPick(box, run);
     showRunEnd(box, S, run);
@@ -189,6 +189,8 @@
     box.innerHTML = `<div class="result-card ${won ? "won" : "lost"} endless-end">
       <div class="result-ribbon"><h2>${won ? "Gauntlet cleared!" : "Run over"}</h2></div>
       <p class="result-sub">${won ? `All ${E().rounds} rounds beaten!` : `Your party fell in <b>Round ${run.round}</b>.`}</p>
+      ${(run.ascended || []).map(id => { const sk = FG.ascensionSkin(id), t = FG.ASCENSIONS[id];
+        return sk ? `<div class="ee-ascend"><img src="${FG.asset(sk.image)}" alt=""><div><b>Ascension unlocked!</b><span>${esc(t.character)}: ${esc(sk.name)}. Pick it on ${esc(t.character)}'s profile.</span></div></div>` : ""; }).join("")}
       <div class="ee-stats">${stats}</div>
       <h3 class="ee-head">Whole run, per ally</h3>
       ${FG.statTable(st, { cls: "ee-table" })}

@@ -50,11 +50,12 @@ const drawGrid = () => {
   grid.innerHTML = list.length ? "" : '<div class="empty">No characters match.</div>';
   for (const c of list) {
     const card = document.createElement("button");
-    card.className = "ccard" + (FG.isPlayable(c) ? "" : " locked");
+    const asc = FG.ascendedOf ? FG.ascendedOf(c) : null;   // an Ascended skin: gold glow and the element's particles
+    card.className = "ccard" + (FG.isPlayable(c) ? "" : " locked") + (asc ? " ascended" : "");
     if (!FG.isPlayable(c)) card.disabled = true;
     card.setAttribute("aria-label", `${c.name}, ${c.element}, ${c.role}`);
     card.innerHTML = `
-      <div class="art"><img src="${c.image}" alt=""></div>
+      <div class="art">${asc ? FG.ascendHalo(asc) : ""}<img src="${c.image}" alt="">${asc ? FG.ascendFx(asc, 8) : ""}</div>
       <span class="frame"></span>
       <span class="role-bg"></span>
       <div class="nm">${FG.escapeText(c.name)}</div>

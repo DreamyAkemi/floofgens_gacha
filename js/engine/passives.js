@@ -45,9 +45,13 @@ FG.STACK_TYPES.rats.detonate = (state, caster, enemy, name = "Rat Swarm") => {
   FG.engine.log(state, `${caster.name}: ${name} x${n}`);
   const hits = FG.engine.expandHits(state, caster, hit, [enemy]);
   FG.engine.emitAoeFx(state, caster, hit, [enemy], hits);
-  for (const { unit, mult } of hits) {
-    if (unit.alive) FG.engine.dealDamage(state, caster, hit, unit, { mult });
-  }
+  if (state.endless) state.endless.ratsBlown = (state.endless.ratsBlown || 0) + n;   // Gauntlet: Jello's Ascension counts every rat that goes off
+  state.ratBlast = true;   // a boss that falls now fell to rats (FG.Endless kill hook)
+  try {
+    for (const { unit, mult } of hits) {
+      if (unit.alive) FG.engine.dealDamage(state, caster, hit, unit, { mult });
+    }
+  } finally { state.ratBlast = false; }
   FG.engine.gainEnergy(caster, p.energy);
   if (caster.stack && caster.stack.id === "pocketRats") FG.engine.setCharge(state, caster, caster.stack.count + 1);   // one rat per detonation comes back to Jello's pocket
   // each detonated stack has a chance to be inflicted again (Jello's passive, so every detonation gets it)

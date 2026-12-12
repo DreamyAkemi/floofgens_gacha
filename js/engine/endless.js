@@ -32,7 +32,7 @@
   };
 
   // What a round starts from (a Phoenix Feather burning mid-round must not change a replay of that round).
-  const snapshot = run => JSON.parse(JSON.stringify({ items: run.items, allies: run.allies, sp: run.sp, summons: run.summons, actions: run.actions, phoenixUsed: run.phoenixUsed }));
+  const snapshot = run => JSON.parse(JSON.stringify({ items: run.items, allies: run.allies, sp: run.sp, summons: run.summons, actions: run.actions, phoenixUsed: run.phoenixUsed, feats: run.feats || { rats: 0 } }));
 
   // Everything on an ally carries into the next round, like a new wave of a normal fight: buffs, debuffs, shields,
   // energy, their own resource, SP, rats. Saved as JSON, so "lasts until removed" (Infinity) gets a marker.
@@ -176,6 +176,7 @@
     if (name === "kill") {
       state.endless.kills += 1;
       const dead = args[1];
+      if (dead && dead.boss) state.endless.lastBossByRats = Boolean(state.ratBlast);   // Jello's Ascension: the last boss must fall to a rat explosion
       if (dead && dead.mini && !dead.dropped) {   // a mini-boss drops a perk pick, offered right away (the board pauses for it)
         dead.dropped = true;
         state.endless.drops = (state.endless.drops || 0) + 1;
@@ -325,6 +326,10 @@
       return { ...JSON.parse(JSON.stringify(plain)), effects: packEffects(r.effects || [], allyIds) };
     });
     addStats(run, state);
+    // feats for the Ascended skins (data/skins.js FG.ASCENSIONS), counted per round so a restarted round never counts twice
+    run.feats = run.feats || { rats: 0 };
+    run.feats.rats += state.endless.ratsBlown || 0;
+    if (state.result === "won" && run.round >= E().rounds) run.feats.lastBossByRats = Boolean(state.endless.lastBossByRats);
     if (state.result !== "won") { run.status = "lost"; return run; }
     if (state.result === "won" && run.round >= E().rounds) run.miniDrops = (run.miniDrops || 0) + (state.endless.drops || 0);   // the last round's mini-boss counts too
     run.history.push({ round: run.round, biome: run.roundPlan.biome, actions: state.actionCount - (state.endless.firstAction || 0), standing: living(state.allies).length,

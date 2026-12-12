@@ -25,9 +25,10 @@ FG.cardHtml = unit => {
   const def = isAlly ? null : FG.enemies[unit.defId];
   const art = isAlly ? unit.char.image : (def.image || FG.enemyArt(def, !!def.boss || def.stats.hp > 2000));
   const tint = isAlly ? FG.ELEMENTS[unit.element].color : "#c9a15a";
+  const asc = isAlly && FG.ascendedOf ? FG.ascendedOf(unit.char) : null;   // an Ascended skin: halo behind, particles in front (the gold frame is .fcard.ascended)
   return `
     <div class="fcard-inner">
-      <div class="fcard-art" style="--el:${tint}"><img src="${art}" alt=""></div>
+      <div class="fcard-art" style="--el:${tint}">${asc ? FG.ascendHalo(asc) : ""}<img src="${art}" alt="">${asc ? FG.ascendFx(asc, 7) : ""}</div>
       <div class="fcard-name">${FG.escapeText(unit.name)}</div>
     </div>
     <div class="fcard-float"></div>`;   // outside the clipped inner area, so long labels are never cut
@@ -61,7 +62,8 @@ FG.makeCard = unit => {
   // a boss is wider, with a crimson rim and a crown tag
   const boss = FG.isBossUnit(unit);
   if (boss) card.classList.add("boss");
-  if (unit.mini) card.classList.add("mini");   // the Gauntlet's mini-boss: drops a perk
+  if (unit.mini) card.classList.add("mini");
+  if (unit.side === "ally" && FG.ascendedOf && FG.ascendedOf(unit.char)) card.classList.add("ascended");   // the gold Elemental Ascension frame   // the Gauntlet's mini-boss: drops a perk
   const tag = boss ? '<i class="rank-tag boss-tag" title="Boss">♛ Boss</i>'
     : unit.mini ? '<i class="rank-tag mini-tag" title="Mini-boss: defeat it to get an extra perk pick after the round">★ Mini-boss</i>' : "";
   card.innerHTML = FG.cardHtml(unit) + FG.cardExtras(unit) + "<i class=\"fglow\"></i>" + tag;
