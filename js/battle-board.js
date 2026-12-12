@@ -27,18 +27,17 @@
     rateRaf = fast ? requestAnimationFrame(speedCss) : 0;
   };
   const applySpeed = () => { cancelAnimationFrame(rateRaf); speedCss(); };
-  // Voice lines (js/voice.js picks them): one bubble per card at a time; minor lines wait for a quiet moment on that card.
-  let voice = FG.Voice.tracker(), spokeAt = {}, minorAt = 0;
-  const speakAll = list => {
-    const now = performance.now();
-    for (const v of list) {
-      const card = cards[v.id];
-      if (!card) continue;
-      if (!v.priority && (now - (spokeAt[v.id] || -1e9) < 3000 || now - minorAt < 1200)) continue;
-      spokeAt[v.id] = now; if (!v.priority) minorAt = now;
-      FG.speak(card, v.text, fast ? { ms: Math.min(2000, 900 + v.text.length * 22) } : {});
-    }
+  // Voice lines (js/voice.js picks them, its gate keeps ONE bubble on screen at a time; an important line waits for the current one).
+  let voice = FG.Voice.tracker(), voiceGate = FG.Voice.gate(), voiceTimer = 0;
+  const bubbleMs = v => fast ? Math.min(2000, 900 + v.text.length * 22) : Math.min(3200, 1400 + v.text.length * 35);
+  const showLine = v => {
+    if (!v || !cards[v.id]) return;
+    document.querySelectorAll(".fcard-float .speech").forEach(b => b.remove());   // never two bubbles at once
+    FG.speak(cards[v.id], v.text, { ms: bubbleMs(v) });
+    clearTimeout(voiceTimer);
+    voiceTimer = setTimeout(() => showLine(voiceGate.after(performance.now())), Math.max(0, voiceGate.until() - performance.now()) + 20);   // a waiting line goes next
   };
+  const speakAll = list => showLine(voiceGate.offer(list.filter(v => cards[v.id]), performance.now(), bubbleMs));
   const unitsById = () => Object.fromEntries([...S.allies, ...S.summons, ...shownEnemies, ...S.enemies].map(u => [u.id, u]));
 
   // opts.endless: an Endless run (this board plays its current round); opts.resume: replay the round's saved choices first
@@ -64,7 +63,7 @@
     syncView();
     refreshAll();
     waveMusic();
-    voice = FG.Voice.tracker(); spokeAt = {}; minorAt = 0;
+    voice = FG.Voice.tracker(); voiceGate = FG.Voice.gate(); clearTimeout(voiceTimer);
     { const mine = S; setTimeout(() => { if (S === mine && !root().hidden) speakAll(voice.start(unitsById())); }, 700); }   // a line or two as the fight opens
     const pickFirst = run && S.endless.dropsPending > 0 && (S.phase === "player" || S.phase === "enemy");   // reopened mid-pick
     if (S.phase === "enemy" || pickFirst) {   // a fast enemy can open the fight

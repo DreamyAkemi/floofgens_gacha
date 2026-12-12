@@ -85,6 +85,27 @@ test("[Pyre] reaching 100 is an event (once, when it fills)", () => {
   same(s.events.slice(from).filter(e => e.type === "pyreFull").map(e => e.targetId), [sa.id]);
 });
 
+test("one bubble at a time: minor lines are dropped while one shows and keep apart; an important line waits its turn (not too long)", () => {
+  const g = FG.Voice.gate(), ms = () => 1000;
+  const minor = (t) => ({ id: "ally0", text: t, priority: false }), big = (t) => ({ id: "ally1", text: t, priority: true });
+  same(g.offer([minor("a"), big("B")], 0, ms).text, "B", "one per event, the important one first");
+  same(g.offer([minor("b")], 500, ms), null, "a bubble is showing: dropped");
+  same(g.offer([big("K")], 600, ms), null, "important: waits");
+  same(g.after(900), null, "still showing");
+  same(g.after(1300).text, "K", "then it shows");
+  same(g.offer([minor("c")], 2600, ms).text, "c", "free again");
+  same(g.offer([minor("d")], 4000, ms), null, "minor lines keep 4 s apart");
+  const late = FG.Voice.gate();
+  late.offer([big("A")], 0, () => 1000); late.offer([big("B")], 100, () => 1000);
+  same(late.after(5000), null, "a line that waited too long is dropped");
+});
+
+test("frequent moments speak rarely, a fight opens with one line", () => {
+  const C = FG.Voice.CHANCE;
+  for (const m of ["dodge", "followUp", "ratsBurst", "allyDodge"]) assert.ok(C[m] <= 0.25, `${m}: ${C[m]}`);
+  withLines({ Polar: { start: ["Hi"] }, Saffra: { start: ["Yo"] } }, () => same(FG.Voice.tracker(always).start(units()).length, 1));
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

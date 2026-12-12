@@ -5,8 +5,12 @@
 // tracker.see(ev, units, next) returns the lines to show for this event: [{ id, moment, text, priority }]
 //   units  { id: unit } as the board knows them;   next  the events after this one (to find the target of an ultimate)
 // A moment with no written lines for that character returns nothing. Frequent moments only speak `CHANCE` of the time.
+// FG.Voice.gate() decides what actually shows: ONE bubble on screen at a time (see below).
 FG.Voice = (() => {
-  const CHANCE = { skill: 0.35, hit: 0.4, dodge: 0.5, allyDodge: 0.35, counter: 0.4, followUp: 0.4, wardFlares: 0.5, ratsBurst: 0.5, start: 0.6 };
+  // the share of times a moment speaks (moments not listed always speak when they happen). Lower = rarer: the moments
+  // that happen many times a fight (dodges, follow-ups, rats bursting) are the lowest.
+  const CHANCE = { skill: 0.25, hit: 0.3, dodge: 0.25, allyDodge: 0.2, counter: 0.3, followUp: 0.2, wardFlares: 0.3, ratsBurst: 0.15,
+    implant: 0.35, batonPass: 0.4, kill: 0.6 };
   const PRIORITY = new Set(["ultimate", "down", "victory", "kill", "jackpot", "tailwind", "soulRend", "fullPyre", "fullFlourish", "lowHp", "allyDown"]);
   // a character's passive acting (no other way to tell them apart in the events): the moment it speaks
   const PASSIVE_MOMENT = { Knotanother: "counter", DRLa: "followUp", Soloko: "jackpot", Saffra: "wardFlares", Erlyn: "tailwind" };
@@ -93,14 +97,38 @@ FG.Voice = (() => {
       }
       return out;
     };
-    // the fight begins: one or two of the team say their `start` line
+    // the fight begins: one of the team says their `start` line
     const start = units => {
-      const out = [], pool = allies(units).filter(a => has(a.name, "start"));
-      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-      for (const a of pool.slice(0, rng() < 0.5 ? 1 : 2)) { const text = pick(a.name, "start", {}); if (text) out.push({ id: a.id, moment: "start", text, priority: true }); }
-      return out;
+      const pool = allies(units).filter(a => has(a.name, "start"));
+      if (!pool.length) return [];
+      const a = pool[Math.floor(rng() * pool.length)], text = pick(a.name, "start", {});
+      return text ? [{ id: a.id, moment: "start", text, priority: true }] : [];
     };
     return { see, start };
   };
-  return { tracker, linesOf };
+
+  // ONE bubble on screen at a time, whoever speaks:
+  //  - while a bubble shows, a minor line (skill, hit, dodge...) is dropped; an important one (PRIORITY: ultimate, kill, down...)
+  //    waits for it to end (only the latest one waits, and only for MAX_WAIT ms, so it never comes late)
+  //  - minor lines also keep MINOR_GAP ms apart, so they stay a treat
+  // offer(list, now, msOf) -> the line to show now (or null); after(now) -> a waiting line that can show now (or null).
+  const MINOR_GAP = 4000, MAX_WAIT = 2500, PAUSE = 250;
+  const gate = () => {
+    let until = 0, lastMinor = -1e9, waiting = null;
+    const show = (v, now, msOf) => { until = now + msOf(v) + PAUSE; if (!v.priority) lastMinor = now; return v; };
+    const offer = (list, now, msOf) => {
+      const v = list.slice().sort((a, b) => b.priority - a.priority)[0];   // one per event: an important line first
+      if (!v) return null;
+      if (now < until) { if (v.priority) waiting = { v, at: now, msOf }; return null; }
+      if (!v.priority && now - lastMinor < MINOR_GAP) return null;
+      return show(v, now, msOf);
+    };
+    const after = now => {
+      if (!waiting || now < until) return null;
+      const w = waiting; waiting = null;
+      return now - w.at <= MAX_WAIT ? show(w.v, now, w.msOf) : null;
+    };
+    return { offer, after, until: () => until };
+  };
+  return { tracker, linesOf, gate, CHANCE };
 })();
