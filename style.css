@@ -330,16 +330,30 @@ body.portrait-board:has(#battle-board:not([hidden])) #battle-main{padding-top:en
 /* ---------- "Elemental Ascension" skins: gold frame, breathing halo, element particles (FG.ascendFx in js/skins.js) ----------
    Battle cards keep their size: the frame is drawn over the card (::after), the sheen sweeps the gold only (masked by the frame). */
 .asc-halo{position:absolute;left:50%;top:44%;width:82%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
-  background:radial-gradient(circle,#fff8d8 0,color-mix(in srgb,var(--asc-glow) 70%,transparent) 30%,color-mix(in srgb,var(--asc-glow) 30%,transparent) 50%,transparent 70%);
+  background:radial-gradient(circle,var(--asc-core) 0,color-mix(in srgb,var(--asc-glow) 70%,transparent) 30%,color-mix(in srgb,var(--asc-glow) 30%,transparent) 50%,transparent 70%);
   animation:ascBreath 4.2s ease-in-out infinite}
 .asc-fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
 .asc-fx i{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);opacity:0}
-.asc-mote{border-radius:50%;background:radial-gradient(circle,#fff 0 26%,var(--asc-core) 34%,var(--asc-glow) 56%,transparent 74%);filter:drop-shadow(0 0 1px var(--asc-edge)) drop-shadow(0 0 4px #ff9a00aa);
+.asc-mote{border-radius:50%;background:radial-gradient(circle,#fff 0 26%,var(--asc-core) 34%,var(--asc-glow) 56%,transparent 74%);filter:drop-shadow(0 0 1px var(--asc-edge)) drop-shadow(0 0 4px var(--asc-aura));
   animation:ascRise var(--d) linear var(--t) infinite}
-.asc-star{background:radial-gradient(circle,#fff 0 18%,var(--asc-core) 30%,var(--asc-glow) 55%,transparent 75%);filter:drop-shadow(0 0 1px var(--asc-edge)) drop-shadow(0 0 6px #ff9a00);
+.asc-star{background:radial-gradient(circle,#fff 0 18%,var(--asc-core) 30%,var(--asc-glow) 55%,transparent 75%);filter:drop-shadow(0 0 1px var(--asc-edge)) drop-shadow(0 0 6px var(--asc-aura));
   clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);
   animation:ascTwinkle var(--d) ease-in-out var(--t) infinite}
-.asc-light{--asc-core:#fffdf0;--asc-glow:#ffb330;--asc-edge:#c96a00}
+.asc-light{--asc-core:#fffdf0;--asc-glow:#ffb330;--asc-edge:#c96a00;--asc-aura:#ff9a00}
+.asc-water{--asc-core:#f2fcff;--asc-glow:#5cc8ff;--asc-edge:#1a7fc0;--asc-aura:#3ab4ff}
+.asc-cosmic{--asc-core:#fbf4ff;--asc-glow:#b58cff;--asc-edge:#6a3fc4;--asc-aura:#a36bff}
+/* Water: bubbles that wobble upward and pop; Cosmic: dust that twinkles in place, and the odd comet */
+.asc-bubble{border-radius:50%;border:1.5px solid #e6f8ffdd;background:radial-gradient(circle at 32% 30%,#fff 0 14%,#ffffff55 22%,color-mix(in srgb,var(--asc-glow) 35%,transparent) 60%,transparent 72%);
+  filter:drop-shadow(0 0 2px var(--asc-aura));animation:ascBubble var(--d) ease-in-out var(--t) infinite}
+.asc-dust{border-radius:50%;background:radial-gradient(circle,#fff 0 35%,var(--asc-glow) 60%,transparent 75%);filter:drop-shadow(0 0 3px var(--asc-aura));
+  animation:ascDust var(--d) ease-in-out var(--t) infinite}
+.asc-fx .asc-comet{height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--asc-glow) 70%,transparent) 70%,#fff);
+  filter:drop-shadow(0 0 3px var(--asc-aura));transform-origin:right center;animation:ascComet var(--d) ease-in var(--t) infinite}
+@keyframes ascBubble{0%{opacity:0;transform:translate(0,16px) scale(.5)}12%{opacity:.9}35%{transform:translate(calc(var(--dx)*.4),-14px) scale(.9)}
+  60%{transform:translate(calc(var(--dx)*-.3),-38px) scale(1)}86%{opacity:.85;transform:translate(var(--dx),-60px) scale(1.05)}
+  92%{opacity:1;transform:translate(var(--dx),-64px) scale(1.35)}100%{opacity:0;transform:translate(var(--dx),-64px) scale(1.6)}}
+@keyframes ascDust{0%,100%{opacity:.15;transform:translate(0,0) scale(.7)}50%{opacity:.95;transform:translate(var(--dx),-6px) scale(1.15)}}
+@keyframes ascComet{0%,78%{opacity:0;transform:translate(0,0) rotate(-28deg)}82%{opacity:1}100%{opacity:0;transform:translate(90px,-48px) rotate(-28deg)}}
 @keyframes ascBreath{0%,100%{opacity:.42;transform:translate(-50%,-50%) scale(.95)}50%{opacity:.8;transform:translate(-50%,-50%) scale(1.04)}}
 @keyframes ascRise{0%{opacity:0;transform:translate(0,14px) scale(.6)}15%{opacity:.85}70%{opacity:.6}100%{opacity:0;transform:translate(var(--dx),-70px) scale(1)}}
 @keyframes ascTwinkle{0%,58%,100%{opacity:0;transform:scale(.2) rotate(0)}70%{opacity:1;transform:scale(1) rotate(25deg)}84%{opacity:0;transform:scale(.35) rotate(45deg)}}

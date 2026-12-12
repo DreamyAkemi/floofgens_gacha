@@ -36,14 +36,23 @@
 
   // Particles on an Ascended portrait: `n` little elements with their own place, size and timing (so they never loop together).
   // Deterministic, so a re-render does not make them jump. Pure CSS animation (style.css .asc-*).
+  // Each element has its mix of particle kinds: [class, share, size range in px, duration range in s].
+  const KINDS = {
+    Light:  [["asc-mote", 0.75, [7, 12], [5, 9]], ["asc-star", 0.25, [16, 26], [3.5, 6.5]]],
+    Water:  [["asc-bubble", 0.7, [7, 14], [5, 8]], ["asc-star", 0.3, [12, 18], [3.5, 6]]],
+    Cosmic: [["asc-dust", 0.55, [5, 9], [3, 6]], ["asc-star", 0.3, [14, 22], [4, 7]], ["asc-comet", 0.15, [40, 60], [6, 9]]],
+  };
   FG.ascendFx = (element, n = 10) => {
     let seed = 7;
     const r = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const kinds = KINDS[element] || KINDS.Light;
     const bits = Array.from({ length: n }, (_, i) => {
-      const star = i % 4 === 3;
-      const x = (4 + r() * 92).toFixed(1), y = (10 + r() * 80).toFixed(1), s = (star ? 16 + r() * 10 : 7 + r() * 5).toFixed(1);
-      const dur = (star ? 3.5 + r() * 3 : 5 + r() * 4).toFixed(2), delay = (-r() * 9).toFixed(2), drift = ((r() - 0.5) * 24).toFixed(1);
-      return `<i class="${star ? "asc-star" : "asc-mote"}" style="--x:${x}%;--y:${y}%;--s:${s}px;--d:${dur}s;--t:${delay}s;--dx:${drift}px"></i>`;
+      let at = (i + 0.5) / n, k = kinds[0];   // spread the kinds evenly through the list
+      for (const kind of kinds) { if (at <= kind[1]) { k = kind; break; } at -= kind[1]; }
+      const [cls, , [s0, s1], [d0, d1]] = k;
+      const x = (4 + r() * 92).toFixed(1), y = (10 + r() * 80).toFixed(1), sz = (s0 + r() * (s1 - s0)).toFixed(1);
+      const dur = (d0 + r() * (d1 - d0)).toFixed(2), delay = (-r() * 9).toFixed(2), drift = ((r() - 0.5) * 24).toFixed(1);
+      return `<i class="${cls}" style="--x:${x}%;--y:${y}%;--s:${sz}px;--d:${dur}s;--t:${delay}s;--dx:${drift}px"></i>`;
     }).join("");
     return `<span class="asc-fx asc-${element.toLowerCase()}" aria-hidden="true">${bits}</span>`;
   };
