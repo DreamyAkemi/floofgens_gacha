@@ -137,8 +137,9 @@ FG.getActions = state => {
 // ---- acting ----
 
 // Saffra's Ashfall as it would be cast now: +perEnergy% per [Pyre] she has (all of it is spent), Split below a full bar, Full at a full bar.
-FG.pyreAbility = (unit, ability) => ({ ...ability, power: ability.power + (ability.perEnergy || 0) * unit.energy, pyreSpent: unit.energy,
-  aoe: unit.energy >= FG.ultCost(unit) ? undefined : ability.aoe });
+// fullPower: the Full hit's power on each enemy (lower than the Split total: it lands on all of them).
+FG.pyreAbility = (unit, ability) => { const full = unit.energy >= FG.ultCost(unit);
+  return { ...ability, power: full && ability.fullPower ? ability.fullPower : ability.power + (ability.perEnergy || 0) * unit.energy, pyreSpent: unit.energy, aoe: full ? undefined : ability.aoe }; };
 
 FG.act = (state, key, targetId) => {
   if (state.phase !== "player") throw new Error("Not the player phase");
