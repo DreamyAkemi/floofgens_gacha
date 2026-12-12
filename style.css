@@ -364,7 +364,7 @@ body.portrait-board:has(#battle-board:not([hidden])) #battle-main{padding-top:en
 .ccard .art .asc-halo{top:40%}
 
 /* profile skin picker: an Ascended skin, and a locked one (black silhouette, "?", the trial on hover) */
-.skin.asc{background:linear-gradient(160deg,#fff3c4,#e9c25e);border-color:#b8862a}
+.skin.asc:not(.locked){background:linear-gradient(160deg,#fff3c4,#e9c25e);border-color:#b8862a}
 .skin.locked{cursor:help;position:relative}
 .skin.locked:hover{transform:none}
 .skin.locked img{filter:brightness(0) opacity(.85)}
