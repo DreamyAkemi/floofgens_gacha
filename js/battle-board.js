@@ -77,8 +77,13 @@
 
   // Gauntlet: the mini-boss drop is picked on the spot. The fight waits; the perk works right away (stats, Max HP...).
   const dropPick = async () => {
+    const from = S.events.length;
     const id = await FG.EndlessUI.dropPick(FG.$("result"), S, run);
     if (!id) return new Promise(() => {});   // saved & quit mid-pick: this fight stays paused for good (the run resumes from its save)
+    // what the perk did right away (Ambush on an enemy that already dropped in): played after the rest of the step being replayed
+    const made = S.events.slice(from).filter(ev => ev.type !== "item");
+    if (made.length && replaying) replaying.push(...made);
+    else for (const ev of made) if (ev.type === "damage") view.hp[ev.targetId] = ev.hpAfter;
     const it = FG.ENDLESS_ITEMS[id];
     drawPerks();
     flashItem(id);
@@ -450,7 +455,10 @@
       const heavy = move.heavy && move.damageType ? heavyShare(e, targets) : null;
       box.className = `intent ${danger ? "danger" : ""} ${heavy ? "heavy" : ""}`;
       const pct = heavy ? ` <span class="i-heavy">${targets ? "" : "up to "}−${Math.round(heavy.share * 100)}% HP</span>` : "";
-      box.innerHTML = `<span class="i-el">${FG.elementIcon(move.element)}</span><span class="i-txt">${heavy ? "⚠ " : ""}<b>${FG.escapeText(move.name)}</b> → ${FG.escapeText(who)}${danger && !heavy ? " ⚠" : ""}${pct}</span>`;
+      // the target as faces, like the log: each targeted ally's portrait, the enemy itself, or a group of three silhouettes for "all"
+      const group = (side, label) => `<span class="chat-face group ${side}" title="${label}"><svg viewBox="0 0 34 24" aria-hidden="true">${[[8, 0.55], [26, 0.55], [17, 1]].map(([x, o]) => `<g opacity="${o}"><circle cx="${x}" cy="9.5" r="4.6"/><path d="M${x - 7.5} 24c0-6 3.3-9 7.5-9s7.5 3 7.5 9z"/></g>`).join("")}</svg></span>`;
+      const faces = move.target === "self" ? (who === "allies" ? group("enemy", "Every enemy") : chatFace(e)) : !targets ? group("ally", "Your whole party") : targets.length ? targets.map(chatFace).join("") : "?";
+      box.innerHTML = `<span class="i-el">${FG.elementIcon(move.element)}</span><span class="i-txt">${heavy ? "⚠ " : ""}<b>${FG.escapeText(move.name)}</b><span class="i-arrow">→</span><span class="i-faces">${faces}</span>${danger && !heavy ? " ⚠" : ""}${pct}</span>`;
       if (heavy) {
         for (const t of heavy.hit) if (cards[t.id]) cards[t.id].classList.add("heavy-target");
         const key = `${e.id}:${e.moveIndex}:${S.waveIndex}`;
@@ -800,7 +808,12 @@
   // before an action plays. Fast: every effect, painted ones included, must have finished (at most 2 s of effect time), so
   // sped-up actions never pile onto each other. Normal speed keeps its usual pacing (the canvas effects only).
   const settle = () => (fast ? FG.vfx.settle(2000 / FAST, true) : FG.vfx.settle(1400));
+  let replaying = null;   // the events being played right now (a mid-round perk pick adds what it did to the end)
   const replay = async (events, before) => {
+    replaying = events;
+    try { await replayAll(events, before); } finally { if (replaying === events) replaying = null; }
+  };
+  const replayAll = async (events, before) => {
     const units = unitsById();
     let dashed = null;   // the attacker that has stepped forward
     let ratChain = 0;   // rat explosions in a row (the ultimate sets off one per enemy): each one sounds a little higher

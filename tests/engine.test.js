@@ -985,6 +985,56 @@ test("Knot does not counter while he is asleep", () => {
   assert.strictEqual(hit(), 0, "asleep: no counter");
 });
 
+test("Asleep: a hit wakes the sleeper after the attack (no counter from that hit); Burn does not wake it", () => {
+  const s = manual(knotTeam(), FG.encounters.cavern, 1);
+  const knot = s.allies[0], foe = s.enemies[0];
+  knot.effects = []; foe.hp = foe.maxHp = 100000; s.rng = rng(0.99);
+  const hit = () => { aim(s, smack, "ally0"); s.phase = "enemy"; s.activeEnemy = foe; foe.hp = foe.maxHp; knot.hp = knot.maxHp; const m = s.events.length; FG.stepEnemy(s); return s.events.slice(m); };
+  FG.engine.applyEffect(s, foe, knot, { type: "buff", id: "asleep", duration: 2 });
+  let ev = hit();
+  assert.strictEqual(ev.filter(e => e.type === "act" && e.counter).length, 0, "the waking hit draws no counter");
+  assert.ok(!knot.effects.some(e => e.type === "sleep"), "woke up");
+  assert.ok(ev.some(e => e.type === "effect" && e.label === "Wakes up" && e.targetId === knot.id));
+  ev = hit();
+  assert.strictEqual(ev.filter(e => e.type === "act" && e.counter).length, 1, "awake again: counters");
+  FG.engine.applyEffect(s, foe, knot, { type: "buff", id: "asleep", duration: 2 });
+  knot.hp = knot.maxHp;
+  FG.engine.dealDamage(s, foe, { name: "Burn", damageType: "magic", element: "Fire", power: 10, target: "enemy" }, knot, { dot: true });
+  assert.ok(knot.effects.some(e => e.type === "sleep"), "Burn does not wake");
+});
+
+test("Asleep: Polar cannot dodge (no Riposte, [Waltz] kept), then wakes up", () => {
+  const { s, po, e } = polarSetup(5);
+  FG.engine.applyEffect(s, po, po, { type: "buff", id: "waltz" });
+  FG.engine.applyEffect(s, e, po, { type: "buff", id: "asleep", duration: 2 });
+  s.rng = rng(0.01);
+  const hp = po.hp, ehp = e.hp, from = s.events.length;
+  enemyAttack(s, e, po);
+  assert.ok(po.hp < hp, "hit while asleep");
+  assert.strictEqual(e.hp, ehp, "no Riposte");
+  assert.ok(!s.events.slice(from).some(ev => ev.type === "dodge"));
+  assert.ok(po.effects.some(x => x.buffKey === "waltz"), "Waltz not used");
+  assert.ok(!po.effects.some(x => x.type === "sleep"), "woke up");
+});
+
+test("Asleep: DRLa makes no follow-up while asleep", () => {
+  const s = start([char("DRLa"), char("Mlem"), char("Jello")], FG.encounters.alphaEasy, 3);
+  const drla = s.allies[0], mlem = s.allies[1];
+  s.enemies.forEach(x => { x.hp = x.maxHp = 100000; });
+  const foe = FG.targetableEnemies(s)[0];
+  drla.effects = [];
+  FG.engine.applyEffect(s, drla, foe, { type: "buff", id: "marked", duration: 3 });
+  drla.stack.count = 3;
+  FG.engine.applyEffect(s, foe, drla, { type: "buff", id: "asleep", duration: 2 });
+  const follow = () => s.events.filter(ev => ev.type === "act" && ev.name === "Wait For It").length;
+  const n = follow();
+  FG.engine.allyReaction(s, mlem, { name: "x" }, () => FG.engine.dealDamage(s, mlem, { name: "x", damageType: "physical", element: "None", power: 100, target: "enemy" }, foe, {}));
+  assert.strictEqual(follow(), n, "asleep: no follow-up");
+  drla.effects = drla.effects.filter(x => x.type !== "sleep");
+  FG.engine.allyReaction(s, mlem, { name: "x" }, () => FG.engine.dealDamage(s, mlem, { name: "x", damageType: "physical", element: "None", power: 100, target: "enemy" }, foe, {}));
+  assert.strictEqual(follow(), n + 1, "awake: follows up");
+});
+
 const oarebtTeam = () => [char("Oarebt"), char("Knotanother"), char("Mlem")];
 const oarebtTurn = () => {
   const s = start(oarebtTeam(), FG.encounters.alphaEasy, 3);

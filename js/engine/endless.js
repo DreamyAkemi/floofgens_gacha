@@ -269,6 +269,7 @@
       FG.engine.emit(state, { type: "reinforce", slot, id: fresh.id, name: fresh.name, boss: fresh.boss, mini: !!fresh.mini, left: en.queue.length });
       FG.engine.planIntent(state, fresh);
       itemHooks(state, "enemyArrives", [fresh]);
+      if (en.dropsPending > 0) (en.lateArrivals = en.lateArrivals || []).push(fresh.id);   // it came in while a drop waits: a perk picked from it still greets it (Ambush)
     });
     const bossesDown = en.bossesIn >= en.bossesTotal && !en.queue.length && !state.enemies.some(e => e.alive && e.boss);
     if (bossesDown || !living(state.enemies).length) {
@@ -452,6 +453,9 @@
     run.items.push(id);
     en.counts = counts(run);
     en.dropsPending = Math.max(0, (en.dropsPending || 0) - 1);
+    const arrives = ((ITEMS()[id] || {}).hooks || {}).enemyArrives;   // Ambush picked from a drop: the enemies that dropped in while the pick waited get it too
+    if (arrives) for (const eid of en.lateArrivals || []) { const e = state.enemies.find(x => x.id === eid && x.alive); if (e) arrives(state, 1, e); }
+    if (!en.dropsPending) en.lateArrivals = [];
     state.maxSpBonus = Object.entries(en.counts).reduce((n, [k, m]) => n + ((ITEMS()[k] || {}).maxSp || 0) * m, 0);
     state.allies.forEach(a => {
       if (!a.endlessBase) return;

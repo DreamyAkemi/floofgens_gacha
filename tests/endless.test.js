@@ -824,6 +824,56 @@ test("Ripple Effect: a single-target hit splashes 15% on the neighbours; Hex Led
   assert.ok(Math.abs(FG.Endless.dealtBonus(j, j.kit.basic, e, "Light") - 0.6) < 1e-9, "capped at +60%");
 });
 
+test("Ripple Effect also splashes the single hits that are not the main pick: Bullet Ballet's shots, a Riposte (not Burn ticks)", () => {
+  const s = roundWith(["Polar", "Oarebt", "Erlyn"], ["rippleEffect"]), foes = tough(s), po = ally(s, "Polar");
+  const mid = foes.find(f => FG.engine.neighbours(s, f).length === 2), next = FG.engine.neighbours(s, mid);
+  for (const f of foes) { f.stats = { ...mid.stats }; f.weakness = null; f.effects = []; }   // the same defence everywhere: the splash is exactly 15%
+  const shot = { name: "Shot", damageType: "physical", element: "None", power: 2000, target: "enemy" };
+  FG.engine.singleHit(s, po, shot, mid, {});
+  const main = 1e6 - mid.hp;
+  for (const u of next) assert.ok(Math.abs((1e6 - u.hp) / main - 0.15) < 0.03, `${1e6 - u.hp} vs ${main}`);
+  // the volley: every shot lands on one enemy and splashes its neighbours, so all three are hurt by more than the shots aimed at them
+  for (const e of foes) e.hp = 1e6;
+  turnOf(s, "Polar"); po.energy = FG.ultCost(po); const from = s.events.length;
+  FG.act(s, "ultimate", foes[0].id);
+  const hits = s.events.slice(from).filter(ev => ev.type === "damage" && ev.by === po.id);
+  assert.ok(hits.length > FG.characters.find(c => c.name === "Polar").ultimate.volley.base, `${hits.length} damage events: the shots plus their ripples`);
+  // a Riposte ripples too
+  for (const e of foes) e.hp = 1e6;
+  po.stack.count = 0; po.hitStreak = 5;   // a sure dodge
+  const e = mid; e.intent = { move: { name: "Swipe", damageType: "physical", element: "None", power: 50, target: "enemy" }, targetIds: [po.id] };
+  s.phase = "enemy"; s.activeEnemy = e; s.current = e; FG.stepEnemy(s);
+  if (s.events.some(ev => ev.type === "dodge" && ev.targetId === po.id)) assert.ok(next.some(u => u.hp < 1e6), "the Riposte splashed a neighbour");
+  // a Burn tick is not an attack: it does not ripple
+  for (const x of foes) x.hp = 1e6;
+  FG.engine.singleHit(s, po, { name: "Burn", damageType: "magic", element: "Fire", power: 0, target: "enemy" }, mid, { fixed: 100 });
+  for (const u of next) assert.strictEqual(u.hp, 1e6);
+});
+
+test("Ambush picked from a mini-boss drop: the enemy that dropped in while the pick waited loses 10% too", () => {
+  const run = FG.Endless.newRun(team(), 41);
+  run.items.push("glassCannon");
+  const q = run.roundPlan.queue, mi = q.findIndex(id => id.startsWith("mini:"));
+  q.splice(mi + 1, 0, "emberImp", "emberImp", "emberImp");   // more enemies waiting after the mini-boss: one takes its spot
+  const s = FG.Endless.startRound(run, { autoEnemies: false });
+  const pending = () => s.endless.dropsPending > 0;
+  const enemies = () => { while (s.phase === "enemy" && !pending()) FG.stepEnemy(s); };
+  enemies();
+  let g = 0;
+  while (s.phase === "player" && !pending() && g++ < 300) { const a = FG.autoChoose(s); FG.act(s, a.key, a.targetId); run.decisions.push([a.key, a.targetId || null]); enemies(); }
+  assert.ok(pending());
+  const late = (s.endless.lateArrivals || []).map(id => s.enemies.find(e => e.id === id)).filter(Boolean);
+  assert.ok(late.length, "an enemy took the mini-boss's spot before the pick");
+  const hp = late.map(e => e.hp);
+  FG.Endless.openDrop(run); run.offer.items[0] = "ambush";
+  FG.Endless.takeDrop(s, "ambush");
+  late.forEach((e, i) => assert.strictEqual(hp[i] - e.hp, Math.round(e.maxHp * 0.1)));
+  assert.strictEqual(s.endless.lateArrivals.length, 0);
+  // a resumed round replays the pick at the same moment: same HP
+  const r2 = FG.Endless.resumeRound(JSON.parse(JSON.stringify(run)), { autoEnemies: false });
+  assert.deepStrictEqual(late.map(e => r2.enemies.find(x => x.id === e.id).hp), late.map(e => e.hp));
+});
+
 test("Guillotine: below 10% HP a normal enemy is finished off (once, cleanly); never a boss", () => {
   const s = roundWith(["Jello", "Oarebt", "Erlyn"], ["guillotine"]), foes = FG.engine.living(s.enemies), e = foes[0], j = ally(s, "Jello");
   e.boss = false; e.mini = false; e.hp = Math.round(e.maxHp * 0.12);

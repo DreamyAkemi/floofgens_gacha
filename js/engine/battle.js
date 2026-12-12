@@ -314,6 +314,18 @@ const takeStacks = (unit, id) => {
 };
 
 // Enemies standing next to `unit` in the row (living ones; `unit` itself may still count as standing).
+// Gauntlet: Ripple Effect's share of a single-target hit that splashes onto the target's neighbours (0 without it). Allies only
+// (not summons: the rats' strikes do not ripple), and only real attacks (a Burn or Venom tick is not one).
+const rippleOf = (state, caster, ability) => state.endless && caster.side === "ally" && !caster.isSummon && ability.power && ability.damageType
+  ? FG.Endless.tweak(state, caster, "ripple", 0) : 0;
+// One single-target hit that does not come from picking the ability's targets: a volley shot (Bullet Ballet), a counter, a follow-up
+// (DRLa), a Riposte, Pyre Ward. It ripples like any single-target attack (the neighbours are taken before the hit: it may fall).
+const singleHit = (state, caster, ability, target, opts = {}) => {
+  const ripple = rippleOf(state, caster, ability), hood = ripple && target.side === "enemy" ? neighbours(state, target) : [];
+  dealDamage(state, caster, ability, target, opts);
+  for (const unit of hood) if (unit.alive) dealDamage(state, caster, ability, unit, { mult: ripple });
+};
+
 const neighbours = (state, unit) => {
   const row = living(state.enemies);
   const i = row.indexOf(unit);
@@ -347,7 +359,7 @@ FG.coverRedirect = (state, targets, consume = false) => {
 // Reactions to a dodge (Polar's Riposte) wait until the enemy's action is over, like counters: the unitDodge hook.
 // Returns null (no roll: this unit cannot dodge) or { dodged, taken, done() }.
 const dodgeRoll = (state, caster, ability, target) => {
-  if (caster.side !== "enemy" || target.side !== "ally" || target.isSummon || !target.alive) return null;
+  if (caster.side !== "enemy" || target.side !== "ally" || target.isSummon || !target.alive || isAsleep(target)) return null;   // asleep: no dodging (and [Waltz] is kept)
   const p = passiveOf(target), own = p && p.hook && FG.PASSIVES[p.hook];
   let chance = Math.max(0, ...target.effects.filter(e => e.type === "dodge").map(e => e.value || 0)), sure = false, taken = 1;
   if (own && own.dodgeChance) { const r = own.dodgeChance(state, target, ability, p); chance = Math.max(chance, r.chance || 0); sure = Boolean(r.sure); taken = r.taken ?? 1; }
@@ -408,10 +420,15 @@ const payHp = (state, unit, share) => {
 //   healDone(caster, target, healed)  `caster` just restored `healed` HP to `target` (only what was actually missing; Erlyn's [Tailwind])
 //   allyHpLost(unit, amount)  an ally (not a summon) just lost `amount` HP, from a hit, a Burn or Venom, or HP paid for a skill (Saffra's [Pyre])
 // Add a new hook point here when a kit first needs one.
+// Asleep: a sleeping ally does not react (no counter, Riposte, Pyre Ward, follow-up, Tailwind...): its unitHit, unitDodge and
+// allyActionEnd (for others' actions) hooks are skipped. A passive lists in `sleepless` the hooks that are not reactions (Godking's Dread).
+const REACTIONS = ["unitHit", "unitDodge", "allyActionEnd"];
 const runHooks = (state, name, ...args) => {
   for (const owner of living(state.allies)) {
     const p = passiveOf(owner), handler = p && p.hook && FG.PASSIVES[p.hook];
-    if (handler && handler[name]) handler[name](state, owner, ...args, p);
+    if (!handler || !handler[name]) continue;
+    if (REACTIONS.includes(name) && isAsleep(owner) && !(name === "allyActionEnd" && args[0] === owner) && !(handler.sleepless || []).includes(name)) continue;
+    handler[name](state, owner, ...args, p);
   }
   if (state.endless) FG.Endless.itemHooks(state, name, args);   // Endless items react at the same moments (normal fights: no state.endless)
 };
@@ -430,8 +447,7 @@ const expandHits = (state, caster, ability, targets) => {
     return [{ unit: targets[0], mult: 1 },
       ...[row[i - 1], row[i + 1]].filter(u => u && !FG.isHidden(u)).map(unit => ({ unit, mult: share }))];
   }
-  const ripple = state.endless && caster.side === "ally" && !ability.aoe && ability.target === "enemy" && targets.length === 1 && ability.power
-    ? FG.Endless.tweak(state, caster, "ripple", 0) : 0;   // Gauntlet: Ripple Effect (single-target hits splash the neighbours)
+  const ripple = !ability.aoe && ability.target === "enemy" && targets.length === 1 ? rippleOf(state, caster, ability) : 0;   // Gauntlet: Ripple Effect (single-target hits splash the neighbours)
   if (ripple) return [{ unit: targets[0], mult: 1 }, ...neighbours(state, targets[0]).map(unit => ({ unit, mult: ripple }))];
   return targets.map(unit => ({ unit, mult: 1 }));
 };
@@ -446,7 +462,7 @@ const emitAoeFx = (state, caster, ability, targets, hits) => {
 const useAbility = (state, caster, ability, targets) => {
   if (caster.side === "enemy" && !state.queuedHits) {   // run the action, then the reactions to it
     state.queuedHits = [];
-    try { useAbilityNow(state, caster, ability, targets); } finally { const q = state.queuedHits; state.queuedHits = null; for (const [t, c, amount, hook] of q) if (c.alive) runHooks(state, hook || "unitHit", t, c, amount); }
+    try { useAbilityNow(state, caster, ability, targets); } finally { const q = state.queuedHits; state.queuedHits = null; for (const [t, c, amount, hook] of q) { if (hook === "wake") wake(state, t); else if (c.alive) runHooks(state, hook || "unitHit", t, c, amount); } }
     return;
   }
   useAbilityNow(state, caster, ability, targets);
@@ -472,7 +488,7 @@ const useAbilityNow = (state, caster, ability, targets) => {
     for (let i = 0; i < n; i++) {
       const foes = reachable(opposingSide(state, caster));
       if (!foes.length) break;
-      dealDamage(state, caster, ability, foes[Math.floor(state.rng.next() * foes.length)], {});
+      singleHit(state, caster, ability, foes[Math.floor(state.rng.next() * foes.length)], {});
     }
   } else if (ability.byRats) {
     last = summonStrikes(state, caster, ability, targets[0]);
@@ -616,6 +632,17 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
     if (state.queuedHits) state.queuedHits.push([target, caster, remaining]);   // an enemy action finishes before any reaction (Knot's counter) happens
     else runHooks(state, "unitHit", target, caster, remaining);
   }
+  if (target.alive && !opts.dot && isAsleep(target)) {   // a hit wakes it, once the attacker's action is over (so the waking hit draws no counter)
+    if (state.queuedHits) state.queuedHits.push([target, caster, 0, "wake"]);
+    else wake(state, target);
+  }
+};
+const wake = (state, unit) => {
+  const sleep = unit.alive && unit.effects.find(e => e.type === "sleep");
+  if (!sleep) return;
+  unit.effects = unit.effects.filter(e => e.type !== "sleep");
+  log(state, `  ${unit.name} wakes up`);
+  emit(state, { type: "effect", targetId: unit.id, label: "Wakes up", kind: "dispel", name: sleep.name || "Asleep", good: false });
 };
 
 // A boss with `enrage: { at, moves, effects, say }` (data/enemies.js) changes at that share of its HP: new move cycle (from its start),
@@ -947,7 +974,7 @@ const burnHit = (state, unit, b, label = "Burn") => {
   const src = state.allies.concat(state.enemies).find(u => u.id === b.sourceId);
   if (!unit.alive || !src || !src.alive) return;
   log(state, `${unit.name}: ${label}`);
-  dealDamage(state, src, { name: "Burn", damageType: "magic", element: b.element || "Fire", power: b.power, target: "enemy", vfx: "burnTick" }, unit, {});
+  dealDamage(state, src, { name: "Burn", damageType: "magic", element: b.element || "Fire", power: b.power, target: "enemy", vfx: "burnTick" }, unit, { dot: true });
 };
 const burnTick = (state, unit) => { for (const b of unit.effects.filter(e => e.type === "burn")) burnHit(state, unit, b); };
 
@@ -957,7 +984,7 @@ const venomBurst = (state, unit, v) => {
   if (!unit.alive || !src || !src.alive) return;
   log(state, `${unit.name}: Venom bursts`);
   emit(state, { type: "effect", targetId: unit.id, label: "Venom bursts!", kind: "burst", name: "Venom", good: false });
-  dealDamage(state, src, { name: "Venom", damageType: "magic", element: v.element || "Earth", power: v.power, target: "enemy", vfx: "venomBurst" }, unit, {});
+  dealDamage(state, src, { name: "Venom", damageType: "magic", element: v.element || "Earth", power: v.power, target: "enemy", vfx: "venomBurst" }, unit, { dot: true });
 };
 
 // ---- turn flow ----
@@ -1194,4 +1221,4 @@ FG.turnOrder = (state, count = 10) => {
 };
 
 // Internals for FG.PASSIVES handlers (js/engine/passives.js).
-FG.engine = { createEnemy: FG.createEnemy, planIntent, runHooks, spawnWaveHooks: state => runHooks(state, "waveStart"), nextTurn, reachable, teamTurn, healUnit, allyReaction, setCharge, applyEffect, implantWeakness, emitAoeFx, dealDamage, expandHits, emit, log, gainEnergy, gainPyre, living, addStacks, takeStacks, neighbours };
+FG.engine = { createEnemy: FG.createEnemy, planIntent, runHooks, spawnWaveHooks: state => runHooks(state, "waveStart"), nextTurn, reachable, teamTurn, healUnit, allyReaction, setCharge, applyEffect, implantWeakness, emitAoeFx, dealDamage, singleHit, expandHits, emit, log, gainEnergy, gainPyre, living, addStacks, takeStacks, neighbours };
