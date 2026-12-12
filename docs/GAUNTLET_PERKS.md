@@ -6,7 +6,7 @@ change the perks there, then run it again.
 - Each perk can be taken **once** per run (no stacking).
 - "Offered when" = the perk only shows up in picks if the party has that character, role or element.
 - A pick offers 3 perks of one rarity. Odds per round are below.
-- Total: **60 perks**.
+- Total: **61 perks**.
 
 ## Bronze (23)
 
@@ -75,18 +75,19 @@ change the perks there, then run it again.
 | **Glass Cannon** *(cursed)* | Every ally deals +50% damage, but has 30% less Max HP. | always |
 | **Sugar Rush** *(cursed)* | Every ally: SPD +25, but healing they receive is 30% weaker. | always |
 
-## Prismatic (8)
+## Prismatic (9)
 
 | Perk | What it does | Offered when |
 |---|---|---|
 | **Cheese Wheel** | Jello starts every round with 6 Pocket Rats, and his rat explosions deal +30% damage. [Rats] can now stack to 7. | Jello in the party |
 | **Megaphone** | Oarebt has +20% Max HP, and her Baton Pass also gives the ally 25 energy. After her ultimate, her next basic attack becomes Encore: (300% MATK, Full) Light Magic damage to every enemy (once; it does not stack). | Oarebt in the party |
-| **Lucky Dice** | Soloko's own actions give 2 Lucky Seven instead of 1. Jackpot deals 250% DEF instead of 105%. An enemy that hits him has a 50% chance (instead of 35%) to be Paralyzed. | Soloko in the party |
-| **Pressed Flower** | Erlyn's healing is 50% stronger, and Wildflower Meadow lasts 1 turn longer. | Erlyn in the party |
+| **Lucky Dice** | Soloko's own actions give 2 Lucky Seven instead of 1. Jackpot deals 500% DEF instead of 300%. An enemy that hits him has a 50% chance (instead of 35%) to be Paralyzed. | Soloko in the party |
+| **Pressed Flower** | Erlyn's healing is 50% stronger, [Tailwind] fills 50% faster, and Wildflower Meadow lasts 1 turn longer. Hurricane: each time [Tailwind] goes off, a storm hits every enemy for 30% of the HP Erlyn healed to fill it (Wind; DEF and MDEF don't reduce it). | Erlyn in the party |
 | **Tide Pearl** | DRLa can hold 5 [Tidal Charge] instead of 3, and each enemy kill gives him 1 back. His follow-up attacks deal 200% ATK instead of 140%. | DRLa in the party |
 | **Spiked Collar** | Knotanother's counters deal double damage, and he counters any enemy that hits an ally, not just himself. An attack that hits several allies gets a counter for each. | Knotanother in the party |
 | **Hollow Throne** | [Dread] can stack to 9. Soul Rend only consumes half of the target's [Dread] (rounded up) and also hits the adjacent enemies for 25% of its damage. While Godking has [Communion], overhealing from his lifesteal becomes a Shield instead, up to 10% of that ally's Max HP. | Godking in the party |
 | **Malware.zip** | Mlem can implant 2 [Weakness] on a target, and his ultimate implants one on every enemy it hits. His implants last 2T longer and add +25% more weakness damage. Mlem also gets +30% Max HP and +40% Cosmic DMG. | Mlem in the party |
+| **Undying Ember** | When Saffra uses Ashfall with 100 [Pyre], she gets 50 [Pyre] back. Ashfall no longer uses up Burns: they still erupt, then stay on with their duration back to full. | Saffra in the party |
 
 ## Odds
 

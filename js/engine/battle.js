@@ -163,6 +163,8 @@ FG.act = (state, key, targetId) => {
   if (entry.ability.hpCost) payHp(state, unit, entry.ability.hpCost);   // Godking: his skills cost a share of his current HP
   state.actionHits = [];
   useAbility(state, unit, ability, targets);
+  if (ability.pyreSpent >= FG.ultCost(unit)) { const back = state.endless ? FG.Endless.tweak(state, unit, "pyreRefund", 0) : 0;   // Gauntlet: Undying Ember gives half back after a full-Pyre Ashfall
+    if (back) gainPyre(state, unit, Math.round(ability.pyreSpent * back)); }
   const hits = [...new Set(state.actionHits)]; state.actionHits = null;
   runHooks(state, "allyActionEnd", unit, entry.ability, hits);
   if (entry.ability.costCycle) { unit.casts = unit.casts || {}; unit.casts[entry.ability.name] = (unit.casts[entry.ability.name] || 0) + 1; }
@@ -786,9 +788,12 @@ const applyEffect = (state, caster, target, effect) => {
   } else if (effect.type === "detonateBurn") {   // Saffra's Ashfall: every Burn on the target deals all its remaining ticks at once, then is gone
     const burns = target.effects.filter(e => e.type === "burn");
     if (!burns.length) return;
-    target.effects = target.effects.filter(e => e.type !== "burn");
-    emit(state, { type: "effect", targetId: target.id, label: "Burn erupts!", kind: "burst", name: "Burn", good: false });
-    for (const b of burns) for (let i = 0; i < Math.max(1, b.turns); i++) burnHit(state, target, b, "Burn erupts");
+    const keep = state.endless && caster ? FG.Endless.tweak(state, caster, "burnRefresh", 0) : 0;   // Gauntlet: Undying Ember: the Burn stays, its duration back to full
+    const ticks = burns.map(b => Math.max(1, b.turns));
+    if (keep) for (const b of burns) b.turns = Math.max(b.turns, keep);
+    else target.effects = target.effects.filter(e => e.type !== "burn");
+    emit(state, { type: "effect", targetId: target.id, label: keep ? "Burn erupts and rekindles!" : "Burn erupts!", kind: "burst", name: "Burn", good: false });
+    burns.forEach((b, k) => { for (let i = 0; i < ticks[k]; i++) burnHit(state, target, b, "Burn erupts"); });
   } else if (effect.type === "consumeStacks") {   // spend the stacks of a type on the target (Godking's Soul Rend: after its hit)
     const share = state.endless && caster ? FG.Endless.tweak(state, caster, "consumeShare", 1) : 1;   // Gauntlet: Hollow Throne eats only half
     const have = FG.stacksOf(target, effect.id), n = Math.ceil(have * share);

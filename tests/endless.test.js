@@ -645,6 +645,25 @@ test("DRLa's ultimate adds 3 Tidal Charge (up to the max), so with Tide Pearl it
   FG.engine.setCharge(n, d2, 2); FG.engine.applyEffect(n, d2, d2, fx); assert.strictEqual(d2.stack.count, 3);
 });
 
+test("Undying Ember: a full-Pyre Ashfall gives 50 Pyre back and leaves the Burns on (refreshed); not below 100, not without it", () => {
+  const cast = (items, pyre) => {
+    const s = roundWith(["Saffra", "Godking", "Oarebt"], items), sa = ally(s, "Saffra");
+    const foes = FG.engine.living(s.enemies);
+    for (const e of foes) { e.hp = e.maxHp = 1e6; FG.engine.applyEffect(s, sa, e, { type: "buff", id: "burn", duration: 1 }); }
+    sa.energy = pyre; s.active = s.allies.indexOf(sa); s.current = sa; s.phase = "player";
+    FG.act(s, "ultimate");
+    return { sa, foes };
+  };
+  const on = cast(["undyingEmber"], 100);
+  assert.ok(on.sa.energy >= 50, `Pyre back: ${on.sa.energy}`);
+  for (const e of on.foes) { const b = e.effects.find(x => x.type === "burn"); assert.ok(b && b.turns >= 2, "the Burn stays, back to full"); assert.ok(e.hp < 1e6); }
+  const off = cast([], 100);
+  assert.ok(off.sa.energy < 50 && off.foes.every(e => !e.effects.some(x => x.type === "burn")), "without it: no refund, Burns used up");
+  const low = cast(["undyingEmber"], 80);
+  assert.ok(low.sa.energy < 40, "no refund below 100 Pyre");
+  assert.ok(low.foes.every(e => e.effects.some(x => x.type === "burn")), "Burns still stay with the perk");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); } catch (e) { failed += 1; console.log(`  FAIL ${name}\n       ${e.message}`); }

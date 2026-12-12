@@ -238,4 +238,6 @@ FG.ENDLESS_ITEMS = {
       const d = ((caster.char.passive || {}).definitions || []).find(x => x.implant), turns = d ? d.implant : 3;
       for (const u of new Set(hits || [])) if (u.alive && u.side === "enemy") FG.engine.implantWeakness(state, caster, u, turns);
     } } },
+  undyingEmber:   { name: "Undying Ember", tier: "prismatic", only: { character: "Saffra" }, text: "When Saffra uses Ashfall with 100 [Pyre], she gets 50 [Pyre] back. Ashfall no longer uses up Burns: they still erupt, then stay on with their duration back to full.",
+    tweaks: { pyreRefund: (v, u) => u.name === "Saffra" ? 0.5 : v, burnRefresh: (v, u) => u.name === "Saffra" ? 2 : v } },
 };
