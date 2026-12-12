@@ -9,6 +9,7 @@ FG.ASSET_MANIFEST = [
  { "path": "assets/icons/light.webp", "bytes": 6328 },
  { "path": "assets/icons/none.webp", "bytes": 7202 },
  { "path": "assets/icons/thunder.webp", "bytes": 4354 },
+ { "path": "assets/icons/ultimate-pyre.svg", "bytes": 399 },
  { "path": "assets/icons/ultimate.svg", "bytes": 254 },
  { "path": "assets/icons/water.webp", "bytes": 5018 },
  { "path": "assets/icons/wind.webp", "bytes": 8668 },
@@ -117,6 +118,7 @@ FG.ASSET_MANIFEST = [
  { "path": "assets/unique/lucky-seven.webp", "bytes": 6806 },
  { "path": "assets/unique/monsterized.webp", "bytes": 7196 },
  { "path": "assets/unique/pocket-rats.webp", "bytes": 7330 },
+ { "path": "assets/unique/pyre.webp", "bytes": 6088 },
  { "path": "assets/unique/tailwind.webp", "bytes": 7770 },
  { "path": "assets/unique/tidal-charge.webp", "bytes": 7110 },
  { "path": "assets/unique/unyielding.webp", "bytes": 5722 }

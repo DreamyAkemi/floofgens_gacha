@@ -86,10 +86,13 @@ FG.updateCard = (card, unit, view) => {
 
   if (FG.vfx) { card.dataset.uid = unit.id; const asleep = !down && unit.effects.some(e => e.type === "sleep"); card.classList.toggle("asleep", asleep); FG.vfx.setSleeping(card, asleep); const cv = !down && unit.effects.find(e => e.type === "cover"); FG.vfx.setCovered(card, !!cv, cv && cv.sourceId); }
   const gauge = card.querySelector(".ult-gauge");
+  if (gauge && unit.kit && unit.kit.ultimate && unit.kit.ultimate.pyre && !gauge.classList.contains("pyre")) {   // Saffra: a red flame gauge (her ultimate fills from [Pyre])
+    gauge.classList.add("pyre"); gauge.querySelector("img").src = FG.asset("assets/icons/ultimate-pyre.svg");
+  }
   if (gauge) {
     const pct = Math.round(100 * unit.energy / FG.ultCost(unit));
     gauge.style.setProperty("--p", pct);
-    gauge.title = `Ultimate ${pct}%`;
+    gauge.title = gauge.classList.contains("pyre") ? `Pyre ${Math.round(unit.energy)}/${FG.ultCost(unit)}` : `Ultimate ${pct}%`;
     card.classList.toggle("ult-ready", pct >= 100 && !down);
   }
 
@@ -148,6 +151,13 @@ FG.updateCard = (card, unit, view) => {
     const lit = T && T.litWhenFull ? count >= s.max || (unit.squad || [unit]).some(a => a.alive && a.effects.some(e => e.buffKey === T.activeBuff)) : count > 0;
     if (uq) uq.innerHTML = s && s.icon ? `<span class="st unique${lit ? "" : " off"}" data-tip-name="${FG.escapeText(s.name)} · ${count}/${s.max}" data-tip-desc="${FG.escapeText(`${T ? T.line : ""}.`)}"><img src="${FG.asset(s.icon)}" alt="${FG.escapeText(s.name)}">${asNumber ? `<b class="uq-n">${count}</b>` : asFraction ? `<b class="uq-f">${count}/${s.max}</b>` : ""}</span>` : "";
     card.classList.toggle("has-unique", !!(s && s.icon));
+    // Saffra's [Pyre] (her ultimate's bar): grey below 50, half lit from 50 (Ashfall usable), fully lit at 100
+    const pyre = !s && unit.kit && unit.kit.ultimate && unit.kit.ultimate.pyre;
+    if (uq && pyre) {
+      const n = down ? 0 : Math.round(unit.energy), max = FG.ultCost(unit), lvl = n >= max ? "" : n >= (unit.kit.ultimate.minEnergy || max) ? " half" : " off";
+      uq.innerHTML = `<span class="st unique pyre${lvl}" data-tip-name="${FG.PYRE.name} · ${n}/${max}" data-tip-desc="${FG.escapeText(`${FG.PYRE.line}.`)}"><img src="${FG.asset(FG.PYRE.icon)}" alt="${FG.PYRE.name}"><b class="uq-f">${n}/${max}</b></span>`;
+      card.classList.add("has-unique");
+    }
     // a unique effect that is a buff (Knot's [Unyielding], passive `aura`): lit while the buff is up, grey otherwise
     const A = !s && unit.char && unit.char.passive && unit.char.passive.aura && FG.NAMED_BUFFS[unit.char.passive.aura];
     if (uq && A) {

@@ -62,6 +62,10 @@ FG.CHARGE_TYPES = {
     line: "Max 7 stacks. Gains 3 stacks at the start of each wave, 1 stack whenever an ally is hit by an attack, and 1 stack per action Soloko takes. At 7 stacks, all stacks are spent on Jackpot" },
 };
 
+// Saffra's [Pyre]: her ultimate's bar (unit.energy), shown as her unique icon: grey below 50 (Ashfall can't be used), half lit from 50, fully lit at 100.
+FG.PYRE = { name: "Pyre", icon: "assets/unique/pyre.webp",
+  line: "Max 100. Fills as allies lose HP (double on the ally with [Pyre Ward]), at the start of each wave and when an ally drops below 30% HP. Ashfall needs 50 and spends all of it; at 100 it hits every enemy in full" };
+
 // The implanted weakness (Mlem's Zero-Day / passive): one debuff, text defined once.
 FG.IMPLANT = { name: "Weakness", good: false, takenBonus: 0.15,   // extra damage taken from the implanted element, on top of the usual weakness multiplier
   line: duration => `Implants an elemental weakness and increases DMG taken from that element by ${Math.round(FG.IMPLANT.takenBonus * 100)}%, ${duration}T` };

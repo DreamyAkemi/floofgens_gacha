@@ -472,11 +472,11 @@
     const actions = FG.getActions(S);
     box.innerHTML = `<div class="ability-row">` +
       actions.map(({ key, ability, usable, cost: spCost }, i) => {
-        const cost = key === "ultimate" ? `${Math.floor(100 * unit.energy / FG.ultCost(unit))}%`
+        const cost = key === "ultimate" && ability.pyre ? `${Math.round(unit.energy)} Pyre` : key === "ultimate" ? `${Math.floor(100 * unit.energy / FG.ultCost(unit))}%`
           : ability.spGain ? `+${ability.spGain} SP` : spCost ? `-${spCost} SP` : "Free";
         const off = !(usable && !busy);
         const ael = abilityEl(ability);
-        return `<button class="ability ${key} ${ael ? "has-el" : ""} ${key === pendingKey ? "pending" : ""} ${off ? "disabled" : ""}" data-key="${key}" aria-disabled="${off}"${ael ? ` style="--ael:${(FG.ELEMENTS[ael] || FG.ELEMENT_NONE).color}"` : ""}>
+        return `<button class="ability ${key}${ability.pyre ? " pyre" : ""} ${ael ? "has-el" : ""} ${key === pendingKey ? "pending" : ""} ${off ? "disabled" : ""}" data-key="${key}" aria-disabled="${off}"${ael ? ` style="--ael:${(FG.ELEMENTS[ael] || FG.ELEMENT_NONE).color}"` : ""}>
           <img class="a-icon" src="${typeIcon(ability)}" alt="">
           <span class="a-text"><span class="a-name">${FG.escapeText(ability.name)}</span><span class="a-cost">${cost}</span></span>
           ${ael ? `<span class="a-el" title="${ael}">${FG.elementIcon(ael)}</span>` : ""}
