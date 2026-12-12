@@ -179,6 +179,13 @@ FG.fx = (() => {
     const F = L.flash || {}, tf = C.transformAt(L, lt), uu = lt / Math.max(1e-6, L.dur), st = C.flashAt(F, uu), u = unitOf(inst), m = inst.mirror ? -1 : 1, seed = F.seed ?? 1;
     for (const A of points(L, inst, lt)) {
       g.save();
+      if (F.shape === "spot") {   // darkness over the area with a soft lit hole in its middle (a spotlight)
+        const hx = A.cx + ((L.anchor && L.anchor.ox) || 0) * u, hy = A.cy + ((L.anchor && L.anchor.oy) || 0) * u * m, rr = (F.radius || 120) * u;
+        const grad = g.createRadialGradient(hx, hy, rr * 0.55, hx, hy, rr);
+        grad.addColorStop(0, "rgba(0,0,0,0)"); grad.addColorStop(1, F.color || "#000000");
+        g.globalAlpha = tf.alpha; g.fillStyle = grad; g.fillRect(A.cx - A.w / 2, A.cy - A.h / 2, A.w, A.h);
+        g.restore(); continue;
+      }
       if ((F.shape || "burst") === "tint") {   // the area itself: the whole battlefield, or the card
         g.globalAlpha = tf.alpha * st.alpha; g.fillStyle = F.color || "#ffffff";
         if (st.alpha > 0) g.fillRect(A.cx - A.w / 2, A.cy - A.h / 2, A.w, A.h);
@@ -215,16 +222,17 @@ FG.fx = (() => {
     const line = lineOf(inst), live = inst.ctx.targets.filter(el => el.isConnected);
     const els = who === "camera" ? [document.getElementById("stage-box")] : who === "caster" ? [inst.ctx.caster] : who === "target" ? live.slice(0, 1) : live;
     for (const el of els) {
-      if (["shake", "hop", "sink"].includes(M.kind || "shake")) add(el, mv.x, mv.y);
+      if (M.kind === "center") { const f = R(fieldEl()), r = R(el), uu = unitOf(inst) || 1; add(el, (f.cx - r.cx) / uu * mv.c, (f.cy - r.cy) / uu * mv.c); if (mv.c > 0) out.get(el).z = true; }   // to the middle of the board (Polar's Center Stage), over the other cards
+      else if (["shake", "hop", "sink", "step"].includes(M.kind || "shake")) add(el, mv.x, mv.y);
       else add(el, line.x * mv.d, line.y * mv.d);   // recoil and lunge both move along the caster -> target line
     }
   };
   let shaken = new Map();
   const applyMotion = next => {
-    for (const el of shaken.keys()) if (!next.has(el)) { el.style.left = ""; el.style.top = ""; }
+    for (const el of shaken.keys()) if (!next.has(el)) { el.style.left = ""; el.style.top = ""; el.style.zIndex = ""; }
     for (const [el, o] of next) {   // cards live inside the scaled board: their offsets are in board px
       const s = el.id === "stage-box" ? 1 : (unitOf({ ctx: { targets: [el] } }) || 1);
-      el.style.left = `${(o.x / s).toFixed(2)}px`; el.style.top = `${(o.y / s).toFixed(2)}px`;
+      el.style.left = `${(o.x / s).toFixed(2)}px`; el.style.top = `${(o.y / s).toFixed(2)}px`; el.style.zIndex = o.z ? "20" : "";
     }
     moved.clear(); for (const [el, o] of next) if (el.id !== "stage-box") moved.set(el, o);
     shaken = next;

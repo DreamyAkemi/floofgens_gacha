@@ -326,3 +326,82 @@ body.portrait-board:has(#battle-board:not([hidden])) :is(.battle-btns,#options-b
 html{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 /* fullscreen app on a notched phone: keep the board clear of the camera cut-out */
 body.portrait-board:has(#battle-board:not([hidden])) #battle-main{padding-top:env(safe-area-inset-top,0px);box-sizing:border-box}
+
+/* ---------- "Elemental Ascension" skins: gold frame, breathing halo, element particles (FG.ascendFx in js/skins.js) ----------
+   Battle cards keep their size: the frame is drawn over the card (::after), the sheen sweeps the gold only (masked by the frame). */
+.asc-halo{position:absolute;left:50%;top:44%;width:82%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,var(--asc-core) 0,color-mix(in srgb,var(--asc-glow) 70%,transparent) 30%,color-mix(in srgb,var(--asc-glow) 30%,transparent) 50%,transparent 70%);
+  animation:ascBreath 4.2s ease-in-out infinite}
+.asc-fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.asc-fx i{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);opacity:0}
+.asc-mote{border-radius:50%;background:radial-gradient(circle,#fff 0 26%,var(--asc-core) 34%,var(--asc-glow) 56%,transparent 74%);filter:drop-shadow(0 0 1px var(--asc-edge)) drop-shadow(0 0 4px var(--asc-aura));
+  animation:ascRise var(--d) linear var(--t) infinite}
+.asc-star{background:radial-gradient(circle,#fff 0 18%,var(--asc-core) 30%,var(--asc-glow) 55%,transparent 75%);filter:drop-shadow(0 0 1px var(--asc-edge)) drop-shadow(0 0 6px var(--asc-aura));
+  clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);
+  animation:ascTwinkle var(--d) ease-in-out var(--t) infinite}
+.asc-light{--asc-core:#fffdf0;--asc-glow:#ffb330;--asc-edge:#c96a00;--asc-aura:#ff9a00}
+.asc-water{--asc-core:#f2fcff;--asc-glow:#5cc8ff;--asc-edge:#1a7fc0;--asc-aura:#3ab4ff}
+.asc-cosmic{--asc-core:#fbf4ff;--asc-glow:#b58cff;--asc-edge:#6a3fc4;--asc-aura:#a36bff}
+/* Water: bubbles that wobble upward and pop; Cosmic: dust that twinkles in place, and the odd comet */
+.asc-bubble{border-radius:50%;border:1.5px solid #e6f8ffdd;background:radial-gradient(circle at 32% 30%,#fff 0 14%,#ffffff55 22%,color-mix(in srgb,var(--asc-glow) 35%,transparent) 60%,transparent 72%);
+  filter:drop-shadow(0 0 2px var(--asc-aura));animation:ascBubble var(--d) ease-in-out var(--t) infinite}
+.asc-dust{border-radius:50%;background:radial-gradient(circle,#fff 0 35%,var(--asc-glow) 60%,transparent 75%);filter:drop-shadow(0 0 3px var(--asc-aura));
+  animation:ascDust var(--d) ease-in-out var(--t) infinite}
+.asc-fx .asc-comet{height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--asc-glow) 70%,transparent) 70%,#fff);
+  filter:drop-shadow(0 0 3px var(--asc-aura));transform-origin:right center;animation:ascComet var(--d) ease-in var(--t) infinite}
+@keyframes ascBubble{0%{opacity:0;transform:translate(0,16px) scale(.5)}12%{opacity:.9}35%{transform:translate(calc(var(--dx)*.4),-14px) scale(.9)}
+  60%{transform:translate(calc(var(--dx)*-.3),-38px) scale(1)}86%{opacity:.85;transform:translate(var(--dx),-60px) scale(1.05)}
+  92%{opacity:1;transform:translate(var(--dx),-64px) scale(1.35)}100%{opacity:0;transform:translate(var(--dx),-64px) scale(1.6)}}
+@keyframes ascDust{0%,100%{opacity:.15;transform:translate(0,0) scale(.7)}50%{opacity:.95;transform:translate(var(--dx),-6px) scale(1.15)}}
+@keyframes ascComet{0%,78%{opacity:0;transform:translate(0,0) rotate(-28deg)}82%{opacity:1}100%{opacity:0;transform:translate(90px,-48px) rotate(-28deg)}}
+@keyframes ascBreath{0%,100%{opacity:.42;transform:translate(-50%,-50%) scale(.95)}50%{opacity:.8;transform:translate(-50%,-50%) scale(1.04)}}
+@keyframes ascRise{0%{opacity:0;transform:translate(0,14px) scale(.6)}15%{opacity:.85}70%{opacity:.6}100%{opacity:0;transform:translate(var(--dx),-70px) scale(1)}}
+@keyframes ascTwinkle{0%,58%,100%{opacity:0;transform:scale(.2) rotate(0)}70%{opacity:1;transform:scale(1) rotate(25deg)}84%{opacity:0;transform:scale(.35) rotate(45deg)}}
+@keyframes ascSheen{0%,72%{background-position:160% 0}100%{background-position:-60% 0}}
+
+/* the gold frame: on a battle card it simply replaces the parchment card frame (same size, same layout); the sheen sweeps the gold only */
+.has-cardFrame .fcard.ascended{background-image:url("assets/ui/frame-ascended.webp")}
+.has-cardFrame .fcard.ascended::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:linear-gradient(115deg,transparent 40%,#fff8d8 49%,#ffffff 50%,#fff8d8 51%,transparent 60%) 160% 0/250% 100% no-repeat;
+  -webkit-mask:url("assets/ui/frame-ascended-gold.webp") center/100% 100% no-repeat;mask:url("assets/ui/frame-ascended-gold.webp") center/100% 100% no-repeat;
+  mix-blend-mode:soft-light;animation:ascSheen 7s ease-in-out infinite}
+.has-cardFrame .fcard.ascended.down::before{display:none}
+.fcard-art .asc-halo{top:40%}
+
+/* the profile portrait: no frame, just the halo behind and the particles in front */
+.asc-portrait{position:relative;isolation:isolate}
+.asc-portrait>img{position:relative;z-index:0;display:block}
+.asc-portrait .asc-halo{z-index:-1}
+
+/* character menu: no gold frame there (its own frame holds the role badge), but the halo, particles and a gold glow */
+.ccard.ascended{box-shadow:0 0 0 2px #f2c14e,0 0 14px #ffd45a99,3px 4px 0 #0005}
+.ccard .art .asc-halo{top:40%}
+
+/* profile skin picker: an Ascended skin, and a locked one (black silhouette, "?", the trial on hover) */
+.skin.asc:not(.locked){background:linear-gradient(160deg,#fff3c4,#e9c25e);border-color:#b8862a}
+.skin.locked{cursor:help;position:relative}
+.skin.locked:hover{transform:none}
+.skin.locked img{filter:brightness(0) opacity(.85)}
+.skin-q{position:absolute;left:0;right:0;top:4px;aspect-ratio:1;display:grid;place-items:center;font:900 34px var(--display);color:#f2c14e;text-shadow:0 2px 0 #000,0 0 8px #000}
+.skin.locked[data-lock]:hover::after{content:attr(data-lock);position:absolute;z-index:20;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);width:230px;padding:8px 10px;
+  background:#2a1a0e;color:#f6e7c4;border:2px solid #c9962e;border-radius:6px;font:600 12.5px/1.35 var(--body,sans-serif);text-align:left;box-shadow:2px 4px 8px #0008;white-space:normal}
+
+/* the Gauntlet's end screen: a trial done, a popup over the scoreboard */
+.asc-pop{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#120a04cc;animation:ascPopBg .35s ease-out}
+.asc-pop-card{position:relative;isolation:isolate;width:min(92vw,380px);padding:20px 26px 22px;text-align:center;color:var(--ink);
+  background:linear-gradient(170deg,#fff6d8,#f1d98f);border:3px solid #c9962e;border-radius:10px;box-shadow:0 0 0 2px #6b4410,0 0 40px #ffd45a88,5px 8px 0 #0008;
+  animation:ascPopIn .55s cubic-bezier(.2,1.4,.4,1)}
+.asc-pop-rays{position:absolute;inset:-40%;z-index:-1;pointer-events:none;opacity:.55;
+  background:repeating-conic-gradient(from 0deg,#ffe9a0 0 6deg,transparent 6deg 18deg);-webkit-mask:radial-gradient(circle,#000 20%,transparent 62%);mask:radial-gradient(circle,#000 20%,transparent 62%);
+  animation:ascRays 24s linear infinite}
+.asc-pop-eyebrow{display:inline-block;padding:4px 18px;margin-bottom:8px;font:small-caps 800 16px var(--display);letter-spacing:1.5px;color:#fff5dc;
+  background:linear-gradient(#d9a93a,#a8741c);border-radius:4px;box-shadow:0 3px 0 #6b4410}
+.asc-pop-art{width:78%;margin:0 auto}
+.asc-pop-art>img{width:100%;height:auto}
+.asc-pop-card h2{margin:8px 0 2px;font:small-caps 800 28px var(--display);color:#6b4410}
+.asc-pop-card p{margin:0 0 14px;color:#4a3216}
+@keyframes ascPopBg{from{opacity:0}}
+@keyframes ascPopIn{from{opacity:0;transform:scale(.6) translateY(30px)}}
+@keyframes ascRays{to{transform:rotate(360deg)}}
+
+@media (prefers-reduced-motion:reduce){.asc-halo,.asc-fx i,.fcard.ascended::before,.asc-pop-rays,.asc-pop-card,.asc-pop{animation:none}.asc-fx{display:none}}

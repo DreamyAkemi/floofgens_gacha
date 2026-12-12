@@ -62,6 +62,7 @@
 
   // Draw the plate at total width T.
   const draw = (plate, T) => {
+    T = Math.max(T, W * 2);   // never narrower than its two ends (a board still laying out can measure 0)
     const s = plate.querySelector(".np-svg");
     s.setAttribute("width", T.toFixed(2)); s.setAttribute("viewBox", `0 0 ${T.toFixed(2)} ${H}`);
     s.querySelectorAll(".np-l").forEach(p => p.setAttribute("points", hexagon(+p.dataset.d, T)));

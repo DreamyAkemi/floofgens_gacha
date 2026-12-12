@@ -32,7 +32,7 @@
   };
 
   // What a round starts from (a Phoenix Feather burning mid-round must not change a replay of that round).
-  const snapshot = run => JSON.parse(JSON.stringify({ items: run.items, allies: run.allies, sp: run.sp, summons: run.summons, actions: run.actions, phoenixUsed: run.phoenixUsed }));
+  const snapshot = run => JSON.parse(JSON.stringify({ items: run.items, allies: run.allies, sp: run.sp, summons: run.summons, actions: run.actions, phoenixUsed: run.phoenixUsed, feats: run.feats || { rats: 0 } }));
 
   // Everything on an ally carries into the next round, like a new wave of a normal fight: buffs, debuffs, shields,
   // energy, their own resource, SP, rats. Saved as JSON, so "lasts until removed" (Infinity) gets a marker.
@@ -151,12 +151,12 @@
 
   // The `mods` an ally carries for the round (read by the damage formula and healing).
   const modsFor = (state, ally, c) => {
-    const m = { dealt: 0, res: 0, weak: 0, healDone: 0, healTaken: 0, energyGain: 0, ultCost: 1, fns: [] };
+    const m = { dealt: 0, res: 0, aoeRes: 0, weak: 0, healDone: 0, healTaken: 0, energyGain: 0, ultCost: 1, fns: [] };
     for (const [id, n] of Object.entries(c)) {
       const it = ITEMS()[id]; if (!it) continue;
       const mods = it.mods || {};
       m.dealt += (mods.dealt || 0) * n; m.res += (mods.res || 0) * n; m.weak += (mods.weak || 0) * n;
-      m.healDone += (mods.healDone || 0) * n; m.healTaken += (mods.healTaken || 0) * n; m.energyGain += (mods.energyGain || 0) * n;
+      m.aoeRes += (mods.aoeRes || 0) * n; m.healDone += (mods.healDone || 0) * n; m.healTaken += (mods.healTaken || 0) * n; m.energyGain += (mods.energyGain || 0) * n;
       if (mods.ultCost) m.ultCost *= Math.pow(mods.ultCost, n);
       if (it.tankRes && ally.role === "Tank") m.res += it.tankRes;
       if (it.healBonus && ally.name === it.healBonus.character) m.healDone += it.healBonus.value;
@@ -176,6 +176,7 @@
     if (name === "kill") {
       state.endless.kills += 1;
       const dead = args[1];
+      if (dead && dead.boss) state.endless.lastBossByRats = Boolean(state.ratBlast);   // Jello's Ascension: the last boss must fall to a rat explosion
       if (dead && dead.mini && !dead.dropped) {   // a mini-boss drops a perk pick, offered right away (the board pauses for it)
         dead.dropped = true;
         state.endless.drops = (state.endless.drops || 0) + 1;
@@ -193,7 +194,8 @@
   const dealtBonus = (caster, ability, target, element) => caster.mods.dealt + caster.mods.fns.reduce((s, f) => s + (f(caster, ability, target, element) || 0), 0);
 
   // A perk's `tweaks` change a number (or a rule) of a kit, in the Gauntlet only: tweak(state, unit, "jackpotPower", 105) -> 250 with Lucky Dice.
-  // Keys used: stackMax:<stack id>, chargeMax:<charge id>, jackpotPower, paralyzeChance, followUpPower, counterPower, counterAnyAlly, consumeShare, stackHitSplash, communionShield.
+  // Keys used: stackMax:<stack id>, chargeMax:<charge id>, jackpotPower, paralyzeChance, followUpPower, counterPower, counterAnyAlly, consumeShare, stackHitSplash, communionShield, pyreRefund, burnRefresh, riposteShots, maxDodge, volleyMax,
+  // debuffTakenDuration (Iron Will), spOverflow (Overflow), skillHpCost (Blood Pact), ripple (Ripple Effect).
   const tweak = (state, unit, key, value) => {
     if (!state || !state.endless) return value;
     for (const [id, n] of Object.entries(state.endless.counts)) { const t = ((ITEMS()[id] || {}).tweaks || {})[key]; if (t) value = t(value, unit || {}, n, state); }
@@ -213,6 +215,7 @@
     en.skillsUsed += 1;
     if (cost > 0 && c.goldenAcorn && en.skillsUsed % 3 === 0) { itemFlash(state, "goldenAcorn", "Free skill!"); return 0; }
     if (cost > 0 && c.fortuneCookie && state.rng.next() * 100 < ITEMS().fortuneCookie.freeSkillChance) { itemFlash(state, "fortuneCookie", "Free skill!"); return 0; }
+    if (c.bloodPact) return Math.max(0, cost - 1);   // Blood Pact: 1 SP less (and HP: see FG.act)
     return cost;
   };
 
@@ -279,10 +282,13 @@
     return false;
   };
 
+  // SP from a perk (Head Start, Spoils, Loose Change): up to the max.
+  const addSp = (state, n) => { state.sp = Math.min(FG.maxSp(state), state.sp + n); };
+
   // Items that act on an enemy (Welcome Mat, Ambush).
   const debuff = (state, enemy, effects) => { for (const e of effects) FG.engine.applyEffect(state, null, enemy, e); };
-  const chip = (state, enemy, amount) => {
-    enemy.hp = Math.max(1, enemy.hp - amount);
+  const chip = (state, enemy, amount, lethal = false) => {   // lethal: may take it to 0 (Guillotine: only from inside a hit, which then handles the defeat)
+    enemy.hp = Math.max(lethal ? 0 : 1, enemy.hp - amount);
     FG.engine.log(state, `  ${enemy.name} loses ${amount} HP`);
     FG.engine.emit(state, { type: "damage", targetId: enemy.id, amount, weak: false, element: "None", hpAfter: enemy.hp, shieldAfter: FG.shieldTotal(enemy), item: true });
   };
@@ -320,6 +326,14 @@
       return { ...JSON.parse(JSON.stringify(plain)), effects: packEffects(r.effects || [], allyIds) };
     });
     addStats(run, state);
+    // feats for the Ascended skins (data/skins.js FG.ASCENSIONS), counted per round so a restarted round never counts twice
+    run.feats = run.feats || { rats: 0 };
+    run.feats.rats += state.endless.ratsBlown || 0;
+    run.feats.bigHit = run.feats.bigHit || {};
+    for (const [name, v] of Object.entries(state.endless.bigHit || {})) run.feats.bigHit[name] = Math.max(run.feats.bigHit[name] || 0, v);
+    run.feats.used = run.feats.used || {};
+    for (const [k, v] of Object.entries(state.endless.used || {})) run.feats.used[k] = (run.feats.used[k] || 0) + v;
+    if (state.result === "won" && run.round >= E().rounds) run.feats.lastBossByRats = Boolean(state.endless.lastBossByRats);
     if (state.result !== "won") { run.status = "lost"; return run; }
     if (state.result === "won" && run.round >= E().rounds) run.miniDrops = (run.miniDrops || 0) + (state.endless.drops || 0);   // the last round's mini-boss counts too
     run.history.push({ round: run.round, biome: run.roundPlan.biome, actions: state.actionCount - (state.endless.firstAction || 0), standing: living(state.allies).length,
@@ -490,5 +504,5 @@
   const itemIcon = id => E().icons[ITEMS()[id].tier];
 
   FG.Endless = { tweak, newRun, startRound, resumeRound, endRound, reroll, canReroll, pick, openDrop, takeDrop, rollOffer, offerable, counts, maxHpOf, encounterFor, biomeOf, tierChances,
-    itemHooks, dealtBonus, healMod, costHook, allyDown, checkRound, debuff, chip, shield, itemIcon, save, load, clear };
+    itemHooks, dealtBonus, healMod, costHook, allyDown, checkRound, debuff, chip, shield, addSp, flash: itemFlash, itemIcon, save, load, clear };
 })();

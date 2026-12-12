@@ -189,6 +189,27 @@ Sounds are in C minor: breathy whooshes, a moaning choir, deep taiko and a gong,
 
 Provoke is anyone's debuff, so its icon is generic (`assets/ui/status-provoke.svg`, the shape of the anger mark 💢).
 
+## Saffra (Fire, golden cheetah mage)
+
+`data/fx-saffra.js`, drawn by `tools/fx-art/saffra.js`. Fire that is always a little magical: ember red, orange and cream flame,
+gold for her sparks, grey ash and smoke. Flames are drawn as licking tongues in rows (`flame`, `fireRow`), never as soft glows.
+Cinder Flick: a cinder sparks between her fingers, spins across to the target and pops, and Burn's flames lick up the card. Pyre Ward:
+a diamond is traced in light on the ally, its eight facets fill with flame-glass around a rune, a glint sweeps across it, then it
+breaks into shards and embers circle the card; it draws its own buff, so the generic pop is covered. When the ward is hit
+(`saffraWardHit`), a facet flashes on the warded ally and a shard ricochets to the attacker, bursting into a Burn flame. Flare: a
+fireball swells on the target and detonates with a shockwave, side bursts, smoke and embers; when the target was already Burning
+(played with `count` 1), its flames are first pulled into the fireball. Ashfall hits every enemy (Split below 100 [Pyre], Full
+at 100) and scales with the [Pyre] it spends (the cast's `count`): 50 to 74: 3 cinders; 75 to 99: 5 larger ones; 100: 7 of the
+largest, with a red flash across the sky. The sky turns smoky amber and ash drifts down, burning cinders streak onto each enemy, each
+one explodes (a white-hot core, a fireball tearing apart with rays, a double shockwave, a pale flash over the board, burning debris),
+then a pillar of fire erupts on each with a smoke mushroom and embers. Every tier has the same impact time (more cinders simply fall
+faster), and a "Pyre ×n!" stamp lands on the card.
+Sounds are in A minor: crackles, woofs of ignition, a bright glassy chime for the ward, deep booms for the cinders.
+
+Burn is anyone's debuff, so its tick (`burnTick`, sound `burnCrackle`) is generic: fire bursts from the card's centre and spreads out
+over it. Every damage-over-time tick (Burn, Venom) and every turn lost to Paralyzed also flashes the whole card in the debuff's colour
+(`FG.vfx.dotFlash`; the colours are in `FG.DOT_FLASH`, data/constants.js: a new DoT gives its tick a vfx id and adds its colour there).
+
 ## How to make a new kit
 
 1. Write `tools/fx-art/<character>.js` like `drla.js`: draw each ability with the kit in `tools/fx-art/water-kit.js` (crests, slivers,

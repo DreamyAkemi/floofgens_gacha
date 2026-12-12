@@ -45,9 +45,13 @@ FG.STACK_TYPES.rats.detonate = (state, caster, enemy, name = "Rat Swarm") => {
   FG.engine.log(state, `${caster.name}: ${name} x${n}`);
   const hits = FG.engine.expandHits(state, caster, hit, [enemy]);
   FG.engine.emitAoeFx(state, caster, hit, [enemy], hits);
-  for (const { unit, mult } of hits) {
-    if (unit.alive) FG.engine.dealDamage(state, caster, hit, unit, { mult });
-  }
+  if (state.endless) state.endless.ratsBlown = (state.endless.ratsBlown || 0) + n;   // Gauntlet: Jello's Ascension counts every rat that goes off
+  state.ratBlast = true;   // a boss that falls now fell to rats (FG.Endless kill hook)
+  try {
+    for (const { unit, mult } of hits) {
+      if (unit.alive) FG.engine.dealDamage(state, caster, hit, unit, { mult });
+    }
+  } finally { state.ratBlast = false; }
   FG.engine.gainEnergy(caster, p.energy);
   if (caster.stack && caster.stack.id === "pocketRats") FG.engine.setCharge(state, caster, caster.stack.count + 1);   // one rat per detonation comes back to Jello's pocket
   // each detonated stack has a chance to be inflicted again (Jello's passive, so every detonation gets it)
@@ -280,7 +284,7 @@ FG.PASSIVES.hollowCrown = {
 //   perMaxHp  Pyre per 100% of an ally's Max HP lost (50: losing 10% gives 5); double on the ally with her [Pyre Ward]
 //   perAction  most Pyre that HP loss can give during one action (so Godking's HP costs cannot fill it alone)
 //   waveStart  Pyre at the start of each wave;   lowAt / lowBonus  Pyre when an ally drops below that share of its Max HP
-// [Pyre Ward]: an enemy that hits the warded ally (and leaves it standing) takes the ward's hit and gains Burn.
+// [Pyre Ward]: an enemy that hits the warded ally (and leaves it standing) takes the ward's hit and is inflicted with Burn.
 FG.PASSIVES.kindling = {
   waveStart(state, owner, p) { FG.engine.gainPyre(state, owner, p.waveStart); },
   allyHpLost(state, owner, unit, amount, p) {
@@ -294,12 +298,48 @@ FG.PASSIVES.kindling = {
   unitHit(state, owner, target, attacker, amount, p) {
     const ward = target.effects.find(e => e.type === "pyreWard" && e.sourceId === owner.id);
     if (!ward || !attacker.alive) return;
-    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Pyre Ward", cost: 0, spGain: 0, passive: true, counter: true, vfx: "pyreWard", element: "Fire", dtype: "magic", say: `${owner.name}'s ward flares!` });
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Pyre Ward", cost: 0, spGain: 0, passive: true, counter: true, vfx: "saffraWardHit", approach: "ranged", element: "Fire", dtype: "magic", say: `${owner.name}'s ward flares!` });
     FG.engine.log(state, `${owner.name}: Pyre Ward`);
-    const hit = { name: "Pyre Ward", damageType: "magic", element: ward.element || "Fire", power: ward.power, target: "enemy", vfx: "pyreWard" };
+    const hit = { name: "Pyre Ward", damageType: "magic", element: ward.element || "Fire", power: ward.power, target: "enemy", vfx: "saffraWardHit" };
     FG.engine.allyReaction(state, owner, hit, () => {
       FG.engine.dealDamage(state, owner, hit, attacker, {});
       if (attacker.alive) FG.engine.applyEffect(state, owner, attacker, { type: "buff", id: "burn", duration: p.burnDuration, skipTick: true });   // given during the enemy's action: it still burns at the start of its next two turns
     });
+  },
+};
+
+// Polar: [Flourish] (his own resource, FG.CHARGE_TYPES.flourish) is his dodge chance. Dodging is handled by dodgeRoll in js/engine/battle.js.
+//   baseDodge / perFlourish / maxDodge  dodge chance: base + per stack (+ [Spotlight]'s dodgeBonus), never above maxDodge
+//   pity          after this many hits in a row, the next attack on him is dodged for sure
+//   hitLoss       [Flourish] lost per hit;   aoeTaken  damage multiplier for area attacks that land while [Flourish] is full
+//   energy        energy per dodge;   riposte  { name, power, vfx }: % ATK Physical of his element (Wind) at the attacker after each of HIS dodges
+FG.PASSIVES.showoff = {
+  dodgeChance(state, owner, ability, p) {
+    const n = owner.stack ? owner.stack.count : 0;
+    const cap = state && state.endless ? FG.Endless.tweak(state, owner, "maxDodge", p.maxDodge) : p.maxDodge;   // Gauntlet: Showstopper raises it to 80%
+    const chance = Math.min(cap, p.baseDodge + p.perFlourish * n + FG.effectSum(owner, "dodgeBonus"));
+    const area = Boolean(ability.aoe) || ability.target === "allEnemies";
+    return { chance, sure: (owner.hitStreak || 0) >= p.pity, taken: area && owner.stack && n >= owner.stack.max ? p.aoeTaken : 1 };
+  },
+  dodgeResult(state, owner, attacker, dodged, p) {
+    if (!owner.stack) return;
+    if (dodged) {
+      owner.hitStreak = 0;
+      const gain = owner.effects.some(e => e.type === "dodgeBonus") ? 2 : 1;   // [Spotlight]: 2 per dodge
+      FG.engine.setCharge(state, owner, owner.stack.count + gain);
+      FG.engine.gainEnergy(owner, p.energy);
+    } else {
+      owner.hitStreak = (owner.hitStreak || 0) + 1;
+      FG.engine.setCharge(state, owner, owner.stack.count - p.hitLoss);
+    }
+  },
+  unitDodge(state, owner, target, attacker, amount, p) {
+    if (target !== owner || !attacker.alive || !owner.alive) return;   // only Polar ripostes ([Waltz] dodges by others do not)
+    const r = p.riposte;
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: r.name, cost: 0, spGain: 0, passive: true, counter: true, vfx: r.vfx, element: owner.char.element, dtype: "physical", approach: "ranged", say: `${owner.name}: ${r.name}!` });
+    FG.engine.log(state, `${owner.name}: ${r.name}`);
+    const hit = { name: r.name, damageType: "physical", element: owner.char.element, power: r.power, target: "enemy", vfx: r.vfx };
+    const shots = state.endless ? FG.Endless.tweak(state, owner, "riposteShots", 1) : 1;   // Gauntlet: Showstopper fires twice
+    FG.engine.allyReaction(state, owner, hit, () => { for (let i = 0; i < shots && attacker.alive; i++) FG.engine.dealDamage(state, owner, hit, attacker, {}); });
   },
 };

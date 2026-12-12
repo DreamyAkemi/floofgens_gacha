@@ -73,8 +73,9 @@ FG.autoChoose = function (state) {
   const lowest = list => { const h = list.filter(a => heavyIds.has(a.id)); return (h.length ? h : list).slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]; };
   let best = null;
 
-  for (const { key, ability, usable, cost } of FG.getActions(state)) {
+  for (const { key, ability: listed, usable, cost } of FG.getActions(state)) {
     if (!usable) continue;
+    const ability = key === "ultimate" && listed.pyre ? FG.pyreAbility(unit, listed) : listed;   // Ashfall: as strong (and as wide) as her [Pyre] makes it now
     if (ability.target === "ally" && !FG.validTargets(state, unit, ability).length) continue;   // e.g. Cover with nobody else alive
     let score = 0, targetId;
     const rats = FG.summonsOf(state, unit).length;
@@ -90,7 +91,8 @@ FG.autoChoose = function (state) {
       const hits = ability.target === "allEnemies"
         ? enemies.map(e => ({ e, d: FG.calcDamage(unit, ability, e).amount }))
         : enemies.map(e => ({ e, d: FG.calcDamage(unit, ability, e).amount }));
-      if (ability.target === "allEnemies") score = hits.reduce((s, h) => s + h.d, 0);
+      if (ability.volley) score = hits.reduce((s, h) => s + h.d, 0) / hits.length * Math.min(ability.volley.max, ability.volley.base + ability.volley.per * (unit.stack ? unit.stack.count : 0));   // Bullet Ballet: shots at random enemies
+      else if (ability.target === "allEnemies") score = hits.reduce((s, h) => s + h.d, 0) / (ability.aoe === "split" ? hits.length : 1);   // a Split shares the damage
       else {
         const top = hits.sort((a, b) => b.d - a.d)[0];
         score = top.d; targetId = top.e.id;
@@ -139,6 +141,14 @@ FG.autoChoose = function (state) {
         score += who.reduce((n, a) => n + Math.max(0, v - FG.shieldTotal(a)) * (heavyIds.has(a.id) ? 1.4 : 1), 0) * 0.7 + 20;
       }
       else if (e.type === "taunt") score += 120;
+      else if (e.type === "setCharge" && e.id === "flourish") score += unit.stack && unit.stack.count < unit.stack.max ? 30 * Math.min(e.add, unit.stack.max - unit.stack.count) : 0;   // Polar: more dodge chance
+      else if (e.type === "buff" && e.id === "spotlight") score += unit.effects.some(x => x.buffKey === "spotlight") ? 0 : 70;
+      else if (e.type === "buff" && e.id === "waltz") score += allies.length * 45;
+      else if (e.type === "buff" && e.id === "cutIn") {   // Polar steps in front of the ally an enemy is about to hit hardest
+        const threat = a => enemies.reduce((n, f) => n + (f.intent && f.intent.move.target === "enemy" && f.intent.targetIds.includes(a.id) ? (f.intent.move.power || 50) * (f.intent.move.heavy ? 2.5 : 1) : 0), 0);
+        const pick = FG.validTargets(state, unit, ability).filter(a => !a.effects.some(x => x.type === "cutIn")).map(a => ({ a, t: threat(a) * (a.hp / a.maxHp < 0.5 ? 1.5 : 1) })).sort((x, y) => y.t - x.t)[0];
+        if (pick && pick.t > 0) { targetId = pick.a.id; score += 40 + pick.t * 0.8; } else score += 5;
+      }
       else if (e.type === "provoke") {   // one enemy: the one about to hit someone else hardest with a single-target move (heavy first)
         const aimedElsewhere = f => f.intent && f.intent.move.target === "enemy" && f.intent.targetIds.some(id => id !== unit.id) && !f.effects.some(x => x.type === "provoke");
         const threat = f => (f.intent.move.power || 0) * (f.intent.move.heavy ? 2 : 1);
@@ -162,7 +172,7 @@ FG.autoChoose = function (state) {
       }
       else score += 80;
     }
-    if (ability.target === "ally" && (ability.effects || []).some(e => BUFFISH.has(e.type) || e.type === "batonPass")) {   // pick the ally it helps most (usually the damage dealer)
+    if (ability.target === "ally" && (ability.effects || []).some(e => (BUFFISH.has(e.type) && e.id !== "cutIn") || e.type === "batonPass")) {   // pick the ally it helps most (usually the damage dealer)
       const best = effectWorth(state, unit, ability, FG.validTargets(state, unit, ability), enemies).sort((a, b) => b.value - a.value)[0];
       if (best) { score += best.value; targetId = best.unit.id; }
     }
@@ -171,6 +181,7 @@ FG.autoChoose = function (state) {
     if (ls && ability.damageType && unit.hp < unit.maxHp) score += score * (ls + 0.04) * 0.6;   // lifesteal (Godking): the damage also heals
     if (cost && state.sp - cost < 1) score *= 0.7;       // conserve points
     if (key === "ultimate") score *= 1.5;
+    if (key === "ultimate" && ability.pyre && ability.aoe === "split" && enemies.length > 1) score *= 0.45;   // Ashfall: worth waiting for a full bar (Full AoE) when there is more than one enemy
     if (!targetId && ability.target === "enemy") {   // no damage to compare: the middle enemy has the most neighbours
       let pool = FG.validTargets(state, unit, ability);
       if ((ability.effects || []).some(e => e.type === "implant")) pool = pool.filter(e => !e.effects.some(x => x.type === "implant")).concat(pool);

@@ -19,8 +19,8 @@
 //     sprite:    { src, cols, rows, count, order?, timing: "fps" | "fit", fps, loop, hold, originX, originY },
 //     particles: { emit: "burst" | "stream", count, rate, emitFor, seed, shape, src, cols, rows, colors, highlight, highlightColor,
 //                  dir, spread, aim, speed, gravity, drag, life, size, sizeCurve, spin, stretch, rx, ry, fade },
-//     flash:     { shape: "burst" | "ring" | "tint", color, color2, color3, radius, points, inner, jag, thick, seed },
-//     motion:    { kind: "shake" | "recoil" | "lunge", who: "camera" | "target" | "targets" | "caster", amp, freq, seed },
+//     flash:     { shape: "burst" | "ring" | "tint" | "spot", color, color2, color3, radius, points, inner, jag, thick, seed },
+//     motion:    { kind: "shake" | "recoil" | "lunge" | "hop" | "sink" | "center" | "step", who: "camera" | "target" | "targets" | "caster", amp, freq, seed },
 //     shape:     { shapes: [{ id, name, role: "base" | "shadow" | "highlight" | "line", color, smooth, width, taperStart, taperEnd,
 //                             poses: [{ t, ease?, pts: [[x, y, sharp?], ...], w? }] }],     // drawn poses the outline morphs (or snaps) between
 //                  brush?: { style: "gouache" | "dry" | "wash", edge, streaks, tone, size, dir: "along" | "angle", angle, mask: "none" | "split" | "dry", bites, still, seed } } }
@@ -293,11 +293,12 @@
   };
 
   // ---- flashes and impact shapes: how they look at u = 0..1 of the layer's life ----
-  FX.FLASH_SHAPES = { burst: "Impact star (bursts, then breaks apart from the inside)", ring: "Shockwave ring (thins and breaks into arcs)", tint: "Impact frame (flat colour over the area, in steps)" };
+  FX.FLASH_SHAPES = { burst: "Impact star (bursts, then breaks apart from the inside)", ring: "Shockwave ring (thins and breaks into arcs)", tint: "Impact frame (flat colour over the area, in steps)", spot: "Spotlight darkness (colour over the area with a soft lit hole of Size px at its middle; held, fade it with alpha keys)" };
   FX.flashAt = (F, u) => {
     u = clamp(u, 0, 1);
     const shape = F.shape || "burst", R = F.radius ?? 70;
     if (shape === "tint") return { alpha: u < 0.4 ? 1 : u < 0.7 ? 0.45 : 0 };   // stepped like hand-drawn impact frames
+    if (shape === "spot") return { alpha: 1 };   // held for the whole layer (its alpha keys fade it)
     if (shape === "ring") return { r: R * FX.EASES.out(u), thick: (F.thick ?? 14) * Math.pow(1 - u, 1.2), gap: u };   // gap: how much of the ring has broken away
     const grow = clamp(u / 0.35, 0, 1);
     return { r: R * (0.25 + 0.75 * FX.EASES.out(grow)), cut: u <= 0.35 ? 0 : Math.pow((u - 0.35) / 0.65, 0.8) };   // cut: the hole eating it from the middle
@@ -305,7 +306,8 @@
 
   // ---- combat motion: moving cards and the camera (never changes the fight, only how it looks) ----
   FX.MOTION_KINDS = { shake: "Shake (jitters, then settles)", recoil: "Recoil (pushed away from the caster, then back)", lunge: "Lunge (toward the target, then back)",
-    hop: "Hop (springs up, then settles: buffs, heals)", sink: "Sink (sags down, then recovers: debuffs)" };
+    hop: "Hop (springs up, then settles: buffs, heals)", sink: "Sink (sags down, then recovers: debuffs)",
+    center: "Center stage (glides to the middle of the board, holds, glides back)", step: "Side-step (slides aside, holds, slides back: a dodge)" };
   FX.MOTION_WHO = { camera: "The camera (whole board)", target: "The main target", targets: "Every target", caster: "The caster" };
   // shake, hop, sink -> { x, y } in board px; recoil / lunge -> { d }: distance in board px along the caster-to-target line
   FX.motionAt = (M, lt, dur) => {
@@ -315,6 +317,8 @@
       return { x: (FX.rand(seed, step, 0) * 2 - 1) * amp * env, y: (FX.rand(seed, step, 1) * 2 - 1) * amp * env * 0.7, d: 0 };
     }
     if (kind === "hop") return { x: 0, y: -amp * (u < 0.55 ? Math.sin(Math.PI * u / 0.55) : -0.22 * Math.sin(Math.PI * (u - 0.55) / 0.45)), d: 0 };
+    if (kind === "center") return { x: 0, y: 0, d: 0, c: u < 0.16 ? FX.EASES.inOut(u / 0.16) : u < 0.86 ? 1 : 1 - FX.EASES.inOut((u - 0.86) / 0.14) };   // share of the way to the middle
+    if (kind === "step") return { x: -amp * (u < 0.32 ? FX.EASES.out(u / 0.32) : u < 0.5 ? 1 : 1 - FX.EASES.inOut((u - 0.5) / 0.5)), y: 0, d: 0 };   // amp > 0: to the left
     if (kind === "sink") return { x: 0, y: amp * (u < 0.25 ? FX.EASES.out(u / 0.25) : 1 - FX.EASES.inOut((u - 0.25) / 0.75)), d: 0 };
     return { x: 0, y: 0, d: amp * (u < 0.2 ? FX.EASES.out(u / 0.2) : 1 - FX.EASES.inOut((u - 0.2) / 0.8)) };
   };

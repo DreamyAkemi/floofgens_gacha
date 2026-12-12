@@ -14,6 +14,9 @@ FG.ELEMENTS = {
 
 // Non-elemental damage: set `element: "None"` on an ability. Nobody is weak to it, so it never gets a weakness bonus.
 FG.ELEMENT_NONE = { icon: "assets/icons/none.webp", color: "#a8a8a8" };
+// The colour a card flashes when a damage-over-time debuff ticks on it (keyed by the tick's vfx) or a debuff costs it its turn.
+// A new DoT: give its tick a vfx id and add its colour here.
+FG.DOT_FLASH = { burnTick: "#ff7a1f", venomBurst: "#7fd34e", paralyzed: "#ffd23a" };
 
 // Elements that can be a weakness. Cosmic is an ally-only attacking element:
 // enemies never use it and nobody is weak to it.

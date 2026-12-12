@@ -171,6 +171,7 @@ FG.vfx = (() => {
     else if (n === "Rallying Cheer" || n === "Baton Pass" || n === "Fired Up") playEffect("cheer", card);
     else if (/^Buffs \+/.test(n)) playEffect("encore", card);
     else if (n === "Paralyzed") playEffect("paralyze", card);
+    else if (n === "Waltz" && FG.fx && FG.fx.has("polarWaltz")) FG.fx.playOn("polarWaltz", card);   // Polar's [Waltz]: a ribbon of wind loops round the card
     else if (/ Weakness$/.test(n)) playEffect("glitch", card, color, null, n.replace(/ Weakness$/, ""));
     else if (ev.good) playEffect("buff", card);
     else playEffect("debuff", card);
@@ -309,6 +310,13 @@ FG.vfx = (() => {
     chk();
   });
   const paralyzed = card => { if (!reduced() && card) playEffect("paralyze", card); };
-  return { ctl, settle, embers, impact, cast: castFor, effect, heal, paralyzed, explode, setSleeping, vanish, ratsAppear, setCovered, clearTethers, setBubble, dash, undash, cutIn, banner, confetti, defeat };
+  // a damage-over-time tick or a lost turn: the whole card flashes the debuff's colour for a moment (FG.DOT_FLASH)
+  const dotFlash = (card, color) => {
+    if (reduced() || !card || !color) return;
+    const el = document.createElement("div");
+    el.className = "dot-flash"; el.style.setProperty("--dot", color);
+    card.appendChild(el); setTimeout(() => el.remove(), 520);
+  };
+  return { ctl, settle, embers, impact, cast: castFor, effect, heal, paralyzed, dotFlash, explode, setSleeping, vanish, ratsAppear, setCovered, clearTethers, setBubble, dash, undash, cutIn, banner, confetti, defeat };
 })();
 if (!FG.IN_STUDIO) FG.vfx.embers();   // FloofStudio shows no ambient embers

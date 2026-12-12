@@ -645,6 +645,210 @@ test("DRLa's ultimate adds 3 Tidal Charge (up to the max), so with Tide Pearl it
   FG.engine.setCharge(n, d2, 2); FG.engine.applyEffect(n, d2, d2, fx); assert.strictEqual(d2.stack.count, 3);
 });
 
+test("Undying Ember: a full-Pyre Ashfall gives 50 Pyre back and leaves the Burns on (refreshed); not below 100, not without it", () => {
+  const cast = (items, pyre) => {
+    const s = roundWith(["Saffra", "Godking", "Oarebt"], items), sa = ally(s, "Saffra");
+    const foes = FG.engine.living(s.enemies);
+    for (const e of foes) { e.hp = e.maxHp = 1e6; FG.engine.applyEffect(s, sa, e, { type: "buff", id: "burn", duration: 1 }); }
+    sa.energy = pyre; s.active = s.allies.indexOf(sa); s.current = sa; s.phase = "player";
+    FG.act(s, "ultimate");
+    return { sa, foes };
+  };
+  const on = cast(["undyingEmber"], 100);
+  assert.ok(on.sa.energy >= 50, `Pyre back: ${on.sa.energy}`);
+  for (const e of on.foes) { const b = e.effects.find(x => x.type === "burn"); assert.ok(b && b.turns >= 2, "the Burn stays, back to full"); assert.ok(e.hp < 1e6); }
+  const off = cast([], 100);
+  assert.ok(off.sa.energy < 50 && off.foes.every(e => !e.effects.some(x => x.type === "burn")), "without it: no refund, Burns used up");
+  const low = cast(["undyingEmber"], 80);
+  assert.ok(low.sa.energy < 40, "no refund below 100 Pyre");
+  assert.ok(low.foes.every(e => e.effects.some(x => x.type === "burn")), "Burns still stay with the perk");
+});
+
+test("Showstopper: Polar holds 6 [Flourish] and every Riposte fires twice", () => {
+  const riposte = items => {
+    const s = roundWith(["Polar", "DRLa", "Erlyn"], items), po = ally(s, "Polar"), e = FG.engine.living(s.enemies)[0];
+    e.hp = e.maxHp = 1e6; po.hitStreak = 9;   // pity: the next attack is dodged for sure
+    const move = { name: "Swipe", damageType: "physical", element: "None", power: 100, target: "enemy" };
+    e.moves = [move]; e.moveIndex = 0; e.intent = { move, targetIds: [po.id] };
+    s.phase = "enemy"; s.activeEnemy = e; s.current = e;
+    const from = s.events.length; FG.stepEnemy(s);
+    return { po, shots: s.events.slice(from).filter(ev => ev.type === "damage" && ev.vfx === "polarRiposte").length };
+  };
+  const on = riposte(["showstopper"]), off = riposte([]);
+  assert.strictEqual(on.po.stack.max, 6);
+  assert.strictEqual(off.po.stack.max, 5);
+  assert.strictEqual(on.shots, 2, "two Riposte shots");
+  assert.strictEqual(off.shots, 1, "one without it");
+});
+test("Showstopper: the 6th [Flourish] adds dodge (80% cap with [Spotlight]), Bullet Ballet fires up to 9 shots", () => {
+  const chance = (items, n, spot) => {
+    const s = roundWith(["Polar", "DRLa", "Erlyn"], items), po = ally(s, "Polar");
+    po.stack.count = n;
+    if (spot) FG.engine.applyEffect(s, po, po, { type: "buff", id: "spotlight", duration: 2 });
+    return FG.PASSIVES.showoff.dodgeChance(s, po, {}, po.char.passive).chance;
+  };
+  assert.strictEqual(chance(["showstopper"], 5, false), 60);
+  assert.strictEqual(chance(["showstopper"], 6, false), 70, "the 6th stack: +10%");
+  assert.strictEqual(chance(["showstopper"], 6, true), 80, "with Spotlight: 80%");
+  assert.strictEqual(chance([], 5, true), 70, "without it: 70% cap");
+  const area = (items, n) => { const s = roundWith(["Polar", "DRLa", "Erlyn"], items), po = ally(s, "Polar"); po.stack.count = n;
+    return FG.PASSIVES.showoff.dodgeChance(s, po, { target: "allEnemies" }, po.char.passive).taken; };
+  assert.strictEqual(area(["showstopper"], 5), 1, "area cut needs all 6");
+  assert.strictEqual(area(["showstopper"], 6), 0.75);
+  const ballet = items => {
+    const s = roundWith(["Polar", "DRLa", "Erlyn"], items), po = ally(s, "Polar");
+    for (const e of FG.engine.living(s.enemies)) e.hp = e.maxHp = 1e6;
+    po.stack.count = po.stack.max; po.energy = FG.ultCost(po); s.active = s.allies.indexOf(po); s.current = po; s.phase = "player";
+    const from = s.events.length; FG.act(s, "ultimate");
+    return s.events.slice(from).find(ev => ev.type === "act").volley;
+  };
+  assert.strictEqual(ballet(["showstopper"]), 9);
+  assert.strictEqual(ballet([]), 8);
+});
+
+test("Jello's Ascension: rats detonated count per round into run.feats, a boss felled by rats is recorded, and the trial needs all three", () => {
+  const s = roundWith(["Jello", "Oarebt", "Erlyn"], []), j = ally(s, "Jello"), [a, b] = FG.engine.living(s.enemies);
+  a.hp = a.maxHp = 1e6;
+  FG.engine.addStacks(s, a, "rats", 4, j.id);
+  FG.STACK_TYPES.rats.detonate(s, j, a);
+  assert.strictEqual(s.endless.ratsBlown, 4);
+  b.boss = true; b.hp = 1; FG.engine.addStacks(s, b, "rats", 1, j.id);
+  FG.STACK_TYPES.rats.detonate(s, j, b);
+  assert.ok(!b.alive && s.endless.lastBossByRats === true, "the boss fell to rats");
+  const other = FG.engine.living(s.enemies).find(e => e !== a);
+  if (other) { other.boss = true; kill(s, other); assert.strictEqual(s.endless.lastBossByRats, false, "a boss felled by anything else resets it"); }
+  const run = s.endless.run; FG.Endless.endRound(run, s);
+  assert.ok(run.feats.rats >= 5, `counted into the run: ${run.feats.rats}`);
+  const T = FG.ASCENSIONS.jello, won = { status: "won", team: ["Jello", "DRLa", "Erlyn"] };
+  assert.ok(T.met({ ...won, feats: { rats: 1000, lastBossByRats: true } }));
+  assert.ok(!T.met({ ...won, feats: { rats: 999, lastBossByRats: true } }), "1,000 rats");
+  assert.ok(!T.met({ ...won, feats: { rats: 2000, lastBossByRats: false } }), "the last boss by rats");
+  assert.ok(!T.met({ ...won, status: "lost", feats: { rats: 2000, lastBossByRats: true } }), "the run must be won");
+  assert.ok(!T.met({ ...won, team: ["DRLa", "Erlyn", "Soloko"], feats: { rats: 2000, lastBossByRats: true } }), "Jello in the party");
+});
+
+test("DRLa's and Mlem's Ascensions: biggest hit per ally and abilities used are counted into run.feats", () => {
+  const s = roundWith(["DRLa", "Mlem", "Erlyn"], []), d = ally(s, "DRLa"), foes = tough(s);
+  FG.engine.dealDamage(s, d, { name: "Test", damageType: "physical", element: "Water", power: 100, target: "enemy" }, foes[0], { fixed: 1234 });
+  assert.strictEqual(s.endless.bigHit.DRLa, 1234);
+  const m = turnOf(s, "Mlem"), lit = FG.abilityList(m).find(x => x.ability.name === "Littering");
+  FG.act(s, lit.key, foes[0].id);
+  assert.strictEqual(s.endless.used["Mlem:Littering"], 1);
+  const run = s.endless.run; FG.Endless.endRound(run, s);
+  assert.strictEqual(run.feats.bigHit.DRLa, 1234);
+  assert.strictEqual(run.feats.used["Mlem:Littering"], 1);
+  const D = FG.ASCENSIONS.drla, M = FG.ASCENSIONS.mlem, won = team => ({ status: "won", team });
+  assert.ok(D.met({ ...won(["DRLa", "Mlem", "Erlyn"]), feats: { bigHit: { DRLa: 1000 } } }));
+  assert.ok(!D.met({ ...won(["DRLa", "Mlem", "Erlyn"]), feats: { bigHit: { DRLa: 999, Mlem: 5000 } } }), "DRLa's own hit");
+  assert.ok(M.met({ ...won(["DRLa", "Mlem", "Erlyn"]), feats: { used: { "Mlem:Littering": 10 } } }));
+  assert.ok(!M.met({ ...won(["DRLa", "Mlem", "Erlyn"]), feats: { used: { "Mlem:Littering": 9 } } }));
+  assert.ok(!M.met({ status: "lost", team: ["Mlem"], feats: { used: { "Mlem:Littering": 50 } } }), "the run must be won");
+});
+
+// ---- the second batch of perks ----
+const turnOf = (s, name) => { const u = ally(s, name); s.active = s.allies.indexOf(u); s.current = u; s.phase = "player"; s.sp = 5; return u; };
+const tough = s => { for (const e of FG.engine.living(s.enemies)) { e.hp = e.maxHp = 1e6; } return FG.engine.living(s.enemies); };
+
+test("Matchbox: basic attacks sometimes Burn (about 25%); Warm-Up: +40% on each ally's first action of the round only", () => {
+  let burned = 0;
+  for (let seed = 1; seed <= 80; seed++) { const s = roundWith(["Jello", "Oarebt", "Erlyn"], ["matchbox"], seed), foes = tough(s); turnOf(s, "Jello"); FG.act(s, "basic", foes[0].id);
+    if (foes[0].effects.some(e => e.type === "burn")) burned++; }
+  assert.ok(burned > 8 && burned < 35, `burned ${burned}/80`);
+  const s = roundWith(["Jello", "Oarebt", "Erlyn"], ["warmUp"]), foes = tough(s), j = turnOf(s, "Jello");
+  assert.ok(Math.abs(FG.Endless.dealtBonus(j, j.kit.basic, foes[0], "Light") - 0.4) < 1e-9);
+  FG.act(s, "basic", foes[0].id);
+  assert.strictEqual(FG.Endless.dealtBonus(j, j.kit.basic, foes[0], "Light"), 0, "used up");
+});
+
+test("Pointy Stick: +20% above 75% HP; Elbow Pads: 15% less from area attacks only", () => {
+  const s = roundWith(["Jello", "Oarebt", "Erlyn"], ["pointyStick", "elbowPads"]), foes = tough(s), j = ally(s, "Jello");
+  assert.ok(Math.abs(FG.Endless.dealtBonus(j, j.kit.basic, foes[0], "Light") - 0.2) < 1e-9);
+  foes[0].hp = foes[0].maxHp * 0.5; assert.strictEqual(FG.Endless.dealtBonus(j, j.kit.basic, foes[0], "Light"), 0);
+  const e = foes[0], hit = { damageType: "magic", power: 100, element: "None" };
+  const single = FG.calcDamage(e, { ...hit, target: "enemy" }, j).amount, area = FG.calcDamage(e, { ...hit, target: "allEnemies" }, j).amount;
+  assert.ok(Math.abs(area / single - 0.85) < 0.02, `${area} vs ${single}`);
+});
+
+test("Loose Change: every 3rd basic gives 1 extra SP", () => {
+  const s = roundWith(["Jello", "Oarebt", "Erlyn"], ["looseChange"]), foes = tough(s);
+  const spAfter = () => { const u = turnOf(s, "Jello"); s.sp = 1; FG.act(s, "basic", foes[0].id); return s.sp; };
+  assert.deepStrictEqual([spAfter(), spAfter(), spAfter()], [2, 2, 3]);
+});
+
+test("Chain Reaction: a kill takes 10% Max HP off its neighbours", () => {
+  const s = roundWith(["Jello", "Oarebt", "Erlyn"], ["chainReaction"]), foes = FG.engine.living(s.enemies);
+  const mid = foes.find(f => FG.engine.neighbours(s, f).length); assert.ok(mid);
+  const next = FG.engine.neighbours(s, mid), before = next.map(u => u.hp);
+  FG.engine.dealDamage(s, ally(s, "Jello"), { name: "T", damageType: "magic", element: "None", target: "enemy" }, mid, { fixed: mid.hp });
+  next.forEach((u, i) => assert.strictEqual(before[i] - u.hp, Math.min(before[i], Math.round(u.maxHp * 0.1))));
+});
+
+test("Tag Team: after a skill, the NEXT ally's action gets +20% (not the skill user, and only once)", () => {
+  const s = roundWith(["Jello", "Oarebt", "Erlyn"], ["tagTeam"]), foes = tough(s), j = ally(s, "Jello"), o = ally(s, "Oarebt");
+  turnOf(s, "Oarebt"); FG.act(s, "move1", j.id);   // Pep Talk (a skill)
+  assert.ok(Math.abs(FG.Endless.dealtBonus(j, j.kit.basic, foes[0], "Light") - 0.2) < 1e-9);
+  assert.strictEqual(FG.Endless.dealtBonus(o, o.kit.basic, foes[0], "Light"), 0, "not the one who used the skill");
+  turnOf(s, "Jello"); FG.act(s, "basic", foes[0].id);
+  assert.strictEqual(FG.Endless.dealtBonus(j, j.kit.basic, foes[0], "Light"), 0, "used up");
+});
+
+test("Rally Flag: dropping below 30% gives the others 20 energy, once per ally each round", () => {
+  const s = roundWith(["Jello", "Oarebt", "Erlyn"], ["rallyFlag"]), j = ally(s, "Jello"), o = ally(s, "Oarebt");
+  const hurt = n => FG.engine.dealDamage(s, s.enemies[0], { name: "T", damageType: "magic", element: "None", target: "enemy" }, j, { fixed: n });
+  o.energy = 0; j.hp = Math.round(j.maxHp * 0.35); hurt(Math.round(j.maxHp * 0.1));
+  assert.ok(o.energy >= 20, `Oarebt ${o.energy}`);
+  o.energy = 0; j.hp = Math.round(j.maxHp * 0.35); hurt(Math.round(j.maxHp * 0.1));
+  assert.ok(o.energy < 20, "only once for Jello this round");
+});
+
+test("Iron Will: debuffs on allies last 1 turn less (at least 1); Overflow: SP past the max becomes 10 energy", () => {
+  const s = roundWith(["Jello", "Oarebt", "Erlyn"], ["ironWill", "overflow"]), j = ally(s, "Jello");
+  FG.engine.applyEffect(s, s.enemies[0], j, { type: "statMod", stat: "atk", value: -0.2, duration: 3 });
+  FG.engine.applyEffect(s, s.enemies[0], j, { type: "statMod", stat: "def", value: -0.2, duration: 1 });
+  const turns = st => j.effects.find(e => e.type === "statMod" && e.stat === st).turns;
+  assert.strictEqual(turns("atk"), 2); assert.strictEqual(turns("def"), 1);
+  const u = turnOf(s, "Jello"); s.sp = FG.maxSp(s); u.energy = 0;
+  FG.act(s, "basic", FG.engine.living(s.enemies)[0].id);
+  assert.ok(u.energy >= 10, `energy ${u.energy}`);
+});
+
+test("Ripple Effect: a single-target hit splashes 15% on the neighbours; Hex Ledger: +12% per debuff, up to +60%", () => {
+  const s = roundWith(["Jello", "Oarebt", "Erlyn"], ["rippleEffect", "hexLedger"]), foes = tough(s);
+  const mid = foes.find(f => FG.engine.neighbours(s, f).length), next = FG.engine.neighbours(s, mid);
+  const j = turnOf(s, "Jello"); FG.act(s, "basic", mid.id);
+  const main = 1e6 - mid.hp, side = 1e6 - next[0].hp;
+  assert.ok(side > 0 && Math.abs(side / main - 0.15) < 0.03, `${side} vs ${main}`);
+  const e = foes[0]; e.effects = [];
+  assert.strictEqual(FG.Endless.dealtBonus(j, j.kit.basic, e, "Light"), 0);
+  for (let i = 0; i < 7; i++) e.effects.push({ type: "statMod", stat: "def", value: -0.1, good: false, turns: 2 });
+  assert.ok(Math.abs(FG.Endless.dealtBonus(j, j.kit.basic, e, "Light") - 0.6) < 1e-9, "capped at +60%");
+});
+
+test("Guillotine: below 10% HP a normal enemy is finished off (once, cleanly); never a boss", () => {
+  const s = roundWith(["Jello", "Oarebt", "Erlyn"], ["guillotine"]), foes = FG.engine.living(s.enemies), e = foes[0], j = ally(s, "Jello");
+  e.boss = false; e.mini = false; e.hp = Math.round(e.maxHp * 0.12);
+  const downs = () => s.events.filter(x => x.type === "down" && x.targetId === e.id).length;
+  FG.engine.dealDamage(s, j, { name: "T", damageType: "magic", element: "None", target: "enemy" }, e, { fixed: Math.round(e.maxHp * 0.04) });
+  assert.ok(!e.alive && e.hp === 0 && downs() === 1, `alive ${e.alive}, downs ${downs()}`);
+  const b = foes[1]; b.boss = true; b.hp = Math.round(b.maxHp * 0.12);
+  FG.engine.dealDamage(s, j, { name: "T", damageType: "magic", element: "None", target: "enemy" }, b, { fixed: Math.round(b.maxHp * 0.04) });
+  assert.ok(b.alive, "bosses are spared");
+});
+
+test("Time Skip: the first ultimate of a round pushes every enemy's turn back; Blood Pact: skills 1 SP less, 8% current HP", () => {
+  const s = roundWith(["Jello", "Oarebt", "Erlyn"], ["timeSkip", "bloodPact"]), foes = tough(s);
+  for (const e of foes) e.dist = FG.BATTLE.turnDistance * 0.5;
+  const j = ally(s, "Jello");
+  FG.Endless.itemHooks(s, "allyActionEnd", [j, j.kit.ultimate, []]);
+  for (const e of foes) assert.ok(Math.abs(e.dist - FG.BATTLE.turnDistance * 0.8) < 1e-6, `dist ${e.dist}`);
+  FG.Endless.itemHooks(s, "allyActionEnd", [j, j.kit.ultimate, []]);
+  for (const e of foes) assert.ok(Math.abs(e.dist - FG.BATTLE.turnDistance * 0.8) < 1e-6, "once per round");
+  const o = turnOf(s, "Oarebt"), hp = o.hp, cost = FG.abilityCost(o, o.kit.moves[1]);
+  s.sp = 5; FG.act(s, "move1", j.id);
+  assert.strictEqual(s.sp, 5 - Math.max(0, cost - 1), "1 SP less");
+  assert.strictEqual(hp - o.hp, Math.floor(hp * 0.08), "8% of current HP");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); } catch (e) { failed += 1; console.log(`  FAIL ${name}\n       ${e.message}`); }

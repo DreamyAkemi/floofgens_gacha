@@ -60,7 +60,13 @@ FG.CHARGE_TYPES = {
     line: "Max 100. Erlyn gains Tailwind from the HP his healing actually restores (healing a full-HP ally gives none). At 100, every ally takes an extra turn right away, before the enemies act: these turns do not count as actions, and their hits ignore 20% of the target's DEF / MDEF." },
   luckySeven: { name: "Lucky Seven", good: true, unique: true, max: 7, display: "fraction", icon: "assets/unique/lucky-seven.webp",
     line: "Max 7 stacks. Gains 3 stacks at the start of each wave, 1 stack whenever an ally is hit by an attack, and 1 stack per action Soloko takes. At 7 stacks, all stacks are spent on Jackpot" },
+  flourish: { name: "Flourish", good: true, unique: true, max: 5, icon: "assets/unique/flourish.webp",
+    line: "Max 5 stacks. Each stack raises Polar's dodge chance by 10% (10% base). Gains 1 stack per dodge, Trick Shot and Center Stage; loses 2 stacks whenever he is hit. At 5 stacks, area attacks that hit him deal 25% less damage" },
 };
+
+// Saffra's [Pyre]: her ultimate's bar (unit.energy), shown as her unique icon: grey below 50 (Ashfall can't be used), half lit from 50, fully lit at 100.
+FG.PYRE = { name: "Pyre", icon: "assets/unique/pyre.webp",
+  line: "Max 100. Fills as allies lose HP (double on the ally with [Pyre Ward]), at the start of each wave and when an ally drops below 30% HP. Ashfall needs 50 and spends all of it; at 100 it hits every enemy in full" };
 
 // The implanted weakness (Mlem's Zero-Day / passive): one debuff, text defined once.
 FG.IMPLANT = { name: "Weakness", good: false, takenBonus: 0.15,   // extra damage taken from the implanted element, on top of the usual weakness multiplier
@@ -111,13 +117,32 @@ FG.NAMED_BUFFS = {
   // it takes (power% of the inflicter's MATK) Fire Magic damage (see burnTick in js/engine/battle.js); nothing if the inflicter is defeated.
   burn: {
     name: "Burn", good: false, icon: "burn", generic: true,
-    effects: [{ type: "burn", power: 30, element: "Fire" }],
+    effects: [{ type: "burn", power: 40, element: "Fire" }],
   },
   // Saffra's Pyre Ward: on ONE ally per caster (casting it on another ally moves it). See FG.PASSIVES.kindling
   pyreWard: {
     name: "Pyre Ward", good: true, icon: "guard", unique: true,
-    description: "An enemy that hits this ally takes (40% MATK) Fire Magic damage from Saffra and gains Burn. HP this ally loses gives Saffra double [Pyre]",
+    description: "An enemy that hits this ally takes (40% MATK) Fire Magic damage from Saffra and is inflicted with Burn for 2T. HP this ally loses gives Saffra double [Pyre]",
     effects: [{ type: "pyreWard", power: 40, element: "Fire" }],
+  },
+  // Polar's. [Spotlight]: more dodge chance and double [Flourish] from dodges (see FG.PASSIVES.showoff).
+  spotlight: {
+    name: "Spotlight", good: true, icon: "dodge",
+    description: "Dodge chance +20% (up to 70%). Each dodge gives 2 [Flourish] instead of 1",
+    effects: [{ type: "dodgeBonus", value: 20 }],
+  },
+  // Polar's ultimate, on every ally: the next enemy attack that would hit them misses, area attacks included. It has no turn count:
+  // it stays until it is used (untilUsed). Polar's own dodge roll comes first, so Waltz is only spent when it saves him (dodgeRoll in js/engine/battle.js)
+  waltz: {
+    name: "Waltz", good: true, icon: "dodge", untilUsed: true,
+    description: "The next enemy attack that would hit this ally misses, area attacks included. Lasts until it is used",
+    effects: [{ type: "sureDodge" }],
+  },
+  // Polar's Cut In: on ONE other ally per caster. The next single-target attack aimed at it hits Polar instead (then it is gone)
+  cutIn: {
+    name: "Cut In", good: true, icon: "guard", unique: true,
+    description: "The next single-target attack aimed at this ally hits Polar instead, who can dodge it",
+    effects: [{ type: "cutIn" }],
   },
   corrupted: {
     name: "Corrupted", good: false, icon: "corrupt",   // a glitched shield (Mlem is a hacker)
@@ -156,7 +181,7 @@ FG.NAMED_BUFFS = {
   },
   // Oarebt's ultimate: on every ally; counts the holder's own turns. Weakness hits on enemies do x1.7 instead of x1.5.
   rallyingCheer: {
-    name: "Rallying Cheer", good: true, icon: "spd",
+    name: "Rallying Cheer", good: true, icon: "cheer",   // Oarebt's pom-pom
     effects: [{ type: "statMod", stat: "spd", value: 0.1 }, { type: "weaknessMod", value: 1.7 }],
   },
   // Baton Pass: on the ally who was passed the baton, for their next turn only.

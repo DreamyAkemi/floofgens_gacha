@@ -92,7 +92,7 @@
       S.endlessHandled = true;
       FG.Endless.endRound(run, S);
       if (run.status === "picking") FG.Endless.save(run);
-      else { FG.Endless.clear(); recordBest(run); }
+      else { FG.Endless.clear(); recordBest(run); run.ascended = FG.checkAscensions ? FG.checkAscensions(run) : []; }   // a trial done: its Ascended skin unlocks
     }
     if (run.status === "picking") return showPick(box, run);
     showRunEnd(box, S, run);
@@ -204,6 +204,28 @@
     FG.$("ee-new").onclick = () => { FG.setup.mode = "endless"; FG.setup.team = teamOf(run); FG.show("team"); };
     FG.$("ee-menu").onclick = () => FG.show("endless");
     FG.$("export-log").onclick = () => FG.battleLog.download(S, { endless: { round: run.round, items: run.items, status: run.status } });
+    showAscensions(box, (run.ascended || []).slice());
+  };
+
+  // A trial done in this run: a popup over the scoreboard with the new skin (its portrait with its particles), one per skin.
+  const showAscensions = (box, ids) => {
+    const id = ids.shift(), sk = id && FG.ascensionSkin(id), t = id && FG.ASCENSIONS[id];
+    if (!sk) return;
+    const c = charByName(t.character);
+    const pop = document.createElement("div");
+    pop.className = "asc-pop";
+    pop.innerHTML = `<div class="asc-pop-card" role="dialog" aria-label="New skin unlocked">
+      <div class="asc-pop-rays" aria-hidden="true"></div>
+      <div class="asc-pop-eyebrow">Skin unlocked!</div>
+      <div class="asc-portrait asc-pop-art">${FG.ascendHalo(sk.ascended)}<img src="${FG.asset(sk.image)}" alt="">${FG.ascendFx(sk.ascended, 14)}</div>
+      <h2>${esc(sk.name)}</h2>
+      <p>${esc(t.character)}'s new skin</p>
+      <div class="setup-actions"><button class="btn primary" data-act="wear">Wear it now</button><button class="btn" data-act="later">Later</button></div>
+    </div>`;
+    box.appendChild(pop);
+    const close = () => { pop.remove(); showAscensions(box, ids); };
+    pop.querySelector("[data-act=wear]").onclick = () => { if (c) FG.setSkin(c, sk.id); close(); };
+    pop.querySelector("[data-act=later]").onclick = close;
   };
 
   FG.EndlessUI = { renderMenu, startNew, roundOver, showPick, dropPick, itemCard };

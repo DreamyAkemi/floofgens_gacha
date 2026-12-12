@@ -25,9 +25,10 @@ FG.cardHtml = unit => {
   const def = isAlly ? null : FG.enemies[unit.defId];
   const art = isAlly ? unit.char.image : (def.image || FG.enemyArt(def, !!def.boss || def.stats.hp > 2000));
   const tint = isAlly ? FG.ELEMENTS[unit.element].color : "#c9a15a";
+  const asc = isAlly && FG.ascendedOf ? FG.ascendedOf(unit.char) : null;   // an Ascended skin: halo behind, particles in front (the gold frame is .fcard.ascended)
   return `
     <div class="fcard-inner">
-      <div class="fcard-art" style="--el:${tint}"><img src="${art}" alt=""></div>
+      <div class="fcard-art" style="--el:${tint}">${asc ? FG.ascendHalo(asc) : ""}<img src="${art}" alt="">${asc ? FG.ascendFx(asc, 7) : ""}</div>
       <div class="fcard-name">${FG.escapeText(unit.name)}</div>
     </div>
     <div class="fcard-float"></div>`;   // outside the clipped inner area, so long labels are never cut
@@ -61,7 +62,8 @@ FG.makeCard = unit => {
   // a boss is wider, with a crimson rim and a crown tag
   const boss = FG.isBossUnit(unit);
   if (boss) card.classList.add("boss");
-  if (unit.mini) card.classList.add("mini");   // the Gauntlet's mini-boss: drops a perk
+  if (unit.mini) card.classList.add("mini");
+  if (unit.side === "ally" && FG.ascendedOf && FG.ascendedOf(unit.char)) card.classList.add("ascended");   // the gold Elemental Ascension frame   // the Gauntlet's mini-boss: drops a perk
   const tag = boss ? '<i class="rank-tag boss-tag" title="Boss">♛ Boss</i>'
     : unit.mini ? '<i class="rank-tag mini-tag" title="Mini-boss: defeat it to get an extra perk pick after the round">★ Mini-boss</i>' : "";
   card.innerHTML = FG.cardHtml(unit) + FG.cardExtras(unit) + "<i class=\"fglow\"></i>" + tag;
@@ -86,10 +88,13 @@ FG.updateCard = (card, unit, view) => {
 
   if (FG.vfx) { card.dataset.uid = unit.id; const asleep = !down && unit.effects.some(e => e.type === "sleep"); card.classList.toggle("asleep", asleep); FG.vfx.setSleeping(card, asleep); const cv = !down && unit.effects.find(e => e.type === "cover"); FG.vfx.setCovered(card, !!cv, cv && cv.sourceId); }
   const gauge = card.querySelector(".ult-gauge");
+  if (gauge && unit.kit && unit.kit.ultimate && unit.kit.ultimate.pyre && !gauge.classList.contains("pyre")) {   // Saffra: a red flame gauge (her ultimate fills from [Pyre])
+    gauge.classList.add("pyre"); gauge.querySelector("img").src = FG.asset("assets/icons/ultimate-pyre.svg");
+  }
   if (gauge) {
     const pct = Math.round(100 * unit.energy / FG.ultCost(unit));
     gauge.style.setProperty("--p", pct);
-    gauge.title = `Ultimate ${pct}%`;
+    gauge.title = gauge.classList.contains("pyre") ? `Pyre ${Math.round(unit.energy)}/${FG.ultCost(unit)}` : `Ultimate ${pct}%`;
     card.classList.toggle("ult-ready", pct >= 100 && !down);
   }
 
@@ -148,6 +153,13 @@ FG.updateCard = (card, unit, view) => {
     const lit = T && T.litWhenFull ? count >= s.max || (unit.squad || [unit]).some(a => a.alive && a.effects.some(e => e.buffKey === T.activeBuff)) : count > 0;
     if (uq) uq.innerHTML = s && s.icon ? `<span class="st unique${lit ? "" : " off"}" data-tip-name="${FG.escapeText(s.name)} · ${count}/${s.max}" data-tip-desc="${FG.escapeText(`${T ? T.line : ""}.`)}"><img src="${FG.asset(s.icon)}" alt="${FG.escapeText(s.name)}">${asNumber ? `<b class="uq-n">${count}</b>` : asFraction ? `<b class="uq-f">${count}/${s.max}</b>` : ""}</span>` : "";
     card.classList.toggle("has-unique", !!(s && s.icon));
+    // Saffra's [Pyre] (her ultimate's bar): grey below 50, half lit from 50 (Ashfall usable), fully lit at 100
+    const pyre = !s && unit.kit && unit.kit.ultimate && unit.kit.ultimate.pyre;
+    if (uq && pyre) {
+      const n = down ? 0 : Math.round(unit.energy), max = FG.ultCost(unit), lvl = n >= max ? "" : n >= (unit.kit.ultimate.minEnergy || max) ? " half" : " off";
+      uq.innerHTML = `<span class="st unique pyre${lvl}" data-tip-name="${FG.PYRE.name} · ${n}/${max}" data-tip-desc="${FG.escapeText(`${FG.PYRE.line}.`)}"><img src="${FG.asset(FG.PYRE.icon)}" alt="${FG.PYRE.name}"><b class="uq-f">${n}/${max}</b></span>`;
+      card.classList.add("has-unique");
+    }
     // a unique effect that is a buff (Knot's [Unyielding], passive `aura`): lit while the buff is up, grey otherwise
     const A = !s && unit.char && unit.char.passive && unit.char.passive.aura && FG.NAMED_BUFFS[unit.char.passive.aura];
     if (uq && A) {
@@ -181,4 +193,20 @@ FG.floatText = (card, text, kind) => {
   span.innerHTML = `<b>${FG.escapeText(text)}</b>`;
   host.append(span);
   setTimeout(() => span.remove(), 2300);
+};
+
+// A voice line: a speech bubble pops out of the card (above an ally's card, below an enemy's, so it stays on the board),
+// holds for a moment and fades. One per card: a new line replaces the one still showing. opts.ms: how long it stays (Fast mode: shorter).
+FG.speak = (card, text, opts = {}) => {
+  const host = card && card.querySelector(".fcard-float"); if (!host) return;
+  host.querySelectorAll(".speech").forEach(b => b.remove());
+  const below = card.classList.contains("enemy") || opts.below;
+  const ms = opts.ms || Math.min(3200, 1400 + text.length * 35);
+  const b = document.createElement("div");
+  b.className = `speech${below ? " below" : ""}`;
+  b.style.setProperty("--life", `${ms}ms`);
+  b.style.setProperty("--tilt", `${(Math.random() * 4 - 2).toFixed(1)}deg`);
+  b.innerHTML = `<span>${FG.escapeText(text)}</span>`;
+  host.append(b);
+  setTimeout(() => b.remove(), ms + 50);
 };

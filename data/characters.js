@@ -243,9 +243,10 @@ FG.characters = [
     "stats": { "hp": 820, "atk": 50, "matk": 135, "def": 45, "mdef": 60, "spd": 102 },
     "basic": {
       "name": "Cinder Flick",
-      "description": "Flicks a cinder at one enemy, dealing (60% MATK, Single) Fire Magic damage and inflicting Burn for 2T.",
+      "vfx": "saffraFlick",
+      "description": "Flicks a cinder at one enemy, dealing (75% MATK, Single) Fire Magic damage and inflicting Burn for 2T.",
       "damageType": "magic",
-      "power": 60,
+      "power": 75,
       "target": "enemy",
       "spGain": 1,
       "effects": [{ "type": "buff", "id": "burn", "duration": 2 }]
@@ -253,7 +254,8 @@ FG.characters = [
     "moves": [
       {
         "name": "Pyre Ward",
-        "description": "Grants [Pyre Ward] to one ally for 3T: enemies that hit it take Fire damage back and gain Burn. Only one ally can have it: casting it again moves it.",
+        "vfx": "saffraWard",
+        "description": "Grants [Pyre Ward] to one ally for 3T: an enemy that hits it takes (40% MATK) Fire Magic damage back and is inflicted with Burn for 2T. Only one ally can have it: casting it again moves it.",
         "target": "ally",
         "cost": 1,
         "effects": [{ "type": "buff", "id": "pyreWard", "duration": 3 }],
@@ -261,9 +263,10 @@ FG.characters = [
       },
       {
         "name": "Flare",
-        "description": "Deals (100% MATK, Blast) Fire Magic damage to the target and adjacent targets, +30% MATK against Burning targets.",
+        "vfx": "saffraFlare",
+        "description": "Deals (130% MATK, Blast) Fire Magic damage to the target and adjacent targets, plus (30% MATK) more to each target inflicted with Burn.",
         "damageType": "magic",
-        "power": 100,
+        "power": 130,
         "aoe": "blast",
         "bonusVs": { "effect": "burn", "power": 30 },
         "target": "enemy",
@@ -273,10 +276,13 @@ FG.characters = [
     ],
     "ultimate": {
       "name": "Ashfall",
-      "description": "Needs at least 50 [Pyre] and spends all of it. Deals (120% MATK, Single) Fire Magic damage to one enemy, plus 4% MATK per [Pyre] spent (520% MATK at 100 [Pyre]), then every Burn on it erupts: it deals all of its remaining damage at once and is removed. Saffra's ultimate fills only from [Pyre], never from energy.",
+      "vfx": "saffraAshfall",
+      "description": "Needs at least 50 [Pyre] and spends all of it. Deals (150% MATK, Split) Fire Magic damage to all enemy targets, plus 4% MATK per [Pyre] spent. At 100 [Pyre] it deals (250% MATK, Full) instead: every enemy takes all of it. Then every Burn on the enemies hit erupts: it deals all of its remaining damage at once and is removed. Saffra's ultimate fills only from [Pyre], never from energy.",
       "damageType": "magic",
-      "power": 120,
-      "target": "enemy",
+      "power": 150,
+      "fullPower": 250,
+      "target": "allEnemies",
+      "aoe": "split",
       "energyCost": 100,
       "pyre": true,
       "minEnergy": 50,
@@ -286,11 +292,11 @@ FG.characters = [
     },
     "passive": {
       "name": "Kindling",
-      "description": "[Pyre] (max 100) fills as allies lose HP: 5 [Pyre] per 10% of an ally's Max HP lost (hits, Burn, Venom and HP paid for skills all count; damage a Shield absorbs does not), double on the ally with [Pyre Ward], at most 15 per action. Saffra gains 20 [Pyre] at the start of each wave and 10 whenever an ally drops below 30% HP.",
+      "description": "[Pyre] (max 100) fills as allies lose HP: 6 [Pyre] per 10% of an ally's Max HP lost (hits, Burn, Venom and HP paid for skills all count; damage a Shield absorbs does not), double on the ally with [Pyre Ward], at most 15 per action. Saffra gains 30 [Pyre] at the start of each wave and 10 whenever an ally drops below 30% HP.",
       "hook": "kindling",
-      "perMaxHp": 50,
+      "perMaxHp": 60,
       "perAction": 15,
-      "waveStart": 20,
+      "waveStart": 30,
       "lowAt": 0.3,
       "lowBonus": 10,
       "burnDuration": 2,
@@ -589,14 +595,75 @@ FG.characters = [
   {
     "name": "Polar",
     "image": "assets/portraits/polar.webp",
-    "element": "Light",
+    "element": "Wind",
     "role": "Tank",
     "weakness": "Thunder",
     "lore": "",
-    "basic": null,
-    "moves": [],
-    "ultimate": null,
-    "passive": null
+    "stats": { "hp": 1250, "atk": 105, "matk": 40, "def": 80, "mdef": 80, "spd": 112 },
+    "basic": {
+      "name": "Trick Shot",
+      "vfx": "polarTrickShot",
+      "approach": "ranged",
+      "description": "Deals (90% ATK, Single) Wind Physical damage to one enemy target. Gains 1 [Flourish].",
+      "damageType": "physical",
+      "power": 90,
+      "target": "enemy",
+      "spGain": 1,
+      "effects": [{ "type": "setCharge", "id": "flourish", "add": 1, "to": "self" }]
+    },
+    "moves": [
+      {
+        "name": "Center Stage",
+        "vfx": "polarCenterStage",
+        "description": "Polar gains Taunt for 2T, [Spotlight] for 2T and 1 [Flourish].",
+        "target": "self",
+        "cost": 1,
+        "effects": [
+          { "type": "taunt", "duration": 2, "to": "self" },
+          { "type": "buff", "id": "spotlight", "duration": 2, "to": "self" },
+          { "type": "setCharge", "id": "flourish", "add": 1, "to": "self" }
+        ]
+      },
+      {
+        "name": "Cut In",
+        "vfx": "polarCutIn",
+        "description": "Gives [Cut In] to one other ally for 2T, or until it is used. Only one ally can have it at a time.",
+        "target": "ally",
+        "cost": 1,
+        "effects": [{ "type": "buff", "id": "cutIn", "duration": 2, "othersOnly": true }]
+      }
+    ],
+    "ultimate": {
+      "name": "Bullet Ballet",
+      "vfx": "polarBallet",
+      "approach": "ranged",
+      "description": "Fires 3 shots, plus 1 per [Flourish] (8 at most), each dealing (45% ATK, Single) Wind Physical damage to a random enemy target. [Flourish] is not spent. Then Polar gains 2 [Flourish], and every ally gains [Waltz]: the next enemy attack that would hit them misses.",
+      "damageType": "physical",
+      "power": 45,
+      "target": "allEnemies",
+      "volley": { "base": 3, "per": 1, "max": 8 },
+      "energyCost": 120,
+      "effects": [
+        { "type": "setCharge", "id": "flourish", "add": 2, "to": "self" },
+        { "type": "buff", "id": "waltz", "to": "allies" }
+      ]
+    },
+    "passive": {
+      "name": "Showoff",
+      "description": "Polar has a 10% chance to dodge enemy attacks, area attacks included, plus 10% per [Flourish] (70% at most). A dodged attack deals no damage and is not a hit. Each dodge gives 1 [Flourish] and 10 energy, and Polar ripostes, dealing (50% ATK, Single) Wind Physical damage to the attacker. Each hit he takes costs 2 [Flourish]. After 2 hits in a row, he dodges the next attack for sure.",
+      "hook": "showoff",
+      "charge": "flourish",
+      "chargeStart": 0,
+      "baseDodge": 10,
+      "perFlourish": 10,
+      "maxDodge": 70,
+      "pity": 2,
+      "hitLoss": 2,
+      "aoeTaken": 0.75,
+      "energy": 10,
+      "riposte": { "name": "Riposte", "power": 50, "vfx": "polarRiposte" },
+      "definitions": [{ "charge": "flourish" }]
+    }
   },
   {
     "name": "Power",
@@ -616,18 +683,6 @@ FG.characters = [
     "element": "Wind",
     "role": "Saboteur",
     "weakness": "Water",
-    "lore": "",
-    "basic": null,
-    "moves": [],
-    "ultimate": null,
-    "passive": null
-  },
-  {
-    "name": "Saffra",
-    "image": "assets/portraits/saffra.webp",
-    "element": "Fire",
-    "role": "Mage",
-    "weakness": "Dark",
     "lore": "",
     "basic": null,
     "moves": [],

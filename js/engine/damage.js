@@ -85,7 +85,8 @@ FG.calcDamage = (caster, ability, target) => {
   if (ability.bonusVs && target.effects.some(e => e.type === ability.bonusVs.effect)) power += ability.bonusVs.power;   // Saffra's Flare: more against Burning targets
   const base = (power / 100) * attack * (FG.BATTLE.defScale / (FG.BATTLE.defScale + defence));
   const weakMult = FG.weaknessMultiplier(target, element, caster) + (weak && caster.mods ? caster.mods.weak || 0 : 0);
-  const itemRes = target.mods ? 1 - Math.min(0.9, target.mods.res || 0) : 1;   // Endless items: a flat cut of damage taken
+  const area = ability.aoe || ability.target === "allEnemies";
+  const itemRes = target.mods ? 1 - Math.min(0.9, (target.mods.res || 0) + (area ? target.mods.aoeRes || 0 : 0)) : 1;   // Endless items: a flat cut of damage taken (Elbow Pads: more against area attacks)
   const amount = Math.max(1, Math.round(base * dealt * taken * (1 - reduction) * itemRes * weakMult));
   return { amount, weak, element };
 };

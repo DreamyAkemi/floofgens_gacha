@@ -27,6 +27,17 @@
     rateRaf = fast ? requestAnimationFrame(speedCss) : 0;
   };
   const applySpeed = () => { cancelAnimationFrame(rateRaf); speedCss(); };
+  // Voice lines (js/voice.js picks them, its gate keeps ONE bubble on screen at a time; an important line waits for the current one).
+  let voice = FG.Voice.tracker(), voiceGate = FG.Voice.gate(), voiceTimer = 0;
+  const bubbleMs = v => fast ? Math.min(2000, 900 + v.text.length * 22) : Math.min(3200, 1400 + v.text.length * 35);
+  const showLine = v => {
+    if (!v || !cards[v.id]) return;
+    document.querySelectorAll(".fcard-float .speech").forEach(b => b.remove());   // never two bubbles at once
+    FG.speak(cards[v.id], v.text, { ms: bubbleMs(v) });
+    clearTimeout(voiceTimer);
+    voiceTimer = setTimeout(() => showLine(voiceGate.after(performance.now())), Math.max(0, voiceGate.until() - performance.now()) + 20);   // a waiting line goes next
+  };
+  const speakAll = list => showLine(voiceGate.offer(list.filter(v => cards[v.id]), performance.now(), bubbleMs));
   const unitsById = () => Object.fromEntries([...S.allies, ...S.summons, ...shownEnemies, ...S.enemies].map(u => [u.id, u]));
 
   // opts.endless: an Endless run (this board plays its current round); opts.resume: replay the round's saved choices first
@@ -52,6 +63,8 @@
     syncView();
     refreshAll();
     waveMusic();
+    voice = FG.Voice.tracker(); voiceGate = FG.Voice.gate(); clearTimeout(voiceTimer);
+    { const mine = S; setTimeout(() => { if (S === mine && !root().hidden) speakAll(voice.start(unitsById())); }, 700); }   // a line or two as the fight opens
     const pickFirst = run && S.endless.dropsPending > 0 && (S.phase === "player" || S.phase === "enemy");   // reopened mid-pick
     if (S.phase === "enemy" || pickFirst) {   // a fast enemy can open the fight
       busy = true;
@@ -472,11 +485,11 @@
     const actions = FG.getActions(S);
     box.innerHTML = `<div class="ability-row">` +
       actions.map(({ key, ability, usable, cost: spCost }, i) => {
-        const cost = key === "ultimate" ? `${Math.floor(100 * unit.energy / FG.ultCost(unit))}%`
+        const cost = key === "ultimate" && ability.pyre ? `${Math.round(unit.energy)} Pyre` : key === "ultimate" ? `${Math.floor(100 * unit.energy / FG.ultCost(unit))}%`
           : ability.spGain ? `+${ability.spGain} SP` : spCost ? `-${spCost} SP` : "Free";
         const off = !(usable && !busy);
         const ael = abilityEl(ability);
-        return `<button class="ability ${key} ${ael ? "has-el" : ""} ${key === pendingKey ? "pending" : ""} ${off ? "disabled" : ""}" data-key="${key}" aria-disabled="${off}"${ael ? ` style="--ael:${(FG.ELEMENTS[ael] || FG.ELEMENT_NONE).color}"` : ""}>
+        return `<button class="ability ${key}${ability.pyre ? " pyre" : ""} ${ael ? "has-el" : ""} ${key === pendingKey ? "pending" : ""} ${off ? "disabled" : ""}" data-key="${key}" aria-disabled="${off}"${ael ? ` style="--ael:${(FG.ELEMENTS[ael] || FG.ELEMENT_NONE).color}"` : ""}>
           <img class="a-icon" src="${typeIcon(ability)}" alt="">
           <span class="a-text"><span class="a-name">${FG.escapeText(ability.name)}</span><span class="a-cost">${cost}</span></span>
           ${ael ? `<span class="a-el" title="${ael}">${FG.elementIcon(ael)}</span>` : ""}
@@ -798,6 +811,7 @@
       const unit = units[ev.targetId], card = cards[ev.targetId], caster = cards[ev.casterId];
       const say = narrate(ev, units);
       if (say) setBanner(say);
+      speakAll(voice.see(ev, units, events.slice(ix + 1, ix + 60)));
       sfxFor(ev);
       const rat = ev.targetId && view.rats[ev.targetId];
       if (ev.type === "summon") {
@@ -859,7 +873,7 @@
           const e = events[j];
           if ((e.type === "damage" || e.type === "heal" || (e.type === "effect" && e.kind === "gain")) && cards[e.targetId] && !aheadIds.includes(e.targetId)) aheadIds.push(e.targetId);
         }
-        actCtx = { caster, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color };
+        actCtx = { caster, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color, volley: ev.volley || 0, vfx: ev.vfx, shots: 0 };   // volley: Bullet Ballet's shot count
         if (ev.ult && units[ev.casterId]) { FG.vfx.cutIn(units[ev.casterId], ev.name); await sleep(1150); }
         if ((!ev.passive || ev.counter || ev.cast) && caster) {
           const foes = aheadIds.filter(id => units[id].side !== units[ev.casterId].side);
@@ -874,6 +888,7 @@
           castMs = FG.vfx.cast(ev.vfx, { caster, targets: (onAllies ? aheadIds : foes).slice(0, 5).map(id => cards[id]), color: actCtx.color,
             opt: ev.stacks != null ? Object.assign({}, ev.vfxOpt, { count: ev.stacks }) : ev.vfxOpt });   // stacks: an attack that grows with them plays for their count (Soul Rend)
           if (castMs && ev.stacks && ev.vfx === "godkingSoulRend") { const main = cards[foes[0]]; setTimeout(() => main && FG.floatText(main, `Dread ×${ev.stacks}!`, "combo"), castMs); }
+          if (castMs && ev.stacks && ev.vfx === "saffraAshfall") { const main = cards[foes[0]]; setTimeout(() => main && FG.floatText(main, `Pyre ×${Math.round(ev.stacks)}!`, "combo"), castMs); }
           if (castMs && ["batonPass", "pepTalk"].includes(ev.vfx) && !FG.fx.sounds(ev.vfx).cast) FG.audio.play("cheer");
           if (castMs && ev.vfx === "rallyingCheer") FG.audio.play("cheerBig");
           if (castMs && ev.vfx === "swarm") FG.audio.play("squeakSwarm");   // squeaks for as long as the rats run
@@ -894,8 +909,18 @@
           ? `Loses <b>−${ev.amount}</b> HP${ev.weak ? " (weak!)" : ""}` : "Takes no damage (shield)" });
         card.classList.add("hit"); setTimeout(() => card.classList.remove("hit"), 400);
         if (ev.amount) jolt(card, ev.weak || ev.amount >= unit.maxHp * 0.15);   // the card shakes a little when it takes damage
-        if (ev.amount && ev.vfx !== "ratExplosion") FG.vfx.impact(card, { vfx: ev.vfx, dtype: ev.dtype, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color, element: ev.element, caster: actCtx.caster, weak: ev.weak, amount: ev.amount });
-        await sleep(420);
+        if (FG.DOT_FLASH[ev.vfx]) FG.vfx.dotFlash(card, FG.DOT_FLASH[ev.vfx]);   // Burn, Venom...: the card flashes the debuff's colour
+        const shot = actCtx.volley && ev.vfx === actCtx.vfx && FG.fx && FG.fx.has(`${ev.vfx}Shot`);   // a volley (Bullet Ballet): one quick shot per hit, a finish on the last
+        if (shot) {
+          actCtx.shots += 1;
+          FG.fx.playOn(`${ev.vfx}Shot`, card, { caster: actCtx.caster });
+          const last = actCtx.shots >= actCtx.volley;
+          if (last && FG.fx.has(`${ev.vfx}Finale`)) setTimeout(() => FG.fx.playOn(`${ev.vfx}Finale`, card, { caster: actCtx.caster, count: actCtx.volley }), 70);
+          await sleep(last ? 420 : 170);
+        } else {
+          if (ev.amount && ev.vfx !== "ratExplosion") FG.vfx.impact(card, { vfx: ev.vfx, dtype: ev.dtype, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color, element: ev.element, caster: actCtx.caster, weak: ev.weak, amount: ev.amount });
+          await sleep(420);
+        }
       } else if (ev.type === "heal" && card) {
         view.hp[ev.targetId] = ev.hpAfter;
         FG.updateCard(card, unit, view);
@@ -905,6 +930,12 @@
           chatSay({ sub: true, cls: "heal", unit, text: `Recovers <b>+${ev.amount}</b> HP` });
           await sleep(350);
         }
+      } else if (ev.type === "dodge" && card) {   // an enemy attack missed (Polar's dodge, [Waltz]): no damage, the card side-steps
+        FG.floatText(card, "Dodged!", "dodge");
+        chatSay({ sub: true, cls: "heal", unit, text: "Dodges the attack!" });
+        if (FG.fx && FG.fx.has("polarDodge")) FG.fx.playOn("polarDodge", card);   // the card side-steps (a "step" motion), leaving a mint ghost where it stood
+        else { card.classList.remove("dodging"); void card.offsetWidth; card.classList.add("dodging"); setTimeout(() => card.classList.remove("dodging"), 640); FG.audio.play("swingPhys"); }
+        await sleep(420);
       } else if (ev.type === "hpCost" && card) {   // an ability paid for with HP (Godking's skills)
         view.hp[ev.targetId] = ev.hpAfter;
         FG.updateCard(card, unit, view);
@@ -914,7 +945,7 @@
       } else if (ev.type === "skip" && card) {   // a sleeping unit loses its turn
         const para = ev.reason === "paralyzed";
         FG.floatText(card, para ? "Paralyzed!" : "Zzz...", "bad");
-        if (para) FG.vfx.paralyzed(card);
+        if (para) { FG.vfx.paralyzed(card); FG.vfx.dotFlash(card, FG.DOT_FLASH.paralyzed); }
         chatSay({ sub: true, cls: "down", unit, text: para ? "Is paralyzed and loses the turn" : "Is asleep and loses the turn" });
         if (!unit.effects.some(x => x.type === "sleep")) { card.classList.remove("asleep"); FG.vfx.setSleeping(card, false); }
         await sleep(700);
