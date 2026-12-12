@@ -238,8 +238,8 @@ test("DRLa's kit: every ability and the follow-up use a drawn library effect tha
 test("Wait For It plays the passive's own effect", () => {
   const FG = fresh(), seen = [];
   const owner = { id: "d", name: "DRLa", stack: { count: 1 }, alive: true }, foe = { id: "e", name: "Foe", alive: true, effects: [{ buffKey: "marked", sourceId: "d" }] };
-  const E = FG.engine, keep = { emit: E.emit, setCharge: E.setCharge, log: E.log, dealDamage: E.dealDamage, gainEnergy: E.gainEnergy };
-  Object.assign(E, { emit: (s, ev) => seen.push(ev.vfx), setCharge() {}, log() {}, dealDamage: (s, o, ab) => seen.push(ab.vfx), gainEnergy() {} });
+  const E = FG.engine, keep = { emit: E.emit, setCharge: E.setCharge, log: E.log, dealDamage: E.dealDamage, singleHit: E.singleHit, gainEnergy: E.gainEnergy };
+  Object.assign(E, { emit: (s, ev) => seen.push(ev.vfx), setCharge() {}, log() {}, dealDamage: (s, o, ab) => seen.push(ab.vfx), singleHit: (s, o, ab) => seen.push(ab.vfx), gainEnergy() {} });
   try { FG.PASSIVES.waitForIt.allyActionEnd({}, owner, { id: "x" }, {}, [foe], { power: 60, energy: 8, vfx: "drlaNeedle" }); }
   finally { Object.assign(E, keep); }
   same(seen, ["drlaNeedle", "drlaNeedle"]);
