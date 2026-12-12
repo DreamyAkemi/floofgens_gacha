@@ -46,6 +46,7 @@ FG.ASSET_MANIFEST = [
  { "path": "assets/portraits/skins/mlem-ascended.webp", "bytes": 159002 },
  { "path": "assets/portraits/skins/mlem-pyjama.webp", "bytes": 103730 },
  { "path": "assets/portraits/skins/oarebt-lunar.webp", "bytes": 141368 },
+ { "path": "assets/portraits/skins/polar-summer.webp", "bytes": 146526 },
  { "path": "assets/portraits/skins/saffra-foodservice.webp", "bytes": 139770 },
  { "path": "assets/portraits/skins/soloko-summer.webp", "bytes": 153042 },
  { "path": "assets/portraits/snowiecat.webp", "bytes": 123342 },
