@@ -18,6 +18,8 @@ const PALS = {
   G: { dark: "#1c232c", base: "#4a5664", light: "#9aa8b6", core: "#e6eef6" },
   Y: { dark: "#a0700f", base: "#f6c445", light: "#fff0a0", core: "#ffffff" },
   S: { dark: "#cdb67e", base: "#fff1c4", light: "#fffbe8", core: "#ffffff" },
+  // deep wind: the same mint, saturated and dark enough to read on the pale parts of the board (Riposte, the tornado)
+  D: { dark: "#0b3f31", base: "#178a64", light: "#5fd6a2", core: "#dfffee" },
 };
 const mstyle = k => styleFor(PALS[k[0]] || PALS.M)(k);
 const layer = (id, name, start, dur, anchor, drawings, brush = {}, extra = {}) => Object.assign({
@@ -38,6 +40,14 @@ const tracer = (key, len, w) => ({
   [`M${key}.base`]: taper(line({ x0: 0, y0: len, x1: 0, y1: 0, n: 8 }), w, 0.85, 2),
   [`M${key}.core`]: taper(line({ x0: 0, y0: len * 0.55, x1: 0, y1: 0, n: 6 }), w * 0.45, 0.9, 3),
   [`Y${key}h.core`]: move(puff(w * 0.55, 3, 4), 0, 0) });
+// a bold tracer: the same streak over a deep-green underlay, with a gold head (it reads on light and dark backgrounds)
+const boldTracer = (key, len, w) => ({
+  [`D${key}u.dark`]: taper(line({ x0: 0, y0: len * 1.05, x1: 0, y1: -w * 0.6, n: 8 }), w * 1.9, 0.85, 1),
+  [`D${key}.base`]: taper(line({ x0: 0, y0: len, x1: 0, y1: 0, n: 8 }), w * 1.25, 0.85, 2),
+  [`M${key}.light`]: taper(line({ x0: 0, y0: len * 0.6, x1: 0, y1: 0, n: 6 }), w * 0.6, 0.9, 3),
+  [`Y${key}h.base`]: move(puff(w * 0.75, 3, 4), 0, 0), [`Y${key}h.core`]: move(puff(w * 0.4, 3, 5), 0, 0) });
+// a bold hit: the spark with a dark rim under it, so the burst has an edge
+const boldSpark = (key, x, y, r, seed) => Object.assign({ [`D${key}rim.dark`]: move(starPts(7, r * 1.16, 0.3, -90 + seed * 7, seed), x + 1, y + 1.5) }, spark(key, x, y, r, seed));
 // a hit: a sharp pale burst with rays
 const spark = (key, x, y, r, seed, pal = "Y") => ({
   [`${pal}${key}.base`]: move(starPts(7, r, 0.3, -90 + seed * 7, seed), x, y),
@@ -48,7 +58,7 @@ const rays = (key, cx, cy, k, r0, r1v, w, seed, pal = "M") => Object.fromEntries
   return [`${pal}${key}${i}.${i % 2 ? "light" : "base"}`, taper(line({ x0: cx + Math.cos(a) * r0 * j, y0: cy + Math.sin(a) * r0 * j, x1: cx + Math.cos(a) * r1v * j, y1: cy + Math.sin(a) * r1v * j, n: 5 }), w, 0.3, seed + i)];
 }));
 // a gust curl: a tapered arc of wind around (cx, cy), from angle a0 to a1
-const curl = (key, cx, cy, r, sq, a0, a1, w, seed, tone = "base") => ({ [`M${key}.${tone}`]: taper(arc({ cx, cy, r, sq, a0, a1, n: 16 }), w, 0.6, seed) });
+const curl = (key, cx, cy, r, sq, a0, a1, w, seed, tone = "base", pal = "M") => ({ [`${pal}${key}.${tone}`]: taper(arc({ cx, cy, r, sq, a0, a1, n: 16 }), w, 0.6, seed) });
 // a twinkle: a four-point star (a hat-tip glint)
 const twinkle = (key, x, y, r, deg = 0, pal = "S") => ({ [`${pal}${key}.base`]: move(starPts(4, r, 0.22, deg - 90, 2), x, y), [`${pal}${key}.core`]: move(puff(r * 0.2, 3, 3), x, y) });
 // horizontal speed lines (a dash, a side-step)
@@ -130,25 +140,53 @@ const cutIn = (() => {
 // The cast is polarBallet; each shot the battle plays polarBalletShot on the enemy it hits (one per damage), and on the last one
 // polarBalletFinale with { count: shots } (3-4, 5-6, 7-8: a bigger finish; 8 ends on a big gold bang).
 const ballet = (() => {
-  const IMP = 0.62;
-  const vortex = Array.from({ length: 8 }, (_, f) => D(f * T, merge(...[0, 1, 2].map(i => curl(`v${i}`, 0, 10, 54 + i * 16 + f * 2, 0.42, i * 120 + f * 55, i * 120 + f * 55 + 110, 7 - i * 1.5, f + i * 3, i === 1 ? "light" : "base")))));
-  const twirl = Array.from({ length: 7 }, (_, f) => D(f * T, ...[0, 1].map(i => { const a = (f * 62 + i * 180) * Math.PI / 180; return twinkle(`g${i}`, r1(Math.cos(a) * 58), r1(-10 + Math.sin(a) * 26), 7 + (f % 2) * 4, f * 30, "Y"); })));
-  return effect("Polar: Bullet Ballet (a wind vortex, guns twirling; the shots follow, one per hit)", ["polar", "wind", "ultimate", "painted"], 0.95, [
-    layer("vortex", "A wind vortex around him", 0.02, 8 * T, { at: "caster" }, vortex, WIND),
-    layer("twirl", "The guns twirl", 0.04, 7 * T, { at: "caster" }, twirl, SHARP),
-    particles("gust", "Gusts sweep out", 0.3, 0.5, { at: "caster" }, { count: 14, seed: 2, shape: "shard", colors: [PALS.M.base, PALS.M.light, PALS.M.core], dir: -90, spread: 360, speed: [160, 320], gravity: 0, drag: 1.6, life: [0.3, 0.5], size: [2, 4], spin: [-400, 400], stretch: 1.2, highlight: 0 }),
-    motion("spinMove", "He spins", 0.02, 0.5, { kind: "hop", who: "caster", amp: 7 }),
-  ], [{ t: 0.01, type: "sound", name: "polarBalletCall" }, { t: IMP, type: "impact" }, { t: IMP, type: "number" }]);
+  const IMP = 0.6;
+  // a funnel of wind rings around him: narrow at his feet, wide above his head, spinning. It grows from the ground, roars through the
+  // whole volley (the cast plays for { count: shots }: more shots, a longer storm), then lifts and thins out. Drawn in pieces so the
+  // tiers share their frames: the first stretch always plays, the longer tiers add stretches, and each tier has its own fade.
+  const RINGS = 7;
+  const ring = (f, fade) => merge(...Array.from({ length: RINGS }, (_, i) => {
+    const grow = Math.min(1, f / 4);
+    if (i / RINGS > grow + 0.05 || (fade > 0 && i / RINGS < fade * 0.9)) return {};   // grows bottom-up, dies bottom-up
+    const y = 62 - i * 32 - fade * 40, r = 16 + i * 14 + Math.sin(f * 0.9 + i) * 3, a0 = f * 47 + i * 41, w = (3.4 + i * 0.6) * (1 - fade * 0.6), cx = Math.sin(f * 0.7 + i * 0.6) * 4;
+    return merge(curl(`t${i}`, cx, y, r, 0.3, a0, a0 + 170, w, 3 + f + i * 5, i % 3 ? "base" : "dark", "D"),
+      i % 2 ? curl(`u${i}`, cx, y, r * 0.92, 0.3, a0 + 190, a0 + 290, w * 0.6, 3 + f + i * 7, "light", "M") : {});
+  }));
+  const stretch = (f0, f1) => Array.from({ length: f1 - f0 }, (_, k) => D(k * T, ring(f0 + k, 0)));
+  const fadeOut = f0 => Array.from({ length: 5 }, (_, k) => D(k * T, k < 4 ? ring(f0 + k, (k + 1) / 4) : {}));
+  const CUT = [0, 13, 17, 23];   // frames: always to 13; 5+ shots to 17; 7+ shots to 23
+  const tiers = [[0, 4, 1], [5, 6, 2], [7, 9, 3]];
+  const fit = (lo, hi) => ({ minCount: lo, maxCount: hi });
+  const storm = [
+    layer("tornado", "The tornado rises and spins", 0.02, CUT[1] * T, { at: "caster" }, stretch(0, CUT[1]), WIND),
+    Object.assign(layer("tornado2", "It keeps spinning (5+ shots)", 0.02 + CUT[1] * T, (CUT[2] - CUT[1]) * T, { at: "caster" }, stretch(CUT[1], CUT[2]), WIND), fit(5, 9)),
+    Object.assign(layer("tornado3", "It keeps spinning (7+ shots)", 0.02 + CUT[2] * T, (CUT[3] - CUT[2]) * T, { at: "caster" }, stretch(CUT[2], CUT[3]), WIND), fit(7, 9)),
+    ...tiers.map(([lo, hi, c], ti) => Object.assign(layer(`fade${ti}`, `It lifts and thins out (${lo}-${hi} shots)`, 0.02 + CUT[c] * T, 5 * T, { at: "caster" }, fadeOut(CUT[c]), WIND), fit(lo, hi))),
+  ];
+  const lifeOf = c => (CUT[c] + 4) * T;
+  const rumble = tiers.map(([lo, hi, c], ti) => Object.assign(motion(`rumble${ti}`, `The board rumbles (${lo}-${hi})`, 0.15, lifeOf(c) - 0.2, { kind: "shake", who: "camera", amp: 2.5 + ti, freq: 22, seed: 4 }), fit(lo, hi)));
+  const debris = tiers.map(([lo, hi, c], ti) => Object.assign(particles(`debris${ti}`, `Leaves and dust whirl up (${lo}-${hi})`, 0.1, lifeOf(c), { at: "caster", oy: 50 }, { emit: "stream", rate: 26, emitFor: lifeOf(c) - 0.5, seed: 6 + ti, shape: "shard", colors: [PALS.D.base, PALS.D.dark, PALS.M.light, PALS.Y.base], dir: -90, spread: 70, speed: [160, 300], gravity: -60, drag: 0.8, life: [0.5, 0.9], size: [2.5, 5], spin: [-900, 900], stretch: 1.3, highlight: 0 }), fit(lo, hi)));
+  const twirl = Array.from({ length: 7 }, (_, f) => D(f * T, ...[0, 1].map(i => { const a = (f * 62 + i * 180) * Math.PI / 180; return twinkle(`g${i}`, r1(Math.cos(a) * 34), r1(-10 + Math.sin(a) * 16), 8 + (f % 2) * 4, f * 30, "Y"); })));
+  return effect("Polar: Bullet Ballet (a tornado rises around him; the shots fly out of it, one per hit)", ["polar", "wind", "ultimate", "painted"], 2.5, [
+    ...storm, ...rumble, ...debris,
+    layer("twirl", "The guns twirl in the eye of the storm", 0.04, 7 * T, { at: "caster" }, twirl, SHARP),
+    particles("gust", "A gust bursts out as it forms", 0.22, 0.5, { at: "caster" }, { count: 18, seed: 2, shape: "shard", colors: [PALS.D.base, PALS.M.light, PALS.M.core], dir: -90, spread: 360, speed: [220, 420], gravity: 0, drag: 1.6, life: [0.3, 0.5], size: [2.5, 5], spin: [-400, 400], stretch: 1.4, highlight: 0 }),
+    motion("spinMove", "He rises in the wind", 0.02, 0.5, { kind: "hop", who: "caster", amp: 10 }),
+  ], [{ t: 0.01, type: "sound", name: "polarBalletCall" }, { t: 0.1, type: "sound", name: "polarTornado" }, { t: IMP, type: "impact" }, { t: IMP, type: "number" }]);
 })();
 // one shot of the volley: a muzzle flash at Polar (alternating hands), an instant tracer, a hit spark, a spent casing
 const balletShot = (() => {
   const FLY = 0.05, IMP = ms(0.02 + FLY);
-  return effect("Polar: Bullet Ballet shot (one per hit)", ["polar", "wind", "ultimate", "painted"], 0.4, [
-    layer("flash", "Muzzle flash", 0, 2 * T, { at: "caster" }, [D(0, muzzle("m", 18, -72, 18, -90, 3)), D(T * 0.6, muzzle("m", 18, -74, 11, -70, 5, 4)), D(T * 1.2, {})], SHARP),
-    layer("fly", "The tracer", 0.02, FLY + 0.03, { at: "target", from: "caster", aim: true }, [D(0, tracer("t", 80, 4.5))], SHARP, { keys: { travel: [[0, 0], [FLY, 1]] } }),
-    layer("hit", "It hits", IMP, 2 * T, { at: "target" }, [D(0, spark("h", 0, -6, 22, 2)), D(T * 0.6, spark("h", 0, -8, 16, 4, "M"), rays("r", 0, -8, 6, 20, 38, 2.2, 3)), D(T * 1.3, {})], SHARP),
+  // where each shot's flash appears in the tornado (the battle plays shot k with { count: k })
+  const SPOTS = [[30, -70], [-34, -40], [40, -10], [-26, -96], [20, 18], [-42, -64], [36, -112], [-14, 8], [6, -130]];
+  const flashes = SPOTS.map(([x, y], i) => Object.assign(layer(`flash${i + 1}`, `Muzzle flash in the tornado (shot ${i + 1})`, 0, 2 * T, { at: "caster" },
+    [D(0, muzzle("m", x, y, 20, -90 + x, 3 + i)), D(T * 0.6, muzzle("m", x, y - 2, 12, -70 + x, 5 + i, 4)), D(T * 1.2, {})], SHARP), { minCount: i + 1, maxCount: i + 1 }));
+  return effect("Polar: Bullet Ballet shot (one per hit, out of the tornado)", ["polar", "wind", "ultimate", "painted"], 0.4, [
+    ...flashes,
+    layer("fly", "The tracer", 0.02, FLY + 0.03, { at: "target", from: "caster", aim: true }, [D(0, boldTracer("t", 90, 4.5))], SHARP, { keys: { travel: [[0, 0], [FLY, 1]] } }),
+    layer("hit", "It hits", IMP, 2 * T, { at: "target" }, [D(0, boldSpark("h", 0, -6, 24, 2)), D(T * 0.6, spark("h", 0, -8, 16, 4, "D"), rays("r", 0, -8, 6, 20, 40, 2.6, 3, "D")), D(T * 1.3, {})], SHARP),
     particles("casing", "A spent casing", 0.01, 0.4, { at: "caster", ox: 22, oy: -66 }, { count: 1, seed: 7, shape: "shard", colors: [PALS.Y.base], dir: -30, spread: 40, speed: [140, 200], gravity: 900, drag: 0.6, life: [0.35, 0.4], size: [3.5, 4], spin: [-900, 900], highlight: 0.5 }),
-    motion("recoil", "Target recoil", IMP, 0.14, { kind: "recoil", who: "targets", amp: 6 }),
+    motion("recoil", "Target recoil", IMP, 0.14, { kind: "recoil", who: "targets", amp: 7 }),
   ], [{ t: 0, type: "sound", name: "polarBalletShot" }, { t: IMP, type: "impact" }, { t: IMP, type: "number" }]);
 })();
 // the finish on the last target: bigger for more shots; 8 shots end on a big gold bang that flashes the whole board
@@ -177,9 +215,10 @@ const waltz = (() => {
 
 // ================= Dodge: the card hops aside (CSS) and leaves a mint ghost of itself, with speed lines =================
 const dodge = (() => {
-  const ghost = [D(0, cardGhost("g", 0, 1, "light"), speed("s", 40, -10, 4, 50, 4, 2)), D(T, cardGhost("g", 6, 0.97, "base"), speed("s", 52, -10, 4, 40, 3, 3)), D(2 * T, cardGhost("g", 12, 0.94, "base")), D(3 * T, {})];
-  return effect("Polar: dodge (a mint ghost of the card and speed lines)", ["polar", "wind", "dodge", "painted"], 0.45, [
+  const ghost = [D(0, cardGhost("g", 0, 1, "light"), speed("s", 40, -10, 4, 50, 4, 2)), D(T, cardGhost("g", -4, 0.97, "base"), speed("s", 30, -10, 4, 44, 3, 3)), D(2 * T, cardGhost("g", -8, 0.94, "base")), D(3 * T, {})];
+  return effect("Polar: dodge (the card side-steps, leaving a mint ghost and speed lines where it stood)", ["polar", "wind", "dodge", "painted"], 0.62, [
     Object.assign(layer("ghost", "A ghost of the card", 0, 3 * T, { at: "target" }, ghost, WIND), { transform: { scale: 1, alpha: 0.75 } }),
+    motion("step", "The card side-steps (slides aside, holds, slides back)", 0, 0.6, { kind: "step", who: "targets", amp: 30 }),
   ], [{ t: 0, type: "sound", name: "polarWhiff" }, { t: 0.02, type: "impact" }]);
 })();
 
@@ -187,14 +226,15 @@ const dodge = (() => {
 const riposte = (() => {
   const FLY = 0.045, IMP = ms(0.03 + FLY);
   const flash = [D(0, muzzle("m", 0, -76, 26, -90, 7, 6)), D(T * 0.5, muzzle("m", 0, -78, 14, -66, 9, 4)), D(T, {})];
-  const hit = [D(0, spark("h", 0, -6, 34, 5, "S"), rays("r", 0, -6, 10, 26, 70, 3.2, 2, "Y")), D(T * 0.5, spark("h", 0, -8, 26, 7), rays("r", 0, -8, 10, 50, 96, 2, 3)),
-    D(T * 1.1, spark("h", 0, -8, 12, 9, "M")), D(T * 1.6, {})];
+  const hit = [D(0, boldSpark("h", 0, -6, 36, 5), rays("d", 0, -6, 10, 24, 74, 4.6, 2, "D"), rays("r", 0, -6, 10, 26, 70, 2.6, 2, "Y")),
+    D(T * 0.5, boldSpark("h", 0, -8, 28, 7), rays("r", 0, -8, 10, 50, 100, 3.2, 3, "D")),
+    D(T * 1.1, spark("h", 0, -8, 14, 9, "D")), D(T * 1.6, {})];
   return effect("Polar: Riposte (a quick-draw shot back at the attacker)", ["polar", "wind", "counter", "painted"], 0.5, [
     layer("flash", "Quick-draw flash", 0, 2 * T, { at: "caster" }, flash, SHARP),
-    layer("fly", "The tracer", 0.03, FLY + 0.025, { at: "target", from: "caster", aim: true }, [D(0, tracer("t", 110, 6))], SHARP, { keys: { travel: [[0, 0], [FLY, 1]] } }),
+    layer("fly", "The tracer", 0.03, FLY + 0.025, { at: "target", from: "caster", aim: true }, [D(0, boldTracer("t", 120, 6.5))], SHARP, { keys: { travel: [[0, 0], [FLY, 1]] } }),
+    { id: "white", name: "White impact frame (under the crack)", type: "flash", start: IMP, dur: 0.06, anchor: { at: "target" }, transform: { scale: 1, alpha: 0.45 }, flash: { shape: "tint", color: "#ffffff" } },
     layer("hit", "A sharp crack", IMP, 2 * T, { at: "target" }, hit, SHARP),
-    { id: "white", name: "White impact frame", type: "flash", start: IMP, dur: 0.06, anchor: { at: "target" }, transform: { scale: 1, alpha: 0.7 }, flash: { shape: "tint", color: "#ffffff" } },
-    particles("sparks", "Sparks", IMP, 0.3, { at: "target", oy: -8 }, { count: 10, seed: 8, shape: "shard", colors: [PALS.Y.light, PALS.S.core, PALS.M.light], dir: -90, spread: 300, speed: [300, 560], gravity: 400, drag: 1.6, life: [0.15, 0.3], size: [2, 4], spin: [-700, 700], stretch: 1.4, highlight: 0 }),
+    particles("sparks", "Sparks", IMP, 0.3, { at: "target", oy: -8 }, { count: 10, seed: 8, shape: "shard", colors: [PALS.Y.base, PALS.D.base, PALS.D.dark, PALS.Y.light], dir: -90, spread: 300, speed: [300, 560], gravity: 400, drag: 1.6, life: [0.15, 0.3], size: [2, 4], spin: [-700, 700], stretch: 1.4, highlight: 0 }),
     motion("recoil", "Attacker recoils", IMP, 0.16, { kind: "recoil", who: "targets", amp: 10 }),
     motion("shake", "Camera kick", IMP, 0.12, { kind: "shake", who: "camera", amp: 3, freq: 34, seed: 5 }),
   ], [{ t: 0, type: "sound", name: "polarRiposte" }, { t: IMP, type: "impact" }, { t: IMP, type: "sound", name: "polarRiposteHit" }, { t: IMP, type: "hitstop", ms: 60 }, { t: ms(IMP + 0.01), type: "number" }]);

@@ -125,8 +125,9 @@ const partText = p => ({
   burn: () => `Takes (${p.power}% MATK) ${p.element || "Fire"} Magic damage from the inflicter at the start of each of its turns`,
   pyreWard: () => `An enemy that hits this ally takes (${p.power}% MATK) ${p.element || "Fire"} Magic damage from the caster and is inflicted with Burn for 2T. HP this ally loses gives double [Pyre]`,
   paralyze: () => `${p.chance}% chance to lose each turn`,
-  dodgeBonus: () => `Dodge chance +${p.value}% (up to 80%), each dodge gives 2 [Flourish] instead of 1`,
+  dodgeBonus: () => `Dodge chance +${p.value}% (up to 70%), each dodge gives 2 [Flourish] instead of 1`,
   dodge: () => `${p.value}% chance to dodge enemy attacks, area attacks included`,
+  sureDodge: () => "The next enemy attack that would hit this ally misses, area attacks included (then it ends)",
   cutIn: () => "The next single-target attack aimed at this ally hits Polar instead, who can dodge it (then it ends)",
   venom: () => `When it runs out, bursts for (${p.power}% MATK) ${p.element || "Earth"} Magic damage from the one who stung (a Shield absorbs it; it fades if they are defeated). Cannot be refreshed: a new [Venom] does nothing while one is on`,
   sapOnHit: () => `${p.chance}% chance per enemy damaged to inflict ${p.stats.map(s => `${STAT_LABEL[s]} ${signed(p.value)}`).join(", ").replace(/, ([^,]*)$/, " or $1")} for ${p.duration}T (random)`,
@@ -140,7 +141,7 @@ FG.genericNames = () => [...Object.values(FG.NAMED_BUFFS).filter(b => b.generic)
 FG.statusName = (name, generic) => generic ? name : `[${name}]`;
 FG.buffLine = (id, duration) => {
   const def = FG.NAMED_BUFFS[id];
-  return `${FG.statusName(def.name, def.generic)} : ${def.effects.map(partText).join(", ")}, ${duration}T`;
+  return `${FG.statusName(def.name, def.generic)} : ${def.effects.map(partText).join(", ")}${def.untilUsed ? "" : `, ${duration}T`}`;
 };
 // The definition line of the implanted weakness (Mlem): one text, used by every ability that names [Weakness]
 FG.implantLine = duration => `[${FG.IMPLANT.name}] : ${FG.IMPLANT.line(duration)}`;

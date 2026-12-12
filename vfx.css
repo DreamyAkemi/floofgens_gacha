@@ -148,8 +148,16 @@
 .float.dodge{--pig:#c9a227;--ink-fill:#fffbe6;--ink:#3a2a05}
 .float.dodge b{font-size:26px}
 /* a dodge: the card hops aside and comes back (Polar, [Waltz]) */
-.dodging{animation:dodgeStep .5s cubic-bezier(.3,.7,.3,1)}
-@keyframes dodgeStep{0%{translate:0 0}30%{translate:-18% -4%;rotate:-6deg}60%{translate:-14% -2%;rotate:-4deg}100%{translate:0 0;rotate:0deg}}
+/* (the card frame's glow is an animation too, so the framed cards need the longer selectors, like .jolt above) */
+.fcard.dodging{animation:dodgeStep .62s}
+.has-cardFrame .fcard.dodging:not(.down):not(.active):not(.targetable){animation:frameGlow2 3.8s ease-in-out infinite,dodgeStep .62s}
+.has-cardFrame .fcard.dodging.active,.has-cardFrame .fcard.dodging.targetable{animation:dodgeStep .62s}
+@keyframes dodgeStep{
+  0%{translate:0 0;rotate:0deg;animation-timing-function:cubic-bezier(.2,.8,.3,1)}
+  32%{translate:-24% 0;rotate:-5deg;animation-timing-function:linear}
+  52%{translate:-22% 0;rotate:-4deg;animation-timing-function:cubic-bezier(.45,0,.4,1)}
+  100%{translate:0 0;rotate:0deg}}
+@media(prefers-reduced-motion:reduce){.fcard.dodging{animation:none!important}}
 .float.good,.float.bad,.float.unique{top:56%;translate:-50% calc(var(--n,0) * 21px);animation-name:labelPop}
 .float.good::before,.float.bad::before,.float.unique::before{inset:-6px -16px -5px -16px}
 .float.good b,.float.bad b,.float.unique b{font:small-caps 800 15px/1 var(--display);letter-spacing:.8px;-webkit-text-stroke:3.5px var(--ink);text-shadow:0 2px 0 var(--ink)}

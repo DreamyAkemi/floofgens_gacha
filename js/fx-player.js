@@ -223,7 +223,7 @@ FG.fx = (() => {
     const els = who === "camera" ? [document.getElementById("stage-box")] : who === "caster" ? [inst.ctx.caster] : who === "target" ? live.slice(0, 1) : live;
     for (const el of els) {
       if (M.kind === "center") { const f = R(fieldEl()), r = R(el), uu = unitOf(inst) || 1; add(el, (f.cx - r.cx) / uu * mv.c, (f.cy - r.cy) / uu * mv.c); if (mv.c > 0) out.get(el).z = true; }   // to the middle of the board (Polar's Center Stage), over the other cards
-      else if (["shake", "hop", "sink"].includes(M.kind || "shake")) add(el, mv.x, mv.y);
+      else if (["shake", "hop", "sink", "step"].includes(M.kind || "shake")) add(el, mv.x, mv.y);
       else add(el, line.x * mv.d, line.y * mv.d);   // recoil and lunge both move along the caster -> target line
     }
   };

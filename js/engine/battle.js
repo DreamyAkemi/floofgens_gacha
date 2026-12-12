@@ -341,7 +341,7 @@ FG.coverRedirect = (state, targets, consume = false) => {
 
 // ---- dodging (Polar) ----
 // An enemy attack on an ally can miss: no damage, none of its effects, and it is not a hit (no energy, no [Pyre], no [Lucky Seven]).
-// The chance is the best of the ally's `dodge` effects (`value` %, [Waltz]) and of its passive's `dodgeChance(state, owner, ability, p)`,
+// The chance is the best of the ally's `dodge` effects (`value` %) and of its passive's `dodgeChance(state, owner, ability, p)`,
 // which returns { chance, sure, taken } (Polar's Showoff: `sure` = a dodge for certain, `taken` = damage multiplier if it lands).
 // The passive's `dodgeResult(state, owner, attacker, dodged, p)` hears how each roll on its owner went (after the damage when it lands).
 // Reactions to a dodge (Polar's Riposte) wait until the enemy's action is over, like counters: the unitDodge hook.
@@ -351,8 +351,14 @@ const dodgeRoll = (state, caster, ability, target) => {
   const p = passiveOf(target), own = p && p.hook && FG.PASSIVES[p.hook];
   let chance = Math.max(0, ...target.effects.filter(e => e.type === "dodge").map(e => e.value || 0)), sure = false, taken = 1;
   if (own && own.dodgeChance) { const r = own.dodgeChance(state, target, ability, p); chance = Math.max(chance, r.chance || 0); sure = Boolean(r.sure); taken = r.taken ?? 1; }
-  if (chance <= 0 && !sure) return null;
-  const dodged = sure || state.rng.next() * 100 < chance;
+  const saver = target.effects.find(e => e.type === "sureDodge");   // [Waltz]: spent only when the attack would otherwise land
+  if (chance <= 0 && !sure && !saver) return null;
+  let dodged = sure || (chance > 0 && state.rng.next() * 100 < chance);
+  if (!dodged && saver) {
+    dodged = true;
+    target.effects = target.effects.filter(e => e.buffKey !== saver.buffKey);
+    emit(state, { type: "effect", targetId: target.id, label: `${saver.name} used`, kind: "dispel", name: saver.name, good: true });
+  }
   const done = () => { if (own && own.dodgeResult) own.dodgeResult(state, target, caster, dodged, p); };
   if (dodged) {
     log(state, `  ${target.name} dodges!`);
@@ -639,7 +645,7 @@ FG.buffSpec = effect => {
   if (effect.type === "buff") {
     const def = FG.NAMED_BUFFS[effect.id];
     if (!def) throw new Error(`Unknown named buff ${effect.id}`);
-    return { key: effect.id, name: def.name, good: def.good !== false, icon: def.icon, description: def.description, tickOn: def.tickOn, skipTick: effect.skipTick, unique: def.unique, aura: def.aura, core: !def.generic,
+    return { key: effect.id, name: def.name, good: def.good !== false, icon: def.icon, description: def.description, tickOn: def.tickOn, skipTick: effect.skipTick, unique: def.unique, untilUsed: def.untilUsed, aura: def.aura, core: !def.generic,
       parts: def.effects.map(p => ({ ...p })) };
   }
   const v = effect.value || 0, el = effect.element ? ` ${effect.element}` : "";
@@ -697,6 +703,7 @@ const noRoom = (state, target, name, good) => {
 const ownAction = (state, caster, target) => Boolean(caster) && caster === target && state.current === caster;
 
 const applyBuff = (state, target, spec, duration, caster) => {
+  if (spec.untilUsed) duration = Infinity;   // [Waltz]: no turn count, it stays until it is used
   if (spec.unique && caster) {   // a "unique" buff (DRLa's [Marked]) lives on one unit per caster: putting it elsewhere takes it off the old one
     for (const u of [...state.allies, ...state.enemies]) if (u !== target && u.effects.some(e => e.buffKey === spec.key && e.sourceId === caster.id)) {
       u.effects = u.effects.filter(e => !(e.buffKey === spec.key && e.sourceId === caster.id));

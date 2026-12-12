@@ -131,11 +131,12 @@ FG.NAMED_BUFFS = {
     description: "Dodge chance +20% (up to 70%). Each dodge gives 2 [Flourish] instead of 1",
     effects: [{ type: "dodgeBonus", value: 20 }],
   },
-  // Polar's ultimate, on every ally: any enemy attack, area attacks included, has a 70% chance to miss them (see dodgeRoll in js/engine/battle.js)
+  // Polar's ultimate, on every ally: the next enemy attack that would hit them misses, area attacks included. It has no turn count:
+  // it stays until it is used (untilUsed). Polar's own dodge roll comes first, so Waltz is only spent when it saves him (dodgeRoll in js/engine/battle.js)
   waltz: {
-    name: "Waltz", good: true, icon: "dodge",
-    description: "70% chance to dodge enemy attacks, area attacks included",
-    effects: [{ type: "dodge", value: 70 }],
+    name: "Waltz", good: true, icon: "dodge", untilUsed: true,
+    description: "The next enemy attack that would hit this ally misses, area attacks included. Lasts until it is used",
+    effects: [{ type: "sureDodge" }],
   },
   // Polar's Cut In: on ONE other ally per caster. The next single-target attack aimed at it hits Polar instead (then it is gone)
   cutIn: {
@@ -180,7 +181,7 @@ FG.NAMED_BUFFS = {
   },
   // Oarebt's ultimate: on every ally; counts the holder's own turns. Weakness hits on enemies do x1.7 instead of x1.5.
   rallyingCheer: {
-    name: "Rallying Cheer", good: true, icon: "spd",
+    name: "Rallying Cheer", good: true, icon: "cheer",   // Oarebt's pom-pom
     effects: [{ type: "statMod", stat: "spd", value: 0.1 }, { type: "weaknessMod", value: 1.7 }],
   },
   // Baton Pass: on the ally who was passed the baton, for their next turn only.

@@ -1766,7 +1766,7 @@ test("Polar: [Cut In] sends the next single-target attack on that ally to Polar 
 test("Polar: Bullet Ballet fires 3 + [Flourish] shots (8 max) without spending it, then +2 [Flourish] and [Waltz] on every ally", () => {
   const shots = n => {
     const { s, po } = polarSetup(n);
-    s.active = s.allies.indexOf(po); s.phase = "player"; po.energy = 100;
+    s.active = s.allies.indexOf(po); s.phase = "player"; po.energy = FG.ultCost(po);
     const from = s.events.length;
     FG.act(s, "ultimate", FG.targetableEnemies(s)[0].id);
     return { s, po, n: s.events.slice(from).filter(ev => ev.type === "damage" && ev.by === po.id).length };
@@ -1780,16 +1780,40 @@ test("Polar: Bullet Ballet fires 3 + [Flourish] shots (8 max) without spending i
   assert.strictEqual(shots(1).po.stack.count, 3, "+2 after the shots");
 });
 
-test("[Waltz]: an ally dodges any attack 70% of the time (no Riposte: only Polar ripostes)", () => {
+test("Bullet Ballet costs 120 energy", () => {
+  const { po } = polarSetup(0);
+  assert.strictEqual(FG.ultCost(po), 120);
+});
+
+test("[Waltz]: the next attack that would hit misses, then it is gone; it has no turn count (no Riposte: only Polar ripostes)", () => {
   const { s, po, e } = polarSetup(0);
   const friend = s.allies[1];
-  FG.engine.applyEffect(s, po, friend, { type: "buff", id: "waltz", duration: 1 });
-  s.rng = rng(0.65);
+  FG.engine.applyEffect(s, po, friend, { type: "buff", id: "waltz" });
+  const w = friend.effects.find(x => x.buffKey === "waltz");
+  assert.strictEqual(w.turns, Infinity, "lasts until used");
+  s.rng = rng(0.99);
   const fh = friend.hp, ehp = e.hp;
   enemyAttack(s, e, null);
-  assert.strictEqual(friend.hp, fh, "dodged the area attack");
+  assert.strictEqual(friend.hp, fh, "dodged the area attack for sure");
   assert.ok(po.hp < po.maxHp, "Polar without Waltz at 0 Flourish was hit");
   assert.strictEqual(e.hp, ehp, "no riposte");
+  assert.ok(!friend.effects.some(x => x.buffKey === "waltz"), "used up");
+  enemyAttack(s, e, null);
+  assert.ok(friend.hp < fh, "the next one lands");
+});
+
+test("[Waltz] on Polar: his own dodge roll comes first, Waltz is only spent when it would have hit", () => {
+  const { s, po, e } = polarSetup(5);
+  FG.engine.applyEffect(s, po, po, { type: "buff", id: "waltz" });
+  s.rng = rng(0.01);   // his own roll succeeds
+  const ph = po.hp;
+  enemyAttack(s, e, po);
+  assert.strictEqual(po.hp, ph);
+  assert.ok(po.effects.some(x => x.buffKey === "waltz"), "Waltz kept: he dodged on his own");
+  s.rng = rng(0.99);   // his own roll fails: Waltz saves him
+  enemyAttack(s, e, po);
+  assert.strictEqual(po.hp, ph);
+  assert.ok(!po.effects.some(x => x.buffKey === "waltz"), "Waltz spent");
 });
 
 let failed = 0;

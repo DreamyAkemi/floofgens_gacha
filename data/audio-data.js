@@ -821,6 +821,10 @@ FG.AUDIO = {
       { "type": "crackle", "n": 2, "spread": 0.1, "freq": 3000, "filter": "highpass", "vol": 0.8 },
       { "type": "crackle", "n": 2, "spread": 0.08, "freq": 2200, "filter": "bandpass", "vol": 0.7, "at": 0.16 },
       { "type": "noise", "len": 0.55, "vol": 0.55, "freq": 600, "q": 1, "filter": "bandpass", "sweep": 4000, "attack": 0.4, "at": 0.06 } ] },
+    polarTornado: { name: "Polar · Bullet Ballet (the tornado roars, then dies away)", layers: [
+      { "type": "noise", "len": 1.9, "vol": 0.5, "freq": 220, "q": 0.8, "filter": "lowpass", "sweep": 520, "attack": 0.35 },
+      { "type": "noise", "len": 1.7, "vol": 0.32, "freq": 900, "q": 3, "filter": "bandpass", "sweep": 1600, "attack": 0.5, "at": 0.1 },
+      { "type": "noise", "len": 1.2, "vol": 0.18, "freq": 2400, "q": 5, "filter": "bandpass", "sweep": 1300, "attack": 0.4, "at": 0.35 } ] },
     polarBalletShot: { name: "Polar · Bullet Ballet (one shot of the volley)", vary: 1.4, layers: [
       { "type": "noise", "len": 0.01, "vol": 0.85, "freq": 6000, "q": 0.7, "filter": "highpass" },
       { "type": "noise", "len": 0.07, "vol": 0.85, "freq": 2800, "q": 0.8, "filter": "bandpass", "sweep": 800, "drive": 0.7 },

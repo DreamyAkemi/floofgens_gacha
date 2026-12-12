@@ -933,9 +933,8 @@
       } else if (ev.type === "dodge" && card) {   // an enemy attack missed (Polar's dodge, [Waltz]): no damage, the card side-steps
         FG.floatText(card, "Dodged!", "dodge");
         chatSay({ sub: true, cls: "heal", unit, text: "Dodges the attack!" });
-        card.classList.remove("dodging"); void card.offsetWidth; card.classList.add("dodging");
-        setTimeout(() => card.classList.remove("dodging"), 520);
-        if (FG.fx && FG.fx.has("polarDodge")) FG.fx.playOn("polarDodge", card); else FG.audio.play("swingPhys");   // a mint ghost of the card and a whiff
+        if (FG.fx && FG.fx.has("polarDodge")) FG.fx.playOn("polarDodge", card);   // the card side-steps (a "step" motion), leaving a mint ghost where it stood
+        else { card.classList.remove("dodging"); void card.offsetWidth; card.classList.add("dodging"); setTimeout(() => card.classList.remove("dodging"), 640); FG.audio.play("swingPhys"); }
         await sleep(420);
       } else if (ev.type === "hpCost" && card) {   // an ability paid for with HP (Godking's skills)
         view.hp[ev.targetId] = ev.hpAfter;

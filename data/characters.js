@@ -637,15 +637,15 @@ FG.characters = [
       "name": "Bullet Ballet",
       "vfx": "polarBallet",
       "approach": "ranged",
-      "description": "Fires 3 shots, plus 1 per [Flourish] (8 at most), each dealing (45% ATK, Single) Wind Physical damage to a random enemy target. [Flourish] is not spent. Then Polar gains 2 [Flourish], and every ally gains [Waltz] for 1T.",
+      "description": "Fires 3 shots, plus 1 per [Flourish] (8 at most), each dealing (45% ATK, Single) Wind Physical damage to a random enemy target. [Flourish] is not spent. Then Polar gains 2 [Flourish], and every ally gains [Waltz]: the next enemy attack that would hit them misses.",
       "damageType": "physical",
       "power": 45,
       "target": "allEnemies",
       "volley": { "base": 3, "per": 1, "max": 8 },
-      "energyCost": 100,
+      "energyCost": 120,
       "effects": [
         { "type": "setCharge", "id": "flourish", "add": 2, "to": "self" },
-        { "type": "buff", "id": "waltz", "duration": 1, "to": "allies" }
+        { "type": "buff", "id": "waltz", "to": "allies" }
       ]
     },
     "passive": {

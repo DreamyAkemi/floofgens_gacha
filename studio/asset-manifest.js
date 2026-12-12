@@ -101,6 +101,7 @@ FG.ASSET_MANIFEST = [
  { "path": "assets/ui/status-atk.svg", "bytes": 199 },
  { "path": "assets/ui/status-burn.svg", "bytes": 436 },
  { "path": "assets/ui/status-burrow.svg", "bytes": 570 },
+ { "path": "assets/ui/status-cheer.svg", "bytes": 1677 },
  { "path": "assets/ui/status-corrupt.svg", "bytes": 2780 },
  { "path": "assets/ui/status-def.svg", "bytes": 151 },
  { "path": "assets/ui/status-dmg.svg", "bytes": 165 },
