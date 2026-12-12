@@ -6,7 +6,7 @@ change the perks there, then run it again.
 - Each perk can be taken **once** per run (no stacking).
 - "Offered when" = the perk only shows up in picks if the party has that character, role or element.
 - A pick offers 3 perks of one rarity. Odds per round are below.
-- Total: **76 perks**.
+- Total: **77 perks**.
 
 ## Bronze (28)
 
@@ -90,7 +90,7 @@ change the perks there, then run it again.
 | **Glass Cannon** *(cursed)* | Every ally deals +50% damage, but has 30% less Max HP. | always |
 | **Sugar Rush** *(cursed)* | Every ally: SPD +25, but healing they receive is 30% weaker. | always |
 
-## Prismatic (9)
+## Prismatic (10)
 
 | Perk | What it does | Offered when |
 |---|---|---|
@@ -103,6 +103,7 @@ change the perks there, then run it again.
 | **Hollow Throne** | [Dread] can stack to 9. Soul Rend only consumes half of the target's [Dread] (rounded up) and also hits the adjacent enemies for 25% of its damage. While Godking has [Communion], overhealing from his lifesteal becomes a Shield instead, up to 10% of that ally's Max HP. | Godking in the party |
 | **Malware.zip** | Mlem can implant 2 [Weakness] on a target, and his ultimate implants one on every enemy it hits. His implants last 2T longer and add +25% more weakness damage. Mlem also gets +30% Max HP and +40% Cosmic DMG. | Mlem in the party |
 | **Undying Ember** | When Saffra uses Ashfall with 100 [Pyre], she gets 50 [Pyre] back. Ashfall no longer uses up Burns: they still erupt, then stay on with their duration back to full. | Saffra in the party |
+| **Showstopper** | Polar can hold 6 [Flourish] instead of 5, and his Riposte fires twice. | Polar in the party |
 
 ## Odds
 

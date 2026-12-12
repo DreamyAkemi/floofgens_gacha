@@ -334,6 +334,7 @@ FG.PASSIVES.showoff = {
     FG.engine.emit(state, { type: "act", casterId: owner.id, name: r.name, cost: 0, spGain: 0, passive: true, counter: true, vfx: r.vfx, element: owner.char.element, dtype: "physical", approach: "ranged", say: `${owner.name}: ${r.name}!` });
     FG.engine.log(state, `${owner.name}: ${r.name}`);
     const hit = { name: r.name, damageType: "physical", element: owner.char.element, power: r.power, target: "enemy", vfx: r.vfx };
-    FG.engine.allyReaction(state, owner, hit, () => FG.engine.dealDamage(state, owner, hit, attacker, {}));
+    const shots = state.endless ? FG.Endless.tweak(state, owner, "riposteShots", 1) : 1;   // Gauntlet: Showstopper fires twice
+    FG.engine.allyReaction(state, owner, hit, () => { for (let i = 0; i < shots && attacker.alive; i++) FG.engine.dealDamage(state, owner, hit, attacker, {}); });
   },
 };

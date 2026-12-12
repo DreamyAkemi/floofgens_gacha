@@ -664,6 +664,25 @@ test("Undying Ember: a full-Pyre Ashfall gives 50 Pyre back and leaves the Burns
   assert.ok(low.foes.every(e => e.effects.some(x => x.type === "burn")), "Burns still stay with the perk");
 });
 
+test("Showstopper: Polar holds 6 [Flourish] and every Riposte fires twice", () => {
+  const riposte = items => {
+    const s = roundWith(["Polar", "DRLa", "Erlyn"], items), po = ally(s, "Polar"), e = FG.engine.living(s.enemies)[0];
+    e.hp = e.maxHp = 1e6; po.hitStreak = 9;   // pity: the next attack is dodged for sure
+    const move = { name: "Swipe", damageType: "physical", element: "None", power: 100, target: "enemy" };
+    e.moves = [move]; e.moveIndex = 0; e.intent = { move, targetIds: [po.id] };
+    s.phase = "enemy"; s.activeEnemy = e; s.current = e;
+    const from = s.events.length; FG.stepEnemy(s);
+    return { po, shots: s.events.slice(from).filter(ev => ev.type === "damage" && ev.vfx === "polarRiposte").length };
+  };
+  const on = riposte(["showstopper"]), off = riposte([]);
+  assert.strictEqual(on.po.stack.max, 6);
+  assert.strictEqual(off.po.stack.max, 5);
+  assert.strictEqual(on.shots, 2, "two Riposte shots");
+  assert.strictEqual(off.shots, 1, "one without it");
+  on.po.stack.count = 6;
+  assert.strictEqual(FG.PASSIVES.showoff.dodgeChance(null, on.po, {}, on.po.char.passive).chance, 70, "6 Flourish: 70%, still the cap");
+});
+
 // ---- the second batch of perks ----
 const turnOf = (s, name) => { const u = ally(s, name); s.active = s.allies.indexOf(u); s.current = u; s.phase = "player"; s.sp = 5; return u; };
 const tough = s => { for (const e of FG.engine.living(s.enemies)) { e.hp = e.maxHp = 1e6; } return FG.engine.living(s.enemies); };

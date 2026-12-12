@@ -308,4 +308,6 @@ FG.ENDLESS_ITEMS = {
     } } },
   undyingEmber:   { name: "Undying Ember", tier: "prismatic", only: { character: "Saffra" }, text: "When Saffra uses Ashfall with 100 [Pyre], she gets 50 [Pyre] back. Ashfall no longer uses up Burns: they still erupt, then stay on with their duration back to full.",
     tweaks: { pyreRefund: (v, u) => u.name === "Saffra" ? 0.5 : v, burnRefresh: (v, u) => u.name === "Saffra" ? 2 : v } },
+  showstopper:    { name: "Showstopper", tier: "prismatic", only: { character: "Polar" }, text: "Polar can hold 6 [Flourish] instead of 5, and his Riposte fires twice.",
+    tweaks: { "chargeMax:flourish": () => 6, riposteShots: (v, u) => u.name === "Polar" ? 2 : v } },
 };
