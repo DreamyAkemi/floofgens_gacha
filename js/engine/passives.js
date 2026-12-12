@@ -294,9 +294,9 @@ FG.PASSIVES.kindling = {
   unitHit(state, owner, target, attacker, amount, p) {
     const ward = target.effects.find(e => e.type === "pyreWard" && e.sourceId === owner.id);
     if (!ward || !attacker.alive) return;
-    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Pyre Ward", cost: 0, spGain: 0, passive: true, counter: true, vfx: "pyreWard", element: "Fire", dtype: "magic", say: `${owner.name}'s ward flares!` });
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Pyre Ward", cost: 0, spGain: 0, passive: true, counter: true, vfx: "saffraWardHit", approach: "ranged", element: "Fire", dtype: "magic", say: `${owner.name}'s ward flares!` });
     FG.engine.log(state, `${owner.name}: Pyre Ward`);
-    const hit = { name: "Pyre Ward", damageType: "magic", element: ward.element || "Fire", power: ward.power, target: "enemy", vfx: "pyreWard" };
+    const hit = { name: "Pyre Ward", damageType: "magic", element: ward.element || "Fire", power: ward.power, target: "enemy", vfx: "saffraWardHit" };
     FG.engine.allyReaction(state, owner, hit, () => {
       FG.engine.dealDamage(state, owner, hit, attacker, {});
       if (attacker.alive) FG.engine.applyEffect(state, owner, attacker, { type: "buff", id: "burn", duration: p.burnDuration, skipTick: true });   // given during the enemy's action: it still burns at the start of its next two turns

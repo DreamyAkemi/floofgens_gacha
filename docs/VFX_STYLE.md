@@ -189,6 +189,23 @@ Sounds are in C minor: breathy whooshes, a moaning choir, deep taiko and a gong,
 
 Provoke is anyone's debuff, so its icon is generic (`assets/ui/status-provoke.svg`, the shape of the anger mark 💢).
 
+## Saffra (Fire, golden cheetah mage)
+
+`data/fx-saffra.js`, drawn by `tools/fx-art/saffra.js`. Fire that is always a little magical: ember red, orange and cream flame,
+gold for her sparks, grey ash and smoke. Flames are drawn as licking tongues in rows (`flame`, `fireRow`), never as soft glows.
+Cinder Flick: a cinder sparks between her fingers, spins across to the target and pops, and Burn's flames lick up the card. Pyre Ward:
+a diamond is traced in light on the ally, its eight facets fill with flame-glass around a rune, a glint sweeps across it, then it
+breaks into shards and embers circle the card; it draws its own buff, so the generic pop is covered. When the ward is hit
+(`saffraWardHit`), a facet flashes on the warded ally and a shard ricochets to the attacker, bursting into a Burn flame. Flare: a
+fireball swells on the target and detonates with a shockwave, side bursts, smoke and embers; when the target was already Burning
+(played with `count` 1), its flames are first pulled into the fireball. Ashfall scales with the [Pyre] it spends (the cast's `count`):
+under 70: 3 cinders; 70 to 89: 5 larger ones; 90+: 7 of the largest, with a red flash across the sky. The sky turns smoky amber and ash
+drifts down, burning cinders streak onto the target, then a pillar of fire erupts with a shockwave, a smoke mushroom and embers. Every
+tier has the same impact time (more cinders simply fall faster), and a "Pyre ×n!" stamp lands on the card.
+Sounds are in A minor: crackles, woofs of ignition, a bright glassy chime for the ward, deep booms for the cinders.
+
+Burn is anyone's debuff, so its tick (`burnTick`, sound `burnCrackle`) is generic.
+
 ## How to make a new kit
 
 1. Write `tools/fx-art/<character>.js` like `drla.js`: draw each ability with the kit in `tools/fx-art/water-kit.js` (crests, slivers,

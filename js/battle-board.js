@@ -874,6 +874,7 @@
           castMs = FG.vfx.cast(ev.vfx, { caster, targets: (onAllies ? aheadIds : foes).slice(0, 5).map(id => cards[id]), color: actCtx.color,
             opt: ev.stacks != null ? Object.assign({}, ev.vfxOpt, { count: ev.stacks }) : ev.vfxOpt });   // stacks: an attack that grows with them plays for their count (Soul Rend)
           if (castMs && ev.stacks && ev.vfx === "godkingSoulRend") { const main = cards[foes[0]]; setTimeout(() => main && FG.floatText(main, `Dread ×${ev.stacks}!`, "combo"), castMs); }
+          if (castMs && ev.stacks && ev.vfx === "saffraAshfall") { const main = cards[foes[0]]; setTimeout(() => main && FG.floatText(main, `Pyre ×${Math.round(ev.stacks)}!`, "combo"), castMs); }
           if (castMs && ["batonPass", "pepTalk"].includes(ev.vfx) && !FG.fx.sounds(ev.vfx).cast) FG.audio.play("cheer");
           if (castMs && ev.vfx === "rallyingCheer") FG.audio.play("cheerBig");
           if (castMs && ev.vfx === "swarm") FG.audio.play("squeakSwarm");   // squeaks for as long as the rats run

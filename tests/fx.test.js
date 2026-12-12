@@ -434,6 +434,24 @@ test("Soloko's kit: painted bling effects, his Jackpot follow-up, and anyone's P
   assert.ok(sfx.statusParalyze && FG.VFX.fx.statusParalyze.markers.some(m => m.name === "statusParalyze"));
 });
 
+test("Saffra's kit: painted fire effects, a diamond Pyre Ward, Ashfall sized by its Pyre, and anyone's Burn", () => {
+  const FG = fresh(), FX = FG.fxCore, sfx = FG.AUDIO.sfx, C = FG.characters.find(c => c.name === "Saffra");
+  const ids = [C.basic.vfx, ...C.moves.map(m => m.vfx), C.ultimate.vfx];
+  same(ids, ["saffraFlick", "saffraWard", "saffraFlare", "saffraAshfall"]);
+  for (const id of [...ids, "saffraWardHit"]) {
+    const d = FG.VFX.fx[id]; assert.ok(d, `${id} is in the library`);
+    same(FX.validate(d), [], id);
+    for (const m of d.markers) if (m.type === "sound") assert.ok(sfx[m.name] && m.name.startsWith("saffra"), `${id}: ${m.name}`);
+  }
+  for (const id of ["saffraFlick", "saffraFlare", "saffraAshfall", "saffraWardHit"]) assert.ok(FX.ownSounds(FG.VFX.fx[id]).cast && FX.ownSounds(FG.VFX.fx[id]).hit, `${id}: its own cast and hit sounds`);
+  assert.ok(FG.VFX.fx.saffraWard.tags.includes("allies") && FG.VFX.fx.saffraWard.tags.includes("covers-status"), "Pyre Ward is cast on her own side and draws its own diamond");
+  // Ashfall's tiers: more Pyre, more cinders (one impact at any count)
+  const cinders = n => FX.withOverrides(FG.VFX.fx.saffraAshfall, { count: n }).markers.filter(m => m.name === "saffraCinderFall").length;
+  assert.ok(cinders(50) < cinders(75) && cinders(75) < cinders(100), `${cinders(50)} < ${cinders(75)} < ${cinders(100)}`);
+  // Burn is generic: its tick plays anyone's crackle
+  assert.ok(FG.VFX.fx.burnTick && sfx.burnCrackle); same(FX.validate(FG.VFX.fx.burnTick), []);
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

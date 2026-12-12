@@ -151,7 +151,7 @@ FG.act = (state, key, targetId) => {
   const cost = state.endless ? FG.Endless.costHook(state, unit, key, entry) : FG.abilityCost(unit, entry.ability);   // Endless items can make a skill free
   state.sp = cap(state.sp - cost + (entry.ability.spGain || 0), FG.maxSp(state));
   let ability = entry.ability;
-  if (key === "ultimate" && ability.pyre) ability = { ...ability, power: ability.power + (ability.perEnergy || 0) * unit.energy };   // Ashfall: stronger per [Pyre] spent
+  if (key === "ultimate" && ability.pyre) ability = { ...ability, power: ability.power + (ability.perEnergy || 0) * unit.energy, pyreSpent: unit.energy };   // Ashfall: stronger per [Pyre] spent
   if (key === "ultimate") unit.energy = 0;
   else gainEnergy(unit, FG.energyGain(key, entry.ability));
 
@@ -399,7 +399,9 @@ const useAbilityNow = (state, caster, ability, targets) => {
   log(state, `${caster.name} uses ${ability.name}`);
   emit(state, { type: "act", casterId: caster.id, name: ability.name, cost: FG.abilityCost(caster, ability), spGain: ability.spGain || 0, dtype: ability.damageType, vfx: ability.vfx, element: FG.abilityElement(caster, ability),
     ...(ability.approach ? { approach: ability.approach } : {}), ...(ability.vfxOpt ? { vfxOpt: ability.vfxOpt } : {}), ult: Boolean(caster.kit && caster.kit.ultimate === ability),
-    ...(ability.stackBonus && targets[0] ? { stacks: FG.stacksOf(targets[0], ability.stackBonus.id) } : {}) });
+    ...(ability.stackBonus && targets[0] ? { stacks: FG.stacksOf(targets[0], ability.stackBonus.id) } : {}),
+    ...(ability.pyreSpent != null ? { stacks: ability.pyreSpent } : {}),   // Ashfall plays for the [Pyre] it spends
+    ...(ability.bonusVs && targets[0] ? { stacks: targets[0].effects.some(e => e.type === ability.bonusVs.effect) ? 1 : 0 } : {}) });   // Flare: count 1 on a Burning target
   const host = targets[0] || caster;
   const fx = ability.effects || [];
   for (const effect of fx.filter(e => e.before && e.to === "self")) applyEffect(state, caster, caster, effect);   // up before the hits (Godking's [Communion])
@@ -864,7 +866,7 @@ const burnHit = (state, unit, b, label = "Burn") => {
   const src = state.allies.concat(state.enemies).find(u => u.id === b.sourceId);
   if (!unit.alive || !src || !src.alive) return;
   log(state, `${unit.name}: ${label}`);
-  dealDamage(state, src, { name: "Burn", damageType: "magic", element: b.element || "Fire", power: b.power, target: "enemy", vfx: "burn" }, unit, {});
+  dealDamage(state, src, { name: "Burn", damageType: "magic", element: b.element || "Fire", power: b.power, target: "enemy", vfx: "burnTick" }, unit, {});
 };
 const burnTick = (state, unit) => { for (const b of unit.effects.filter(e => e.type === "burn")) burnHit(state, unit, b); };
 

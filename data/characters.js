@@ -243,6 +243,7 @@ FG.characters = [
     "stats": { "hp": 820, "atk": 50, "matk": 135, "def": 45, "mdef": 60, "spd": 102 },
     "basic": {
       "name": "Cinder Flick",
+      "vfx": "saffraFlick",
       "description": "Flicks a cinder at one enemy, dealing (60% MATK, Single) Fire Magic damage and inflicting Burn for 2T.",
       "damageType": "magic",
       "power": 60,
@@ -253,6 +254,7 @@ FG.characters = [
     "moves": [
       {
         "name": "Pyre Ward",
+        "vfx": "saffraWard",
         "description": "Grants [Pyre Ward] to one ally for 3T: enemies that hit it take Fire damage back and gain Burn. Only one ally can have it: casting it again moves it.",
         "target": "ally",
         "cost": 1,
@@ -261,6 +263,7 @@ FG.characters = [
       },
       {
         "name": "Flare",
+        "vfx": "saffraFlare",
         "description": "Deals (100% MATK, Blast) Fire Magic damage to the target and adjacent targets, +30% MATK against Burning targets.",
         "damageType": "magic",
         "power": 100,
@@ -273,6 +276,7 @@ FG.characters = [
     ],
     "ultimate": {
       "name": "Ashfall",
+      "vfx": "saffraAshfall",
       "description": "Needs at least 50 [Pyre] and spends all of it. Deals (120% MATK, Single) Fire Magic damage to one enemy, plus 4% MATK per [Pyre] spent (520% MATK at 100 [Pyre]), then every Burn on it erupts: it deals all of its remaining damage at once and is removed. Saffra's ultimate fills only from [Pyre], never from energy.",
       "damageType": "magic",
       "power": 120,
