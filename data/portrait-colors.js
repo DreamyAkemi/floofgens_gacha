@@ -77,8 +77,8 @@ FG.PORTRAIT_COLORS = {
     "#7c5638"
   ],
   "assets/portraits/polar.webp": [
-    "#3870c6",
-    "#c69a86"
+    "#3872c7",
+    "#cb9e8c"
   ],
   "assets/portraits/power.webp": [
     "#c46e40",
@@ -89,8 +89,8 @@ FG.PORTRAIT_COLORS = {
     "#457b70"
   ],
   "assets/portraits/saffra.webp": [
-    "#ae6b47",
-    "#685831"
+    "#b4573e",
+    "#6c512c"
   ],
   "assets/portraits/snowiecat.webp": [
     "#2f5fc1",
