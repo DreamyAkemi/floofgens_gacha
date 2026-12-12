@@ -1721,7 +1721,7 @@ test("Polar: each hit costs 2 [Flourish]; after 2 hits in a row the next attack 
   assert.strictEqual(po.hitStreak, 0);
 });
 
-test("Polar: dodges area attacks; at 5 [Flourish] the area hits that land deal 25% less; [Spotlight] adds 20% (80% max) and doubles the gain", () => {
+test("Polar: dodges area attacks; at 5 [Flourish] the area hits that land deal 25% less; [Spotlight] adds 20% (70% max) and doubles the gain", () => {
   const ref = polarSetup(0), full = polarSetup(5);
   ref.s.rng = rng(0.99); full.s.rng = rng(0.99);
   const a = ref.po.hp, b = full.po.hp;
@@ -1732,7 +1732,7 @@ test("Polar: dodges area attacks; at 5 [Flourish] the area hits that land deal 2
   FG.engine.applyEffect(s, po, po, { type: "buff", id: "spotlight", duration: 2 });
   assert.strictEqual(FG.PASSIVES.showoff.dodgeChance(s, po, {}, po.char.passive).chance, 40);
   po.stack.count = 5;
-  assert.strictEqual(FG.PASSIVES.showoff.dodgeChance(s, po, {}, po.char.passive).chance, 80, "capped");
+  assert.strictEqual(FG.PASSIVES.showoff.dodgeChance(s, po, {}, po.char.passive).chance, 70, "capped");
   po.stack.count = 1; s.rng = rng(0.3);
   enemyAttack(s, e, null);   // area attack: 30 < 40, dodged
   assert.strictEqual(po.stack.count, 3, "Spotlight: +2 per dodge");
