@@ -345,25 +345,19 @@ body.portrait-board:has(#battle-board:not([hidden])) #battle-main{padding-top:en
 @keyframes ascTwinkle{0%,58%,100%{opacity:0;transform:scale(.2) rotate(0)}70%{opacity:1;transform:scale(1) rotate(25deg)}84%{opacity:0;transform:scale(.35) rotate(45deg)}}
 @keyframes ascSheen{0%,72%{background-position:160% 0}100%{background-position:-60% 0}}
 
-/* the gold frame and its sheen, on a battle card and on the profile portrait */
-.fcard.ascended{background:transparent;border-color:transparent;box-shadow:none}
-.fcard.ascended .fcard-inner{border-color:transparent}
-.fcard.ascended .fcard-art{background:radial-gradient(ellipse at 50% 38%,#fff6cf,#f1cf7a 55%,#c9963a)}
-.fcard.ascended::after,.asc-frame{content:"";position:absolute;inset:-3px;z-index:1;pointer-events:none;background:url("assets/ui/frame-ascended.webp") center/100% 100% no-repeat;
-  filter:drop-shadow(2px 3px 0 #3b261455)}
-.fcard.ascended::before,.asc-portrait::after{content:"";position:absolute;inset:-3px;z-index:2;pointer-events:none;
+/* the gold frame: on a battle card it simply replaces the parchment card frame (same size, same layout); the sheen sweeps the gold only */
+.has-cardFrame .fcard.ascended{background-image:url("assets/ui/frame-ascended.webp")}
+.has-cardFrame .fcard.ascended::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
   background:linear-gradient(115deg,transparent 40%,#fff8d8 49%,#ffffff 50%,#fff8d8 51%,transparent 60%) 160% 0/250% 100% no-repeat;
-  -webkit-mask:url("assets/ui/frame-ascended.webp") center/100% 100% no-repeat;mask:url("assets/ui/frame-ascended.webp") center/100% 100% no-repeat;
+  -webkit-mask:url("assets/ui/frame-ascended-gold.webp") center/100% 100% no-repeat;mask:url("assets/ui/frame-ascended-gold.webp") center/100% 100% no-repeat;
   mix-blend-mode:soft-light;animation:ascSheen 7s ease-in-out infinite}
-.fcard.ascended .fcard-name{z-index:3;top:11%;text-shadow:0 0 4px #fff4c8,0 0 4px #fff4c8}
-.fcard.ascended.down::after,.fcard.ascended.down::before{filter:grayscale(1)}
+.has-cardFrame .fcard.ascended.down::before{display:none}
 .fcard-art .asc-halo{top:40%}
 
-.asc-portrait{position:relative;aspect-ratio:560/662;background:radial-gradient(ellipse at 50% 40%,#fff6cf,#f1cf7a 58%,#c9963a);isolation:isolate}
-.asc-portrait>img{position:absolute;left:7%;top:7%;width:86%!important;height:86%;object-fit:contain}
-.asc-portrait .asc-fx{inset:5%}
-.asc-portrait .asc-frame{inset:0}
-.asc-portrait::after{inset:0}
+/* the profile portrait: no frame, just the halo behind and the particles in front */
+.asc-portrait{position:relative;isolation:isolate}
+.asc-portrait>img{position:relative;z-index:0;display:block}
+.asc-portrait .asc-halo{z-index:-1}
 
 /* character menu: no gold frame there (its own frame holds the role badge), but the halo, particles and a gold glow */
 .ccard.ascended{box-shadow:0 0 0 2px #f2c14e,0 0 14px #ffd45a99,3px 4px 0 #0005}
@@ -384,4 +378,4 @@ body.portrait-board:has(#battle-board:not([hidden])) #battle-main{padding-top:en
 .ee-ascend b{display:block;font:small-caps 800 18px var(--display);color:#6b4410}
 .ee-ascend span{font-size:13.5px;color:#4a3216}
 
-@media (prefers-reduced-motion:reduce){.asc-halo,.asc-fx i,.fcard.ascended::before,.asc-portrait::after{animation:none}.asc-fx{display:none}}
+@media (prefers-reduced-motion:reduce){.asc-halo,.asc-fx i,.fcard.ascended::before{animation:none}.asc-fx{display:none}}

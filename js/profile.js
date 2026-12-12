@@ -75,7 +75,7 @@ FG.openProfile = (c, unit) => {
   const asc = FG.ascendedOf ? FG.ascendedOf(c) : null;   // an Ascended skin: gold frame and the element's particles
   FG.$("detail").innerHTML = `
     <div class="detail">
-      <div class="detail-art">${asc ? `<div class="asc-portrait">${FG.ascendHalo(asc)}<img src="${c.image}" alt="${FG.escapeText(c.name)}">${FG.ascendFx(asc, 14)}<span class="asc-frame"></span></div>` : `<img src="${c.image}" alt="${FG.escapeText(c.name)}">`}${!unit && FG.skinsOf && FG.skinsOf(c).length > 1 ? `
+      <div class="detail-art">${asc ? `<div class="asc-portrait">${FG.ascendHalo(asc)}<img src="${c.image}" alt="${FG.escapeText(c.name)}">${FG.ascendFx(asc, 14)}</div>` : `<img src="${c.image}" alt="${FG.escapeText(c.name)}">`}${!unit && FG.skinsOf && FG.skinsOf(c).length > 1 ? `
         <div class="skin-pick"><div class="skin-label">Skins</div><div class="skin-row">${FG.skinsOf(c).map(sk => skinButton(c, sk)).join("")}</div></div>` : ""}</div>
       <div>
         <div class="eyebrow">${unit ? "IN BATTLE" : "CHARACTER PROFILE"}</div>
