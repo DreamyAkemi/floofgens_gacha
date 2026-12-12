@@ -103,7 +103,7 @@ change the perks there, then run it again.
 | **Hollow Throne** | [Dread] can stack to 9. Soul Rend only consumes half of the target's [Dread] (rounded up) and also hits the adjacent enemies for 25% of its damage. While Godking has [Communion], overhealing from his lifesteal becomes a Shield instead, up to 10% of that ally's Max HP. | Godking in the party |
 | **Malware.zip** | Mlem can implant 2 [Weakness] on a target, and his ultimate implants one on every enemy it hits. His implants last 2T longer and add +25% more weakness damage. Mlem also gets +30% Max HP and +40% Cosmic DMG. | Mlem in the party |
 | **Undying Ember** | When Saffra uses Ashfall with 100 [Pyre], she gets 50 [Pyre] back. Ashfall no longer uses up Burns: they still erupt, then stay on with their duration back to full. | Saffra in the party |
-| **Showstopper** | Polar can hold 6 [Flourish] instead of 5, and his Riposte fires twice. | Polar in the party |
+| **Showstopper** | Polar can hold 6 [Flourish] instead of 5, and his dodge chance can reach 80% instead of 70%. Bullet Ballet fires up to 9 shots instead of 8, and his Riposte fires twice. | Polar in the party |
 
 ## Odds
 

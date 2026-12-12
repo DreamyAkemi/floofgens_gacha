@@ -283,6 +283,7 @@ FG.stacksOf = (unit, id) => { const e = unit.effects.find(x => x.type === "stack
 
 // Add stacks (up to the type's max). A new stack debuff takes a debuff slot like any other (oldest pushed out).
 // A stack type's cap (a Gauntlet perk can raise it: Cheese Wheel lets [Rats] go to 7).
+const volleyMax = (state, caster, ability) => state.endless ? FG.Endless.tweak(state, caster, "volleyMax", ability.volley.max) : ability.volley.max;   // Gauntlet: Showstopper (9 shots)
 const stackMax = (state, id) => { const max = FG.STACK_TYPES[id].max; return state.endless ? FG.Endless.tweak(state, null, `stackMax:${id}`, max) : max; };
 const addStacks = (state, target, id, n, ownerId) => {
   const def = FG.STACK_TYPES[id], max = stackMax(state, id);
@@ -449,7 +450,7 @@ const useAbilityNow = (state, caster, ability, targets) => {
     ...(ability.approach ? { approach: ability.approach } : {}), ...(ability.vfxOpt ? { vfxOpt: ability.vfxOpt } : {}), ult: Boolean(caster.kit && caster.kit.ultimate === ability), skill: Boolean(caster.kit && caster.kit.moves && caster.kit.moves.some(m => m.name === ability.name)),
     ...(ability.stackBonus && targets[0] ? { stacks: FG.stacksOf(targets[0], ability.stackBonus.id) } : {}),
     ...(ability.pyreSpent != null ? { stacks: ability.pyreSpent } : {}),   // Ashfall plays for the [Pyre] it spends
-    ...(ability.volley ? { volley: Math.min(ability.volley.max, ability.volley.base + ability.volley.per * (caster.stack ? caster.stack.count : 0)) } : {}),   // Bullet Ballet: its shot count
+    ...(ability.volley ? { volley: Math.min(volleyMax(state, caster, ability), ability.volley.base + ability.volley.per * (caster.stack ? caster.stack.count : 0)) } : {}),   // Bullet Ballet: its shot count
     ...(ability.bonusVs && targets[0] ? { stacks: targets[0].effects.some(e => e.type === ability.bonusVs.effect) ? 1 : 0 } : {}) });   // Flare: count 1 on a Burning target
   const host = targets[0] || caster;
   const fx = ability.effects || [];
@@ -460,7 +461,7 @@ const useAbilityNow = (state, caster, ability, targets) => {
   let last = targets[targets.length - 1];
   const dodged = new Set();   // allies who dodged this attack: its effects miss them too
   if (ability.volley) {   // Polar's Bullet Ballet: `base` shots + `per` per stack of his own resource (up to `max`), each at a random enemy
-    const v = ability.volley, n = Math.min(v.max, v.base + v.per * (caster.stack ? caster.stack.count : 0));
+    const v = ability.volley, n = Math.min(volleyMax(state, caster, ability), v.base + v.per * (caster.stack ? caster.stack.count : 0));
     for (let i = 0; i < n; i++) {
       const foes = reachable(opposingSide(state, caster));
       if (!foes.length) break;

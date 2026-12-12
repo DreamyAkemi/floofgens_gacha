@@ -679,8 +679,31 @@ test("Showstopper: Polar holds 6 [Flourish] and every Riposte fires twice", () =
   assert.strictEqual(off.po.stack.max, 5);
   assert.strictEqual(on.shots, 2, "two Riposte shots");
   assert.strictEqual(off.shots, 1, "one without it");
-  on.po.stack.count = 6;
-  assert.strictEqual(FG.PASSIVES.showoff.dodgeChance(null, on.po, {}, on.po.char.passive).chance, 70, "6 Flourish: 70%, still the cap");
+});
+test("Showstopper: the 6th [Flourish] adds dodge (80% cap with [Spotlight]), Bullet Ballet fires up to 9 shots", () => {
+  const chance = (items, n, spot) => {
+    const s = roundWith(["Polar", "DRLa", "Erlyn"], items), po = ally(s, "Polar");
+    po.stack.count = n;
+    if (spot) FG.engine.applyEffect(s, po, po, { type: "buff", id: "spotlight", duration: 2 });
+    return FG.PASSIVES.showoff.dodgeChance(s, po, {}, po.char.passive).chance;
+  };
+  assert.strictEqual(chance(["showstopper"], 5, false), 60);
+  assert.strictEqual(chance(["showstopper"], 6, false), 70, "the 6th stack: +10%");
+  assert.strictEqual(chance(["showstopper"], 6, true), 80, "with Spotlight: 80%");
+  assert.strictEqual(chance([], 5, true), 70, "without it: 70% cap");
+  const area = (items, n) => { const s = roundWith(["Polar", "DRLa", "Erlyn"], items), po = ally(s, "Polar"); po.stack.count = n;
+    return FG.PASSIVES.showoff.dodgeChance(s, po, { target: "allEnemies" }, po.char.passive).taken; };
+  assert.strictEqual(area(["showstopper"], 5), 1, "area cut needs all 6");
+  assert.strictEqual(area(["showstopper"], 6), 0.75);
+  const ballet = items => {
+    const s = roundWith(["Polar", "DRLa", "Erlyn"], items), po = ally(s, "Polar");
+    for (const e of FG.engine.living(s.enemies)) e.hp = e.maxHp = 1e6;
+    po.stack.count = po.stack.max; po.energy = FG.ultCost(po); s.active = s.allies.indexOf(po); s.current = po; s.phase = "player";
+    const from = s.events.length; FG.act(s, "ultimate");
+    return s.events.slice(from).find(ev => ev.type === "act").volley;
+  };
+  assert.strictEqual(ballet(["showstopper"]), 9);
+  assert.strictEqual(ballet([]), 8);
 });
 
 // ---- the second batch of perks ----

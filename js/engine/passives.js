@@ -312,7 +312,8 @@ FG.PASSIVES.kindling = {
 FG.PASSIVES.showoff = {
   dodgeChance(state, owner, ability, p) {
     const n = owner.stack ? owner.stack.count : 0;
-    const chance = Math.min(p.maxDodge, p.baseDodge + p.perFlourish * n + FG.effectSum(owner, "dodgeBonus"));
+    const cap = state && state.endless ? FG.Endless.tweak(state, owner, "maxDodge", p.maxDodge) : p.maxDodge;   // Gauntlet: Showstopper raises it to 80%
+    const chance = Math.min(cap, p.baseDodge + p.perFlourish * n + FG.effectSum(owner, "dodgeBonus"));
     const area = Boolean(ability.aoe) || ability.target === "allEnemies";
     return { chance, sure: (owner.hitStreak || 0) >= p.pity, taken: area && owner.stack && n >= owner.stack.max ? p.aoeTaken : 1 };
   },

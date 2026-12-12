@@ -472,7 +472,7 @@ test("Polar's kit: Wind gunfire, a Center Stage that darkens the board and takes
   assert.ok(imp <= 0.1, `Riposte impact at ${imp}s`);
   // the finish: only 8 shots end on the gold bang
   const bang = n => FX.withOverrides(FG.VFX.fx.polarBalletFinale, { count: n }).markers.some(m => m.name === "polarBalletBang");
-  assert.ok(!bang(3) && !bang(6) && bang(8));
+  assert.ok(!bang(3) && !bang(6) && bang(8) && bang(9), "8 shots, and 9 with Showstopper (Gauntlet)");
   assert.ok(C.basic.approach === "ranged" && C.ultimate.approach === "ranged", "he shoots from where he stands");
 });
 

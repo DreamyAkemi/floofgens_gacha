@@ -193,7 +193,7 @@
   const dealtBonus = (caster, ability, target, element) => caster.mods.dealt + caster.mods.fns.reduce((s, f) => s + (f(caster, ability, target, element) || 0), 0);
 
   // A perk's `tweaks` change a number (or a rule) of a kit, in the Gauntlet only: tweak(state, unit, "jackpotPower", 105) -> 250 with Lucky Dice.
-  // Keys used: stackMax:<stack id>, chargeMax:<charge id>, jackpotPower, paralyzeChance, followUpPower, counterPower, counterAnyAlly, consumeShare, stackHitSplash, communionShield, pyreRefund, burnRefresh, riposteShots,
+  // Keys used: stackMax:<stack id>, chargeMax:<charge id>, jackpotPower, paralyzeChance, followUpPower, counterPower, counterAnyAlly, consumeShare, stackHitSplash, communionShield, pyreRefund, burnRefresh, riposteShots, maxDodge, volleyMax,
   // debuffTakenDuration (Iron Will), spOverflow (Overflow), skillHpCost (Blood Pact), ripple (Ripple Effect).
   const tweak = (state, unit, key, value) => {
     if (!state || !state.endless) return value;

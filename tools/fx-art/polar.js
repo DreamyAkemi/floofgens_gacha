@@ -153,7 +153,7 @@ const balletShot = (() => {
 })();
 // the finish on the last target: bigger for more shots; 8 shots end on a big gold bang that flashes the whole board
 const balletFinale = (() => {
-  const tiers = [[0, 4, 1], [5, 6, 1.3], [7, 8, 1.65]], layers = [], markers = [];
+  const tiers = [[0, 4, 1], [5, 6, 1.3], [7, 9, 1.65]], layers = [], markers = [];
   tiers.forEach(([lo, hi, k], ti) => {
     const fit = { minCount: lo, maxCount: hi };
     const burst = [D(0, spark("b", 0, -8, 30 * k, 3), rays("r", 0, -8, 10, 30 * k, 60 * k, 3, 2, "Y")), D(T, spark("b", 0, -10, 46 * k, 5), rays("r", 0, -10, 12, 44 * k, 92 * k, 3.4, 3), groundRing("Mw", 40, 60 * k, 6, 4)),
@@ -163,8 +163,8 @@ const balletFinale = (() => {
       Object.assign(particles(`sparks${ti}`, `Sparks (${lo}-${hi})`, 0, 0.6, { at: "target", oy: -8 }, { count: 10 + ti * 8, seed: 3 + ti, shape: "shard", colors: [PALS.Y.base, PALS.Y.light, PALS.M.light, PALS.M.core], dir: -90, spread: 360, speed: [200, 420 + ti * 120], gravity: 300, drag: 1.2, life: [0.3, 0.6], size: [2, 4.5 + ti], spin: [-600, 600], highlight: 0 }), fit));
     markers.push(Object.assign({ t: 0, type: "sound", name: ti === 2 ? "polarBalletBang" : "polarShotHit" }, fit), Object.assign({ t: 0, type: "hitstop", ms: 50 + ti * 40 }, fit));
   });
-  layers.push(Object.assign({ id: "gold", name: "The board flashes gold (8 shots)", type: "flash", start: 0, dur: 0.16, anchor: { at: "field" }, transform: { scale: 1, alpha: 0.4 }, flash: { shape: "tint", color: "#fff0b0" } }, { minCount: 8, maxCount: 8 }));
-  return effect("Polar: Bullet Ballet finish (the last shot; 8 shots: a big gold bang)", ["polar", "wind", "ultimate", "painted"], 0.6, layers, [{ t: 0, type: "impact" }, ...markers]);
+  layers.push(Object.assign({ id: "gold", name: "The board flashes gold (8+ shots)", type: "flash", start: 0, dur: 0.16, anchor: { at: "field" }, transform: { scale: 1, alpha: 0.4 }, flash: { shape: "tint", color: "#fff0b0" } }, { minCount: 8, maxCount: 9 }));
+  return effect("Polar: Bullet Ballet finish (the last shot; 8+ shots: a big gold bang)", ["polar", "wind", "ultimate", "painted"], 0.6, layers, [{ t: 0, type: "impact" }, ...markers]);
 })();
 // [Waltz] lands on an ally: a pale ribbon of wind loops round the card
 const waltz = (() => {
