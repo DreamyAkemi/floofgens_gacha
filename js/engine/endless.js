@@ -329,6 +329,10 @@
     // feats for the Ascended skins (data/skins.js FG.ASCENSIONS), counted per round so a restarted round never counts twice
     run.feats = run.feats || { rats: 0 };
     run.feats.rats += state.endless.ratsBlown || 0;
+    run.feats.bigHit = run.feats.bigHit || {};
+    for (const [name, v] of Object.entries(state.endless.bigHit || {})) run.feats.bigHit[name] = Math.max(run.feats.bigHit[name] || 0, v);
+    run.feats.used = run.feats.used || {};
+    for (const [k, v] of Object.entries(state.endless.used || {})) run.feats.used[k] = (run.feats.used[k] || 0) + v;
     if (state.result === "won" && run.round >= E().rounds) run.feats.lastBossByRats = Boolean(state.endless.lastBossByRats);
     if (state.result !== "won") { run.status = "lost"; return run; }
     if (state.result === "won" && run.round >= E().rounds) run.miniDrops = (run.miniDrops || 0) + (state.endless.drops || 0);   // the last round's mini-boss counts too

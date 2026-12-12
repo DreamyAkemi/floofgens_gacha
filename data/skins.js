@@ -28,7 +28,16 @@ FG.ASCENSIONS = {
     met: run => run.status === "won" && run.team.includes("Jello") && (run.feats || {}).rats >= 1000 && Boolean((run.feats || {}).lastBossByRats),
     progress: run => `Rats detonated: ${((run.feats || {}).rats || 0).toLocaleString()} / 1,000`,
   },
-  // DRLa's and Mlem's trials are still being decided: locked for now, and nothing unlocks them yet
-  drla: { character: "DRLa", text: "Unlock condition coming soon.", met: () => false, progress: () => "" },
-  mlem: { character: "Mlem", text: "Unlock condition coming soon.", met: () => false, progress: () => "" },
+  drla: {
+    character: "DRLa",
+    text: "Win the Gauntlet with DRLa in your party, and during that run, have DRLa deal 1,000 or more damage in a single hit.",
+    met: run => run.status === "won" && run.team.includes("DRLa") && ((run.feats || {}).bigHit || {}).DRLa >= 1000,
+    progress: run => `Biggest hit: ${(((run.feats || {}).bigHit || {}).DRLa || 0).toLocaleString()} / 1,000`,
+  },
+  mlem: {
+    character: "Mlem",
+    text: "Win the Gauntlet with Mlem in your party, and use Littering 10 times during that run.",
+    met: run => run.status === "won" && run.team.includes("Mlem") && (((run.feats || {}).used || {})["Mlem:Littering"] || 0) >= 10,
+    progress: run => `Cans littered: ${(((run.feats || {}).used || {})["Mlem:Littering"] || 0)} / 10`,
+  },
 };

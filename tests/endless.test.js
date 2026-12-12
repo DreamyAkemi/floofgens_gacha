@@ -727,6 +727,24 @@ test("Jello's Ascension: rats detonated count per round into run.feats, a boss f
   assert.ok(!T.met({ ...won, team: ["DRLa", "Erlyn", "Soloko"], feats: { rats: 2000, lastBossByRats: true } }), "Jello in the party");
 });
 
+test("DRLa's and Mlem's Ascensions: biggest hit per ally and abilities used are counted into run.feats", () => {
+  const s = roundWith(["DRLa", "Mlem", "Erlyn"], []), d = ally(s, "DRLa"), foes = tough(s);
+  FG.engine.dealDamage(s, d, { name: "Test", damageType: "physical", element: "Water", power: 100, target: "enemy" }, foes[0], { fixed: 1234 });
+  assert.strictEqual(s.endless.bigHit.DRLa, 1234);
+  const m = turnOf(s, "Mlem"), lit = FG.abilityList(m).find(x => x.ability.name === "Littering");
+  FG.act(s, lit.key, foes[0].id);
+  assert.strictEqual(s.endless.used["Mlem:Littering"], 1);
+  const run = s.endless.run; FG.Endless.endRound(run, s);
+  assert.strictEqual(run.feats.bigHit.DRLa, 1234);
+  assert.strictEqual(run.feats.used["Mlem:Littering"], 1);
+  const D = FG.ASCENSIONS.drla, M = FG.ASCENSIONS.mlem, won = team => ({ status: "won", team });
+  assert.ok(D.met({ ...won(["DRLa", "Mlem", "Erlyn"]), feats: { bigHit: { DRLa: 1000 } } }));
+  assert.ok(!D.met({ ...won(["DRLa", "Mlem", "Erlyn"]), feats: { bigHit: { DRLa: 999, Mlem: 5000 } } }), "DRLa's own hit");
+  assert.ok(M.met({ ...won(["DRLa", "Mlem", "Erlyn"]), feats: { used: { "Mlem:Littering": 10 } } }));
+  assert.ok(!M.met({ ...won(["DRLa", "Mlem", "Erlyn"]), feats: { used: { "Mlem:Littering": 9 } } }));
+  assert.ok(!M.met({ status: "lost", team: ["Mlem"], feats: { used: { "Mlem:Littering": 50 } } }), "the run must be won");
+});
+
 // ---- the second batch of perks ----
 const turnOf = (s, name) => { const u = ally(s, name); s.active = s.allies.indexOf(u); s.current = u; s.phase = "player"; s.sp = 5; return u; };
 const tough = s => { for (const e of FG.engine.living(s.enemies)) { e.hp = e.maxHp = 1e6; } return FG.engine.living(s.enemies); };

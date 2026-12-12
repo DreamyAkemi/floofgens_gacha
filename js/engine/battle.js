@@ -168,6 +168,7 @@ FG.act = (state, key, targetId) => {
   if (entry.ability.hpCost) payHp(state, unit, entry.ability.hpCost);
   if (state.endless && key.startsWith("move")) { const pact = FG.Endless.tweak(state, unit, "skillHpCost", 0); if (pact) payHp(state, unit, pact); }   // Gauntlet: Blood Pact   // Godking: his skills cost a share of his current HP
   state.actionHits = [];
+  if (state.endless) { const used = state.endless.used || (state.endless.used = {}), k = `${unit.name}:${entry.ability.name}`; used[k] = (used[k] || 0) + 1; }   // Gauntlet: abilities used (Mlem's Ascension counts Littering)
   useAbility(state, unit, ability, targets);
   if (ability.pyreSpent >= FG.ultCost(unit)) { const back = state.endless ? FG.Endless.tweak(state, unit, "pyreRefund", 0) : 0;   // Gauntlet: Undying Ember gives half back after a full-Pyre Ashfall
     if (back) gainPyre(state, unit, Math.round(ability.pyreSpent * back)); }
@@ -569,6 +570,10 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   log(state, remaining > 0 || !soakedTotal
     ? `  ${target.name} takes ${remaining} ${element} damage${weak ? " (weakness!)" : ""}${soakedTotal ? ` (shield absorbs ${soakedTotal})` : ""}`
     : `  ${target.name}'s shield absorbs ${soakedTotal} ${element} damage`);
+  if (state.endless && caster.side === "ally" && !caster.isSummon) {   // Gauntlet: each ally's biggest hit (DRLa's Ascension)
+    const big = state.endless.bigHit || (state.endless.bigHit = {});
+    if (remaining > (big[caster.name] || 0)) big[caster.name] = remaining;
+  }
   emit(state, { type: "damage", targetId: target.id, amount: remaining, weak, element, dtype: ability.damageType, vfx: ability.vfx, hpAfter: target.hp,
     shieldAfter: FG.shieldTotal(target), fromId: opts.fromId, by: caster.isSummon ? caster.ownerId : caster.id, ...(boost && { boost }), ...(shielded && { shielded }),   // by: who dealt it (a summon counts for its owner)
     ...(ability.stackBonus && { stacks: FG.stacksOf(target, ability.stackBonus.id) }) });
