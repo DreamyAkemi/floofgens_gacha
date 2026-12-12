@@ -308,7 +308,7 @@ FG.PASSIVES.kindling = {
 //   baseDodge / perFlourish / maxDodge  dodge chance: base + per stack (+ [Spotlight]'s dodgeBonus), never above maxDodge
 //   pity          after this many hits in a row, the next attack on him is dodged for sure
 //   hitLoss       [Flourish] lost per hit;   aoeTaken  damage multiplier for area attacks that land while [Flourish] is full
-//   energy        energy per dodge;   riposte  { name, power, vfx }: % ATK Light Physical at the attacker after each of HIS dodges
+//   energy        energy per dodge;   riposte  { name, power, vfx }: % ATK Physical of his element (Wind) at the attacker after each of HIS dodges
 FG.PASSIVES.showoff = {
   dodgeChance(state, owner, ability, p) {
     const n = owner.stack ? owner.stack.count : 0;
@@ -331,9 +331,9 @@ FG.PASSIVES.showoff = {
   unitDodge(state, owner, target, attacker, amount, p) {
     if (target !== owner || !attacker.alive || !owner.alive) return;   // only Polar ripostes ([Waltz] dodges by others do not)
     const r = p.riposte;
-    FG.engine.emit(state, { type: "act", casterId: owner.id, name: r.name, cost: 0, spGain: 0, passive: true, counter: true, vfx: r.vfx, element: "Light", dtype: "physical", approach: "ranged", say: `${owner.name}: ${r.name}!` });
+    FG.engine.emit(state, { type: "act", casterId: owner.id, name: r.name, cost: 0, spGain: 0, passive: true, counter: true, vfx: r.vfx, element: owner.char.element, dtype: "physical", approach: "ranged", say: `${owner.name}: ${r.name}!` });
     FG.engine.log(state, `${owner.name}: ${r.name}`);
-    const hit = { name: r.name, damageType: "physical", element: "Light", power: r.power, target: "enemy", vfx: r.vfx };
+    const hit = { name: r.name, damageType: "physical", element: owner.char.element, power: r.power, target: "enemy", vfx: r.vfx };
     FG.engine.allyReaction(state, owner, hit, () => FG.engine.dealDamage(state, owner, hit, attacker, {}));
   },
 };

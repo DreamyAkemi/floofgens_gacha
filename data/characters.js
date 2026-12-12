@@ -595,14 +595,14 @@ FG.characters = [
   {
     "name": "Polar",
     "image": "assets/portraits/polar.webp",
-    "element": "Light",
+    "element": "Wind",
     "role": "Tank",
     "weakness": "Thunder",
     "lore": "",
     "stats": { "hp": 1250, "atk": 105, "matk": 40, "def": 80, "mdef": 80, "spd": 112 },
     "basic": {
       "name": "Trick Shot",
-      "description": "Deals (90% ATK, Single) Light Physical damage to one enemy target. Gains 1 [Flourish].",
+      "description": "Deals (90% ATK, Single) Wind Physical damage to one enemy target. Gains 1 [Flourish].",
       "damageType": "physical",
       "power": 90,
       "target": "enemy",
@@ -631,7 +631,7 @@ FG.characters = [
     ],
     "ultimate": {
       "name": "Bullet Ballet",
-      "description": "Fires 3 shots, plus 1 per [Flourish] (8 at most), each dealing (45% ATK, Single) Light Physical damage to a random enemy target. [Flourish] is not spent. Then Polar gains 2 [Flourish], and every ally gains [Waltz] for 1T.",
+      "description": "Fires 3 shots, plus 1 per [Flourish] (8 at most), each dealing (45% ATK, Single) Wind Physical damage to a random enemy target. [Flourish] is not spent. Then Polar gains 2 [Flourish], and every ally gains [Waltz] for 1T.",
       "damageType": "physical",
       "power": 45,
       "target": "allEnemies",
@@ -644,7 +644,7 @@ FG.characters = [
     },
     "passive": {
       "name": "Showoff",
-      "description": "Polar has a 10% chance to dodge enemy attacks, area attacks included, plus 10% per [Flourish] (80% at most). A dodged attack deals no damage and is not a hit. Each dodge gives 1 [Flourish] and 10 energy, and Polar ripostes, dealing (50% ATK, Single) Light Physical damage to the attacker. Each hit he takes costs 2 [Flourish]. After 2 hits in a row, he dodges the next attack for sure.",
+      "description": "Polar has a 10% chance to dodge enemy attacks, area attacks included, plus 10% per [Flourish] (80% at most). A dodged attack deals no damage and is not a hit. Each dodge gives 1 [Flourish] and 10 energy, and Polar ripostes, dealing (50% ATK, Single) Wind Physical damage to the attacker. Each hit he takes costs 2 [Flourish]. After 2 hits in a row, he dodges the next attack for sure.",
       "hook": "showoff",
       "charge": "flourish",
       "chargeStart": 0,
