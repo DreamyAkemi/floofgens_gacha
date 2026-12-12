@@ -60,7 +60,7 @@ FG.CHARGE_TYPES = {
     line: "Max 100. Erlyn gains Tailwind from the HP his healing actually restores (healing a full-HP ally gives none). At 100, every ally takes an extra turn right away, before the enemies act: these turns do not count as actions, and their hits ignore 20% of the target's DEF / MDEF." },
   luckySeven: { name: "Lucky Seven", good: true, unique: true, max: 7, display: "fraction", icon: "assets/unique/lucky-seven.webp",
     line: "Max 7 stacks. Gains 3 stacks at the start of each wave, 1 stack whenever an ally is hit by an attack, and 1 stack per action Soloko takes. At 7 stacks, all stacks are spent on Jackpot" },
-  flourish: { name: "Flourish", good: true, unique: true, max: 5,
+  flourish: { name: "Flourish", good: true, unique: true, max: 5, icon: "assets/unique/flourish.webp",
     line: "Max 5 stacks. Each stack raises Polar's dodge chance by 10% (10% base). Gains 1 stack per dodge, Trick Shot and Center Stage; loses 2 stacks whenever he is hit. At 5 stacks, area attacks that hit him deal 25% less damage" },
 };
 

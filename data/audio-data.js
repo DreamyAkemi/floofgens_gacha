@@ -783,6 +783,73 @@ FG.AUDIO = {
       { "type": "thump", "f": 110, "to": 45, "drop": 0.06, "len": 0.18, "vol": 0.5, "drive": 0.3 },
       { "type": "noise", "len": 0.35, "vol": 0.8, "freq": 300, "q": 0.7, "filter": "lowpass", "sweep": 2400, "attack": 0.03, "drive": 0.5 },
       { "type": "crackle", "n": 10, "spread": 0.35, "freq": 3400, "filter": "highpass", "vol": 0.65, "at": 0.02 } ] },
+    // Polar: crisp gunfire (a sharp click, a driven crack, a short body), wind whooshes, stage sounds for Center Stage
+    polarSpin: { name: "Polar · a quick spin (wind swish)", vary: 1, layers: [
+      { "type": "noise", "len": 0.16, "vol": 0.45, "freq": 1800, "q": 1.4, "filter": "bandpass", "sweep": 5200, "attack": 0.1 } ] },
+    polarShot: { name: "Polar · pistol shot", vary: 0.6, layers: [
+      { "type": "noise", "len": 0.012, "vol": 0.9, "freq": 6000, "q": 0.7, "filter": "highpass" },
+      { "type": "noise", "len": 0.09, "vol": 0.95, "freq": 2600, "q": 0.8, "filter": "bandpass", "sweep": 700, "drive": 0.7 },
+      { "type": "thump", "f": 180, "to": 70, "drop": 0.03, "len": 0.09, "vol": 0.7, "drive": 0.4 },
+      { "type": "noise", "len": 0.25, "vol": 0.25, "freq": 1200, "q": 0.6, "filter": "lowpass", "sweep": 300, "at": 0.02 } ] },
+    polarShotHit: { name: "Polar · bullet hit with a ricochet ping", vary: 0.8, layers: [
+      { "type": "noise", "len": 0.03, "vol": 0.8, "freq": 4200, "q": 0.8, "filter": "highpass" },
+      { "type": "thump", "f": 140, "to": 55, "drop": 0.04, "len": 0.12, "vol": 0.7 },
+      { "type": "tone", "f": 3400, "to": 1900, "len": 0.22, "vol": 0.05, "wave": "sine", "at": 0.03 },
+      { "type": "fm", "f": 2600, "ratio": 2.7, "index": 2, "len": 0.25, "vol": 0.05, "at": 0.03 } ] },
+    polarSpotDim: { name: "Polar · Center Stage (the lights go down)", duck: 2, layers: [
+      { "type": "noise", "len": 0.5, "vol": 0.5, "freq": 2400, "q": 0.6, "filter": "lowpass", "sweep": 120 },
+      { "type": "tone", "f": 220, "to": 70, "len": 0.5, "vol": 0.12, "wave": "sine" } ] },
+    polarSpotSlam: { name: "Polar · Center Stage (the spotlight slams on)", layers: [
+      { "type": "noise", "len": 0.02, "vol": 0.9, "freq": 5000, "q": 0.7, "filter": "highpass" },
+      { "type": "thump", "f": 120, "to": 40, "drop": 0.06, "len": 0.35, "vol": 0.95, "drive": 0.4 },
+      { "type": "fm", "f": 180, "ratio": 2.41, "index": 3, "len": 0.4, "vol": 0.16 },
+      { "type": "tone", "f": 120, "len": 1.2, "vol": 0.05, "wave": "sawtooth", "attack": 0.05, "at": 0.05 } ] },
+    polarCymbal: { name: "Polar · Center Stage (a snare roll and a cymbal)", layers: [
+      { "type": "note", "inst": "snare", "notes": [50, 50, 50, 50, 50, 50], "gap": 0.035, "vol": 0.22 },
+      { "type": "note", "inst": "crash", "notes": [49], "vol": 0.4, "at": 0.22 } ] },
+    polarDash: { name: "Polar · Cut In (a gust whoosh)", layers: [
+      { "type": "noise", "len": 0.24, "vol": 0.7, "freq": 900, "q": 1.1, "filter": "bandpass", "sweep": 6000, "attack": 0.14 },
+      { "type": "noise", "len": 0.1, "vol": 0.3, "freq": 6000, "q": 0.8, "filter": "highpass", "at": 0.14 } ] },
+    polarStomp: { name: "Polar · Cut In (boot stomp)", vary: 0.5, layers: [
+      { "type": "noise", "len": 0.015, "vol": 0.8, "freq": 3600, "q": 0.8, "filter": "highpass" },
+      { "type": "thump", "f": 110, "to": 42, "drop": 0.05, "len": 0.22, "vol": 0.9, "drive": 0.3 },
+      { "type": "noise", "len": 0.18, "vol": 0.4, "freq": 500, "q": 0.7, "filter": "lowpass", "at": 0.01 } ] },
+    polarTwinkle: { name: "Polar · a hat-tip glint", layers: [
+      { "type": "fm", "f": 2637, "ratio": 3.5, "index": 1.5, "len": 0.35, "vol": 0.08 },
+      { "type": "fm", "f": 3520, "ratio": 3.5, "index": 1.2, "len": 0.3, "vol": 0.06, "at": 0.06 } ] },
+    polarBalletCall: { name: "Polar · Bullet Ballet (both guns cock, a vortex rises)", layers: [
+      { "type": "crackle", "n": 2, "spread": 0.1, "freq": 3000, "filter": "highpass", "vol": 0.8 },
+      { "type": "crackle", "n": 2, "spread": 0.08, "freq": 2200, "filter": "bandpass", "vol": 0.7, "at": 0.16 },
+      { "type": "noise", "len": 0.55, "vol": 0.55, "freq": 600, "q": 1, "filter": "bandpass", "sweep": 4000, "attack": 0.4, "at": 0.06 } ] },
+    polarBalletShot: { name: "Polar · Bullet Ballet (one shot of the volley)", vary: 1.4, layers: [
+      { "type": "noise", "len": 0.01, "vol": 0.85, "freq": 6000, "q": 0.7, "filter": "highpass" },
+      { "type": "noise", "len": 0.07, "vol": 0.85, "freq": 2800, "q": 0.8, "filter": "bandpass", "sweep": 800, "drive": 0.7 },
+      { "type": "thump", "f": 170, "to": 65, "drop": 0.03, "len": 0.08, "vol": 0.6 },
+      { "type": "noise", "len": 0.025, "vol": 0.5, "freq": 4000, "q": 0.8, "filter": "highpass", "at": 0.06 } ] },
+    polarBalletBang: { name: "Polar · Bullet Ballet (8 shots: the big gold bang)", duck: 1, layers: [
+      { "type": "noise", "len": 0.02, "vol": 0.9, "freq": 5000, "q": 0.7, "filter": "highpass" },
+      { "type": "thump", "f": 130, "to": 32, "drop": 0.08, "len": 0.6, "vol": 1, "drive": 0.6 },
+      { "type": "noise", "len": 0.5, "vol": 0.7, "freq": 1800, "q": 0.6, "filter": "lowpass", "sweep": 140, "drive": 0.5 },
+      { "type": "note", "inst": "crash", "notes": [49], "vol": 0.45, "at": 0.02 },
+      { "type": "note", "inst": "brass", "notes": [55, 62, 67], "len": 0.35, "vol": 0.14, "at": 0.03 } ] },
+    polarWaltz: { name: "Polar · [Waltz] (a soft wind chime)", vary: 1, layers: [
+      { "type": "noise", "len": 0.4, "vol": 0.3, "freq": 1500, "q": 1.4, "filter": "bandpass", "sweep": 3500, "attack": 0.2 },
+      { "type": "fm", "f": 1568, "ratio": 3, "index": 1, "len": 0.4, "vol": 0.05, "at": 0.05 },
+      { "type": "fm", "f": 2093, "ratio": 3, "index": 1, "len": 0.4, "vol": 0.04, "at": 0.14 } ] },
+    polarWhiff: { name: "Polar · dodge (a whiff and a heel click)", vary: 1.2, layers: [
+      { "type": "noise", "len": 0.13, "vol": 0.7, "freq": 1400, "q": 1.3, "filter": "bandpass", "sweep": 6500, "attack": 0.08 },
+      { "type": "noise", "len": 0.012, "vol": 0.7, "freq": 3200, "q": 3, "filter": "bandpass", "at": 0.15 },
+      { "type": "tone", "f": 1800, "to": 1500, "len": 0.03, "vol": 0.06, "wave": "triangle", "at": 0.15 } ] },
+    polarRiposte: { name: "Polar · Riposte (quick-draw snap)", vary: 0.6, layers: [
+      { "type": "noise", "len": 0.008, "vol": 1, "freq": 7000, "q": 0.7, "filter": "highpass" },
+      { "type": "noise", "len": 0.07, "vol": 1, "freq": 3200, "q": 0.9, "filter": "bandpass", "sweep": 900, "drive": 0.85 },
+      { "type": "thump", "f": 200, "to": 80, "drop": 0.025, "len": 0.07, "vol": 0.7, "drive": 0.5 } ] },
+    polarRiposteHit: { name: "Polar · Riposte (a hard crack on the attacker)", vary: 0.7, duck: 0.4, layers: [
+      { "type": "noise", "len": 0.04, "vol": 0.9, "freq": 5000, "q": 0.8, "filter": "highpass" },
+      { "type": "note", "inst": "taiko", "notes": [43], "vol": 0.75 },
+      { "type": "note", "inst": "snare", "notes": [50], "vol": 0.4 },
+      { "type": "noise", "len": 0.2, "vol": 0.45, "freq": 2600, "q": 0.9, "filter": "bandpass", "sweep": 600, "at": 0.01 },
+      { "type": "tone", "f": 3800, "to": 2400, "len": 0.16, "vol": 0.04, "wave": "sine", "at": 0.02 } ] },
   },
   songs: {
     // Title theme: imported from a MIDI file in FloofStudio. The tracks are piano-roll notes ([step, MIDI note, length, velocity]);

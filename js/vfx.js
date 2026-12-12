@@ -171,6 +171,7 @@ FG.vfx = (() => {
     else if (n === "Rallying Cheer" || n === "Baton Pass" || n === "Fired Up") playEffect("cheer", card);
     else if (/^Buffs \+/.test(n)) playEffect("encore", card);
     else if (n === "Paralyzed") playEffect("paralyze", card);
+    else if (n === "Waltz" && FG.fx && FG.fx.has("polarWaltz")) FG.fx.playOn("polarWaltz", card);   // Polar's [Waltz]: a ribbon of wind loops round the card
     else if (/ Weakness$/.test(n)) playEffect("glitch", card, color, null, n.replace(/ Weakness$/, ""));
     else if (ev.good) playEffect("buff", card);
     else playEffect("debuff", card);

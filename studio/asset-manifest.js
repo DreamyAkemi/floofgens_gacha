@@ -114,6 +114,7 @@ FG.ASSET_MANIFEST = [
  { "path": "assets/ui/status-venom.svg", "bytes": 432 },
  { "path": "assets/ui/status-vuln.svg", "bytes": 290 },
  { "path": "assets/unique/communion.webp", "bytes": 3796 },
+ { "path": "assets/unique/flourish.webp", "bytes": 8368 },
  { "path": "assets/unique/fluffy-companion.webp", "bytes": 7490 },
  { "path": "assets/unique/lucky-seven.webp", "bytes": 6806 },
  { "path": "assets/unique/monsterized.webp", "bytes": 7196 },

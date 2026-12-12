@@ -602,6 +602,8 @@ FG.characters = [
     "stats": { "hp": 1250, "atk": 105, "matk": 40, "def": 80, "mdef": 80, "spd": 112 },
     "basic": {
       "name": "Trick Shot",
+      "vfx": "polarTrickShot",
+      "approach": "ranged",
       "description": "Deals (90% ATK, Single) Wind Physical damage to one enemy target. Gains 1 [Flourish].",
       "damageType": "physical",
       "power": 90,
@@ -612,6 +614,7 @@ FG.characters = [
     "moves": [
       {
         "name": "Center Stage",
+        "vfx": "polarCenterStage",
         "description": "Polar gains Taunt for 2T, [Spotlight] for 2T and 1 [Flourish].",
         "target": "self",
         "cost": 1,
@@ -623,6 +626,7 @@ FG.characters = [
       },
       {
         "name": "Cut In",
+        "vfx": "polarCutIn",
         "description": "Gives [Cut In] to one other ally for 2T, or until it is used. Only one ally can have it at a time.",
         "target": "ally",
         "cost": 1,
@@ -631,6 +635,8 @@ FG.characters = [
     ],
     "ultimate": {
       "name": "Bullet Ballet",
+      "vfx": "polarBallet",
+      "approach": "ranged",
       "description": "Fires 3 shots, plus 1 per [Flourish] (8 at most), each dealing (45% ATK, Single) Wind Physical damage to a random enemy target. [Flourish] is not spent. Then Polar gains 2 [Flourish], and every ally gains [Waltz] for 1T.",
       "damageType": "physical",
       "power": 45,
@@ -655,7 +661,7 @@ FG.characters = [
       "hitLoss": 2,
       "aoeTaken": 0.75,
       "energy": 10,
-      "riposte": { "name": "Riposte", "power": 50 },
+      "riposte": { "name": "Riposte", "power": 50, "vfx": "polarRiposte" },
       "definitions": [{ "charge": "flourish" }]
     }
   },

@@ -452,6 +452,30 @@ test("Saffra's kit: painted fire effects, a diamond Pyre Ward, Ashfall sized by 
   assert.ok(FG.VFX.fx.burnTick && sfx.burnCrackle); same(FX.validate(FG.VFX.fx.burnTick), []);
 });
 
+test("Polar's kit: Wind gunfire, a Center Stage that darkens the board and takes him to the middle, a volley, a snappy Riposte", () => {
+  const FG = fresh(), FX = FG.fxCore, sfx = FG.AUDIO.sfx, C = FG.characters.find(c => c.name === "Polar");
+  const ids = [C.basic.vfx, ...C.moves.map(m => m.vfx), C.ultimate.vfx, C.passive.riposte.vfx];
+  same(ids, ["polarTrickShot", "polarCenterStage", "polarCutIn", "polarBallet", "polarRiposte"]);
+  for (const id of [...ids, "polarBalletShot", "polarBalletFinale", "polarWaltz", "polarDodge"]) {
+    const d = FG.VFX.fx[id]; assert.ok(d, `${id} is in the library`);
+    same(FX.validate(d), [], id);
+    for (const m of d.markers) if (m.type === "sound") assert.ok(sfx[m.name] && m.name.startsWith("polar"), `${id}: ${m.name}`);
+  }
+  const cs = FG.VFX.fx.polarCenterStage;
+  assert.ok(cs.layers.some(L => L.type === "flash" && L.flash.shape === "spot" && L.anchor.at === "field"), "the board goes dark around a lit hole");
+  assert.ok(cs.layers.some(L => L.type === "motion" && L.motion.kind === "center" && L.motion.who === "caster"), "he glides to the middle");
+  // the "center" motion: there and back, held in between
+  const at = u => FX.motionAt({ kind: "center" }, u, 1).c;
+  assert.ok(at(0) === 0 && at(0.5) === 1 && at(1) === 0);
+  // Riposte is snappy: its hit lands within a tenth of a second
+  const imp = FG.VFX.fx.polarRiposte.markers.find(m => m.type === "impact").t;
+  assert.ok(imp <= 0.1, `Riposte impact at ${imp}s`);
+  // the finish: only 8 shots end on the gold bang
+  const bang = n => FX.withOverrides(FG.VFX.fx.polarBalletFinale, { count: n }).markers.some(m => m.name === "polarBalletBang");
+  assert.ok(!bang(3) && !bang(6) && bang(8));
+  assert.ok(C.basic.approach === "ranged" && C.ultimate.approach === "ranged", "he shoots from where he stands");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log("  ok  ", name); }

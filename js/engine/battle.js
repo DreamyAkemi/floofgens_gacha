@@ -449,7 +449,7 @@ const useAbilityNow = (state, caster, ability, targets) => {
     ...(ability.approach ? { approach: ability.approach } : {}), ...(ability.vfxOpt ? { vfxOpt: ability.vfxOpt } : {}), ult: Boolean(caster.kit && caster.kit.ultimate === ability), skill: Boolean(caster.kit && caster.kit.moves && caster.kit.moves.some(m => m.name === ability.name)),
     ...(ability.stackBonus && targets[0] ? { stacks: FG.stacksOf(targets[0], ability.stackBonus.id) } : {}),
     ...(ability.pyreSpent != null ? { stacks: ability.pyreSpent } : {}),   // Ashfall plays for the [Pyre] it spends
-    ...(ability.volley ? { stacks: Math.min(ability.volley.max, ability.volley.base + ability.volley.per * (caster.stack ? caster.stack.count : 0)) } : {}),   // Bullet Ballet: its shot count
+    ...(ability.volley ? { volley: Math.min(ability.volley.max, ability.volley.base + ability.volley.per * (caster.stack ? caster.stack.count : 0)) } : {}),   // Bullet Ballet: its shot count
     ...(ability.bonusVs && targets[0] ? { stacks: targets[0].effects.some(e => e.type === ability.bonusVs.effect) ? 1 : 0 } : {}) });   // Flare: count 1 on a Burning target
   const host = targets[0] || caster;
   const fx = ability.effects || [];

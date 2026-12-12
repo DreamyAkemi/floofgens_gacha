@@ -874,7 +874,7 @@
           const e = events[j];
           if ((e.type === "damage" || e.type === "heal" || (e.type === "effect" && e.kind === "gain")) && cards[e.targetId] && !aheadIds.includes(e.targetId)) aheadIds.push(e.targetId);
         }
-        actCtx = { caster, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color };
+        actCtx = { caster, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color, volley: ev.volley || 0, vfx: ev.vfx, shots: 0 };   // volley: Bullet Ballet's shot count
         if (ev.ult && units[ev.casterId]) { FG.vfx.cutIn(units[ev.casterId], ev.name); await sleep(1150); }
         if ((!ev.passive || ev.counter || ev.cast) && caster) {
           const foes = aheadIds.filter(id => units[id].side !== units[ev.casterId].side);
@@ -911,8 +911,17 @@
         card.classList.add("hit"); setTimeout(() => card.classList.remove("hit"), 400);
         if (ev.amount) jolt(card, ev.weak || ev.amount >= unit.maxHp * 0.15);   // the card shakes a little when it takes damage
         if (FG.DOT_FLASH[ev.vfx]) FG.vfx.dotFlash(card, FG.DOT_FLASH[ev.vfx]);   // Burn, Venom...: the card flashes the debuff's colour
-        if (ev.amount && ev.vfx !== "ratExplosion") FG.vfx.impact(card, { vfx: ev.vfx, dtype: ev.dtype, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color, element: ev.element, caster: actCtx.caster, weak: ev.weak, amount: ev.amount });
-        await sleep(420);
+        const shot = actCtx.volley && ev.vfx === actCtx.vfx && FG.fx && FG.fx.has(`${ev.vfx}Shot`);   // a volley (Bullet Ballet): one quick shot per hit, a finish on the last
+        if (shot) {
+          actCtx.shots += 1;
+          FG.fx.playOn(`${ev.vfx}Shot`, card, { caster: actCtx.caster });
+          const last = actCtx.shots >= actCtx.volley;
+          if (last && FG.fx.has(`${ev.vfx}Finale`)) setTimeout(() => FG.fx.playOn(`${ev.vfx}Finale`, card, { caster: actCtx.caster, count: actCtx.volley }), 70);
+          await sleep(last ? 420 : 170);
+        } else {
+          if (ev.amount && ev.vfx !== "ratExplosion") FG.vfx.impact(card, { vfx: ev.vfx, dtype: ev.dtype, color: (FG.ELEMENTS[ev.element] || FG.ELEMENT_NONE).color, element: ev.element, caster: actCtx.caster, weak: ev.weak, amount: ev.amount });
+          await sleep(420);
+        }
       } else if (ev.type === "heal" && card) {
         view.hp[ev.targetId] = ev.hpAfter;
         FG.updateCard(card, unit, view);
@@ -927,7 +936,7 @@
         chatSay({ sub: true, cls: "heal", unit, text: "Dodges the attack!" });
         card.classList.remove("dodging"); void card.offsetWidth; card.classList.add("dodging");
         setTimeout(() => card.classList.remove("dodging"), 520);
-        FG.audio && FG.audio.play && FG.audio.play("swingPhys");
+        if (FG.fx && FG.fx.has("polarDodge")) FG.fx.playOn("polarDodge", card); else FG.audio.play("swingPhys");   // a mint ghost of the card and a whiff
         await sleep(420);
       } else if (ev.type === "hpCost" && card) {   // an ability paid for with HP (Godking's skills)
         view.hp[ev.targetId] = ev.hpAfter;
