@@ -617,8 +617,8 @@ body.portrait-board:has(#battle-board:not([hidden])) #battle-main{padding-top:en
 @keyframes ascStoryIn{from{filter:brightness(.4) saturate(.6);transform:scale(1.04)}to{filter:none;transform:none}}
 .asc-actor{position:absolute;left:max(4vw,16px);bottom:calc(min(46vh,380px));width:clamp(120px,18vw,210px);height:clamp(120px,18vw,210px);border-radius:50%;padding:6px;background:radial-gradient(circle at 35% 30%,#fff6d8,var(--el,#c98a4b) 72%);box-shadow:0 10px 26px #000a;filter:url(#asc-rough-s);animation:ascActor .6s .15s ease-out both}
 .asc-actor img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
-.asc-figure{position:absolute;z-index:-2;left:0;top:0;width:var(--fig,320px);height:var(--fig,320px);margin:calc(var(--fig,320px) / -2) 0 0 calc(var(--fig,320px) / -2);object-fit:contain;filter:drop-shadow(0 10px 20px #0009);animation:ascFigure .6s .2s cubic-bezier(.2,.8,.3,1) both;pointer-events:none}
-.asc-modal.dock.story:has(.speaking){padding-top:calc(70px + var(--fig,320px) / 2)}
+.asc-figure{position:absolute;z-index:-2;left:0;top:0;width:var(--fig,320px);height:var(--fig,320px);margin:calc(var(--fig,320px) * -0.74) 0 0 calc(var(--fig,320px) / -2);object-fit:contain;filter:drop-shadow(0 10px 20px #0009);animation:ascFigure .6s .2s cubic-bezier(.2,.8,.3,1) both;pointer-events:none}
+.asc-modal.dock.story:has(.speaking){padding-top:calc(70px + var(--fig,320px) * 0.74)}
 .asc-card.story.speaking{--fig:min(320px,44vh)}
 .asc-card.story.speaking .asc-speaker{margin-left:calc(var(--fig) / 2 - 20px)}
 @keyframes ascFigure{from{opacity:0;transform:translate(-30px,20px) scale(.92)}to{opacity:1;transform:none}}
@@ -672,8 +672,8 @@ body.portrait-board:has(#battle-board:not([hidden])) #battle-main{padding-top:en
   .asc-modal.dock.story{padding:124px 12px 64px}
   .asc-actor.t-merchant{display:none}
   .asc-card.story.speaking{--fig:min(250px,32vh)}
-  .asc-figure{left:30%;margin-top:calc(var(--fig) * -0.66)}   /* off the corner (so it stays on screen), and a little higher (so the face clears the box) */
-  .asc-modal.dock.story:has(.speaking){padding-top:calc(60px + var(--fig) * 0.66)}
+  .asc-figure{left:30%;margin-top:calc(var(--fig) * -0.78)}   /* off the corner (so it stays on screen), and a little higher (so the face clears the box) */
+  .asc-modal.dock.story:has(.speaking){padding-top:calc(60px + var(--fig) * 0.78)}
   .asc-card.story.speaking .asc-speaker{margin-left:0}
   .asc-member{width:46px}.asc-face{width:38px;height:38px}.asc-member.reserve{width:38px}.asc-member.reserve .asc-face{width:30px;height:30px}
   .asc-node{left:-25px;top:-25px;width:50px;height:50px}
