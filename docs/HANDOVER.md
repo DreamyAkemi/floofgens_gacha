@@ -104,6 +104,8 @@ New `class_name` scripts need a class rescan first: `"$G" --headless --path godo
 - Show all ten turns in browser order; keep full card frames and bright living portraits during turns and targeting.
 - Phone portrait and desktop landscape are both primary targets.
 - Enemy portraits: 4 original painted ones plus 17 resolved by display name in `scripts/ui.gd` (all 40 enemies covered).
+- Facing (creator rule, 2026-12-13): enemy art faces LEFT, ally art faces RIGHT. All 21 enemy paintings in
+  `godot/assets/enemies` now face left; any new enemy art generated facing right must be mirrored (losslessly) before use.
 
 ## Recommended next tasks
 
