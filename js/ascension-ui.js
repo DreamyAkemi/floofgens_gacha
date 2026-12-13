@@ -41,13 +41,20 @@
     campfire: `<path class="f" d="M12 3.2c1.2 3 5.2 4.8 5.2 9a5.2 5.2 0 0 1-10.4 0c0-2.1 1-3.3 2.1-4.2 0 2 1 3.1 2.2 3.1-.2-3 .1-5.3.9-7.9z"/><path d="M4.5 20.5 19.5 17M4.5 17l15 3.5"/>`,
     treasure: `<path class="f" d="M4 10.5h16V19H4z"/><path d="M4 10.5c0-3.3 3.6-5.3 8-5.3s8 2 8 5.3"/><path d="M4 13.5h16"/><rect class="k" x="10.6" y="12.2" width="2.8" height="3.2" rx=".6"/>`,
     boss: `<path class="f" d="M4.2 17.5 3 7.2l5 4.2L12 5l4 6.4 5-4.2-1.2 10.3z"/><path d="M4.5 20.3h15"/>`,
+    mystery: `<path class="f" d="M12 2.8c4.6 0 8.6 3.6 8.6 8.9s-4 9.5-8.6 9.5-8.6-4.1-8.6-9.5S7.4 2.8 12 2.8z"/><path d="M9.1 9.3c.2-1.8 1.5-2.9 3.1-2.9 1.8 0 3 1.1 3 2.6 0 2.3-3.1 2.5-3.1 4.9"/><circle class="k" cx="12.1" cy="17.2" r="1.2"/>`,
+    merchant: `<path class="f" d="M7.5 8.2h9l2.2 10.3c.2 1.1-.6 2-1.7 2H7c-1.1 0-1.9-.9-1.7-2z"/><path d="M9 8.2V6.8a3 3 0 0 1 6 0v1.4"/><circle class="k" cx="12" cy="14.4" r="2.3"/>`,
+    shrine: `<path class="f" d="M7.6 20.4V9.6h8.8v10.8"/><path d="M3.5 7.2c3 .8 14 .8 17 0M5.2 9.6h13.6"/><path d="M12 12.6v4.6"/><circle class="k" cx="12" cy="12.4" r="1.1"/><path d="M5.5 20.6h13"/>`,
+    gold: `<circle class="f" cx="12" cy="12" r="8.3"/><circle cx="12" cy="12" r="5.6"/><path d="M12 9.2v5.6"/>`,
   };
   const glyph = type => `<svg class="asc-glyph" viewBox="0 0 24 24" aria-hidden="true">${GLYPH[type]}</svg>`;
   const NODE = {
-    battle: { name: "Battle", text: "A fight. Win it for a perk pick." },
-    elite: { name: "Elite", text: "A tougher fight with more enemies. Win it for a Gold pick or better." },
+    battle: { name: "Battle", text: "A fight. Win it for a perk pick and some gold." },
+    elite: { name: "Elite", text: "A tougher fight with more enemies. Win it for a Gold pick or better, and more gold." },
     campfire: { name: "Campfire", text: "The fallen get back up. Then rest (heal) or forage (a perk pick), and swap in your reserve." },
-    treasure: { name: "Treasure", text: "A free perk pick, Silver or better." },
+    treasure: { name: "Treasure", text: "A free perk pick, Silver or better, and some gold." },
+    mystery: { name: "Mystery", text: "Something happens on the road. Choose what to do." },
+    merchant: { name: "Merchant", text: "Spend gold on perks, mending, reviving, or a new companion." },
+    shrine: { name: "Shrine", text: "Make an offering for a wish." },
     boss: { name: "Boss", text: "The act's boss. Beat it to climb on." },
   };
 
@@ -66,6 +73,7 @@
     };
     return `<div class="asc-party">${run.team.map((n, i) => one(n, run.allies[i])).join("")}${run.reserve.map(r => one(r.name, r, true)).join("")}</div>`;
   };
+  const goldChip = (cls = "") => run ? `<span class="asc-gold ${cls}" title="Gold: spent at merchants, shrines and on the road">${glyph("gold")}<b>${run.gold || 0}</b></span>` : "";
   const perkList = () => run.items.length ? `<div class="ee-chips asc-chips">${run.items.map(id => {
     const it = ITEMS()[id], T = FG.ENDLESS.tiers[it.tier];
     return `<span class="ee-chip t-${it.tier}" data-tip-name="${esc(`${it.name} · ${T.name}`)}" data-tip-desc="${esc(it.text)}" title="${esc(it.text)}"><img src="${FG.asset(FG.Endless.itemIcon(id))}" alt="">${esc(it.name)}</span>`;
@@ -79,16 +87,17 @@
     launch = false;
     const v = viewOf();
     const scene = `<div class="asc-scene view-${v}">${DEFS}
-      ${v === "world" ? worldScene() : actScene()}
+      ${v === "world" ? worldScene() : v === "story" ? storyScene() : actScene()}
       <div class="asc-hud">${hud(v)}</div>
       ${modal(v)}</div>`;
     root().innerHTML = scene;
-    if (v === "world") setupWorld(); else layoutAct();
+    if (v === "world") setupWorld(); else if (v === "act") layoutAct(); else onResize = null;
     wire(v);
   };
   const viewOf = () => {
     if (!run || ["recruit", "world", "won", "lost"].includes(run.status)) return "world";
     if (run.status === "map" && (!run.introSeen || worldOpen)) return "world";
+    if (run.status === "event" || run.status === "merchant") return "story";
     return "act";
   };
 
@@ -97,12 +106,12 @@
     if (v === "world") {
       const title = !run ? "Ascension" : run.status === "won" ? "The summit" : `Act ${Math.min(run.act + 1, A().route.length)} · ${biome(run.biome).name}`;
       return `<div class="asc-top">${back}${banner(title)}<span></span></div>
-        ${run ? `<div class="asc-party-wrap">${partyStrip()}</div>` : ""}
+        ${run ? `<div class="asc-party-wrap">${partyStrip()}${goldChip()}</div>` : ""}
         <div class="asc-zoom"><button class="gbtn round" id="z-in" title="Zoom in"><span>+</span></button><button class="gbtn round" id="z-out" title="Zoom out"><span>−</span></button></div>`;
     }
     return `<div class="asc-top">${back}${banner(`Act ${run.act + 1} · ${biome(run.biome).name}`, `Floor ${run.pos ? Math.min(A().floors, AS().nodeOf(run, run.pos).floor + 1) : 0} of ${A().floors}`)}
         <button class="gbtn round" id="asc-world" title="World map"><span><svg viewBox="0 0 24 24" class="asc-glyph"><path d="M3.5 6.5l5-2 7 2 5-2v13l-5 2-7-2-5 2z"/><path d="M8.5 4.5v13M15.5 6.5v13"/></svg></span></button></div>
-      <div class="asc-party-wrap">${partyStrip()}<button class="gbtn small" id="asc-perks"><span>Perks · ${run.items.length}</span></button></div>`;
+      <div class="asc-party-wrap">${partyStrip()}<span class="asc-row">${goldChip()}<button class="gbtn small" id="asc-perks"><span>Perks · ${run.items.length}</span></button></span></div>`;
   };
 
   // ---- the world view: the map under a camera ----
@@ -274,6 +283,59 @@
     onResize = place;
   };
 
+  // ---- the story view: a scene on the biome's scenery (events, shrines, the merchant) ----
+
+  const storyScene = () => {
+    const b = biome(run.biome), ev = run.event, shop = run.status === "merchant";
+    const who = !shop && ev && ev.speaker ? charByName(ev.speaker) : null;
+    const actor = who ? `<span class="asc-actor" style="--el:${FG.ELEMENTS[who.element].color}"><img src="${who.image}" alt=""></span>`
+      : `<span class="asc-actor sign t-${shop ? "merchant" : ev && ev.kind === "shrine" ? "shrine" : "mystery"}"><svg class="asc-glyph" viewBox="0 0 24 24">${GLYPH[shop ? "merchant" : ev && ev.kind === "shrine" ? "shrine" : "mystery"]}</svg></span>`;
+    return `<div class="asc-story-view" style="--scenery:url('${FG.asset(b.bg)}')"><div class="asc-story-veil"></div>${actor}</div>`;
+  };
+
+  const choiceBtn = (c, i) => {
+    const open = AS().canTake(run, c), need = c.need && c.need.gold ? c.need.gold : 0;
+    const why = open ? "" : need && (run.gold || 0) < need ? `Needs ${need} gold` : c.need && c.need.fallen ? "Nobody is down" : "Not now";
+    return `<button class="asc-choice" data-choice="${i}" ${open ? "" : "disabled"}><b>${esc(c.label)}</b>${c.hint || why ? `<small>${esc(open ? c.hint : why)}</small>` : ""}</button>`;
+  };
+  const eventCard = () => {
+    const ev = run.event, shrine = ev.kind === "shrine";
+    const name = ev.speaker && !shrine ? `<span class="asc-speaker">${esc(ev.speaker)}</span>` : "";
+    if (ev.step === "result") {
+      const next = (ev.steps || [])[0] || "", go = next.startsWith("fight") ? "To battle!" : next.startsWith("pick") ? "See what it is" : next === "recruit" ? "Meet them" : "Onward";
+      return `<div class="asc-card story">
+        <h2 class="asc-title">${esc(ev.title)}</h2>
+        <p class="asc-said">${esc(ev.choices[ev.picked].label)}</p>
+        <p>${esc(ev.result || "")}</p>
+        <div class="asc-actions">${btn("ev-done", go, { primary: true })}</div></div>`;
+    }
+    return `<div class="asc-card story">
+      ${name}<h2 class="asc-title">${esc(ev.title)}</h2>
+      <p>${esc(ev.text)}</p>
+      <div class="asc-choices">${ev.choices.map(choiceBtn).join("")}</div></div>`;
+  };
+  const shopCard = () => {
+    const shop = run.shop, M = A().merchant, gold = run.gold || 0;
+    const down = AS().roster(run).filter(x => !x.st.alive).map(x => x.name), full = run.team.length + run.reserve.length >= 5;
+    const perk = (p, i) => {
+      const it = ITEMS()[p.id], T = FG.ENDLESS.tiers[it.tier];
+      return `<button class="asc-ware t-${it.tier} ${p.sold ? "sold" : ""}" data-ware="${i}" ${p.sold || gold < p.price ? "disabled" : ""} style="--tier:${T.color}">
+        <img src="${FG.asset(FG.Endless.itemIcon(p.id))}" alt=""><b>${esc(it.name)}</b><small class="tier">${T.name}</small><span class="txt">${esc(it.text)}</span>
+        <span class="price">${p.sold ? "Sold" : `${glyph("gold")}${p.price}`}</span></button>`;
+    };
+    const service = (id, label, note, price, ok) => btn(id, `${esc(label)} · ${price}g`, { small: esc(note), disabled: !ok || gold < price });
+    return `<div class="asc-card wide story shop">
+      <span class="asc-speaker">The Merchant</span><h2 class="asc-title">A Wandering Stall</h2>
+      <p>"Climbers! Coin for wonders, wonders for coin." ${goldChip("in-card")}</p>
+      <div class="asc-wares">${shop.perks.map(perk).join("")}</div>
+      <div class="asc-actions">
+        ${service("sh-mend", "Mend", shop.mended ? "Done" : `Everyone heals ${Math.round(M.mend.share * 100)}%`, M.mend.price, !shop.mended)}
+        ${down.length ? down.map(n => btn("", `Revive ${esc(n)} · ${M.revive.price}g`, { small: `Back up at ${Math.round(M.revive.share * 100)}% HP`, attrs: `data-revive="${esc(n)}"`, disabled: gold < M.revive.price })).join("") : ""}
+        ${service("sh-hire", "Hire", shop.hired ? "Hired" : full ? "Party full" : "Choose from 3", M.hire.price, !shop.hired && !full)}
+      </div>
+      <div class="asc-actions">${btn("sh-leave", "Leave", { primary: true })}</div></div>`;
+  };
+
   // ---- the cards over the scene ----
 
   const modal = v => {
@@ -286,9 +348,11 @@
     else if (run.status === "map" && v === "world") html = introCard();
     else if (run.status === "campfire") html = campCard();
     else if (run.status === "picking") html = pickCard();
+    else if (run.status === "event") html = eventCard();
+    else if (run.status === "merchant") html = shopCard();
     else if (run.status === "won" || run.status === "lost") html = endCard();
     if (!html) return "";
-    const pos = (!run && !picking && !card) || (run && run.status === "map" && v === "world") || (run && run.status === "world") ? "dock" : "center";
+    const pos = (!run && !picking && !card) || (run && run.status === "map" && v === "world") || (run && run.status === "world") ? "dock" : v === "story" && !card ? "dock story" : "center";
     return `<div class="asc-modal ${pos}">${html}</div>`;
   };
 
@@ -301,7 +365,7 @@
           <span><b>Climb in progress</b><small>Act ${saved.act + 1} · ${esc(biome(saved.biome).name)} · ${saved.items.length} perk${saved.items.length === 1 ? "" : "s"}</small></span></div>` : ""}
       <div class="asc-actions">${saved ? btn("a-continue", "Continue", { primary: true }) + btn("a-abandon", "Abandon") : ""}${btn("a-new", "New climb", { primary: !saved })}</div>
       ${b ? `<p class="asc-muted">Best climb: <b>${b.won ? "the summit" : `Act ${b.act + 1}, ${esc(biome(b.biome).name)}`}</b>, led by ${esc(b.leader)}</p>` : ""}
-      <p class="asc-muted small">New mode: placeholder bosses and numbers. Mystery events, merchants, shrines and story scenes are on the way.</p>
+      <p class="asc-muted small">New mode: placeholder bosses and numbers, still being tuned.</p>
     </div>`;
   };
 
@@ -352,9 +416,10 @@
 
   const pickCard = () => {
     const o = run.offer, t = FG.ENDLESS.tiers[o.tier];
-    const title = { battle: "Victory!", elite: "Elite down!", boss: `${biome(run.biome).name} cleared!`, treasure: "Treasure!" }[o.source] || "A perk";
+    const title = { battle: "Victory!", elite: "Elite down!", boss: `${biome(run.biome).name} cleared!`, treasure: "Treasure!", event: "A gift" }[o.source] || "A perk";
     return `<div class="asc-card wide">
       <h2 class="asc-title">${esc(title)}</h2>
+      ${run.found ? `<p class="asc-found">${glyph("gold")} +${run.found} gold</p>` : ""}
       <div class="ep-tier" style="--tier:${t.color}">${t.name} pick</div>
       <div class="ep-cards">${o.items.map(id => FG.EndlessUI.itemCard(id, { button: true })).join("")}</div>
       <div class="asc-actions">${btn("ap-reroll", run.rerolled ? "Rerolled" : AS().canReroll(run) ? "Reroll (1)" : "No reroll", { disabled: !AS().canReroll(run) })}${btn("ap-skip", "Skip")}</div></div>`;
@@ -412,6 +477,14 @@
     on("cf-rest", () => { AS().camp(run, "rest"); save(); render(); });
     on("cf-forage", () => { AS().camp(run, "forage"); save(); render(); });
     all("[data-swap]", el => { const [t, r] = el.dataset.swap.split(":").map(Number); AS().swap(run, t, r); save(); render(); });
+    // events, shrines, the merchant
+    all(".asc-choice", el => { AS().choose(run, Number(el.dataset.choice)); save(); render(); });
+    on("ev-done", () => { AS().eventDone(run); save(); if (run.status === "fighting") launch = true; render(); });
+    all("[data-ware]", el => { AS().buy(run, "perk", Number(el.dataset.ware)); save(); render(); });
+    on("sh-mend", () => { AS().buy(run, "mend"); save(); render(); });
+    all("[data-revive]", el => { AS().buy(run, "revive", el.dataset.revive); save(); render(); });
+    on("sh-hire", () => { AS().buy(run, "hire"); save(); render(); });
+    on("sh-leave", () => { AS().leaveShop(run); save(); render(); });
     all("[data-take]", el => { AS().pick(run, el.dataset.take); save(); render(); });
     on("ap-reroll", () => { AS().reroll(run); save(); render(); });
     on("ap-skip", () => ask("Skip this perk?", "You won't get another pick for this one.", "Skip", () => { AS().pick(run, null); save(); render(); }));

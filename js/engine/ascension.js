@@ -320,6 +320,7 @@
       if (!run.offer.items.includes(id)) throw new Error("That perk is not on offer");
       gainItem(run, id);
     }
+    run.found = 0;   // (the gold that came with the pick, shown on it)
     return advance(run);
   };
 
