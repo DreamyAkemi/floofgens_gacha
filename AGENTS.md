@@ -2,6 +2,9 @@
 
 Read [the permanent UI art direction](docs/UI_STYLE.md) before designing or changing any interface or UI asset. Preserve the protected artwork listed there. Use the browser game as the functional reference.
 
+**VFX:** the approved Godot effects style is **Luminous Fantasy**, at the top of [the VFX art direction](docs/VFX_STYLE.md).
+It is mandatory for every character, enemy and generic effect. Read it before making or changing any effect.
+
 Show changes to the creator for validation and get explicit approval before merging. Do not change the game version without permission.
 
 ## Working together

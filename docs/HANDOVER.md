@@ -29,7 +29,7 @@ The browser game stays the functional reference until the Godot version catches 
 | Character profile | Tabbed (Abilities / Effects / Stats) with expandable status details. Concept structure, missing polish and element colours. Left as it is for now (creator). |
 | Results screen | Browser flow ported (`ui/result_card.gd`, `ui/stat_table.gd`): ribbon, stage and tier, stats table with awards, score, grade, best (saved with its team), Play again, Change party, Export log. Gauntlet and Ascension versions not yet. |
 | Speech bubbles, Chaos Orb, perk bar | Basic versions present (plain label bubble, text-only Orb bar, perk badges). Not final. |
-| VFX framework | Not started in Godot (only the old shader preview in `godot/main.tscn`). |
+| VFX | **Style approved: Luminous Fantasy** (`docs/VFX_STYLE.md`, top). Prototype: `godot/vfx/slash_demo.tscn` (DRLa's Monsoon Reap). The shared module and the kits are not built yet. |
 | Menus | Main scene is now `scenes/game.tscn`: Home, Casual Battle (stage list and briefing), Choose your team, battle, back. Ascension, Gauntlet, Characters and Tutorials are listed on Home but disabled (not ported). |
 | Modes UI, audio, release | Not started (phases 5 to 8). |
 
@@ -55,7 +55,8 @@ The browser game stays the functional reference until the Godot version catches 
   with painterly materials, not an illustrated greeting card. Think of older Tales of games and classic JRPGs.
 - Protected art (never altered, always the original files): character portraits and skins, element and role icons, unique
   effect icons, Ascension world map, Ascension backgrounds, battle maps / stage art.
-- VFX follow `docs/VFX_STYLE.md` (painterly cel-shaded "moving gouache"; DRLa's kit is the reference).
+- **VFX follow the approved style, Luminous Fantasy, at the top of `docs/VFX_STYLE.md`**: a painted body with the material moving
+  inside it, a soft glow that stays coloured on bright stages, material-like particles. Mandatory for every character.
 
 ## How to verify UI (required before calling UI work done)
 
@@ -115,11 +116,30 @@ hand-off, and which profile parts take the element colour (the profile itself wa
    Chaos skin unlock pop-up, options sheet contents.
 3. Smaller fixes: issues 3 to 5.
 4. Then the art-direction study (see "Long-term direction") before polishing screens.
+5. VFX: turn the prototype into a shared Godot VFX module, then rebuild every character's kit in Luminous Fantasy
+   (DRLa first), wired to the battle. Follow `docs/VFX_STYLE.md`.
 
 Reference: the deployed browser game (v0.5.1, older than the repository: no Ascension or Chaos) is at
 https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshots. The repository's `index.html` is newer.
 
 ## Session log
+
+### 2026-12-13 (late) - Claude Code: VFX prototype, uncommitted
+The creator asked for DRLa's slash in style F (Hybrid, the chosen direction) and C (Luminous Fantasy, which they also
+love) from the ChatGPT style sheet. `godot/vfx/slash_demo.tscn` plays Monsoon Reap in both, side by side (see the
+README). Placeholder brush textures are generated in code; better hand-painted strokes would improve it most. Finding:
+on a bright painted stage F keeps reading first, while C's additive light washes out (white spray, the body vanishes),
+so C as is suits dark scenes or special moments. Not wired into the battle; the creator has not picked yet.
+Creator feedback: the first pass looked rough (the drops read as flat shapes); asked for a gentle mix of F and C. Added
+look "M" (`--looks=M,M --bgs=,desert`): F's opaque body with soft noise flowing inside and streak glints, softened
+band borders, a visible glow that also tints over the background (`cover`, so it stays blue on bright stages), and
+droplets like the first Godot preview (soft ragged blots, many, slowed by air, foam to blue over their life). This
+uses noise and soft fades, which `docs/VFX_STYLE.md` forbids for the browser kits; update that doc if the creator
+approves this look.
+**Approved:** the creator chose look "M" as THE VFX style for every character in Godot ("that's
+exactly why i came to Godot"). `docs/VFX_STYLE.md` now opens with it (recipe, beats, rules, reference frames in
+`docs/vfx/`), and `AGENTS.md` points to it. The creator named the style **Luminous Fantasy** (after option C, whose
+name they loved; the sheet's own C is now "C. Full glow" in the demo).
 
 ### 2026-12-13 (night) - Claude Code: results screen and menus (uncommitted, needs creator review)
 - Bottom bar finished: phone layout centred with browser sizes (bigger names, cost, tag and icons, 16 / 22 gaps),

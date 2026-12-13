@@ -1,7 +1,97 @@
-# VFX art direction: painterly cel-shaded (moving gouache)
+# VFX art direction
 
-The chosen look for every character's combat effects. DRLa's kit (`data/fx-drla.js`, drawn by `tools/fx-art/drla.js`) is the
-reference: match it when drawing any new kit. The format and the brush settings are in docs/VFX_FORMAT.md (sections 3 and 14).
+> **APPROVED BY THE CREATOR, 2026-12-13. MANDATORY FOR EVERY CHARACTER, ENEMY AND GENERIC EFFECT IN GODOT.**
+> The Godot style is **Luminous Fantasy**: painted water that moves, with a soft glow. It is the reason the game moved
+> to Godot. Every effect in the Godot version uses it, and every existing kit (all characters) gets rebuilt in it.
+> Do not invent another look, and do not drift back to the flat browser look or to heavy glow. If you think something
+> should change, show the creator first.
+>
+> Reference: `godot/vfx/slash_demo.tscn` run with `-- --looks=M,M --bgs=,desert` (DRLa's Monsoon Reap, look `"M"`).
+> Frames: [the peak, on night and desert](vfx/approved-style-monsoon.webp) and
+> [the beats from landing to gone](vfx/approved-style-monsoon-beats.webp).
+
+## The approved Godot style: Luminous Fantasy
+
+The creator named it **Luminous Fantasy**. Careful: it is **not** option C of the style sheet as drawn (that one, also
+labelled "Luminous Fantasy" on the sheet, is now called "C. Full glow" in the demo). It is a mix of F and C, named after
+C because the creator loved the name. It sits between two looks from the creator's style sheet: **F. Hybrid** (a painterly base with a subtle glow) and
+**C** (soft glow, translucent water, bloom; "C. Full glow" in the demo). F alone had too little glow; C alone had far too much and
+washed out on bright stages. The mix keeps F's painted body and strong darks and borrows a measured amount of C's light.
+
+### In one sentence
+
+Effects are opaque painted gouache shapes with real material moving inside them, wrapped in a soft glow that stays the
+element's colour on any background, shedding particles that behave like the material (water drops, embers, dust).
+
+### The recipe (copy it from `godot/vfx/`, do not re-invent it)
+
+| Ingredient | How | Where in the prototype |
+|------------|-----|------------------------|
+| **Painted body** | A brush-stroke texture laid along the effect's path: broad bristle bands (not hairs) with pointed ends, finger-like edges, dry-brush gaps. Five tones of the element, darkest underneath, lightest on the lit edge. Mostly opaque (`opacity` about 0.94). | `slash.gdshader`, `brush_kit.gd` `stroke()` |
+| **Material moving inside** | Soft noise sliding along the stroke the way the effect travels (`flow` 1.0), nudging the tone bands, plus thin glints that stream along it on the lit half. Water flows; fire would lick upward; wind would streak. | `slash.gdshader` `flow`, `noise_tex` |
+| **Half-soft tone bands** | Band borders halfway between hard paint and smooth gradient (`soft` about 0.45): hard enough to read as painted, soft enough to read as material. | `slash.gdshader` `soft` |
+| **Faint inner rim** | A light rim on the inner edge (`edge_line` about 0.3). Never a neon outline. | `slash.gdshader` `edge_line` |
+| **Soft glow, under the paint** | A wide soft band of the element's colour behind the body (`strength` about 0.6, `spread` about 2.2). It partly **covers** (`cover` about 0.45) instead of only adding light, so on a bright stage it tints blue (or red, green...) rather than washing to white. | `slash_glow.gdshader` |
+| **Material particles** | Many small soft blots with ragged edges (the droplet texture), slowed by air drag, changing colour over their life (water: foam white, light blue, deep blue, thinning out). Thrown from the travelling front, burst where the effect lands, and **shed as it breaks up**. | `slash_demo.gd` `_watery()`, `brush_kit.gd` `droplet()` |
+| **Mist / dust puff** | A few big faint puffs where it lands (alpha about 0.14). | `slash_demo.gd` `mist` |
+| **A few twinkles** | Sparse (about 9 on a big move), short-lived. Seasoning, never confetti. | `slash_demo.gd` `stars` |
+| **Ground contact** | A faint shadow pool under effects that touch the ground, there only while the effect is. | `slash_demo.gd` `_Ground` |
+
+### The beats (every effect)
+
+1. **Lands** (0 to 0.05 s): a contact splash and mist where it starts.
+2. **Travels** (about 0.35 s, fast out, easing into the peak): the body draws along its path, its front foamy, throwing
+   particles off the front.
+3. **Peak** (held about 0.15 s): the full shape, the glow at its strongest. Damage numbers land here.
+4. **Breaks up** (about 0.75 s): tail and edges first; what is left becomes slivers that fly off and shrink while the
+   body sheds particles. **Never just fade the whole shape out.**
+5. **Gone**: the last particles fall and thin out; the glow and the ground pool go with the body.
+
+Scale the beats with the move: basics short and small, skills bigger, ultimates the biggest with the most particles.
+
+### Rules
+
+- **Read first, on every stage.** Check each effect on a dark background **and** on a bright painted stage (desert,
+  meadow). If it washes out or turns white on the bright one, lower the glow or raise `cover`; never fix it with more white.
+- **Glow is seasoning.** Visible, never flooding. If the body turns translucent or the bloom hides the shape, it has
+  drifted toward C: pull it back.
+- **The paint stays opaque and keeps its darks.** If it turns flat and shiny with no dark underside, it has drifted
+  toward generic particle VFX: pull it back.
+- **Particles behave like the material** (water drops, embers, dust, leaves): soft and ragged, never hard geometric
+  cut-outs. The first prototype's crystal-like drops were rejected for this.
+- **Each element owns its palette** (five tones plus a glow colour). The browser kits' element palettes below are the
+  starting point; water is the reference:
+
+| Water (DRLa), Luminous Fantasy | Deep | Body | Mid | Crest | Foam | Glow |
+|--------------------------|------|------|-----|-------|------|------|
+| | `#1d3164` | `#2c6cc0` | `#4a92d8` | `#a3d8f0` | `#eaf7f8` | `#4a8fff` |
+
+- **Characters keep their own ideas.** The per-character sections below (what each move shows: Jello's rats, Soloko's
+  coins, Godking's scythe...) still say *what* to show. Luminous Fantasy decides *how it is rendered*.
+- **Brush textures:** the prototype's are placeholders painted in code (`brush_kit.gd`). Hand-painted stroke sheets
+  (strokes, drops, foam dabs on a plain background) are welcome and replace them without changing the recipe.
+
+### What overrules what
+
+For Godot, this section overrules anything below that conflicts with it, in particular the old rules "never use blur,
+transparency fades or random noise", "draw frame by frame on twos" and the absence of glow. Those described the
+browser's hand-drawn kits (`data/fx-*.js`), which stay as they are in the browser game. The sound, hit-stop and
+per-character content rules below still apply in Godot.
+
+### Still to polish (agreed direction, not done yet)
+
+- Hand-painted brush textures instead of the code-made placeholders.
+- Timing tuned with the creator watching it play, and hit-stop on the impact.
+- A shared Godot VFX module (`godot/vfx/`) that every kit builds on: path strokes (arcs, lines, bursts), the glow, the
+  particle presets per material; then each character's moves built from them and wired to the battle.
+
+---
+
+# The browser kits (reference for content, sound and choreography)
+
+The browser game's look: painterly cel-shaded (moving gouache). DRLa's kit (`data/fx-drla.js`, drawn by
+`tools/fx-art/drla.js`) was its reference. The format and the brush settings are in docs/VFX_FORMAT.md (sections 3 and 14).
+In Godot, render all of this in the Luminous Fantasy style above.
 
 ## The look in one sentence
 

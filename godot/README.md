@@ -35,6 +35,16 @@ Options after `--` on the command line: `--team=Godking,Saffra,Polar --enc=deser
 For a screenshot: `--shot=out.png --steps=5 --pick=1` plays 5 actions on Auto, chooses ability 1, saves and quits;
 add `--hover=intent` or `--hover=ability` for an info box, `--profile=0` for a profile, `--log` for the phone's log.
 
+## VFX prototype (`vfx/slash_demo.tscn`)
+
+DRLa's Monsoon Reap slash in candidate looks side by side, looping (`--looks=F,C`, `M,M`; `--bgs=,desert`): **M** (**Luminous Fantasy**, the approved style: a mix of F and C), **F. Hybrid** (painterly gouache body, subtle
+glow) and **C. Full glow** (translucent water, bright rim, bloom, twinkles). Space replays, B toggles the desert
+stage behind it. Built from `vfx/slash.gdshader` (a brush-stroke texture laid along a crescent, in the water tones of
+`docs/VFX_STYLE.md`; it travels, peaks, then breaks into slivers), `vfx/slash_glow.gdshader` (additive light) and
+CPUParticles2D (spray, ground splash, slivers, twinkles). The brush textures are placeholders painted in code
+(`vfx/brush_kit.gd`); hand-painted strokes can replace them. Frames: `--fixed-fps 60 res://vfx/slash_demo.tscn --
+--frames=<dir> --every=3 [--bg=desert]`. Not wired into battles yet.
+
 ## How the screen is built
 
 - `scripts/battle_controller.gd` (`FQBattleController`): the fight's flow between the engine and the screen
