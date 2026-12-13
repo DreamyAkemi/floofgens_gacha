@@ -263,7 +263,7 @@ FG.encounters = {
 // its own par, blurb and extra tips. Built by FG.buildHardFights() below; scores, logs and replays treat it as its own fight.
 FG.HARD_FIGHTS = {
   alphaEasy: {
-    scale: { hp: 2.11, atk: 2.11, def: 1.15, spd: 1.05 }, par: 55,
+    scale: { hp: 2.2, atk: 2.2, def: 1.15, spd: 1.05 }, par: 55,
     blurb: "The meadow fights back: tougher monsters, spores that slow you, a Beetle whose Static Jolt can paralyze, and a Wisp that shreds DEF.",
     tips: ["Hard: Rally Hum is +40% now and lasts 3 turns. The Beetle has to go first.", "Hard: Tattering Gale lowers DEF by 20%. Cover or Shield whoever it targets."],
     enemies: {
@@ -344,7 +344,7 @@ FG.HARD_FIGHTS = {
   },
 };
 FG.HARD_FIGHTS.frost = {
-  scale: { hp: 1.26, atk: 1.8, def: 1.1, spd: 1.05 }, par: 80,
+  scale: { hp: 1.36, atk: 1.94, def: 1.1, spd: 1.05 }, par: 84,
   blurb: "The hollow freezes over: Mites that bite deeper, Bats whose breath slows, and a Matron who calls the whiteout earlier and freezes harder.",
   tips: ["Hard: the Matron enrages at 60% HP, and her Deep Freeze also lowers MDEF. Provoke it onto Godking or Shield whoever it names.", "Hard: Frost Breath slows the whole party. Kill the Bats before they stack it."],
   enemies: {
@@ -405,7 +405,7 @@ FG.HARD_FIGHTS.briar = {
 //   cataclysm: { name, say, moves (enemy moves, played in order), purge, sleepUnshielded }: see `cataclysm` in battle.js
 // Tuned so the in-game Auto (FG.smartChoose) rarely wins on Chaos (Easy: Auto wins every time; Hard: about 60% of teams).
 FG.CHAOS_FIGHTS = {
-  alphaEasy: { tip: "Chaos: the orb rides the Bolt Beetle. Stampede Hum doubles every enemy's damage for 2 turns: have Shields, Guard or a Cover up, or kill something first. If the Beetle falls, the orb jumps to another monster.", mult: { hp: 1.2, atk: 1.2, spd: 1.1 }, par: 66,
+  alphaEasy: { tip: "Chaos: the orb rides the Bolt Beetle. Stampede Hum doubles every enemy's damage for 2 turns: have Shields, Guard or a Cover up, or kill something first. If the Beetle falls, the orb jumps to another monster.", mult: { hp: 1.3, atk: 1.3, spd: 1.1 }, par: 66,
     orb: { carrier: "boltBeetle", countdown: 14, crack: 0.35, cataclysm: { name: "Stampede Hum", say: "The meadow stampedes!",
       moves: [{ name: "Stampede Hum", target: "self", effects: [{ type: "damageDealt", value: 1, duration: 2, to: "allies" }] }] } } },
   alphaHard: { tip: "Chaos: Event Horizon wipes every Shield and generic buff your party has, then hits everyone very hard. Buffing just before it is wasted: be at full HP, and Shield again right after.", mult: { hp: 1.2, atk: 1.2, spd: 1.1 }, par: 108,
@@ -417,7 +417,7 @@ FG.CHAOS_FIGHTS = {
   frost: { tip: "Chaos: Absolute Zero hits everyone very hard, and anyone without a Shield up falls asleep. Shield the party before it lands.", mult: { hp: 1.45, atk: 1.5, spd: 1.1 }, par: 96,
     orb: { countdown: 16, crack: 0.2, cataclysm: { name: "Absolute Zero", say: "Everything freezes!", sleepUnshielded: true,
       moves: [{ name: "Absolute Zero", damageType: "magic", power: 450, element: "Water", target: "allEnemies", heavy: true }] } } },
-  briar: { tip: "Chaos: Execution fires two huge shots at your two lowest-HP allies. Keep everyone topped up, and have Cut In, Cover or Waltz ready.", mult: { hp: 1.2, atk: 1.2, spd: 1.1 }, par: 96,
+  briar: { tip: "Chaos: Execution fires two huge shots at your two lowest-HP allies. Keep everyone topped up, and have Cut In, Cover or Waltz ready.", mult: { hp: 1.3, atk: 1.3, spd: 1.1 }, par: 96,
     orb: { countdown: 16, crack: 0.2, cataclysm: { name: "Execution", say: "Captain Thistle: \"Line them up!\"",
       moves: [{ name: "Execution", damageType: "physical", power: 560, element: "Earth", target: "lowest", count: 2, heavy: true }] } } },
 };
