@@ -311,11 +311,9 @@
     const o = orbView, card = o && cards[o.carrierId];
     if (!card) return;
     card.classList.add("has-orb");   // its debuff icons move down, out of the orb's way
-    const carrier = S.enemies.find(e => e.id === o.carrierId), el = document.createElement("div");
+    const el = document.createElement("div");
     el.className = `chaos-orb${o.count <= 3 ? " danger" : ""}`;
     el.style.setProperty("--crack", `${Math.round(100 * o.crack / o.crackMax)}%`);
-    el.title = `Chaos Orb: ${o.name} in ${o.count} action${o.count === 1 ? "" : "s"} (every action counts, yours and theirs). `
-      + `Hit ${carrier ? carrier.name : "its carrier"}'s weaknesses to crack it: ${o.crack} / ${o.crackMax}. Shattered, it Staggers the carrier.`;
     el.innerHTML = `<b>${o.count}</b>`;
     card.appendChild(el);
   };
@@ -616,6 +614,19 @@
       ${move.damageType ? `<div class="pop-sub">Estimated damage to ${targets ? "its target" : "each of you"}</div>${rows}${forced}` : ""}`;
   };
 
+  const orbInfo = () => {   // the Chaos Orb: what its Cataclysm does, when, and how far it is cracked
+    const o = orbView, carrier = S.enemies.find(e => e.id === o.carrierId), cfg = encounter.orb;
+    const c = cfg && cfg.cataclysm, what = c ? c.moves.map(m => FG.richText(FG.describeAbility(m.target === "lowest" ? { ...m, target: "enemy" } : m, "enemy"))).join(" ") : "";
+    const extra = c && c.purge ? "First, every Shield and generic buff on your party is wiped. " : "";
+    const after = c && c.sleepUnshielded ? " Anyone without a Shield up when it begins is inflicted with Asleep." : "";
+    const lowest = c && c.moves.some(m => m.target === "lowest") ? ` It aims at your ${c.moves.find(m => m.target === "lowest").count || 1} lowest-HP allies, one shot each.` : "";
+    return `<div class="pop-title">Chaos Orb: ${FG.escapeText(o.name)}</div>
+      <div class="pop-meta">${carrier ? FG.escapeText(carrier.name) : ""} · in ${o.count} action${o.count === 1 ? "" : "s"} (yours and theirs)</div>
+      <div class="desc">${extra}${what}${lowest}${after}</div>
+      <div class="pop-row"><span>Cracks (hits on its weaknesses)</span><b>${o.crack} / ${o.crackMax}</b></div>
+      <div class="pop-note">Shatter it and ${carrier ? FG.escapeText(carrier.name) : "its carrier"} is Staggered: it loses its next turn and takes 30% more damage, and the count starts over. If the carrier falls, the orb moves to another enemy.</div>`;
+  };
+
   const openCardProfile = card => {
     hidePop();
     const unit = [...S.allies, ...shownEnemies].find(u => cards[u.id] === card);
@@ -637,10 +648,12 @@
     const ability = el.closest(".ability"), intent = el.closest(".intent"), st = el.closest(".st[data-tip-name], .perk[data-tip-name], .ee-chip[data-tip-name]");
     if (st) return `<div class="pop-title${st.classList.contains("unique") ? " bf-unique" : ""}">${st.dataset.tipName}</div><div class="desc">${st.dataset.tipDesc}</div>`;
     if (ability && S && S.phase === "player") { const entry = FG.getActions(S).find(a => a.key === ability.dataset.key); if (entry) return abilityInfo(S.allies[S.active], entry); }
+    const orb = el.closest(".chaos-orb");
+    if (orb && orbView) return orbInfo();
     if (intent) { const enemy = shownEnemies.find(en => cards[en.id].parentElement.contains(intent)); if (enemy && enemy.alive && enemy.intent && S.enemies.includes(enemy)) return intentInfo(enemy); }
     return "";
   };
-  const TIP_SEL = ".ability, .intent, .st[data-tip-name], .perk[data-tip-name], .ee-chip[data-tip-name]";
+  const TIP_SEL = ".ability, .intent, .chaos-orb, .st[data-tip-name], .perk[data-tip-name], .ee-chip[data-tip-name]";
   const popAt = (el, html) => {   // the info box just above the element (below it when there is no room)
     const r = el.getBoundingClientRect();
     showPop(html, r.left, r.top - 8);
