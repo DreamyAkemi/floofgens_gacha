@@ -7,7 +7,7 @@
   const load = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode: just not remembered */ } };
   const saved = load(KEY), unlocked = load(ASC_KEY);
-  FG.skinsOf = c => [{ id: "default", name: "Default", image: c.baseImage || c.image }].concat(FG.SKINS[c.name] || []);
+  FG.skinsOf = c => [{ id: "default", name: "Default", image: c.baseImage || c.image }].concat((FG.SKINS[c.name] || []).filter(sk => FG.ASCENSIONS_ON || !sk.ascended));   // Ascended skins: only while switched on (data/skins.js)
   FG.skinLocked = sk => Boolean(sk && sk.unlock && !unlocked[sk.unlock]);
   FG.skinOf = c => saved[c.name] || "default";
   FG.currentSkin = c => FG.skinsOf(c).find(s => s.id === FG.skinOf(c)) || FG.skinsOf(c)[0];
@@ -24,6 +24,7 @@
   // A finished Gauntlet run: unlock every trial it meets. Returns the newly unlocked ones (for the run's end screen).
   FG.checkAscensions = run => {
     const fresh = [];
+    if (!FG.ASCENSIONS_ON) return fresh;   // switched off for now: nothing unlocks
     for (const [id, t] of Object.entries(FG.ASCENSIONS || {})) {
       if (unlocked[id] || !t.met(run)) continue;
       unlocked[id] = new Date().toISOString();
