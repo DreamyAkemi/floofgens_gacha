@@ -127,9 +127,12 @@ static func merged(d: Dictionary, extra: Dictionary) -> Dictionary:
 
 
 ## Deep equality for parity tests: numbers compare by value whatever their type; a missing key equals null.
+## Godot's JSON parser can be off in a number's last digit, so floats may differ by 1e-12 of their size.
 static func deep_eq(a, b) -> bool:
 	if (a is int or a is float) and (b is int or b is float):
-		return float(a) == float(b)
+		var x := float(a)
+		var y := float(b)
+		return x == y or absf(x - y) <= 1e-12 * maxf(absf(x), absf(y))
 	if a is Dictionary and b is Dictionary:
 		for k in a:
 			if not deep_eq(a[k], b.get(k)):

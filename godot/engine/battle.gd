@@ -156,7 +156,7 @@ static func calc_damage(caster: Dictionary, ability: Dictionary, target: Diction
 	var taken: float = max(B().takenFloor, 1.0 + effect_sum(target, "damageTaken", func(e): return not g(e, "element") or e.element == element) + implant)
 	var weak = is_weakness_hit(target, element)
 	var reduction = damage_reduction(target)
-	var power: float = ability.implantedPower if ability.get("implantedPower") != null and has_effect(target, "implant") else float(ability.get("power", 0.0) if ability.get("power") != null else 0.0)
+	var power: float = ability.implantedPower if ability.get("implantedPower") != null and has_effect(target, "implant") else (float(ability.power) if ability.get("power") != null else NAN)
 	if ability.get("stackBonus"):
 		power += ability.stackBonus.power * stacks_of(target, ability.stackBonus.id)
 	if ability.get("bonusVs") and has_effect(target, ability.bonusVs.effect):
@@ -169,7 +169,8 @@ static func calc_damage(caster: Dictionary, ability: Dictionary, target: Diction
 		item_res = 1.0 - min(0.9, float(g(target.mods, "res", 0.0)) + (float(g(target.mods, "aoeRes", 0.0)) if area else 0.0))
 	if ability.get("maxHpShare"):
 		return { "amount": max(1.0, FQU.round_js(ability.maxHpShare * target.maxHp * (1.0 - reduction) * item_res)), "weak": false, "element": element }
-	var amount: float = max(1.0, FQU.round_js(base * dealt * taken * (1.0 - reduction) * item_res * weak_mult))
+	var raw: float = base * dealt * taken * (1.0 - reduction) * item_res * weak_mult
+	var amount: float = NAN if is_nan(raw) else max(1.0, FQU.round_js(raw))   # JS: an ability with no power deals NaN (never shown: only fixed hits use one)
 	return { "amount": amount, "weak": weak, "element": element }
 
 

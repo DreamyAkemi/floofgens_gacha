@@ -59,3 +59,55 @@ for (const id of Object.keys(FG.NAMED_BUFFS)) { try { texts.push({ kind: "buff",
 for (const [id, r] of Object.entries(FG.relics)) texts.push({ kind: "relic", id, text: FG.describeRelic(r) });
 write("texts.json", texts);
 console.log(`${texts.length} texts`);
+
+// ---- Gauntlet (Endless) runs ----
+// The auto-player fights; a mini-boss drop is taken at once (the first perk on offer, like the board pausing for it);
+// between rounds it may reroll, then takes a perk (as tools/endless-sim.js). "loaded" runs start with perks already
+// owned, so every perk's code runs somewhere. One mid-round snapshot per run checks resuming a round.
+const plain = run => { const o = JSON.parse(JSON.stringify(run)); delete o.startedAt; return o; };
+const playable = FG.characters.filter(c => FG.ALPHA.characters.includes(c.name));
+const allPerks = Object.keys(FG.ENDLESS_ITEMS);
+const endless = [];
+const ENDLESS_RUNS = 6, LOADED = 12;
+for (let n = 0; n < ENDLESS_RUNS + LOADED; n++) {
+  const loaded = n >= ENDLESS_RUNS, li = n - ENDLESS_RUNS;
+  const rng = FG.makeRng(3000 + n);
+  const team = loaded ? TEAMS[li % TEAMS.length].map(byName) : rng.shuffle(playable.slice()).slice(0, 3);
+  const run = FG.Endless.newRun(team, 9000 + 7 * n);
+  run.startedAt = "";
+  const perks = loaded ? allPerks.filter((id, i) => i % LOADED === li && FG.Endless.offerable(run, id)) : [];
+  run.items.push(...perks);
+  const rec = { team: run.team, seed: run.seed, perks, start: plain(run), rounds: [] };
+  const maxRounds = loaded ? 3 : 99;
+  for (;;) {
+    const s = FG.Endless.startRound(run);
+    let guard = 0, mid = null;
+    while (s.phase === "player" && guard++ < 3000) {
+      if (s.endless.dropsPending > 0) { FG.Endless.openDrop(run); FG.Endless.takeDrop(s, run.offer.items[0]); }
+      if (s.phase !== "player") break;
+      if (!mid && run.round === 1 + (n % 2) && s.actionCount - s.endless.firstAction === 8) mid = { run: plain(run), log: s.log.slice() };
+      const a = FG.autoChoose(s);
+      run.decisions.push([a.key, a.targetId || null]);
+      FG.act(s, a.key, a.targetId);
+    }
+    const round = { round: run.round, result: s.result, log: s.log, events: s.events };
+    if (mid) round.mid = mid;
+    FG.Endless.endRound(run, s);
+    round.after = plain(run);
+    const picks = [];
+    while (run.status === "picking") {
+      const re = rng.next() < 0.5;
+      if (re) FG.Endless.reroll(run);
+      const id = rng.pick(run.offer.items);
+      FG.Endless.pick(run, id);
+      picks.push({ reroll: re, id });
+    }
+    round.picks = picks;
+    round.picked = plain(run);
+    rec.rounds.push(round);
+    if (run.status !== "fighting" || rec.rounds.length >= maxRounds) break;
+  }
+  endless.push(rec);
+}
+write("endless.json", endless);
+console.log(`${endless.length} Gauntlet runs, ${endless.reduce((n, r) => n + r.rounds.length, 0)} rounds`);
