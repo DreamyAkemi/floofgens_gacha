@@ -113,6 +113,13 @@ FG.NAMED_BUFFS = {
     name: "Asleep", good: false, icon: "sleep", generic: true,
     effects: [{ type: "sleep" }],
   },
+  // Staggered: what a shattered Chaos Orb leaves on its carrier (Chaos tier, see the Chaos Orb in js/engine/battle.js):
+  // it loses its next turn and takes more damage until then.
+  staggered: {
+    name: "Staggered", good: false, icon: "paralyze", generic: true,
+    description: "Loses its next turn and takes 30% more damage",
+    effects: [{ type: "stun" }, { type: "damageTaken", value: 0.3 }],
+  },
   // Burn: a generic debuff anyone can give with { type: "buff", id: "burn" } (Saffra first). At the start of each of the holder's turns
   // it takes (power% of the inflicter's MATK) Fire Magic damage (see burnTick in js/engine/battle.js); nothing if the inflicter is defeated.
   burn: {

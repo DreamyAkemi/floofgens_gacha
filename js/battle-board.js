@@ -6,6 +6,7 @@
   let run = null;               // Endless mode: the run this round belongs to (js/engine/endless.js); null in a normal fight
   let shownEnemies = [];        // the enemy row currently on screen (can lag behind S during a wave change)
   let view = { hp: {}, shield: {}, down: {}, stacks: {}, charge: {} };
+  let orbView = null;           // Chaos tier: the Chaos Orb as the replay has shown it so far (see drawOrb)
   let cards = {};               // unit id -> card element
   let pendingKey = null;        // ability waiting for a target
   let busy = false;
@@ -134,6 +135,7 @@
     buildEnemyRow();
     drawPerks();
     chatSay({ system: run ? `Round ${run.round}: ${S.enemies.map(e => e.name).join(", ")} (${S.endless.queue.length} more to come)` : `Wave 1: ${S.enemies.map(e => e.name).join(", ")}` });
+    if (S.orb) { const c = S.enemies.find(e => e.id === S.orb.carrierId); if (c) chatSay({ system: `${c.name} carries a Chaos Orb: ${S.orb.name} in ${S.orb.count} actions` }); }
     fitStage();
     fitNames();
     const setFast = on => { fast = on; FG.$("fast-btn").classList.toggle("on", fast); FG.$("p-fast").classList.toggle("on", fast); applySpeed(); };
@@ -294,10 +296,28 @@
 
   const syncView = () => {
     view = { hp: {}, shield: {}, down: {}, rats: {}, stacks: {}, charge: {} };
+    orbView = S.orb ? { carrierId: S.orb.carrierId, count: S.orb.count, max: S.orb.max, crack: Math.min(S.orb.crackMax, Math.round(S.orb.crack)), crackMax: S.orb.crackMax, name: S.orb.name } : null;
     for (const r of S.summons.filter(r => r.alive)) view.rats[r.id] = { hostId: r.hostId, name: r.name, hp: r.hp, maxHp: r.maxHp };
     for (const u of [...S.allies, ...shownEnemies]) {
       view.hp[u.id] = u.hp; view.shield[u.id] = FG.shieldTotal(u); view.down[u.id] = !u.alive;
     }
+  };
+
+  // ---- the Chaos Orb (Chaos tier): a purple orb on its carrier's card with the actions left before the Cataclysm,
+  // ringed by how cracked it is (hits on the carrier's weaknesses). Red when 3 or fewer actions are left. ----
+  const drawOrb = () => {
+    root().querySelectorAll(".chaos-orb").forEach(el => el.remove());
+    root().querySelectorAll(".fcard.has-orb").forEach(el => el.classList.remove("has-orb"));
+    const o = orbView, card = o && cards[o.carrierId];
+    if (!card) return;
+    card.classList.add("has-orb");   // its debuff icons move down, out of the orb's way
+    const carrier = S.enemies.find(e => e.id === o.carrierId), el = document.createElement("div");
+    el.className = `chaos-orb${o.count <= 3 ? " danger" : ""}`;
+    el.style.setProperty("--crack", `${Math.round(100 * o.crack / o.crackMax)}%`);
+    el.title = `Chaos Orb: ${o.name} in ${o.count} action${o.count === 1 ? "" : "s"} (every action counts, yours and theirs). `
+      + `Hit ${carrier ? carrier.name : "its carrier"}'s weaknesses to crack it: ${o.crack} / ${o.crackMax}. Shattered, it Staggers the carrier.`;
+    el.innerHTML = `<b>${o.count}</b>`;
+    card.appendChild(el);
   };
 
   // ---- summons (rats) sit on the card of the ally they ride ----
@@ -417,6 +437,7 @@
       cards[u.id].classList.remove("targetable");
     }
     drawRats();
+    drawOrb();
     drawTurnOrder();
     drawIntents();
     FG.$("sp-pips").innerHTML = Array.from({ length: FG.maxSp(S) }, (_, i) =>
@@ -956,10 +977,10 @@
         chatSay({ sub: true, cls: "dmg", unit, text: `Pays <b>−${ev.amount}</b> HP` });
         await sleep(300);
       } else if (ev.type === "skip" && card) {   // a sleeping unit loses its turn
-        const para = ev.reason === "paralyzed";
-        FG.floatText(card, para ? "Paralyzed!" : "Zzz...", "bad");
+        const para = ev.reason === "paralyzed", stag = ev.reason === "staggered";
+        FG.floatText(card, stag ? "Staggered!" : para ? "Paralyzed!" : "Zzz...", "bad");
         if (para) { FG.vfx.paralyzed(card); FG.vfx.dotFlash(card, FG.DOT_FLASH.paralyzed); }
-        chatSay({ sub: true, cls: "down", unit, text: para ? "Is paralyzed and loses the turn" : "Is asleep and loses the turn" });
+        chatSay({ sub: true, cls: "down", unit, text: stag ? "Is staggered and loses the turn" : para ? "Is paralyzed and loses the turn" : "Is asleep and loses the turn" });
         if (!unit.effects.some(x => x.type === "sleep")) { card.classList.remove("asleep"); FG.vfx.setSleeping(card, false); }
         await sleep(700);
       } else if (ev.type === "burrow" && card) {   // the Dune Tyrant goes underground (out of reach) or comes back up
@@ -973,6 +994,24 @@
         FG.vfx.banner("Enraged!", `${ev.name}: faster, stronger, new attack pattern`);
         chatSay({ system: ev.say || `${ev.name} is enraged!` });
         await sleep(900);
+      } else if (ev.type === "orb") {   // Chaos tier: the orb appears, counts down, cracks, shatters or moves
+        orbView = ev.what === "gone" ? null : { carrierId: ev.carrierId, count: ev.count, max: ev.max, crack: ev.crack, crackMax: ev.crackMax, name: ev.name };
+        drawOrb();
+        const oc = orbView && cards[orbView.carrierId], ou = orbView && units[orbView.carrierId];
+        if (ev.what === "appear" && ou) chatSay({ system: `${ou.name} carries a Chaos Orb: ${ev.name} in ${ev.count} actions` });
+        if (ev.what === "move" && ou) chatSay({ system: `The Chaos Orb moves to ${ou.name}` });
+        if (ev.what === "tick" && ev.count <= 3 && oc) { FG.floatText(oc, `${ev.name} in ${ev.count}!`, "bad"); await sleep(250); }
+        if (ev.what === "shatter" && oc) {
+          FG.floatText(oc, "Orb shattered!", "good"); jolt(oc, true); FG.audio.play("boom");
+          FG.vfx.banner("Orb shattered!", `${ou ? ou.name : ""} is Staggered`);
+          chatSay({ system: `The Chaos Orb shatters! ${ou ? ou.name : ""} is Staggered` });
+          await sleep(800);
+        }
+      } else if (ev.type === "cataclysm" && card) {   // Chaos tier: the orb ran out
+        jolt(card, true); FG.audio.play("boom");
+        FG.vfx.banner(ev.name, ev.say || "");
+        chatSay({ system: `${unit ? unit.name : ""} unleashes ${ev.name}!` });
+        await sleep(1000);
       } else if (ev.type === "pause") {
         await sleep(ev.ms);
       } else if (ev.type === "charge" && card) {   // a character's own resource changed (DRLa's [Tidal Charge])

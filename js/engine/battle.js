@@ -106,6 +106,7 @@ const spawnWave = state => {
   emit(state, { type: "wave", index: state.waveIndex });
   planIntents(state);
   runHooks(state, "waveStart");
+  if (state.encounter.orb) setupOrb(state);
 };
 
 const log = (state, text) => state.log.push(text);
@@ -603,6 +604,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   if (target.side === "ally" && !target.isSummon && hpBefore > target.hp) runHooks(state, "allyHpLost", target, hpBefore - target.hp);   // Saffra's [Pyre]
   if (caster.side === "ally") { runHooks(state, "damageDealt", caster, target, remaining); if (state.actionHits && target.side === "enemy" && !target.isSummon) state.actionHits.push(target); }
   if (state.endless && !target.isSummon) FG.Endless.itemHooks(state, "hit", [caster, target, remaining]);   // Endless items (lifesteal, kills...)
+  if (state.orb && weak && caster.side === "ally" && target.id === state.orb.carrierId) crackOrb(state, caster, target, amount);   // Chaos Orb: weakness hits crack it
   if (target.hp === 0) {
     if (target.isSummon) { killSummon(state, target, "enemy"); return; }
     runHooks(state, "unitDown", target);
@@ -1011,10 +1013,12 @@ const nextTurn = state => {
     actor.movedPending = false;
     state.time += best;
     if (!state.started) { state.started = true; state.time = 0; }   // the first turn happens at time 0
-    const para = !isAsleep(actor) && actor.effects.find(e => e.type === "paralyze");
-    if (isAsleep(actor) || (para && state.rng.next() * 100 < para.chance)) {   // a sleeping unit loses its turn; a paralyzed one may (Paralyzed)
-      log(state, `${actor.name} is ${para ? "paralyzed" : "asleep"}`);
-      emit(state, { type: "skip", targetId: actor.id, reason: para ? "paralyzed" : "sleep" });
+    const stunned = actor.effects.some(e => e.type === "stun");   // [Staggered] (a shattered Chaos Orb): loses the turn, no roll
+    const para = !stunned && !isAsleep(actor) && actor.effects.find(e => e.type === "paralyze");
+    if (stunned || isAsleep(actor) || (para && state.rng.next() * 100 < para.chance)) {   // a sleeping unit loses its turn; a paralyzed one may (Paralyzed)
+      const reason = stunned ? "staggered" : para ? "paralyzed" : "sleep";
+      log(state, `${actor.name} is ${reason === "sleep" ? "asleep" : reason}`);
+      emit(state, { type: "skip", targetId: actor.id, reason });
       actor.onMovedTurn = false;
       tickEffects(state, actor);
       actor.dist = B().turnDistance;
@@ -1068,8 +1072,85 @@ const allyReaction = (state, unit, ability, fn) => {
   try { fn(); } finally { const hits = [...new Set(state.actionHits)]; state.actionHits = null; runHooks(state, "allyActionEnd", unit, ability, hits); }
 };
 const afterAction = state => {
+  orbTick(state);
   if (checkOutcome(state)) return;
   nextTurn(state);
+};
+
+// ---- the Chaos Orb (Chaos tier: encounter.orb, from FG.CHAOS_FIGHTS in data/enemies.js) ----
+// It sits on its carrier (the boss, or `carrier`) with a countdown: every action, ally or enemy, takes 1 off (Baton Pass turns
+// do not count, like the action counter). At 0 the carrier unleashes its Cataclysm and the count starts over: the party has
+// to be ready for it. Hits on the carrier's weaknesses crack the orb; at `crack` share of the carrier's Max HP it shatters:
+// the carrier is Staggered (loses its next turn, takes more damage) and the count starts over. If the carrier falls the orb
+// moves to another enemy (the boss first), count kept, cracks lost. Events: { type: "orb", what, carrierId, count, max, crack,
+// crackMax, name } (what: appear, tick, crack, shatter, reset, move, gone) and { type: "cataclysm", carrierId, name, say }.
+const orbCarrier = state => state.orb && state.enemies.find(e => e.id === state.orb.carrierId && e.alive);
+const orbEvent = (state, what) => { const o = state.orb;
+  emit(state, o ? { type: "orb", what, carrierId: o.carrierId, count: o.count, max: o.max, crack: Math.min(o.crackMax, Math.round(o.crack)), crackMax: o.crackMax, name: o.name } : { type: "orb", what: "gone" }); };
+const setupOrb = state => {
+  const cfg = state.encounter.orb, foes = living(state.enemies);
+  const carrier = foes.find(e => cfg.carrier ? e.defId === cfg.carrier || FG.enemies[e.defId].easyId === cfg.carrier : e.boss);
+  if (!carrier) { if (state.orb) { state.orb = null; orbEvent(state, "gone"); } return; }
+  state.orb = { carrierId: carrier.id, count: cfg.countdown, max: cfg.countdown, crack: 0, crackMax: Math.round(carrier.maxHp * cfg.crack), name: cfg.cataclysm.name, lastAction: state.actionCount };
+  log(state, `${carrier.name} carries a Chaos Orb: ${cfg.cataclysm.name} in ${cfg.countdown} actions`);
+  orbEvent(state, "appear");
+};
+const moveOrb = state => {
+  const foes = living(state.enemies), next = foes.find(e => e.boss) || foes[0];
+  if (!next) { state.orb = null; orbEvent(state, "gone"); return; }
+  Object.assign(state.orb, { carrierId: next.id, crack: 0, crackMax: Math.round(next.maxHp * state.encounter.orb.crack) });
+  log(state, `The Chaos Orb moves to ${next.name}`);
+  orbEvent(state, "move");
+};
+const crackOrb = (state, caster, target, amount) => {
+  const o = state.orb;
+  o.crack += amount;
+  if (o.crack < o.crackMax) { orbEvent(state, "crack"); return; }
+  log(state, `  The Chaos Orb shatters! ${target.name} is staggered`);
+  o.crack = 0; o.count = o.max; o.lastAction = state.actionCount;
+  orbEvent(state, "shatter");
+  applyEffect(state, caster, target, { type: "buff", id: "staggered", duration: 1, skipTick: state.current === target });   // hit during its own action: still loses the next turn
+};
+const orbTick = state => {
+  const o = state.orb;
+  if (!o) return;
+  if (!orbCarrier(state)) { moveOrb(state); if (!state.orb) return; }
+  if (state.actionCount === o.lastAction || !living(state.allies).length) return;
+  o.count = Math.max(0, o.count - (state.actionCount - o.lastAction));
+  o.lastAction = state.actionCount;
+  if (o.count > 0) { orbEvent(state, "tick"); return; }
+  cataclysm(state, orbCarrier(state));
+  if (!state.orb) return;
+  if (!orbCarrier(state)) moveOrb(state);
+  if (!state.orb) return;
+  o.count = o.max; o.lastAction = state.actionCount;
+  orbEvent(state, "reset");
+};
+// The Cataclysm: `moves` (enemy moves) played by the carrier one after the other, outside its turn. Extras:
+//   purge            before the moves, every ally loses its Shields and its generic buffs (named [buffs] stay)
+//   sleepUnshielded  after the moves, every ally who had no Shield up when it began is inflicted with Asleep
+//   a move with target "lowest" (and `count`) aims at that many allies with the lowest HP %, one shot each (Cover / Cut In apply)
+const cataclysm = (state, carrier) => {
+  const c = state.encounter.orb.cataclysm;
+  log(state, `${carrier.name} unleashes ${c.name}!`);
+  emit(state, { type: "cataclysm", carrierId: carrier.id, name: c.name, say: c.say });
+  if (c.purge) for (const a of living(state.allies)) {
+    const gone = a.effects.filter(e => e.type === "shield" || (e.good && !e.core));
+    if (!gone.length) continue;
+    a.effects = a.effects.filter(e => !gone.includes(e));
+    for (const name of [...new Set(gone.map(e => e.type === "shield" ? "Shield" : e.name))]) emit(state, { type: "effect", targetId: a.id, label: `${name} wiped`, kind: "dispel", name, good: true, ...(name === "Shield" ? { shieldAfter: 0 } : {}) });
+  }
+  const bare = c.sleepUnshielded ? living(state.allies).filter(a => !a.effects.some(e => e.type === "shield" && e.value > 0)) : [];
+  for (const move of c.moves) {
+    if (!carrier.alive || !living(state.allies).length) break;
+    if (move.target === "lowest") {
+      const picks = living(state.allies).slice().sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp).slice(0, move.count || 1);
+      for (const t of picks) if (t.alive && carrier.alive) useAbility(state, carrier, { ...move, target: "enemy" }, FG.coverRedirect(state, [t], true));
+      continue;
+    }
+    useAbility(state, carrier, move, pickEnemyTargets(state, carrier, move, true, true));
+  }
+  for (const a of bare) if (a.alive) applyEffect(state, carrier, a, { type: "buff", id: "asleep", duration: 1 });
 };
 
 // Returns true if the battle just ended. A cleared wave that is not the last brings in the next one.

@@ -52,7 +52,7 @@ FG.CARD_GAP = 32;   // the row gap in battle.css (.row gap), used to make room f
 
 // A boss: flagged in its data (FG.enemies.<id>.boss), or simply huge. Gauntlet bosses can have little HP in early rounds,
 // so the flag decides, not the HP alone.
-FG.isBossUnit = u => u.side === "enemy" && (!!u.boss || u.stats.hp > 2000);
+FG.isBossUnit = u => u.side === "enemy" && (!!u.boss || ((FG.enemies[u.defId] || u).stats.hp > 2000));   // huge before any difficulty scaling (Chaos stats would make anything "huge")
 
 FG.makeCard = unit => {
   const card = document.createElement("div");

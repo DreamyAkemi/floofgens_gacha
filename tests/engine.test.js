@@ -558,6 +558,74 @@ test("Chaos tier: every alpha fight has a Chaos twin: the Hard enemies with much
   }
 });
 
+// ---- the Chaos Orb ----
+test("Chaos Orb: sits on the boss when its wave arrives and counts down one per action, ally or enemy", () => {
+  const s = FG.startBattle(["Polar", "DRLa", "Soloko"].map(char), FG.encounters.briarChaos, 5);
+  assert.ok(!s.orb, "no boss in wave 1: no orb");
+  const enc = { ...FG.encounters.briarChaos, waves: [FG.encounters.briarChaos.waves[1]] };
+  const t = FG.startBattle(["Polar", "DRLa", "Soloko"].map(char), enc, 5);
+  assert.ok(t.orb && t.enemies.find(e => e.id === t.orb.carrierId).boss, "on the boss");
+  assert.strictEqual(t.orb.count, enc.orb.countdown - t.actionCount, "enemies that opened the fight already counted");
+  const before = t.orb.count, acts = t.actionCount;
+  const a = FG.autoChoose(t); FG.act(t, a.key, a.targetId);   // the ally acts, then the enemies (auto)
+  assert.strictEqual(t.orb.count, before - (t.actionCount - acts), "one per action");
+});
+
+test("Chaos Orb: at 0 the carrier unleashes its Cataclysm and the count starts over", () => {
+  const enc = { ...FG.encounters.briarChaos, waves: [FG.encounters.briarChaos.waves[1]] };
+  const t = FG.startBattle(["Polar", "DRLa", "Soloko"].map(char), enc, 5);
+  t.orb.count = 1;
+  const from = t.events.length, a = FG.autoChoose(t);
+  FG.act(t, a.key, a.targetId);
+  const evs = t.events.slice(from);
+  assert.ok(evs.some(e => e.type === "cataclysm" && e.name === "Execution"), "fired");
+  assert.ok(evs.filter(e => e.type === "act" && e.name === "Execution").length >= 1, "its shots");
+  assert.ok(t.orb.count <= enc.orb.countdown && t.orb.count > enc.orb.countdown - 8, "starts over");
+});
+
+test("Chaos Orb: weakness hits crack it; shattered, the carrier is Staggered (loses its turn, takes more damage)", () => {
+  const enc = { ...FG.encounters.briarChaos, waves: [FG.encounters.briarChaos.waves[1]] };
+  const t = FG.startBattle(["Polar", "DRLa", "Soloko"].map(char), enc, 5);
+  const boss = t.enemies.find(e => e.id === t.orb.carrierId), polar = t.allies[0];
+  const hit = el => FG.engine.dealDamage(t, polar, { name: "x", damageType: "physical", element: el, power: 100, target: "enemy" }, boss, {});
+  hit("Fire"); assert.strictEqual(t.orb.crack, 0, "not a weakness: no crack");
+  hit("Wind"); assert.ok(t.orb.crack > 0, "Wind is a weakness: cracks");
+  t.orb.count = 3;
+  t.orb.crack = t.orb.crackMax - 1; hit("Wind");
+  assert.strictEqual(t.orb.crack, 0); assert.strictEqual(t.orb.count, t.orb.max, "count starts over");
+  assert.ok(boss.effects.some(e => e.type === "stun"), "Staggered");
+  // its next turn is skipped
+  for (const u of FG.engine.living(t.allies.concat(t.enemies))) u.dist = 100000;
+  boss.dist = 0;
+  const from = t.events.length;
+  FG.engine.nextTurn(t);
+  assert.ok(t.events.slice(from).some(e => e.type === "skip" && e.targetId === boss.id && e.reason === "staggered"), "loses its turn");
+  assert.ok(!boss.effects.some(e => e.type === "stun"), "then it is over");
+});
+
+test("Chaos Orb: Event Horizon wipes Shields and generic buffs (named ones stay); Absolute Zero puts the unshielded to sleep", () => {
+  const titan = { ...FG.encounters.alphaHardChaos, waves: [FG.encounters.alphaHardChaos.waves[1]] };
+  const t = FG.startBattle(["Soloko", "Jello", "Erlyn"].map(char), titan, 2);
+  const [so, je] = t.allies;
+  FG.engine.applyEffect(t, so, je, { type: "shield", power: 50, scale: "def" });
+  FG.engine.applyEffect(t, so, je, { type: "statMod", stat: "def", value: 0.2, duration: 3 });
+  assert.ok(je.effects.some(e => e.type === "shield") && je.effects.some(e => e.type === "statMod"));
+  t.orb.count = 1; const a = FG.autoChoose(t); FG.act(t, a.key, a.targetId);
+  assert.ok(!je.alive || (!je.effects.some(e => e.type === "shield" && e.value > 0 && e.sourceId === so.id && e.turns > 90) && !je.effects.some(e => e.type === "statMod" && e.value === 0.2)), "wiped");
+
+  const frost = { ...FG.encounters.frostChaos, waves: [FG.encounters.frostChaos.waves[1]] };
+  const f = FG.startBattle(["Soloko", "Godking", "Erlyn"].map(char), frost, 2);
+  const [s2, g2, e2] = f.allies;
+  f.allies.forEach(u => { u.hp = u.maxHp = 100000; });
+  FG.engine.applyEffect(f, s2, g2, { type: "shield", power: 100000, fixed: 100000, scale: "def" });
+  g2.effects.find(e => e.type === "shield").value = 100000;
+  f.orb.count = 1; const b = FG.autoChoose(f); FG.act(f, b.key, b.targetId);
+  const asleep = u => u.effects.some(e => e.type === "sleep") || f.events.some(ev => ev.type === "effect" && ev.name === "Asleep" && ev.targetId === u.id && ev.kind === "gain");
+  assert.ok(f.events.some(ev => ev.type === "cataclysm" && ev.name === "Absolute Zero"));
+  assert.ok(!asleep(g2), "shielded: stays awake");
+  assert.ok(asleep(e2), "no shield: asleep");
+});
+
 test("alpha: the playable characters and both fights exist and are laid out as designed", () => {
   for (const n of FG.ALPHA.characters) assert.ok(char(n), n);
   const alpha = Object.entries(FG.encounters).filter(([, e]) => e.alpha && !e.hardOf).map(([id]) => id);
@@ -821,7 +889,7 @@ test("Venom is a unique debuff; Provoke, Paralyzed and Asleep are generic and wr
   enemyAct(s, s.enemies[0], sting(), a);
   const v = a.effects.find(e => e.type === "venom");
   assert.ok(v && v.core, "Venom takes a unique slot");
-  assert.strictEqual(JSON.stringify(FG.genericNames().sort()), JSON.stringify(["Asleep", "Burn", "Paralyzed", "Provoke"]));
+  assert.strictEqual(JSON.stringify(FG.genericNames().sort()), JSON.stringify(["Asleep", "Burn", "Paralyzed", "Provoke", "Staggered"]));
   assert.ok(FG.provokeLine(2).startsWith("Provoke : "));
   assert.ok(FG.buffLine("paralyzed", 1).startsWith("Paralyzed : "));
   assert.ok(FG.lintAbility({ name: "x", description: "Inflicts [Provoke] on every enemy for 2T.", effects: [{ type: "provoke", duration: 2 }] }).some(m => m.includes("without brackets")));

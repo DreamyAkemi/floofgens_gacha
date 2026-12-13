@@ -397,18 +397,31 @@ FG.HARD_FIGHTS.briar = {
   },
 };
 // ---- Chaos tier ----
-// `<id>Chaos` (`hardOf: <id>`, `chaos: true`): the Hard fight (same enemies and moves) with its stats pushed much further:
-// `mult` multiplies the Hard scale. No new mechanics, a pure stat check. Tuned so the in-game Auto (FG.smartChoose) all but
-// never wins with any team, while the teams the fight favours can still win with careful play (Easy: Auto wins every time;
-// Hard: about 60% of teams on Auto).
+// `<id>Chaos` (`hardOf: <id>`, `chaos: true`): the Hard fight (same enemies and moves) with stronger stats (`mult` multiplies
+// the Hard scale) and a Chaos Orb on the boss (`orb`, see the Chaos Orb in js/engine/battle.js): a countdown of actions to its
+// Cataclysm, which wipes a party that has not prepared for it (Shields, buffs, heals held back, Cover, dodges), and a crack bar
+// filled by hits on the carrier's weaknesses (shatter it to Stagger the carrier).
+//   orb: { carrier (enemy id; default: the boss), countdown (actions), crack (share of the carrier's Max HP), cataclysm }
+//   cataclysm: { name, say, moves (enemy moves, played in order), purge, sleepUnshielded }: see `cataclysm` in battle.js
+// Tuned so the in-game Auto (FG.smartChoose) rarely wins on Chaos (Easy: Auto wins every time; Hard: about 60% of teams).
 FG.CHAOS_FIGHTS = {
-  alphaEasy: { mult: { hp: 1.4, atk: 2.0, spd: 1.15 }, par: 77 },
-  alphaHard: { mult: { hp: 1.6, atk: 2.6, spd: 1.2 }, par: 140 },
-  desert: { mult: { hp: 1.5, atk: 2.3, spd: 1.15 }, par: 120 },
-  frost: { mult: { hp: 1.6, atk: 2.6, spd: 1.15 }, par: 125 },
-  briar: { mult: { hp: 1.7, atk: 2.8, spd: 1.2 }, par: 135 },
+  alphaEasy: { tip: "Chaos: the orb rides the Bolt Beetle. Stampede Hum doubles every enemy's damage for 2 turns: have Shields, Guard or a Cover up, or kill something first. If the Beetle falls, the orb jumps to another monster.", mult: { hp: 1.2, atk: 1.2, spd: 1.1 }, par: 66,
+    orb: { carrier: "boltBeetle", countdown: 14, crack: 0.35, cataclysm: { name: "Stampede Hum", say: "The meadow stampedes!",
+      moves: [{ name: "Stampede Hum", target: "self", effects: [{ type: "damageDealt", value: 1, duration: 2, to: "allies" }] }] } } },
+  alphaHard: { tip: "Chaos: Event Horizon wipes every Shield and generic buff your party has, then hits everyone very hard. Buffing just before it is wasted: be at full HP, and Shield again right after.", mult: { hp: 1.2, atk: 1.2, spd: 1.1 }, par: 108,
+    orb: { countdown: 16, crack: 0.2, cataclysm: { name: "Event Horizon", say: "The Void swallows the light!", purge: true,
+      moves: [{ name: "Event Horizon", damageType: "magic", power: 240, element: "Dark", target: "allEnemies", heavy: true }] } } },
+  desert: { tip: "Chaos: Quicksand hits everyone and leaves a huge Venom that bursts 2 turns later. Shield before the burst, or kill the Tyrant (its Venom fades with it).", mult: { hp: 1.2, atk: 1.2, spd: 1.1 }, par: 98,
+    orb: { countdown: 16, crack: 0.2, cataclysm: { name: "Quicksand", say: "The dunes swallow everything!",
+      moves: [{ name: "Quicksand", damageType: "physical", power: 280, element: "Earth", target: "allEnemies", heavy: true, effects: [{ type: "venom", power: 380, duration: 2 }] }] } } },
+  frost: { tip: "Chaos: Absolute Zero hits everyone very hard, and anyone without a Shield up falls asleep. Shield the party before it lands.", mult: { hp: 1.45, atk: 1.5, spd: 1.1 }, par: 96,
+    orb: { countdown: 16, crack: 0.2, cataclysm: { name: "Absolute Zero", say: "Everything freezes!", sleepUnshielded: true,
+      moves: [{ name: "Absolute Zero", damageType: "magic", power: 450, element: "Water", target: "allEnemies", heavy: true }] } } },
+  briar: { tip: "Chaos: Execution fires two huge shots at your two lowest-HP allies. Keep everyone topped up, and have Cut In, Cover or Waltz ready.", mult: { hp: 1.2, atk: 1.2, spd: 1.1 }, par: 96,
+    orb: { countdown: 16, crack: 0.2, cataclysm: { name: "Execution", say: "Captain Thistle: \"Line them up!\"",
+      moves: [{ name: "Execution", damageType: "physical", power: 560, element: "Earth", target: "lowest", count: 2, heavy: true }] } } },
 };
-FG.CHAOS_TIP = "Chaos: the Hard fight with far stronger, faster enemies. Auto will not carry you: every heavy hit needs an answer, and every turn counts.";
+FG.CHAOS_TIP = "Chaos: stronger enemies, and a Chaos Orb on the boss. Every action counts it down; at 0 the boss unleashes its Cataclysm, which wipes an unprepared party. Hitting the orb carrier's weaknesses cracks it: shatter it and the carrier is Staggered (loses its turn, takes 30% more damage).";
 FG.buildHardFights = () => {
   for (const [id, h] of Object.entries(FG.HARD_FIGHTS)) {
     const base = FG.encounters[id];
@@ -421,7 +434,7 @@ FG.buildHardFights = () => {
     if (!c) continue;
     const hard = FG.encounters[`${id}Hard`], scale = { ...hard.scale };
     for (const [k, m] of Object.entries(c.mult)) scale[k] = Math.round((scale[k] || 1) * m * 100) / 100;
-    FG.encounters[`${id}Chaos`] = { ...hard, chaos: true, difficulty: "Chaos", par: c.par, scale, hardTips: [FG.CHAOS_TIP, ...hard.hardTips] };
+    FG.encounters[`${id}Chaos`] = { ...hard, chaos: true, difficulty: "Chaos", par: c.par, scale, orb: c.orb, hardTips: [FG.CHAOS_TIP, ...(c.tip ? [c.tip] : []), ...hard.hardTips] };
   }
 };
 FG.buildHardFights();
