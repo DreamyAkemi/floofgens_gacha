@@ -532,7 +532,7 @@ test("every character's basic attack gives +1 SP", () => {
 });
 
 test("Hard tier: every alpha fight has a Hard twin with the same layout, tougher stats and its own enemies", () => {
-  for (const id of ["alphaEasy", "alphaHard", "desert"]) {
+  for (const id of ["alphaEasy", "alphaHard", "desert", "frost", "briar"]) {
     const easy = FG.encounters[id], hard = FG.encounters[`${id}Hard`];
     assert.ok(hard && hard.hardOf === id && hard.difficulty === "Hard" && easy.difficulty === "Easy", id);
     assert.strictEqual(hard.waves.map(w => w.length).join(), easy.waves.map(w => w.length).join());
@@ -551,7 +551,7 @@ test("Hard tier: every alpha fight has a Hard twin with the same layout, tougher
 test("alpha: the playable characters and both fights exist and are laid out as designed", () => {
   for (const n of FG.ALPHA.characters) assert.ok(char(n), n);
   const alpha = Object.entries(FG.encounters).filter(([, e]) => e.alpha && !e.hardOf).map(([id]) => id);
-  assert.strictEqual(alpha.join(), "alphaEasy,alphaHard,desert");
+  assert.strictEqual(alpha.join(), "alphaEasy,alphaHard,desert,frost,briar");
   const easy = FG.encounters.alphaEasy, hard = FG.encounters.alphaHard, desert = FG.encounters.desert;
   assert.strictEqual(easy.waves.length, 1);
   assert.strictEqual(easy.waves[0].length, 3);

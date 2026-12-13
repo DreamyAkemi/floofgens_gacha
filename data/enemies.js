@@ -159,6 +159,86 @@ FG.enemies.voidSpawnGuard = { ...FG.enemies.voidSpawn, stats: { ...FG.enemies.vo
     { name: "Void Ward", target: "self", effects: [{ type: "statMod", stat: "def", value: 0.2, duration: 2, to: "allies" }, { type: "statMod", stat: "mdef", value: 0.2, duration: 2, to: "allies" }] },
   ] };
 
+// ---- Frostbite Hollow (Easy): built for Saffra and Godking ----
+// Everything is weak to Fire and Dark, with thick DEF and thin MDEF (magic melts it). Lots of small hits and frost that chips
+// the whole party: every hit on Godking gives the attacker [Dread], every HP lost fills Saffra's [Pyre], and a crowd of small
+// monsters is what Flare and Ashfall are for. The Matron's Deep Freeze is a big magic hit: Provoke it onto Godking (high MDEF).
+FG.enemies.frostMite = {
+  name: "Frost Mite", weaknesses: ["Fire", "Dark"],
+  stats: { hp: 360, atk: 118, matk: 80, def: 170, mdef: 55, spd: 112 },
+  moves: [
+    { name: "Nip", damageType: "physical", power: 60, element: "Water", target: "enemy" },
+    { name: "Chill Bite", damageType: "physical", power: 50, element: "Water", target: "enemy", effects: [{ type: "statMod", stat: "spd", value: -0.1, duration: 2 }] },
+  ],
+};
+FG.enemies.icicleBat = {
+  name: "Icicle Bat", weaknesses: ["Fire", "Dark"],
+  stats: { hp: 560, atk: 135, matk: 120, def: 180, mdef: 70, spd: 118 },
+  moves: [
+    { name: "Icicle Dive", damageType: "physical", power: 75, element: "Water", target: "enemy" },
+    { name: "Frost Breath", damageType: "magic", power: 30, element: "Water", target: "allEnemies" },
+  ],
+};
+// Boss: the Rime Matron. Hailstones chip everyone; Deep Freeze (announced, red) is the big hit. Below half HP: Whiteout.
+FG.enemies.rimeMatron = {
+  name: "Rime Matron", boss: true, weaknesses: ["Fire", "Dark"],
+  stats: { hp: 2300, atk: 110, matk: 190, def: 270, mdef: 110, spd: 92 },
+  moves: [
+    { name: "Hailstones", damageType: "magic", power: 35, element: "Water", target: "allEnemies" },
+    { name: "Frost Lance", damageType: "magic", power: 90, element: "Water", target: "enemy" },
+    { name: "Hailstones", damageType: "magic", power: 35, element: "Water", target: "allEnemies" },
+    { name: "Deep Freeze", damageType: "magic", power: 260, element: "Water", target: "enemy", heavy: true },
+  ],
+  enrage: { at: 0.5, say: "The Rime Matron calls a whiteout!",
+    effects: [{ type: "statMod", stat: "spd", value: 0.15 }],
+    moves: [
+      { name: "Whiteout", damageType: "magic", power: 45, element: "Water", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.1, duration: 2 }] },
+      { name: "Frost Lance", damageType: "magic", power: 95, element: "Water", target: "enemy" },
+      { name: "Deep Freeze", damageType: "magic", power: 270, element: "Water", target: "enemy", heavy: true },
+    ] },
+};
+
+// ---- Briar Pass Ambush (Easy): built for Polar ----
+// A gang of quick bandits weak to Wind and Light, low DEF and high MDEF (physical hits land better). They attack a lot:
+// every attack is a dodge and a Riposte waiting to happen, and their arrows rain on the whole party (Polar dodges those too).
+// The Captain's Deadeye Shot is announced on one ally: Cut In sends it to Polar, Waltz makes it miss.
+FG.enemies.briarBandit = {
+  name: "Briar Bandit", weaknesses: ["Wind", "Light"],
+  stats: { hp: 560, atk: 150, matk: 60, def: 75, mdef: 160, spd: 120 },
+  moves: [
+    { name: "Shiv", damageType: "physical", power: 70, element: "Earth", target: "enemy" },
+    { name: "Shiv", damageType: "physical", power: 70, element: "Earth", target: "enemy" },
+    { name: "Dirty Kick", damageType: "physical", power: 55, element: "Earth", target: "enemy", effects: [{ type: "statMod", stat: "def", value: -0.25, duration: 2 }] },
+  ],
+};
+FG.enemies.briarArcher = {
+  name: "Briar Archer", weaknesses: ["Wind", "Light"],
+  stats: { hp: 480, atk: 160, matk: 60, def: 60, mdef: 150, spd: 112 },
+  moves: [
+    { name: "Arrow", damageType: "physical", power: 75, element: "Wind", target: "enemy" },
+    { name: "Arrow Rain", damageType: "physical", power: 40, element: "Wind", target: "allEnemies" },
+  ],
+};
+// Boss: Captain Thistle. Take Aim (it takes more damage too), then Deadeye Shot. Below half HP: faster, two shots a cycle.
+FG.enemies.captainThistle = {
+  name: "Captain Thistle", boss: true, weaknesses: ["Wind", "Light"],
+  stats: { hp: 2350, atk: 170, matk: 80, def: 140, mdef: 210, spd: 104 },
+  moves: [
+    { name: "Saber Slash", damageType: "physical", power: 85, element: "Earth", target: "enemy" },
+    { name: "Thorn Volley", damageType: "physical", power: 45, element: "Earth", target: "allEnemies" },
+    { name: "Take Aim", target: "self", effects: [{ type: "damageDealt", value: 0.4, duration: 1, to: "self" }, { type: "damageTaken", value: 0.25, duration: 1, to: "self" }] },
+    { name: "Deadeye Shot", damageType: "physical", power: 250, element: "Earth", target: "enemy", heavy: true },
+  ],
+  enrage: { at: 0.5, say: "Captain Thistle draws a second pistol!",
+    effects: [{ type: "statMod", stat: "spd", value: 0.15 }],
+    moves: [
+      { name: "Thorn Volley", damageType: "physical", power: 50, element: "Earth", target: "allEnemies" },
+      { name: "Deadeye Shot", damageType: "physical", power: 220, element: "Earth", target: "enemy", heavy: true },
+      { name: "Saber Slash", damageType: "physical", power: 90, element: "Earth", target: "enemy" },
+      { name: "Deadeye Shot", damageType: "physical", power: 220, element: "Earth", target: "enemy", heavy: true },
+    ] },
+};
+
 // waves: a list of waves, each a list of enemy ids
 // background: the fight's painted battlefield (assets/stages/). Ready for the next fights: desert.webp (the second Medium fight),
 // snowfield.webp (the Hard fight, two bosses at once). Menus keep the parchment/wood background.
@@ -168,6 +248,8 @@ FG.encounters = {
   alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 28, scale: { hp: 1.4, atk: 1.45 }, background: "assets/stages/forest.webp", blurb: "Three monsters in one wave: one that puts you to sleep, one that hits hard and one that rallies the others. A good first fight.", waves: [["mossling", "galeWisp", "boltBeetle"]] },
   alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Easy", par: 52, scale: { hp: 0.85, atk: 1.15 }, background: "assets/stages/cavern.webp", blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
   desert: { name: "Sunscorched Dunes", alpha: true, difficulty: "Easy", par: 45, scale: { hp: 0.95, atk: 0.95 }, background: "assets/stages/desert.webp", blurb: "Two waves in the sand. Dust Scorpions leave Venom that bursts later (a Shield soaks it, and it fades if the scorpion falls). Then the Dune Tyrant: it burrows out of reach and erupts on whoever it names, its Sand Scarab shields it, and below half HP it gets angry. Everything here is weak to Water and Light.", waves: [["dustScorpion", "dustScorpion"], ["sandScarab", "duneTyrant", "mirageCobra"]] },
+  frost: { name: "Frostbite Hollow", alpha: true, difficulty: "Easy", par: 50, scale: { hp: 1, atk: 1 }, background: "assets/stages/snowfield.webp", blurb: "Two waves in the snow. A pack of Frost Mites, then the Rime Matron with two Icicle Bats: lots of small hits and frost that chips the whole party, and a Deep Freeze that hits very hard. Everything here is weak to Fire and Dark, and magic melts it.", waves: [["frostMite", "frostMite", "frostMite", "frostMite"], ["icicleBat", "rimeMatron", "icicleBat"]] },
+  briar: { name: "Briar Pass Ambush", alpha: true, difficulty: "Easy", par: 50, scale: { hp: 1, atk: 0.92 }, background: "assets/stages/forest.webp", blurb: "Bandits jump you on the pass: quick, many, and they never stop attacking. Their arrows rain on everyone, and Captain Thistle takes aim before each Deadeye Shot. Everything here is weak to Wind and Light, and shrugs off magic.", waves: [["briarBandit", "briarArcher", "briarBandit"], ["briarArcher", "captainThistle", "briarBandit"]] },
   meadow:  { name: "Meadow Skirmish", waves: [["mossling", "galeWisp"]] },
   cavern:  { name: "Crystal Cavern",  waves: [["emberImp", "stoneGolem", "boltBeetle"], ["shadeWraith", "mossling", "galeWisp"]] },
   titan:   { name: "Void Titan (old)", waves: [["voidTitan"]] },
@@ -261,6 +343,59 @@ FG.HARD_FIGHTS = {
     },
   },
 };
+FG.HARD_FIGHTS.frost = {
+  scale: { hp: 1.05, atk: 1.5, def: 1.1, spd: 1.05 }, par: 70,
+  blurb: "The hollow freezes over: Mites that bite deeper, Bats whose breath slows, and a Matron who calls the whiteout earlier and freezes harder.",
+  tips: ["Hard: the Matron enrages at 60% HP, and her Deep Freeze also lowers MDEF. Provoke it onto Godking or Shield whoever it names.", "Hard: Frost Breath slows the whole party. Kill the Bats before they stack it."],
+  enemies: {
+    frostMite: { hardNote: "Chill Bite slows more.", moves: [
+      { name: "Nip", damageType: "physical", power: 65, element: "Water", target: "enemy" },
+      { name: "Chill Bite", damageType: "physical", power: 55, element: "Water", target: "enemy", effects: [{ type: "statMod", stat: "spd", value: -0.15, duration: 2 }] },
+    ] },
+    icicleBat: { hardNote: "Frost Breath slows everyone.", moves: [
+      { name: "Icicle Dive", damageType: "physical", power: 80, element: "Water", target: "enemy" },
+      { name: "Frost Breath", damageType: "magic", power: 35, element: "Water", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.1, duration: 2 }] },
+    ] },
+    rimeMatron: { hardNote: "Enrages at 60% HP; Deep Freeze also lowers MDEF.",
+      enrage: { at: 0.6, say: "The Rime Matron calls a whiteout!",
+        effects: [{ type: "statMod", stat: "spd", value: 0.15 }, { type: "damageDealt", value: 0.1 }],
+        moves: [
+          { name: "Whiteout", damageType: "magic", power: 50, element: "Water", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.15, duration: 2 }] },
+          { name: "Frost Lance", damageType: "magic", power: 100, element: "Water", target: "enemy" },
+          { name: "Deep Freeze", damageType: "magic", power: 280, element: "Water", target: "enemy", heavy: true, effects: [{ type: "statMod", stat: "mdef", value: -0.2, duration: 2 }] },
+        ] } },
+  },
+};
+FG.HARD_FIGHTS.briar = {
+  scale: { hp: 1.05, atk: 1.4, def: 1.1, spd: 1.05 }, par: 70,
+  blurb: "The whole gang turns out: Bandits that kick harder, Archers whose arrows slow, and a Captain who aims longer and draws his second pistol sooner.",
+  tips: ["Hard: Take Aim is +60% now. Cut In or Cover whoever Deadeye Shot names, or save Bullet Ballet's Waltz for it.", "Hard: Arrow Rain slows the whole party. The Archers are fragile: take them out early."],
+  enemies: {
+    briarBandit: { hardNote: "Dirty Kick hits harder.", moves: [
+      { name: "Shiv", damageType: "physical", power: 75, element: "Earth", target: "enemy" },
+      { name: "Shiv", damageType: "physical", power: 75, element: "Earth", target: "enemy" },
+      { name: "Dirty Kick", damageType: "physical", power: 65, element: "Earth", target: "enemy", effects: [{ type: "statMod", stat: "def", value: -0.25, duration: 2 }] },
+    ] },
+    briarArcher: { hardNote: "Arrow Rain slows everyone.", moves: [
+      { name: "Arrow", damageType: "physical", power: 80, element: "Wind", target: "enemy" },
+      { name: "Arrow Rain", damageType: "physical", power: 45, element: "Wind", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.1, duration: 2 }] },
+    ] },
+    captainThistle: { hardNote: "Take Aim is stronger; enrages at 60% HP.", moves: [
+      { name: "Saber Slash", damageType: "physical", power: 90, element: "Earth", target: "enemy" },
+      { name: "Thorn Volley", damageType: "physical", power: 50, element: "Earth", target: "allEnemies" },
+      { name: "Take Aim", target: "self", effects: [{ type: "damageDealt", value: 0.6, duration: 1, to: "self" }, { type: "damageTaken", value: 0.25, duration: 1, to: "self" }] },
+      { name: "Deadeye Shot", damageType: "physical", power: 250, element: "Earth", target: "enemy", heavy: true },
+    ],
+      enrage: { at: 0.6, say: "Captain Thistle draws a second pistol!",
+        effects: [{ type: "statMod", stat: "spd", value: 0.2 }],
+        moves: [
+          { name: "Thorn Volley", damageType: "physical", power: 55, element: "Earth", target: "allEnemies" },
+          { name: "Deadeye Shot", damageType: "physical", power: 230, element: "Earth", target: "enemy", heavy: true },
+          { name: "Saber Slash", damageType: "physical", power: 95, element: "Earth", target: "enemy" },
+          { name: "Deadeye Shot", damageType: "physical", power: 230, element: "Earth", target: "enemy", heavy: true },
+        ] } },
+  },
+};
 FG.buildHardFights = () => {
   for (const [id, h] of Object.entries(FG.HARD_FIGHTS)) {
     const base = FG.encounters[id];
@@ -280,7 +415,7 @@ FG.ENCOUNTER_GUIDE = {
   alphaEasy: {
     tips: [
       "Bolt Beetle's Rally Hum powers up the other two: take it down first.",
-      "Mossling's Drowsy Spores can put an ally to sleep (they lose a turn). Hitting a sleeper does not wake them, so just push damage.",
+      "Mossling's Drowsy Spores can put an ally to sleep: they lose a turn and cannot dodge or counter. Any hit (not Burn or Venom) wakes them up.",
       "Gale Wisp and Bolt Beetle are both weak to Earth: Knotanother hits both weaknesses.",
     ],
     team: [
@@ -315,6 +450,34 @@ FG.ENCOUNTER_GUIDE = {
       { name: "DRLa", why: "Water hits every enemy's weakness." },
       { name: "Oarebt", why: "Pep Talk and Baton Pass on DRLa: kill the scorpions before their Venom bursts." },
       { name: "Soloko", why: "His Shields soak the Venom bursts and take the sting out of the Eruption. (Knotanother works too: Cover takes the Eruption.)" },
+    ],
+  },
+  frost: {
+    tips: [
+      "Lots of small hits and frost on the whole party: every HP your team loses fills Saffra's [Pyre], and every enemy that hits Godking gains [Dread].",
+      "Four Frost Mites in a row: Flare hits three of them at once, and Ashfall at full [Pyre] hits every one with its whole damage.",
+      "The Rime Matron's Deep Freeze is the big hit (red intent). It is magic: Provoke her onto Godking (high MDEF), or Shield whoever it names.",
+      "Below half HP she calls a whiteout: a bigger frost on everyone and Deep Freeze every third move.",
+      "Everything here is weak to Fire and Dark, with thick DEF and thin MDEF: magic melts it, physical hits bounce off.",
+    ],
+    team: [
+      { name: "Godking", why: "Every Mite and Bat that hits him gains [Dread]; he drinks it back with Soul Rend, and Provoke pulls Deep Freeze onto his MDEF." },
+      { name: "Saffra", why: "The chip damage fills [Pyre] fast, and her Fire hits every weakness here. Flare and Ashfall clear the Mites." },
+      { name: "Oarebt", why: "Pep Talk and Baton Pass on Saffra: more Flares before the frost wears the team down. (Soloko works too, for a safer run.)" },
+    ],
+  },
+  briar: {
+    tips: [
+      "The bandits are fast and attack all the time: every attack on Polar is a chance to dodge, build [Flourish] and Riposte.",
+      "Arrow Rain and Thorn Volley hit everyone, and Polar can dodge those too. Bullet Ballet's [Waltz] makes the next attack on each ally miss.",
+      "Captain Thistle takes aim, then fires Deadeye Shot at the ally its intent names (red). Cut In sends it to Polar, Cover or a Shield work too. While he aims he takes more damage: hit him then.",
+      "Dirty Kick lowers DEF by 25%: tanks who rely on DEF feel it.",
+      "Everything here is weak to Wind and Light, with low DEF and high MDEF: physical hits land much better than magic.",
+    ],
+    team: [
+      { name: "Polar", why: "This fight is made for him: endless attacks to dodge and Riposte, arrows he can dodge too, and a Deadeye Shot to Cut In for." },
+      { name: "DRLa", why: "The physical damage the bandits' low DEF wants." },
+      { name: "Soloko", why: "Shields for whoever the arrows catch. (Jello or Erlyn work too.)" },
     ],
   },
 };
