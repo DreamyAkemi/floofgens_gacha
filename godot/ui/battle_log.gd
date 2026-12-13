@@ -1,0 +1,107 @@
+## The battle log: a dark scroll of what happened, newest at the bottom, each line led by the face of the
+## unit it is about (when the line starts with a name on the board). On a phone it opens over the board
+## from a corner button and has a close button.
+extends PanelContainer
+class_name FQBattleLog
+
+signal closed
+
+var scroll: ScrollContainer
+var lines: VBoxContainer
+var close_btn: FQRoundButton
+var shown := 0
+var font_px := 15
+
+
+func _ready() -> void:
+	theme_type_variation = "LogPanel"
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	add_child(col)
+	var head := HBoxContainer.new()
+	var title := FQUi.label("Battle log", "Display")
+	title.add_theme_font_size_override("font_size", 15)
+	title.add_theme_color_override("font_color", FQUi.GOLD_LINE)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	close_btn = FQRoundButton.make("close", "Close the log", 30)
+	close_btn.pressed.connect(func(): closed.emit())
+	close_btn.visible = false
+	head.add_child(close_btn)
+	col.add_child(head)
+	scroll = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(scroll)
+	lines = VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 5)
+	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(lines)
+
+
+func reset() -> void:
+	FQUi.clear(lines)
+	shown = 0
+
+
+## Add the engine's new log lines. units: everyone on the board (to find the face for a line).
+func add_from(st: Dictionary, units: Array) -> void:
+	var added := false
+	for i in range(shown, st.log.size()):
+		_line(str(st.log[i]), units)
+		added = true
+	shown = st.log.size()
+	while lines.get_child_count() > 80:
+		var old := lines.get_child(0)
+		lines.remove_child(old)
+		old.queue_free()
+	if added:
+		to_bottom()
+
+
+## Show the newest lines (also when the log opens: while hidden it can't scroll).
+func to_bottom() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
+
+
+func _line(raw: String, units: Array) -> void:
+	var sub := raw.begins_with(" ")     # an indented line belongs to the one above it
+	var text := raw.strip_edges()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 7)
+	var who = null
+	var best := 0
+	for u in units:
+		if text.begins_with(u.name) and u.name.length() > best:
+			who = u
+			best = u.name.length()
+	var system := who == null
+	if who != null:
+		var f := FQFace.of(who, Vector2(24, 18) if sub else Vector2(30, 22))
+		f.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(f)
+	var t := RichTextLabel.new()
+	t.bbcode_enabled = true
+	t.fit_content = true
+	t.scroll_active = false
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.add_theme_font_size_override("normal_font_size", font_px)
+	t.add_theme_font_size_override("bold_font_size", font_px)
+	t.add_theme_font_size_override("italics_font_size", font_px)
+	t.mouse_filter = Control.MOUSE_FILTER_PASS
+	if sub:
+		row.add_theme_constant_override("separation", 6)
+		var pad := Control.new()
+		pad.custom_minimum_size.x = 14
+		row.add_child(pad)
+		row.move_child(pad, 0)
+	if system:
+		t.text = "[i][color=#d9b97a]%s[/color][/i]" % FQUi._esc(text)
+	else:
+		t.text = "[b]%s[/b]%s" % [FQUi._esc(who.name), FQUi.rich(text.substr(who.name.length()))]
+	row.add_child(t)
+	lines.add_child(row)

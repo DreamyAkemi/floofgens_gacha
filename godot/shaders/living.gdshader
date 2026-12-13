@@ -9,6 +9,7 @@ uniform float hit = 0.0;
 uniform vec4 hit_color : source_color = vec4(1.0);
 uniform float dissolve = 0.0;
 uniform vec4 burn_color : source_color = vec4(0.45, 0.8, 1.0, 1.0);
+uniform float grey = 0.0;   // a fallen unit: grey and dark
 uniform sampler2D noise_tex : repeat_enable, filter_linear;
 
 void fragment() {
@@ -30,5 +31,7 @@ void fragment() {
 		c.rgb = mix(c.rgb, burn_color.rgb, edge);
 		c.a *= smoothstep(d - 0.02, d + 0.01, n);
 	}
+	float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+	c.rgb = mix(c.rgb, vec3(l) * 0.62, grey);
 	COLOR = c;
 }

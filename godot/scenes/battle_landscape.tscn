@@ -1,0 +1,187 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/battle_layout.gd" id="1"]
+[ext_resource type="Script" path="res://ui/turn_plate.gd" id="2"]
+[ext_resource type="Script" path="res://ui/timeline.gd" id="3"]
+[ext_resource type="Script" path="res://ui/sp_bar.gd" id="4"]
+[ext_resource type="Script" path="res://ui/battle_log.gd" id="5"]
+[ext_resource type="Script" path="res://ui/info_popup.gd" id="6"]
+[ext_resource type="Script" path="res://ui/patch.gd" id="7"]
+[ext_resource type="Texture2D" path="res://assets/ui/ribbon.webp" id="8"]
+
+[node name="Landscape" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 1
+script = ExtResource("1")
+rows_share = 0.72
+
+[node name="Background" type="TextureRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Main" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = 12.0
+offset_right = -16.0
+offset_bottom = -12.0
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Top" type="HBoxContainer" parent="Main"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Ribbon" type="Control" parent="Main/Top"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(330, 44)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("7")
+texture = ExtResource("8")
+margin_left = 150
+margin_right = 150
+
+[node name="RibbonText" type="Label" parent="Main/Top/Ribbon"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_right = -30.0
+theme_type_variation = &"RibbonText"
+vertical_alignment = 1
+clip_text = true
+
+[node name="TopSpace" type="Control" parent="Main/Top"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="EnemyRow" type="HBoxContainer" parent="Main"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 6
+mouse_filter = 2
+theme_override_constants/separation = 26
+alignment = 1
+
+[node name="PlateRow" type="CenterContainer" parent="Main"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Plate" type="Control" parent="Main/PlateRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(420, 46)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("2")
+
+[node name="AllyRow" type="HBoxContainer" parent="Main"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 6
+mouse_filter = 2
+theme_override_constants/separation = 44
+alignment = 1
+
+[node name="Abilities" type="GridContainer" parent="Main"]
+custom_minimum_size = Vector2(0, 76)
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 14
+columns = 4
+
+[node name="HudGap" type="Control" parent="Main"]
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Hud" type="CenterContainer" parent="Main"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="HudStack" type="Control" parent="Main/Hud"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 92)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Timeline" type="PanelContainer" parent="Main/Hud/HudStack"]
+unique_name_in_owner = true
+layout_mode = 0
+script = ExtResource("3")
+
+[node name="SpBar" type="HBoxContainer" parent="Main/Hud/HudStack"]
+unique_name_in_owner = true
+layout_mode = 0
+script = ExtResource("4")
+
+[node name="Log" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -232.0
+offset_right = 396.0
+offset_bottom = -16.0
+grow_vertical = 0
+script = ExtResource("5")
+
+[node name="Corner" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -300.0
+offset_top = -68.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="Fx" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Overlay" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Info" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+script = ExtResource("6")

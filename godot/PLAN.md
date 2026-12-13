@@ -24,6 +24,9 @@ Godot engine must play the same seeds to the same results. Balance work done in 
    - [done] Headless tests: `godot --headless --path godot -s res://tests/run_tests.gd`
 2. **Battle screen**: cards (living portraits), intents, turn order, skill buttons, SP, energy, statuses, log, speech bubbles,
    phone (portrait) and desktop (landscape) layouts; a VFX framework (shader strokes, blooms, particles, painted flipbooks)
+   - [done] Battle UI in the browser board's look: shared Theme, reusable pieces in `godot/ui/`, a controller between the
+     engine and the screen, desktop and phone layout scenes, hover and long-press info, profiles, small tweens
+   - [ ] Speech bubbles, Chaos Orb, perk / item bar, summons check with Mlem's rats, the VFX framework
 3. **VFX style review** with you, then each character's kit (DRLa first: the reference)
 4. **Menus, revamped** in the gouache style learned from Ascension: a proper **title screen**, home, roster and profiles,
    skins, fight select (Easy / Hard / Chaos, records, Chaos Orb), settings, how-to-play

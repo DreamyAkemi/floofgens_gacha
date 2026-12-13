@@ -4,20 +4,42 @@ The move from the browser to Godot 4.7 (see `PLAN.md`). Open this folder (`godot
 
 ## The battle board (`scenes/battle.tscn`, the main scene)
 
-A real fight run by the ported engine: Meadow Scuffle with DRLa, Jello and Erlyn.
+A real fight run by the ported engine (Meadow Scuffle with DRLa, Jello and Erlyn unless told otherwise), in the
+browser game's look: painted card frames, intent plaques, the turn plate, ability buttons, SP coins and the timeline.
 
-- Tap an ability, then a highlighted card. The basic attack starts out selected, so tapping an enemy attacks it.
-  An ability with no target to pick (all enemies, self) goes off on a second tap.
-- **Auto** plays the party, **Fast** speeds the board up, **Log** opens the battle log.
-- A wide window gets the desktop layout; an upright one (a phone) gets the portrait layout.
+**Playing**
+- Click an ability, then a glowing card. An ability with only one possible target, or none to pick (all enemies,
+  self), goes off at once. Keys `1`-`4` pick abilities, `Esc` cancels.
+- With a finger: the first tap on an ability chooses it and shows what it does; then tap a target, or tap the
+  ability again to use it.
+- Hover (mouse) or long press (finger) on an ability, an enemy move, a buff, the HP bar, a gauge or a turn token
+  for details. Right click or long press on a card opens its profile.
+- Corner buttons: **Auto**, **Fast**, **Leave** (a new fight for now), **Options**, **Sound**; on a phone also **Log**.
+- A wide window gets the desktop layout (1600x900); an upright one (a phone) gets the portrait layout (720x1280).
 
-Options after `--` on the command line: `--team=Godking,Saffra,Polar --enc=desertHard --seed=7 --auto`.
-For a screenshot: `--shot=out.png --steps=5 --pick=1` plays 5 actions on Auto, selects ability 1, saves and quits.
+Options after `--` on the command line: `--team=Godking,Saffra,Polar --enc=desertHard --seed=7 --auto`,
+`--skins=DRLa:ascended,Jello:chaos` (Ascended and Chaos frames).
+For a screenshot: `--shot=out.png --steps=5 --pick=1` plays 5 actions on Auto, chooses ability 1, saves and quits;
+add `--hover=intent` or `--hover=ability` for an info box, `--profile=0` for a profile, `--log` for the phone's log.
+
+## How the screen is built
+
+- `scripts/battle_controller.gd` (`FQBattleController`): the fight's flow between the engine and the screen
+  (turns, choosing, Auto, replaying events). No drawing.
+- `scripts/battle_screen.gd`: picks the layout, fills it, redraws on the controller's signals, plays the events.
+- `scenes/battle_landscape.tscn`, `scenes/battle_portrait.tscn`: the two layouts (containers and anchors only).
+- `ui/`: the reusable pieces. `unit_card.tscn` (card), `ability_button.tscn`, `intent_plaque.gd`, `turn_plate.gd`,
+  `timeline.gd`, `sp_bar.gd`, `battle_log.gd`, `round_button.gd`, `info_popup.gd`, `profile.gd`, `face.gd`,
+  `status_icon.gd`, `hp_bar.gd`, `ult_gauge.gd`, `card_slot.gd`; `patch.gd` draws painted art as a nine-patch scaled
+  to its height; `press.gd` turns mouse and touch into tap / long press / secondary / hover.
+- `ui/theme.tres`: the shared Theme (fonts, text styles, panels, chips, buttons), built by
+  `godot --headless --path . -s res://tools/build_theme.gd`. Colours and asset helpers are in `scripts/ui.gd` (`FQUi`).
 
 ## Other pieces
 
 - `engine/`: the rules, ported line for line from `js/engine/` (battle, passives, Auto, texts, Gauntlet, perks, Ascension)
 - `tests/`: `godot --headless --path godot -s res://tests/run_tests.gd`, checked against records written by
   `node tools/godot-golden.js`
-- `data/`: the game data as JSON (`node tools/godot-data.js`); `assets/`: copies of the art (`tools/godot-assets.sh`)
+- `data/`: the game data as JSON (`node tools/godot-data.js`); `assets/`: copies of the art (`tools/godot-assets.sh`).
+  Body text uses Alegreya (SIL Open Font License, `assets/fonts/OFL-Alegreya.txt`).
 - `main.tscn`: the earlier shader preview (DRLa's painted rain and wave)
