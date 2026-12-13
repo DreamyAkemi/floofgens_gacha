@@ -288,7 +288,7 @@
   const storyScene = () => {
     const b = biome(run.biome), ev = run.event, shop = run.status === "merchant";
     const who = !shop && ev && ev.speaker ? charByName(ev.speaker) : null;
-    const actor = who ? `<img class="asc-figure" src="${who.image}" alt="${esc(who.name)}">`   // the full portrait, standing behind the text box
+    const actor = who ? ""   // (someone speaking: their portrait sits on the text box's corner, see eventCard)
       : `<span class="asc-actor sign t-${shop ? "merchant" : ev && ev.kind === "shrine" ? "shrine" : "mystery"}"><svg class="asc-glyph" viewBox="0 0 24 24">${GLYPH[shop ? "merchant" : ev && ev.kind === "shrine" ? "shrine" : "mystery"]}</svg></span>`;
     return `<div class="asc-story-view" style="--scenery:url('${FG.asset(b.bg)}')"><div class="asc-story-veil"></div>${actor}</div>`;
   };
@@ -299,17 +299,19 @@
     return `<button class="asc-choice" data-choice="${i}" ${open ? "" : "disabled"}><b>${esc(c.label)}</b>${c.hint || why ? `<small>${esc(open ? c.hint : why)}</small>` : ""}</button>`;
   };
   const eventCard = () => {
-    const ev = run.event, shrine = ev.kind === "shrine";
+    const ev = run.event, shrine = ev.kind === "shrine", who = !shrine && ev.speaker && charByName(ev.speaker);
+    // the speaker's full portrait, its middle pinned to the box's top-left corner (behind the box)
+    const figure = who ? `<img class="asc-figure" src="${who.image}" alt="${esc(who.name)}">` : "";
     const name = ev.speaker && !shrine ? `<span class="asc-speaker">${esc(ev.speaker)}</span>` : "";
     if (ev.step === "result") {
       const next = (ev.steps || [])[0] || "", go = next.startsWith("fight") ? "To battle!" : next.startsWith("pick") ? "See what it is" : next === "recruit" ? "Meet them" : "Onward";
-      return `<div class="asc-card story">
+      return `<div class="asc-card story ${who ? "speaking" : ""}">${figure}
         <h2 class="asc-title">${esc(ev.title)}</h2>
         <p class="asc-said">${esc(ev.choices[ev.picked].label)}</p>
         <p>${esc(ev.result || "")}</p>
         <div class="asc-actions">${btn("ev-done", go, { primary: true })}</div></div>`;
     }
-    return `<div class="asc-card story">
+    return `<div class="asc-card story ${who ? "speaking" : ""}">${figure}
       ${name}<h2 class="asc-title">${esc(ev.title)}</h2>
       <p>${esc(ev.text)}</p>
       <div class="asc-choices">${ev.choices.map(choiceBtn).join("")}</div></div>`;
@@ -352,7 +354,7 @@
     else if (run.status === "merchant") html = shopCard();
     else if (run.status === "won" || run.status === "lost") html = endCard();
     if (!html) return "";
-    const pos = (!run && !picking && !card) || (run && run.status === "map" && v === "world") || (run && run.status === "world") ? "dock" : v === "story" && !card ? `dock story${run.event && run.event.speaker && run.event.kind !== "shrine" ? " speaking" : ""}` : "center";
+    const pos = (!run && !picking && !card) || (run && run.status === "map" && v === "world") || (run && run.status === "world") ? "dock" : v === "story" && !card ? "dock story" : "center";
     return `<div class="asc-modal ${pos}">${html}</div>`;
   };
 
