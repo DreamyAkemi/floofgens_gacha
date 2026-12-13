@@ -94,12 +94,33 @@ static func art_of(unit: Dictionary) -> Texture2D:
 	return tex("assets/ui/icon-enemy.svg")
 
 
+# Additional Godot portraits use the shared name across difficulty variants.
+const EXTRA_PORTRAITS := {
+	"Briar Bandit": "assets/enemies/briarBandit.webp",
+	"Briar Archer": "assets/enemies/briarArcher.webp",
+	"Sand Scarab": "assets/enemies/sandScarab.webp",
+	"Mirage Cobra": "assets/enemies/mirageCobra.webp",
+	"Frost Mite": "assets/enemies/frostMite.webp",
+	"Icicle Bat": "assets/enemies/icicleBat.webp",
+	"Stone Golem": "assets/enemies/stoneGolem.webp",
+	"Shade Wraith": "assets/enemies/shadeWraith.webp",
+	"Void Spawn": "assets/enemies/voidSpawn.webp",
+	"Dust Scorpion": "assets/enemies/dustScorpion.webp",
+	"Rime Matron": "assets/enemies/rimeMatron.webp",
+	"Petal Kitsune": "assets/enemies/petalKitsune.webp",
+	"Dune Tyrant": "assets/enemies/duneTyrant.webp",
+	"Captain Thistle": "assets/enemies/captainThistle.webp",
+	"Thunderhorn": "assets/enemies/thunderhorn.webp",
+	"Void Titan": "assets/enemies/voidTitan.webp",
+	"Magma Wyrm": "assets/enemies/magmaWyrm.webp",
+}
+
 ## An enemy's painted portrait, or null (it then gets a drawn blob, as in the browser game).
 static func painted_path(unit: Dictionary):
 	if unit.side != "enemy":
 		return null
 	var def: Dictionary = FQData.enemies[unit.defId]
-	var p = def.get("image") if def.get("image") else FQData.ENEMY_ART.get(def.name)
+	var p = def.get("image") if def.get("image") else FQData.ENEMY_ART.get(def.name, EXTRA_PORTRAITS.get(def.name))
 	return p if p != null and ResourceLoader.exists("res://" + str(p)) else null
 
 
@@ -269,7 +290,7 @@ static func _rich_line(line: String) -> String:
 
 ## Ability or buff text as BBCode: buff and debuff names coloured (good green, bad red, a character's unique
 ## effect purple), and the "[Name] : what it does" definition lines set apart below, smaller.
-static func rich(text: String, def_px := 14) -> String:
+static func rich(text: String, def_px := 14, separate_defs = null) -> String:
 	_names()
 	var body := []
 	var defs := []
@@ -288,7 +309,9 @@ static func rich(text: String, def_px := 14) -> String:
 		else:
 			body.append(_rich_line(line))
 	var out := "\n".join(body)
-	if defs.size() > 0:
+	if separate_defs != null:
+		separate_defs.append_array(defs)
+	elif defs.size() > 0:
 		out += "\n[font_size=%d][color=#cdb58a]%s[/color][/font_size]" % [def_px, "\n".join(defs)]
 	return out
 
@@ -302,3 +325,45 @@ static func dig(d, path: Array):
 		else:
 			return null
 	return v
+
+
+# Brown & Parchment surfaces, shared by the action tray and profiles.
+const WALNUT := Color("603b1d")
+const TRIM := Color("dcc08a")
+
+
+static func cut_shape(size: Vector2, cut: float) -> PackedVector2Array:
+	var w := size.x
+	var h := size.y
+	return PackedVector2Array([Vector2(cut,0), Vector2(w-cut,0), Vector2(w,cut),
+		Vector2(w,h-cut), Vector2(w-cut,h), Vector2(cut,h), Vector2(0,h-cut), Vector2(0,cut)])
+
+
+static func frame(host: Control) -> void:
+	host.draw.connect(func():
+		if host.size.x < 60 or host.size.y < 60:
+			return
+		host.draw_colored_polygon(cut_shape(host.size, 18), WALNUT)
+		var inset := Vector2(7,7)
+		var line := cut_shape(host.size - inset * 2, 14)
+		for i in line.size():
+			line[i] += inset
+		line.append(line[0])
+		host.draw_polyline(line, Color(TRIM, 0.72), 1.3, true)
+		for direction in [Vector2.ONE, Vector2(-1,1), Vector2(1,-1), Vector2(-1,-1)]:
+			var corner: Vector2 = host.size * (Vector2.ONE - direction) / 2
+			var a: Vector2 = corner + Vector2(7,35) * direction
+			var b: Vector2 = corner + Vector2(35,7) * direction
+			host.draw_line(a, b, TRIM, 1.6, true)
+			host.draw_circle(corner + Vector2(17,17) * direction, 2.2, TRIM)
+	)
+	host.resized.connect(host.queue_redraw)
+
+
+## One straight cut at each exposed corner. Internal dividers stay flush.
+static func bevel(style: StyleBoxFlat, radius := 9, top := true, bottom := true) -> void:
+	style.corner_detail = 1
+	style.corner_radius_top_left = radius if top else 0
+	style.corner_radius_top_right = radius if top else 0
+	style.corner_radius_bottom_left = radius if bottom else 0
+	style.corner_radius_bottom_right = radius if bottom else 0

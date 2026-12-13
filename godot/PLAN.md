@@ -40,3 +40,15 @@ Godot engine must play the same seeds to the same results. Balance work done in 
 - Data: one source of truth, readable files; the browser rules (max 3 enemies, generic statuses without brackets,
   unique ones in [brackets], Easy auto-winnable, Hard ~60%, Chaos skill-only) still apply
 - Phone portrait is a first-class target
+
+## Battle UI review - December 2026
+
+Use the browser game as the functional baseline. Show portrait and landscape previews for review before merging. Preserve original gouache artwork, full card frames and bright living portraits. Follow the [permanent FloofQuest UI art direction](../docs/UI_STYLE.md) across all screens. The current flat brown panels are provisional.
+
+Restore the full results flow from js/battle-board.js and js/battle-stats-table.js. Use the existing Godot battle_stats calculation. Include stage, difficulty, actions, survivors, individual and party totals, damage bars, support split into extra damage enabled, shielding and healing, damage taken, actions, KOs and biggest hit. Preserve Top damage, Best support and Front line ribbons with no awards for ties or zeroes. Keep victory score, grade, saved personal best and record team, replay, party change and JSON log export. Verify both victory and defeat on phones. Reuse the breakdown for Gauntlet runs.
+
+### Artwork and concept review
+
+Keep the original character artwork, skins, unique effect icons, Ascension world map, Ascension backgrounds and battle maps unchanged. Use the existing files directly. Earlier concept sheets are exploratory only.
+
+The 14 stage WebPs match the seven portrait and landscape pairs from battles.zip. The world map and seven Ascension scenery files are copied verbatim from assets/ascension. The four original painted enemies remain in the shared data. Godot resolves 17 additional portraits from enemies.zip by shared display name in scripts/ui.gd, covering all 40 current enemy definitions.

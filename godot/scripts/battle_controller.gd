@@ -6,6 +6,7 @@
 extends Node
 class_name FQBattleController
 
+signal restarted
 signal changed                    # anything may have changed: redraw from the state
 signal pending_changed(key: String)
 signal finished(phase: String)
@@ -31,6 +32,8 @@ func start(p_seed: int, go := true) -> void:
 	ev_index = state.events.size()
 	busy = false
 	pending = ""
+	if _run > 1:
+		restarted.emit()
 	changed.emit()
 	if go:
 		next()
@@ -70,6 +73,8 @@ func wait(s: float) -> void:
 ## Whatever comes next: an enemy's turn, the player's (Auto plays it), or the end.
 func next() -> void:
 	var run := _run
+	# A manual turn must be interactive when the screen receives changed.
+	busy = state.phase != "player" or auto
 	changed.emit()
 	if state.phase == "won" or state.phase == "lost":
 		busy = true
@@ -85,7 +90,6 @@ func next() -> void:
 		if run == _run:
 			next()
 		return
-	busy = false
 	_set_pending("")
 	if auto:
 		busy = true

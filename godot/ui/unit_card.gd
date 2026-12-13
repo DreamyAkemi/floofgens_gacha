@@ -17,11 +17,9 @@ const H := 238.0
 const BOSS_W := 240.0
 
 @onready var glow: Panel = $Glow
-@onready var inner: Control = $Inner
-@onready var wash: ColorRect = $Inner/Wash
 @onready var art: TextureRect = $Inner/ArtBox/Art
-@onready var frame: FQPatch = $Frame
-@onready var frame_gold: FQPatch = $FrameGold
+@onready var frame: TextureRect = $Frame
+@onready var frame_gold: TextureRect = $FrameGold
 @onready var name_label: Label = $Name
 @onready var hp_bar: FQHpBar = $Hp
 @onready var buffs: Control = $Buffs
@@ -61,7 +59,6 @@ func show_unit(u: Dictionary, st: Dictionary) -> void:
 	custom_minimum_size = size
 	pivot_offset = size / 2
 	element_col = FQUi.element_color(u.get("element")) if ally else FQUi.ENEMY_RED
-	wash.color = Color(FQUi.element_color(u.get("element")) if ally else Color("c9a15a"), 0.18)
 	art.texture = FQUi.art_of(u)
 	if not ally and FQUi.painted_path(u) == null:   # a drawn blob sits smaller in the window
 		art.anchor_left = 0.12
@@ -174,9 +171,9 @@ func _set_down_look(on: bool) -> void:
 
 
 ## The card's place in the turn: the acting ally rises with a gold glow; a card you can pick glows red
-## (enemy) or green (ally) and pulses; "dim" (0..1) sinks the cards that are not part of the current choice;
+## (enemy) or green (ally) and pulses;
 ## "danger" marks an ally a heavy enemy move is aimed at.
-func set_state(is_active: bool, can_target: bool, dim := 0.0, danger := false) -> void:
+func set_state(is_active: bool, can_target: bool, danger := false) -> void:
 	active = is_active and not down
 	targetable = can_target and not down
 	var col := FQUi.GLOW
@@ -186,10 +183,6 @@ func set_state(is_active: bool, can_target: bool, dim := 0.0, danger := false) -
 		col = Color("ff3b1f")
 	var show_glow := active or targetable or (danger and not down)
 	_glow(show_glow, col, targetable or (danger and not active))
-	var amount := 0.0 if (targetable or active or down) else dim
-	var to := Color.WHITE.lerp(Color(0.6, 0.58, 0.55), amount)
-	create_tween().tween_property(inner, "modulate", to, 0.2)
-	create_tween().tween_property(frame, "modulate", to, 0.2)
 	_apply_lift()
 
 
@@ -350,8 +343,8 @@ func _summons_refresh() -> void:
 	FQUi.clear(summons)
 	if unit.side != "ally" or down or not unit.has("squad"):
 		return
-	for s in FQB.summons_of(board_state, unit):
-		if not s.alive:
+	for s in board_state.summons:
+		if not s.alive or s.hostId != unit.id:
 			continue
 		var box := Control.new()
 		box.custom_minimum_size = Vector2(30, 34)
@@ -382,6 +375,7 @@ func _summons_refresh() -> void:
 		var sv: Dictionary = s
 		FQInfoPopup.attach(box, func(): return "[b]%s[/b]\n%s / %s HP" % [sv.name, FQU.n(sv.hp), FQU.n(sv.maxHp)])
 		summons.add_child(box)
+		summons.position.x = 8 if reach_left > 0 else -14
 
 
 # ---------------------------------------------------------------- info texts

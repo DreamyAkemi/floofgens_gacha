@@ -27,6 +27,12 @@ var btn := {}                        # round buttons by name
 var k := 1.0                         # card scale
 var muted := false
 var result: Control
+var lines: Dictionary = FQData.read("voice")
+var dialogue_rng := RandomNumberGenerator.new()
+var bubble: Label
+var previous_lines := {}
+var perk_bar: HBoxContainer
+var orb_bar: Label
 var _shown_turn := ""
 var _hover_intent: FQIntentPlaque
 
@@ -49,6 +55,7 @@ func _ready() -> void:
 	fight.fast = opts.has("fast")
 	fight.presenter = self
 	add_child(fight)
+	fight.restarted.connect(_build_layout)
 	fight.changed.connect(redraw)
 	fight.pending_changed.connect(func(_k): redraw())
 	fight.finished.connect(show_result)
@@ -57,6 +64,8 @@ func _ready() -> void:
 	fight.start(int(opts.get("seed", randi() % 1000000)), not opts.has("shot"))
 	if opts.has("shot"):
 		_shoot.call_deferred()
+	else:
+		_opening_line.call_deferred()
 
 
 # ---------------------------------------------------------------- choosing and building the layout
@@ -71,6 +80,9 @@ func _on_resize(force := false) -> void:
 		portrait = tall
 		_build_layout()
 	else:
+		if portrait:
+			for button in buttons:
+				button.custom_minimum_size.x = (get_viewport_rect().size.x - 80) / 2
 		_fit_rows()
 
 
@@ -87,15 +99,85 @@ func _build_layout() -> void:
 	buttons.clear()
 	_shown_turn = ""
 	var tl: FQTimeline = L.get_node("%Timeline")
-	tl.configure(L.timeline_count, L.token_px, L.token_first_px)
+	FQUi.frame(L.get_node("%HudStack"))
+	tl.configure(L.token_px, L.token_first_px, 6 if portrait else 10)
 	var lg: FQBattleLog = L.get_node("%Log")
 	lg.close_btn.visible = portrait
-	lg.font_px = 16 if portrait else 15
+	lg.font_px = 24 if portrait else 17
 	lg.closed.connect(func(): _toggle_log(false))
 	_corner_buttons()
+	_setup_orb()
 	if fight.state:
 		_build_board()
 		redraw()
+
+
+func _setup_orb() -> void:
+	var main := L.get_node("Main")
+	perk_bar = HBoxContainer.new()
+	perk_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	perk_bar.add_theme_constant_override("separation", 20)
+	main.add_child(perk_bar)
+	main.move_child(perk_bar, main.get_node("EnemyRow").get_index())
+	perk_bar.hide()
+	orb_bar = FQUi.label("", "Display")
+	main.add_child(orb_bar)
+	main.move_child(orb_bar, main.get_node("EnemyRow").get_index())
+	orb_bar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	orb_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	orb_bar.add_theme_font_size_override("font_size", 20 if portrait else 17)
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color("34213cf5")
+	panel.border_color = Color("dfb477")
+	panel.set_border_width_all(2)
+	panel.set_corner_radius_all(12)
+	panel.content_margin_left = 16
+	panel.content_margin_right = 16
+	panel.content_margin_top = 4
+	panel.content_margin_bottom = 4
+	orb_bar.add_theme_stylebox_override("normal", panel)
+	orb_bar.hide()
+	FQInfoPopup.attach(orb_bar, func(): return str(fight.state.encounter.get("tip", orb_bar.text)))
+
+
+func _show_perks(endless) -> void:
+	var visible_before := perk_bar.visible
+	perk_bar.visible = endless != null
+	FQUi.clear(perk_bar)
+	if endless != null:
+		for tier in ["bronze", "silver", "gold", "prismatic"]:
+			var entries := PackedStringArray()
+			for id in endless.run.items:
+				var item: Dictionary = FQData.ENDLESS_ITEMS[id]
+				if item.tier == tier:
+					entries.append("%s - %s" % [item.name, item.text])
+			if entries.is_empty():
+				continue
+			var badge := HBoxContainer.new()
+			badge.add_child(FQUi.icon_rect(FQUi.tex(FQData.ENDLESS.icons[tier]), 44 if portrait else 32))
+			badge.add_child(FQUi.label("x%d" % entries.size(), "Display"))
+			perk_bar.add_child(badge)
+			var info := "[b]%s[/b]\n%s" % [tier.capitalize(), FQUi._esc("\n".join(entries))]
+			FQInfoPopup.attach(badge, func(): return info)
+		if perk_bar.get_child_count() == 0:
+			perk_bar.add_child(FQUi.label("No perks yet", "Display"))
+	if visible_before != perk_bar.visible:
+		_fit_rows()
+
+
+func _show_orb(o) -> void:
+	var was_visible := orb_bar.visible
+	orb_bar.visible = o != null and o.has("carrierId")
+	if orb_bar.visible:
+		var carrier = fight.unit_of(o.carrierId)
+		var who: String = carrier.name if carrier != null else "Chaos"
+		var separator := "\n" if portrait else "  ·  "
+		orb_bar.text = ("%s  ·  %s" + separator + "%d action%s  ·  Crack %d/%d") % [
+			who, o.name, o.count, "" if o.count == 1 else "s", min(o.crackMax, round(o.crack)), o.crackMax]
+		orb_bar.update_minimum_size()
+		orb_bar.modulate = Color("ffac99") if o.count <= 3 else Color.WHITE
+	if was_visible != orb_bar.visible:
+		_fit_rows()
 
 
 func _corner_buttons() -> void:
@@ -110,7 +192,7 @@ func _corner_buttons() -> void:
 	btn.fast = FQRoundButton.make("fast", "Fast: shorter waits between moves", px, true)
 	btn.fast.toggled.connect(func(on): fight.fast = on)
 	if not portrait:
-		btn.leave = FQRoundButton.make("leave", "Leave battle (starts a new fight for now)", px)
+		btn.leave = FQRoundButton.make("leave", "Restart battle", px)
 		btn.leave.pressed.connect(func(): fight.start(randi() % 1000000))
 	btn.options = FQRoundButton.make("options", "Options", px)
 	btn.options.pressed.connect(_options)
@@ -152,7 +234,7 @@ func _options() -> void:
 	snd.pressed.connect(func(): muted = not muted; snd.text = "Sound: off" if muted else "Sound: on")
 	col.add_child(snd)
 	var leave := Button.new()
-	leave.text = "Leave battle"
+	leave.text = "Restart battle"
 	leave.pressed.connect(func(): sheet.queue_free(); fight.start(randi() % 1000000))
 	col.add_child(leave)
 	host.add_child(sheet)
@@ -255,6 +337,8 @@ func redraw() -> void:
 	var st := fight.state
 	if cards.is_empty():
 		_build_board()
+	_show_orb(st.orb)
+	_show_perks(st.endless)
 	var now = fight.acting()
 	var pending := fight.pending
 	var targets := fight.targets_for_pending()
@@ -265,26 +349,20 @@ func redraw() -> void:
 			p.refresh()
 			for t in p.heavy_hit:
 				heavy[t.id] = true
-	var choosing := target_ids.size() > 0
 	for id in cards:
 		var c: FQCard = cards[id]
 		if not is_instance_valid(c):
 			continue
 		c.refresh()
 		var is_now: bool = now != null and c.uid == now.id
-		var dim := 0.0
-		if choosing:
-			dim = 0.85
-		elif now != null and c.unit.side == "ally":
-			dim = 0.3
-		c.set_state(is_now, FQU.includes(target_ids, id), dim, heavy.has(id))
+		c.set_state(is_now, FQU.includes(target_ids, id), heavy.has(id))
 		slots[id].relayout()
 	_plate(now, pending, targets)
 	_abilities(now)
 	(L.get_node("%Timeline") as FQTimeline).show_order(st, fight.unit_of)
 	var sp: FQSpBar = L.get_node("%SpBar")
+	sp.show_actor(now)
 	sp.show_sp(st.sp, FQB.max_sp(st), L.coin_px)
-	_place_hud()
 	(L.get_node("%Log") as FQBattleLog).add_from(st, fight.everyone())
 	var wave_n: int = st.encounter.waves.size() if st.encounter.has("waves") else 1
 	(L.get_node("%RibbonText") as Label).text = "Wave %d of %d · %s" % [st.waveIndex + 1, wave_n, st.encounter.get("difficulty", "")]
@@ -335,7 +413,7 @@ func _abilities(now) -> void:
 			var b: FQAbilityButton = ABILITY.instantiate()
 			grid.add_child(b)
 			if big:
-				b.custom_minimum_size = Vector2((get_viewport_rect().size.x - 24 - 12) / 2, 86)
+				b.custom_minimum_size = Vector2((get_viewport_rect().size.x - 80) / 2, 100)
 			b.setup(e, i, now, fight.state, big)
 			b.chosen.connect(_on_ability)
 			buttons.append(b)
@@ -356,27 +434,6 @@ func _abilities(now) -> void:
 			b.set_usable(false)
 
 
-## The SP coins sit centred on the timeline's top edge.
-func _place_hud() -> void:
-	var tl: FQTimeline = L.get_node("%Timeline")
-	var sp: FQSpBar = L.get_node("%SpBar")
-	var stack: Control = L.get_node("%HudStack")
-	tl.reset_size()
-	sp.reset_size()
-	var w: float = max(tl.get_combined_minimum_size().x, sp.get_combined_minimum_size().x)
-	if portrait:
-		w = get_viewport_rect().size.x - 24
-	var tl_h: float = tl.get_combined_minimum_size().y
-	var sp_h: float = sp.get_combined_minimum_size().y
-	tl.position = Vector2(0, sp_h * 0.55)
-	tl.size = Vector2(w, tl_h)
-	sp.size = sp.get_combined_minimum_size()
-	sp.position = Vector2((w - sp.size.x) / 2, 0)
-	stack.custom_minimum_size = Vector2(w, tl.position.y + tl_h)
-
-
-# ---------------------------------------------------------------- input
-
 func _on_ability(b: FQAbilityButton, touch: bool) -> void:
 	FQInfoPopup.current.close() if FQInfoPopup.current else null
 	var r := fight.choose(b.key, touch)
@@ -390,6 +447,8 @@ func _on_card_tap(c: FQCard, _touch: bool) -> void:
 
 
 func _on_profile(c: FQCard) -> void:
+	if L.get_node("%Overlay").get_children().any(func(node): return node is FQProfile):
+		return
 	if FQInfoPopup.current:
 		FQInfoPopup.current.close()
 	FQProfile.open(L.get_node("%Overlay"), c.unit, fight.state, portrait)
@@ -407,6 +466,9 @@ func _on_intent_hover(p: FQIntentPlaque, on: bool) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	for overlay in L.get_node("%Overlay").get_children():
+		if overlay is FQProfile:
+			return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_ESCAPE:
 			if FQInfoPopup.current:
@@ -419,14 +481,84 @@ func _unhandled_input(e: InputEvent) -> void:
 
 # ---------------------------------------------------------------- playing events (the controller's presenter)
 
+func _opening_line() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var speakers: Array = fight.state.allies.filter(func(u): return lines.has(u.name))
+	if not speakers.is_empty():
+		_speak(speakers[dialogue_rng.randi_range(0, speakers.size() - 1)], "start")
+
+
+func _speak(u: Dictionary, moment: String, enemy := "you") -> void:
+	var choices: Array = lines.get(u.name, {}).get(moment, []).duplicate()
+	if choices.is_empty() or not cards.has(u.id):
+		return
+	if is_instance_valid(bubble):
+		if moment == "skill":
+			return
+		bubble.hide()
+		bubble.queue_free()
+	var key: String = u.name + moment
+	if choices.size() > 1:
+		choices.erase(previous_lines.get(key))
+	var line: String = choices[dialogue_rng.randi_range(0, choices.size() - 1)]
+	previous_lines[key] = line
+	var label := FQUi.label(line.replace("{enemy}", enemy).replace("{ally}", "friend"), "PopMeta")
+	bubble = label
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", 25 if portrait else 20)
+	label.add_theme_color_override("font_color", FQUi.INK)
+	label.add_theme_constant_override("outline_size", 0)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var paper := StyleBoxFlat.new()
+	paper.bg_color = Color("ffedc8")
+	paper.border_color = Color("714729")
+	paper.set_border_width_all(2)
+	paper.set_corner_radius_all(14)
+	paper.set_content_margin_all(9)
+	label.add_theme_stylebox_override("normal", paper)
+	L.get_node("%Fx").add_child(label)
+	var width := minf(label.get_combined_minimum_size().x + 12, 424 if portrait else 360)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size = Vector2(width, 0)
+	label.size.y = label.get_combined_minimum_size().y
+	label.size.x = width
+	var card_rect: Rect2 = cards[u.id].get_global_rect()
+	label.global_position = Vector2(clampf(card_rect.get_center().x - width / 2, 12, size.x - width - 12), card_rect.position.y - label.size.y - 6)
+	var plate := L.get_node("%Plate") as Control
+	if label.get_global_rect().intersects(plate.get_global_rect()):
+		if not portrait:
+			label.global_position.x = plate.get_global_rect().position.x - width - 16 if card_rect.get_center().x < size.x / 2 else plate.get_global_rect().end.x + 16
+		else:
+			label.global_position.y = card_rect.position.y + 32
+	var tween := label.create_tween()
+	tween.tween_interval(minf(2.0, 0.9 + line.length() * 0.022) if fight.fast else minf(3.2, 1.4 + line.length() * 0.035))
+	tween.tween_property(label, "modulate:a", 0.0, 0.18)
+	tween.tween_callback(label.queue_free)
+
+
 func play_event(ev: Dictionary) -> void:
 	var c: FQCard = cards.get(ev.get("targetId", ""))
 	if c != null and not is_instance_valid(c):
 		c = null
 	match ev.type:
+		"orb":
+			_show_orb(ev)
 		"act":
 			var caster: FQCard = cards.get(ev.casterId)
 			if caster != null:
+				if caster.unit.side == "ally" and not ev.get("passive") and (ev.get("ult") or (ev.get("skill") and dialogue_rng.randf() < 0.25)):
+					var foe := "you"
+					for i in range(fight.ev_index, fight.state.events.size()):
+						var hit: Dictionary = fight.state.events[i]
+						if hit.type == "act":
+							break
+						if hit.type == "damage":
+							var target = fight.unit_of(hit.targetId)
+							if target != null and target.side == "enemy":
+								foe = target.name
+								break
+					_speak(caster.unit, "ultimate" if ev.get("ult") else "skill", foe)
 				caster.lunge(Vector2(0, -1) if caster.unit.side == "ally" else Vector2(0, 1))
 				_flash_name(caster, str(ev.get("name", "")))
 			await fight.wait(0.35)
@@ -452,6 +584,7 @@ func play_event(ev: Dictionary) -> void:
 				await fight.wait(0.2)
 		"down":
 			if c != null:
+				_speak(c.unit, "down")
 				c.fall()
 				await fight.wait(0.3)
 		"effect":
@@ -533,12 +666,17 @@ func show_result(phase: String) -> void:
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	result.add_child(shade)
 	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 14)
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	result.add_child(box)
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = "PopPanel"
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	result.add_child(panel)
+	panel.add_child(box)
 	var won := phase == "won"
 	var title := FQUi.label("Victory!" if won else "Defeat", "Result")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -549,7 +687,20 @@ func show_result(phase: String) -> void:
 	sub.add_theme_font_size_override("font_size", 24)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
+	for ally in fight.state.allies:
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 14)
+		box.add_child(row)
+		row.add_child(FQFace.of(ally, Vector2(70, 50), false))
+		var summary := FQUi.label("%s    %d / %d HP" % [ally.name, ally.hp, ally.maxHp], "Display")
+		summary.custom_minimum_size.x = 320
+		summary.add_theme_font_size_override("font_size", 25)
+		summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(summary)
 	var again := Button.new()
+	again.custom_minimum_size = Vector2(240, 66)
+	again.add_theme_font_size_override("font_size", 26)
 	again.text = "Fight again"
 	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	again.pressed.connect(func(): result.queue_free(); fight.start(randi() % 1000000))
@@ -576,6 +727,8 @@ func _shoot() -> void:
 	redraw()
 	for i in 20:
 		await get_tree().process_frame
+	if opts.has("speech"):
+		_speak(fight.state.allies[0], "start")
 	if opts.has("log"):
 		_toggle_log(true)
 	var hv: String = opts.get("hover", "")

@@ -1,20 +1,14 @@
-## One of the acting ally's abilities, on the painted skill button: a "Basic · 1" tag on its top edge, the
-## ability's type icon (physical, magic, heal, buff, debuff), its name, what it costs (SP, gauge %, Pyre) and
-## the element it strikes with, as a soft watermark. The ultimate is gilded. A chosen ability glows gold;
-## one that can't be used now is greyed (hover or long press still tells why).
 extends Control
 class_name FQAbilityButton
 
 signal chosen(button: FQAbilityButton, touch: bool)
 
 @onready var glow: Panel = $Glow
-@onready var back: FQPatch = $Back
-@onready var element: TextureRect = $Element
-@onready var icon: TextureRect = $Row/Icon
+@onready var element: TextureRect = $Row/Element
+@onready var icon: TextureRect = $Row/Text/Header/Icon
 @onready var name_label: Label = $Row/Text/Name
-@onready var cost_label: Label = $Row/Text/Cost/Label
-@onready var tag: PanelContainer = $Tag
-@onready var tag_label: Label = $Tag/Label
+@onready var cost_label: Label = $Row/Text/Header/Cost/Label
+@onready var tag_label: Label = $Row/Text/Header/Kind
 
 var key := ""
 var entry: Dictionary
@@ -23,6 +17,7 @@ var state: Dictionary
 var usable := true
 var pending := false
 var _pulse: Tween
+var element_tint := FQUi.TRIM
 
 
 ## The ability's type icon, as the browser picks it.
@@ -50,13 +45,12 @@ static func cost_text(e: Dictionary, u: Dictionary) -> String:
 
 
 func _ready() -> void:
-	back.material = FQUi.tint_material()
 	icon.material = FQUi.tint_material()
 	var p := FQInfoPopup.attach(self, info)
 	p.tapped.connect(func(touch): if usable: _bounce(); chosen.emit(self, touch))
 
 
-func setup(e: Dictionary, index: int, u: Dictionary, st: Dictionary, big := false) -> void:
+func setup(e: Dictionary, _index: int, u: Dictionary, st: Dictionary, big := false) -> void:
 	entry = e
 	key = e.key
 	unit = u
@@ -66,34 +60,77 @@ func setup(e: Dictionary, index: int, u: Dictionary, st: Dictionary, big := fals
 	cost_label.text = cost_text(e, u)
 	icon.texture = type_icon(a)
 	var el = FQB.ability_element(u, a) if a.get("damageType") != null else a.get("element")
-	element.visible = el != null
+	element.texture = FQUi.element_icon(el) if el != null else icon.texture
+	icon.visible = el != null
 	if el != null:
-		element.texture = FQUi.element_icon(el)
+		element_tint = FQUi.element_color(el)
 	var kind := "Basic" if key == "basic" else "Ultimate" if key == "ultimate" else "Skill"
-	tag_label.text = ("%s · %d" % [kind, index + 1]).to_upper()
-	tag.theme_type_variation = "TagUltimate" if key == "ultimate" else "Tag"
-	if key == "ultimate":   # gilded, like the browser's sepia-gold ultimate
-		back.material.set_shader_parameter("hue", -0.04)
-		back.material.set_shader_parameter("saturation", 1.6)
-		back.modulate = Color(1.12, 0.98, 0.72)
-	if big:   # the phone's 2x2 grid: bigger names, room for two lines
-		name_label.add_theme_font_size_override("font_size", 19)
-		icon.custom_minimum_size = Vector2(40, 42)
-		element.offset_left = -80
-		element.offset_top = -36
-		element.offset_bottom = 36
+	tag_label.text = kind
+	$Row/Text/Header.add_theme_constant_override("separation", 3 if big else 2)
+	tag_label.add_theme_font_size_override("font_size", 21 if big else 14)
+	cost_label.add_theme_font_size_override("font_size", 22 if big else 16)
+	element.custom_minimum_size = Vector2.ONE * (60 if big else 35)
+	icon.custom_minimum_size = Vector2.ONE * (30 if big else 20)
+	var px := 30 if big else 20
+	var font := name_label.get_theme_font("font")
+	var available := custom_minimum_size.x - element.custom_minimum_size.x - 24
+	while px > (20 if big else 15) and font.get_string_size(a.name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > available:
+		px -= 1
+	name_label.add_theme_font_size_override("font_size", px)
 	set_usable(e.usable)
+
+
+func _draw() -> void:
+	var fill := FQUi.PAPER if usable else Color("bfa987")
+	if key == "ultimate":
+		fill = FQUi.TRIM if usable else Color("452e1e")
+	draw_colored_polygon(FQUi.cut_shape(size, 9), fill.darkened(0.18))
+	draw_colored_polygon(FQUi.cut_shape(size - Vector2(0, 4), 9), fill)
+	# A single inset for the elemental affinity, aligned across the whole row.
+	var edge := element.custom_minimum_size.x + 7
+	var h := size.y - 4
+	var field := PackedVector2Array([Vector2(9,0), Vector2(edge,0), Vector2(edge,h), Vector2(9,h), Vector2(0,h-9), Vector2(0,9)])
+	draw_colored_polygon(field, fill.lerp(element_tint, 0.21 if usable else 0.08))
+	draw_line(Vector2(edge,0), Vector2(edge,h), Color(FQUi.WALNUT, 0.28), 1.0)
+	if key == "ultimate" and not usable and not entry.ability.get("pyre"):
+		var ratio := clampf(unit.energy / float(FQB.ult_cost(unit)), 0, 1)
+		draw_line(Vector2(10, size.y-5), Vector2(size.x-10, size.y-5), FQUi.WALNUT, 5)
+		if ratio > 0:
+			draw_line(Vector2(10, size.y-5), Vector2(10 + (size.x-20)*ratio, size.y-5), FQUi.GOLD, 5)
 
 
 func set_usable(on: bool) -> void:
 	usable = on
 	var off := not on
-	back.material.set_shader_parameter("grey", 0.7 if off else 0.0)
-	back.material.set_shader_parameter("brightness", 0.85 if off else 1.0)
+	var dark := off and key == "ultimate"
+	var ink := FQUi.PAPER if dark else FQUi.WALNUT
+	name_label.add_theme_color_override("font_color", FQUi.INK if on else ink)
+	tag_label.add_theme_color_override("font_color", ink)
 	icon.material.set_shader_parameter("grey", 0.8 if off else 0.0)
-	element.modulate.a = 0.3 if off else 0.7
-	name_label.modulate = Color(1, 1, 1, 0.55) if off else Color.WHITE
-	tag.modulate = Color(0.75, 0.75, 0.75) if off else Color.WHITE
+	element.modulate.a = 0.65 if off else 1.0
+	cost_label.text = cost_text(entry, unit)
+	if key == "ultimate" and on and not entry.ability.get("pyre"):
+		cost_label.text = "Ready"
+	# Keep long resource costs inside the same column as ordinary SP costs.
+	var room := custom_minimum_size.x - element.custom_minimum_size.x - 29
+	if icon.visible:
+		room -= icon.custom_minimum_size.x
+	room -= tag_label.get_combined_minimum_size().x
+	var font := cost_label.get_theme_font("font")
+	var px := 22 if custom_minimum_size.y >= 100 else 16
+	while px > 12 and font.get_string_size(cost_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
+		px -= 1
+	cost_label.add_theme_font_size_override("font_size", px)
+	var badge := StyleBoxFlat.new()
+	badge.bg_color = FQUi.TRIM if dark else FQUi.WALNUT
+	if entry.ability.get("spGain"):
+		badge.bg_color = Color("276343")
+	FQUi.bevel(badge, 5)
+	badge.content_margin_left = 4
+	badge.content_margin_right = 4
+	cost_label.get_parent().add_theme_stylebox_override("panel", badge)
+	cost_label.add_theme_color_override("font_color", FQUi.WALNUT if dark else FQUi.CREAM)
+	queue_redraw()
 	mouse_default_cursor_shape = Control.CURSOR_ARROW if off else Control.CURSOR_POINTING_HAND
 
 
@@ -109,7 +146,7 @@ func set_pending(on: bool) -> void:
 	if on:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = FQUi.GLOW
-		sb.set_corner_radius_all(18)
+		FQUi.bevel(sb, 7)
 		sb.shadow_color = Color(FQUi.GLOW, 0.9)
 		sb.shadow_size = 9
 		glow.add_theme_stylebox_override("panel", sb)
@@ -132,7 +169,10 @@ func info() -> String:
 	var kind := "Basic attack" if key == "basic" else "Ultimate" if key == "ultimate" else "Skill"
 	var cost := ""
 	if key == "ultimate":
-		cost = "Needs a full gauge. Costs no skill points."
+		if a.get("pyre"):
+			cost = "Spends all Pyre. Requires %s or more." % FQU.n(a.get("minEnergy", FQB.ult_cost(unit)))
+		else:
+			cost = "Needs a full gauge. Costs no skill points."
 	elif a.get("spGain"):
 		cost = "Gives +%s skill point." % FQU.n(a.spGain)
 	else:
@@ -150,7 +190,11 @@ func info() -> String:
 		out += "\n[color=#d9b97a]%s damage · %s · estimated now[/color]" % ["Magic" if a.damageType == "magic" else "Physical", el]
 		for e in state.enemies:
 			if e.alive:
-				var d := FQB.calc_damage(unit, a, e)
+				var preview := FQB.pyre_ability(unit, a) if a.get("pyre") else a
+				var d := FQB.calc_damage(unit, preview, e)
+				if preview.get("aoe") == "split":
+					var count := FQB.living(state.enemies).size()
+					d.amount = maxf(1, FQU.round_js(d.amount / count))
 				out += "\n  %s  [b]%s[/b]%s" % [FQUi._esc(e.name), FQU.n(d.amount), " [color=#ffb36a]weakness![/color]" if d.get("weak") else ""]
 		if a.get("target") == "allEnemies":
 			out += "\n[i]Hits every enemy.[/i]"

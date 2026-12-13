@@ -31,8 +31,8 @@ func setup(e: Dictionary, st: Dictionary, small := false) -> void:
 	add_child(patch)
 	row = HBoxContainer.new()
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 22
-	row.offset_right = -22
+	row.offset_left = 12
+	row.offset_right = -12
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 4)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -80,7 +80,7 @@ func refresh() -> void:
 	patch.material.set_shader_parameter("saturation", 2.2 if red else 1.0)
 	patch.modulate = Color(1.15, 0.85, 0.8) if red else Color.WHITE
 
-	var fs := 12 if compact else 13
+	var fs := 17 if compact else 15
 	if move.get("element") != null:
 		row.add_child(FQUi.icon_rect(FQUi.element_icon(move.element), 16))
 	if red:
@@ -112,7 +112,7 @@ func refresh() -> void:
 		row.add_child(chip)
 	# a long name squeezes: the name gives way, never the faces
 	var natural: float = name_l.get_minimum_size().x
-	var room: float = size.x - 44 - (row.get_combined_minimum_size().x - natural)
+	var room: float = size.x - 24 - (row.get_combined_minimum_size().x - natural)
 	if natural > room:
 		name_l.clip_text = true
 		name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

@@ -65,7 +65,11 @@ func show_for(c: Control, text_fn: Callable, pin: bool) -> void:
 	_for = c
 	pinned = pin
 	text.custom_minimum_size.x = width
-	text.text = bb
+	var phone := get_viewport_rect().size.y > get_viewport_rect().size.x
+	text.custom_minimum_size.x = 560 if phone else 420
+	for style in ["normal", "bold", "italics"]:
+		text.add_theme_font_size_override(style + "_font_size", 24 if phone else 18)
+	text.text = bb.replace("[font_size=14]", "[font_size=21]").replace("[font_size=19]", "[font_size=26]") if phone else bb
 	visible = true
 	modulate.a = 0.0
 	reset_size()

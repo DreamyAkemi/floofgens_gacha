@@ -11,13 +11,21 @@ var tokens := {}           # turn key -> token
 var px := 40.0
 var first_px := 50.0
 var gap := 6.0
-var count := 8
 var state: Dictionary
 var _action := -1.0
 
 
 func _ready() -> void:
-	theme_type_variation = "HudPanel"
+	var rule := StyleBoxFlat.new()
+	rule.bg_color = Color("442914")
+	FQUi.bevel(rule, 10)
+	rule.border_width_top = 1
+	rule.border_color = Color(FQUi.TRIM, 0.6)
+	rule.content_margin_left = 10
+	rule.content_margin_right = 8
+	rule.content_margin_top = 6
+	rule.content_margin_bottom = 6
+	add_theme_stylebox_override("panel", rule)
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -28,10 +36,13 @@ func _ready() -> void:
 	act.alignment = BoxContainer.ALIGNMENT_CENTER
 	act.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var small := FQUi.label("ACTION", "HudSmall")
+	small.add_theme_color_override("font_color", FQUi.TRIM)
+	small.add_theme_font_size_override("font_size", 16)
 	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	act.add_child(small)
 	number = FQUi.label("1", "HudNumber")
-	number.add_theme_font_size_override("font_size", 26)
+	number.add_theme_constant_override("outline_size", 0)
+	number.add_theme_font_size_override("font_size", 30)
 	number.add_theme_color_override("font_color", FQUi.CREAM)
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	number.pivot_offset = Vector2(20, 16)
@@ -45,16 +56,22 @@ func _ready() -> void:
 	row.add_child(sep)
 	track = Control.new()
 	track.clip_contents = false
+	track.draw.connect(func():
+		var center := Vector2.ONE * first_px / 2
+		track.draw_arc(center, first_px / 2 + 3, 0, TAU, 64, FQUi.TRIM, 2.0, true)
+		var tip := Vector2(first_px + (gap + 15) / 2, first_px / 2)
+		track.draw_colored_polygon(PackedVector2Array([tip + Vector2(-4,-7), tip + Vector2(5,0), tip + Vector2(-4,7)]), FQUi.TRIM)
+	)
+
 	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	track.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
 	row.add_child(track)
 
 
-func configure(n: int, token_px: float, first: float) -> void:
-	count = n
+func configure(token_px: float, first: float, spacing: float) -> void:
 	px = token_px
 	first_px = first
-	track.custom_minimum_size = Vector2(first_px + (count - 1) * (px + gap), first_px)
+	gap = spacing
 	for k in tokens:
 		tokens[k].queue_free()
 	tokens.clear()
@@ -62,7 +79,8 @@ func configure(n: int, token_px: float, first: float) -> void:
 
 func show_order(st: Dictionary, unit_of: Callable) -> void:
 	state = st
-	var order: Dictionary = FQB.turn_order(st, count)
+	var order: Dictionary = FQB.turn_order(st)
+	track.custom_minimum_size = Vector2(first_px + 15 + maxi(0, order.list.size() - 1) * (px + gap), first_px)
 	if float(order.action) != _action:
 		if _action >= 0:
 			number.pivot_offset = number.size / 2
@@ -95,7 +113,7 @@ func show_order(st: Dictionary, unit_of: Callable) -> void:
 		tw.tween_property(tok, "position", target, 0.42)
 		tw.tween_property(tok, "size", Vector2(sz, sz), 0.42)
 		tw.tween_property(tok, "modulate:a", 1.0, 0.3)
-		x += sz + gap
+		x += sz + gap + (15 if first else 0)
 		i += 1
 	for k in tokens:
 		if not keep.has(k):
@@ -145,13 +163,20 @@ func _token(u: Dictionary, entry: Dictionary) -> Control:
 	tok.add_child(rim)
 	if entry.letter != "":
 		var l := FQUi.label(entry.letter, "Tiny")
-		l.add_theme_font_size_override("font_size", 13)
-		l.anchor_left = 1.0
-		l.anchor_top = 1.0
-		l.anchor_right = 1.0
-		l.anchor_bottom = 1.0
-		l.offset_left = -10
-		l.offset_top = -16
+		var badge := StyleBoxFlat.new()
+		badge.bg_color = Color("892f20")
+		badge.set_corner_radius_all(12)
+		l.add_theme_stylebox_override("normal", badge)
+		l.add_theme_constant_override("outline_size", 0)
+		l.add_theme_font_size_override("font_size", 17)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var diam := 21
+		l.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		l.offset_left = 3 - diam
+		l.offset_top = 3 - diam
+		l.offset_right = 3
+		l.offset_bottom = 3
 		tok.add_child(l)
 	if entry.free:
 		var star := FQUi.icon_rect(FQUi.tex("assets/icons/ultimate.svg"), 14)

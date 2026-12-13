@@ -14,14 +14,18 @@ var font_px := 15
 
 
 func _ready() -> void:
-	theme_type_variation = "LogPanel"
+	var padding := StyleBoxEmpty.new()
+	padding.set_content_margin_all(22)
+	add_theme_stylebox_override("panel", padding)
+	FQUi.frame(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	add_child(col)
 	var head := HBoxContainer.new()
 	var title := FQUi.label("Battle log", "Display")
-	title.add_theme_font_size_override("font_size", 15)
+	title.add_theme_font_size_override("font_size", 21)
+	title.add_theme_constant_override("outline_size", 0)
 	title.add_theme_color_override("font_color", FQUi.GOLD_LINE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
@@ -30,6 +34,10 @@ func _ready() -> void:
 	close_btn.visible = false
 	head.add_child(close_btn)
 	col.add_child(head)
+	var rule := ColorRect.new()
+	rule.color = Color(FQUi.TRIM, 0.55)
+	rule.custom_minimum_size.y = 1
+	col.add_child(rule)
 	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -69,7 +77,7 @@ func to_bottom() -> void:
 
 func _line(raw: String, units: Array) -> void:
 	var sub := raw.begins_with(" ")     # an indented line belongs to the one above it
-	var text := raw.strip_edges()
+	var text := raw.strip_edges().replace(" None damage", " damage")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 7)
 	var who = null

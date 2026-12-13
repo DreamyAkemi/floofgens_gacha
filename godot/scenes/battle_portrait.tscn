@@ -18,11 +18,10 @@ mouse_filter = 1
 script = ExtResource("1")
 portrait = true
 coin_px = 30.0
-timeline_count = 9
-token_px = 46.0
-token_first_px = 56.0
+token_px = 45.0
+token_first_px = 62.0
 ability_columns = 2
-round_px = 46.0
+round_px = 66.0
 rows_share = 0.62
 
 [node name="Background" type="TextureRect" parent="."]
@@ -55,7 +54,7 @@ theme_override_constants/separation = 6
 
 [node name="Ribbon" type="Control" parent="Main/Top"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(250, 42)
+custom_minimum_size = Vector2(300, 54)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -73,7 +72,7 @@ anchor_bottom = 1.0
 offset_left = 20.0
 offset_right = -26.0
 theme_type_variation = &"RibbonText"
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 20
 vertical_alignment = 1
 clip_text = true
 text_overrun_behavior = 3
@@ -117,39 +116,43 @@ mouse_filter = 2
 theme_override_constants/separation = 24
 alignment = 1
 
-[node name="Abilities" type="GridContainer" parent="Main"]
-custom_minimum_size = Vector2(0, 188)
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/h_separation = 12
-theme_override_constants/v_separation = 16
-columns = 2
-
-[node name="HudGap" type="Control" parent="Main"]
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-mouse_filter = 2
-
 [node name="Hud" type="CenterContainer" parent="Main"]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="HudStack" type="Control" parent="Main/Hud"]
+[node name="HudStack" type="MarginContainer" parent="Main/Hud"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 92)
 layout_mode = 2
 mouse_filter = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_bottom = 16
 
-[node name="Timeline" type="PanelContainer" parent="Main/Hud/HudStack"]
-unique_name_in_owner = true
-layout_mode = 0
-script = ExtResource("3")
+[node name="Rows" type="VBoxContainer" parent="Main/Hud/HudStack"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
 
-[node name="SpBar" type="HBoxContainer" parent="Main/Hud/HudStack"]
+[node name="SpBar" type="HBoxContainer" parent="Main/Hud/HudStack/Rows"]
 unique_name_in_owner = true
-layout_mode = 0
+layout_mode = 2
+size_flags_horizontal = 4
 script = ExtResource("4")
+
+[node name="Abilities" type="GridContainer" parent="Main/Hud/HudStack/Rows"]
+custom_minimum_size = Vector2(0, 212)
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 12
+columns = 2
+
+[node name="Timeline" type="PanelContainer" parent="Main/Hud/HudStack/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("3")
 
 [node name="Log" type="PanelContainer" parent="."]
 unique_name_in_owner = true

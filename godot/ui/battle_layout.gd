@@ -6,7 +6,6 @@ class_name FQBattleLayout
 
 @export var portrait := false
 @export var coin_px := 34.0
-@export var timeline_count := 8
 @export var token_px := 40.0
 @export var token_first_px := 50.0
 @export var ability_columns := 4

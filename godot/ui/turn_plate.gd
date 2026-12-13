@@ -19,8 +19,9 @@ var label: Label
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(380, 46)
+	custom_minimum_size = Vector2(540, 52)
 	label = FQUi.label("", "PlateText")
+	label.add_theme_font_size_override("font_size", 23)
 	label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

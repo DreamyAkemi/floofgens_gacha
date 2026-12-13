@@ -19,7 +19,7 @@ func setup(is_enemy: bool) -> void:
 	enemy = is_enemy
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	var back := _bar(self, { "brightness": 0.28, "saturation": 0.5 })
-	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	trail_clip = _clip()
 	var trail := _bar(trail_clip, { "grey": 0.85, "brightness": 1.5 })
 	trail.modulate = Color(1, 0.95, 0.85, 0.9)
@@ -30,6 +30,7 @@ func setup(is_enemy: bool) -> void:
 	var sh := _bar(shield_clip, { "grey": 1.0, "brightness": 2.0, "tint": Color(0.62, 0.84, 1.0) })
 	sh.modulate.a = 0.9
 	text = FQUi.label("", "HpText")
+	text.add_theme_font_size_override("font_size", 18)
 	text.set_anchors_preset(Control.PRESET_FULL_RECT)
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
