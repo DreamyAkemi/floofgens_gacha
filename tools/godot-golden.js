@@ -42,3 +42,20 @@ const smart = [];
 });
 write("smart-battles.json", smart);
 console.log(`${smart.length} smart battles: ${smart.filter(f => f.result === "won").length} won`);
+
+// ability, buff and relic texts
+const texts = [];
+for (const c of FG.characters) for (const { key, ability } of FG.abilityList({ kit: FG.getKit(c) })) {
+  texts.push({ kind: "ally", char: c.name, key, text: FG.abilityText(ability, "ally", c.element) });
+  texts.push({ kind: "describe", char: c.name, key, text: FG.describeAbility(ability, "ally", c.element) });
+}
+for (const [id, e] of Object.entries(FG.enemies)) (e.moves || []).concat(e.enrage ? e.enrage.moves : []).forEach((m, i) => {
+  texts.push({ kind: "enemy", enemy: id, i, text: FG.describeAbility(m, "enemy") });
+  if (m.alone) texts.push({ kind: "enemy", enemy: id, i, alone: true, text: FG.describeAbility(m.alone, "enemy") });
+});
+for (const [id, enc] of Object.entries(FG.encounters)) if (enc.orb) enc.orb.cataclysm.moves.forEach((m, i) =>
+  texts.push({ kind: "cataclysm", encounter: id, i, text: FG.describeAbility(m.target === "lowest" ? { ...m, target: "enemy" } : m, "enemy") }));
+for (const id of Object.keys(FG.NAMED_BUFFS)) { try { texts.push({ kind: "buff", id, text: FG.buffLine(id, 2) }); } catch (e) { /* (a buff with no wording for one of its parts: never shown as a line) */ } }
+for (const [id, r] of Object.entries(FG.relics)) texts.push({ kind: "relic", id, text: FG.describeRelic(r) });
+write("texts.json", texts);
+console.log(`${texts.length} texts`);
