@@ -84,7 +84,9 @@
   };
 
   const encounterFor = run => {
-    const plan = run.roundPlan, biome = E().biomes.find(b => b.id === plan.biome);
+    const plan = run.roundPlan;
+    if (plan.encounter) return plan.encounter;   // Ascension: the fight comes planned (js/engine/ascension.js)
+    const biome = E().biomes.find(b => b.id === plan.biome);
     const first = plan.queue.slice(0, E().fieldSize);
     return { name: `Round ${run.round} · ${biome.name}`, endless: true, difficulty: null, background: E().background,
       scale: plan.scale, waves: [first], par: Math.round(plan.queue.length * 9) };
@@ -116,7 +118,7 @@
     const plan = run.roundPlan, enc = encounterFor(run);
     const c = counts(run);
     const setup = state => {
-      state.endless = { run, queue: plan.queue.slice(E().fieldSize), bossesTotal: plan.bosses, bossesIn: 0, kills: 0, arrivals: 0,
+      state.endless = { run, queue: plan.queue.slice(plan.field || E().fieldSize), bossesTotal: plan.bosses, bossesIn: plan.bossesIn || 0, kills: 0, arrivals: 0,
         skillsUsed: 0, secondWindUsed: false, counts: c };
       state.maxSpBonus = Object.entries(c).reduce((n, [id, k]) => n + ((ITEMS()[id] || {}).maxSp || 0) * k, 0);
       state.allies.forEach((a, i) => {
@@ -271,7 +273,7 @@
       itemHooks(state, "enemyArrives", [fresh]);
       if (en.dropsPending > 0) (en.lateArrivals = en.lateArrivals || []).push(fresh.id);   // it came in while a drop waits: a perk picked from it still greets it (Ambush)
     });
-    const bossesDown = en.bossesIn >= en.bossesTotal && !en.queue.length && !state.enemies.some(e => e.alive && e.boss);
+    const bossesDown = en.bossesTotal > 0 && en.bossesIn >= en.bossesTotal && !en.queue.length && !state.enemies.some(e => e.alive && e.boss);
     if (bossesDown || !living(state.enemies).length) {
       const fleeing = living(state.enemies);
       for (const e of fleeing) { e.alive = false; FG.engine.emit(state, { type: "flee", targetId: e.id }); }
@@ -337,7 +339,7 @@
     if (state.result === "won" && run.round >= E().rounds) run.feats.lastBossByRats = Boolean(state.endless.lastBossByRats);
     if (state.result !== "won") { run.status = "lost"; return run; }
     if (state.result === "won" && run.round >= E().rounds) run.miniDrops = (run.miniDrops || 0) + (state.endless.drops || 0);   // the last round's mini-boss counts too
-    run.history.push({ round: run.round, biome: run.roundPlan.biome, actions: state.actionCount - (state.endless.firstAction || 0), standing: living(state.allies).length,
+    if (run.mode !== "ascension") run.history.push({ round: run.round, biome: run.roundPlan.biome, actions: state.actionCount - (state.endless.firstAction || 0), standing: living(state.allies).length,
       dealt: run.lastRoundStats ? run.lastRoundStats.dealt : 0, taken: run.lastRoundStats ? run.lastRoundStats.taken : 0 });
     const c = counts(run);
     run.allies.forEach((a, i) => {
@@ -345,6 +347,7 @@
       const max = maxHpOf(run, i);
       for (const [id, n] of Object.entries(c)) { const h = (ITEMS()[id] || {}).hooks; if (h && h.betweenRounds) h.betweenRounds(run, n, a, max); }
     });
+    if (run.mode === "ascension") return FG.Ascension.afterFight(run, state);   // Ascension: its own rewards, then back to the map (js/engine/ascension.js)
     if (run.round >= E().rounds) { run.status = "won"; return run; }
     run.status = "picking";
     // a mini-boss drop not taken yet (it fell on the action that won the round) comes first, then the round's own pick
@@ -360,8 +363,9 @@
     const it = ITEMS()[id];
     if (run.items.includes(id)) return false;   // every perk can be taken once (no stacking)
     if (it.only) {
-      const team = run.team.map(charByName);
-      if (it.only.character && !run.team.includes(it.only.character)) return false;
+      const names = run.team.concat((run.reserve || []).map(x => x.name));   // Ascension: the reserve counts too
+      if (it.only.character && !names.includes(it.only.character)) return false;
+      const team = names.map(charByName);
       if (it.only.role && !team.some(c => c.role === it.only.role)) return false;
       if (it.only.element && !team.some(c => c.element === it.only.element)) return false;
     }
