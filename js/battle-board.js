@@ -1161,8 +1161,14 @@
     const sc = won ? FG.battleScore(S, st) : null;
     let best = 0, newBest = false;
     if (sc) {
-      const key = `fq-best-${encounter.name}${encounter.hardOf ? ` (${encounter.difficulty})` : ""}`;
-      try { best = Number(localStorage.getItem(key)) || 0; if (sc.total > best) { newBest = best > 0; best = sc.total; localStorage.setItem(key, String(best)); } } catch (e) { best = 0; }
+      const key = FG.stageBestKey(encounter);
+      try {
+        best = Number(localStorage.getItem(key)) || 0;
+        if (sc.total > best) {   // a new best: its score, and the team that set it (shown on the stage screen)
+          newBest = best > 0; best = sc.total; localStorage.setItem(key, String(best));
+          localStorage.setItem(`${key} record`, JSON.stringify({ score: sc.total, grade: sc.grade, team: S.allies.map(a => a.name), actions: st.actions, at: new Date().toISOString() }));
+        }
+      } catch (e) { best = 0; }
     }
     const box = FG.$("result");
     box.hidden = false;

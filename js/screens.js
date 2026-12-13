@@ -57,6 +57,18 @@ const foeEntry = (id, enc) => {
     </div></div>`;
 };
 
+// The best score on a stage at one difficulty (localStorage, set by the board's result screen) and, since v0.5.1, the team that set it.
+// A score at all means the stage was cleared at that difficulty.
+FG.stageBestKey = e => `fq-best-${e.name}${e.hardOf ? ` (${e.difficulty})` : ""}`;
+FG.stageRecord = e => {
+  try {
+    const key = FG.stageBestKey(e), score = Number(localStorage.getItem(key)) || 0;
+    if (!score) return null;
+    const rec = JSON.parse(localStorage.getItem(`${key} record`) || "null");
+    return rec && rec.score === score ? rec : { score };
+  } catch (err) { return null; }
+};
+
 const renderStages = () => {
   const sel = FG.setup.encounter;
   const enc = FG.encounters[sel];
@@ -64,6 +76,14 @@ const renderStages = () => {
   const tier = enc.chaos ? "Chaos" : enc.hardOf ? "Hard" : "";
   const guide = (FG.ENCOUNTER_GUIDE || {})[baseId];
   const tips = guide ? [...(enc.hardTips || []), ...guide.tips] : [];
+  const tick = id => FG.stageRecord(FG.encounters[id]) ? '<i class="tier-tick" title="Cleared">✓</i>' : "";   // cleared at that difficulty
+  const recordBox = e => {   // your best on this difficulty: score, grade and the team that set it
+    const r = FG.stageRecord(e);
+    if (!r) return '<div class="stage-record none">Not cleared yet</div>';
+    const faces = (r.team || []).map(n => FG.characters.find(c => c.name === n)).filter(Boolean)
+      .map(c => `<img src="${c.image}" alt="${FG.escapeText(c.name)}" title="${FG.escapeText(c.name)}">`).join("");
+    return `<div class="stage-record"><span class="sr-label">✓ Cleared · Best</span><b class="sr-score">${r.score.toLocaleString()}</b>${r.grade ? `<span class="score-grade g${r.grade} sr-grade">${r.grade}</span>` : ""}${faces ? `<span class="sr-team">${faces}</span>` : ""}</div>`;
+  };
   const diffTag = e => e.difficulty ? `<span class="diff ${e.difficulty.toLowerCase()}">${e.difficulty}</span>` : "";
   FG.$("screen-stages").innerHTML = `
     <div class="screen-head"><h2>Casual Battle</h2><button class="btn" id="back-stages">← Back</button></div>
@@ -74,10 +94,10 @@ const renderStages = () => {
       <div class="panel brief">
         <div class="bf-head" ${enc.background ? `style="background-image:linear-gradient(90deg,#2a1a0ee6 0%,#2a1a0e99 55%,#2a1a0e22 100%),url('${FG.asset(enc.background)}')"` : ""}>
           <h2>${FG.escapeText(enc.name)} ${diffTag(enc)}</h2>
-          ${hardId ? `<div class="tier-switch" role="group" aria-label="Difficulty">
-            <button class="tier easy ${tier ? "" : "on"}" data-tier="${baseId}">Easy</button>
-            <button class="tier hard ${tier === "Hard" ? "on" : ""}" data-tier="${hardId}">Hard</button>${chaosId ? `
-            <button class="tier chaos ${tier === "Chaos" ? "on" : ""}" data-tier="${chaosId}">Chaos</button>` : ""}</div>` : ""}
+          ${hardId ? `<div class="tier-row"><div class="tier-switch" role="group" aria-label="Difficulty">
+            <button class="tier easy ${tier ? "" : "on"}" data-tier="${baseId}">${tick(baseId)}Easy</button>
+            <button class="tier hard ${tier === "Hard" ? "on" : ""}" data-tier="${hardId}">${tick(hardId)}Hard</button>${chaosId ? `
+            <button class="tier chaos ${tier === "Chaos" ? "on" : ""}" data-tier="${chaosId}">${tick(chaosId)}Chaos</button>` : ""}</div>${recordBox(enc)}</div>` : recordBox(enc)}
           <div class="bf-sub">${enc.waves.length} wave${enc.waves.length > 1 ? "s" : ""} · ${enc.waves.reduce((n, w) => n + w.length, 0)} enemies</div>
           <p>${FG.escapeText(enc.blurb || "")}</p>
           <button class="btn primary" id="to-team">Choose your team →</button>
