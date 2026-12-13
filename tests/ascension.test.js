@@ -209,6 +209,164 @@ test("a fight resumes from its saved choices to the same moment", () => {
   same(r.allies.map(a => a.hp), s.allies.map(a => a.hp));
 });
 
+const onto = (run, type) => { const id = AS.choices(run)[0]; AS.nodeOf(run, id).type = type; AS.enter(run, id); return run; };   // the next node made into this kind
+const eventById = (run, id) => {   // the open event swapped for this one (its choices as written)
+  const e = FG.ASCENSION_EVENTS.find(x => x.id === id);
+  run.event = { kind: "event", id, title: e.title, ally: run.team[1], text: e.text, choices: JSON.parse(JSON.stringify(e.choices)), step: "choose" };
+  return e;
+};
+
+test("every event and shrine offering is well formed", () => {
+  const kinds = ["text", "gold", "heal", "hurt", "revive", "perk", "curse", "fight", "recruit", "chance"];
+  const check = (o, where) => {
+    for (const k of Object.keys(o)) assert.ok(kinds.includes(k), `${where}: ${k}`);
+    if (o.perk) assert.ok(["bronze", "silver", "gold", "prismatic"].includes(o.perk), where);
+    if (o.fight) assert.ok(["battle", "elite"].includes(o.fight), where);
+    if (o.chance) { check(o.chance.win, where); check(o.chance.lose, where); }
+  };
+  for (const e of FG.ASCENSION_EVENTS) {
+    for (const b of e.biomes || []) assert.ok(A.biomes[b], `${e.id}: ${b}`);
+    assert.ok(e.choices.length >= 2, e.id);
+    assert.ok(e.choices.some(c => !c.need), `${e.id}: always a free choice`);
+    for (const c of e.choices) check(c.outcome, e.id);
+  }
+  for (const o of FG.ASCENSION_SHRINE) check(o.outcome, o.name);
+  for (const b of Object.keys(A.biomes)) assert.ok(FG.ASCENSION_EVENTS.filter(e => !e.biomes || e.biomes.includes(b)).length >= 4, b);
+});
+
+test("fights and treasure pay gold; later acts pay more", () => {
+  const run = started();
+  assert.strictEqual(run.gold, 0);
+  AS.enter(run, AS.choices(run)[0]);
+  winFight(run);
+  assert.ok(run.gold >= A.gold.battle[0] && run.gold <= A.gold.battle[1], String(run.gold));
+  AS.pick(run, null);
+  const before = run.gold;
+  onto(run, "treasure");
+  assert.ok(run.gold - before >= A.gold.treasure[0]);
+  assert.strictEqual(run.status, "picking");
+});
+
+test("the map: merchants and shrines never in the first two floors, and never twice in a row", () => {
+  for (let seed = 1; seed < 40; seed++) {
+    const { nodes } = AS.newRun("Jello", seed).map;
+    for (const n of nodes) {
+      if (A.nodeRules.notFirstTwo.includes(n.type)) assert.ok(n.floor >= 2, `${n.type} on floor ${n.floor}`);
+      if (A.nodeRules.noRepeat.includes(n.type)) for (const id of n.next) assert.notStrictEqual(nodes.find(m => m.id === id).type, n.type, `${n.type} twice (seed ${seed})`);
+    }
+    assert.ok(!nodes.some(n => n.type === "mystery" && n.floor === 0));
+  }
+});
+
+test("a mystery event: a story with choices; gold choices lock when short; then the map", () => {
+  const run = onto(started(), "mystery");
+  assert.strictEqual(run.status, "event");
+  assert.ok(run.event.text && !/\{(leader|ally|biome)\}/.test(run.event.text), run.event.text);
+  eventById(run, "wishingWell");
+  assert.ok(!AS.canTake(run, run.event.choices[0]), "30 gold needed");
+  assert.throws(() => AS.choose(run, 0));
+  AS.choose(run, 1);
+  assert.strictEqual(run.gold, 20);
+  assert.strictEqual(run.event.step, "result");
+  AS.eventDone(run);
+  assert.strictEqual(run.status, "map");
+  assert.strictEqual(run.event, null);
+});
+
+test("an event's perk, fight and recruit come next, then the map", () => {
+  let run = onto(started(), "mystery");
+  eventById(run, "petalRain");
+  AS.choose(run, 1);
+  AS.eventDone(run);
+  assert.strictEqual(run.status, "picking");
+  assert.ok(run.offer.items.every(id => FG.ENDLESS_ITEMS[id].tier === "silver"));
+  AS.pick(run, run.offer.items[0]);
+  assert.strictEqual(run.status, "map");
+
+  run = onto(started(), "mystery");
+  eventById(run, "sparringPartner");
+  AS.choose(run, 0);
+  AS.eventDone(run);
+  assert.strictEqual(run.status, "fighting");
+  winFight(run);
+  assert.strictEqual(run.status, "picking");   // the fight's own pick...
+  AS.pick(run, null);
+  assert.strictEqual(run.status, "picking");   // ...then the Silver perk
+  assert.ok(run.offer.items.every(id => FG.ENDLESS_ITEMS[id].tier === "silver"));
+  AS.pick(run, null);
+  assert.strictEqual(run.status, "map");
+
+  run = onto(started(), "mystery");
+  run.gold = 100;
+  eventById(run, "woundedTraveler");
+  AS.choose(run, 0);
+  assert.strictEqual(run.gold, 75);
+  AS.eventDone(run);
+  assert.strictEqual(run.status, "recruit");
+  AS.recruit(run, run.recruitOffer[0]);
+  assert.strictEqual(run.team.length, 3);
+  assert.strictEqual(run.status, "map");
+});
+
+test("a curse takes a Cursed perk at once; hurt never kills", () => {
+  const run = onto(started(), "mystery");
+  run.allies[0].hp = 5;
+  eventById(run, "idol");
+  AS.choose(run, 0);
+  assert.ok(run.items.some(id => FG.ENDLESS_ITEMS[id].cursed));
+  assert.strictEqual(run.gold, 60);
+  AS.eventDone(run);
+  onto(run, "mystery");
+  run.event.choices = [{ label: "Fall", outcome: { hurt: 0.9 } }];
+  AS.choose(run, 0);
+  assert.ok(run.allies.every(a => a.hp >= 1 && a.alive));
+});
+
+test("a shrine: a few offerings and a way out; Prayer for the Fallen only when someone is down", () => {
+  const run = onto(started(), "shrine");
+  assert.strictEqual(run.status, "event");
+  assert.strictEqual(run.event.kind, "shrine");
+  assert.strictEqual(run.event.choices.length, A.shrineOffers + 1);
+  assert.ok(!run.event.choices.some(c => c.label === "Prayer for the Fallen"), "nobody is down");
+  const fallen = FG.ASCENSION_SHRINE.find(o => o.need && o.need.fallen);
+  run.allies[1].alive = false; run.allies[1].hp = 0;
+  run.event.choices[0] = { label: fallen.name, need: fallen.need, outcome: fallen.outcome };
+  AS.choose(run, 0);
+  assert.ok(run.allies[1].alive);
+  assert.strictEqual(run.allies[1].hp, null, "back at full HP");
+  AS.eventDone(run);
+  assert.strictEqual(run.status, "map");
+});
+
+test("the merchant: perks for gold, mending, reviving and hiring; then on", () => {
+  const run = onto(started(), "merchant");
+  assert.strictEqual(run.status, "merchant");
+  const { perks } = run.shop;
+  assert.strictEqual(perks.length, A.merchant.slots.length);
+  assert.ok(perks.every(p => p.price === A.merchant.prices[FG.ENDLESS_ITEMS[p.id].tier] && !FG.ENDLESS_ITEMS[p.id].cursed));
+  assert.throws(() => AS.buy(run, "perk", 0), /gold/);
+  run.gold = 1000;
+  AS.buy(run, "perk", 0);
+  assert.ok(run.items.includes(perks[0].id));
+  assert.strictEqual(run.gold, 1000 - perks[0].price);
+  assert.throws(() => AS.buy(run, "perk", 0));
+  run.allies[0].hp = 1;
+  AS.buy(run, "mend");
+  assert.ok(run.allies[0].hp > 1);
+  assert.throws(() => AS.buy(run, "mend"));
+  run.allies[1].alive = false; run.allies[1].hp = 0;
+  AS.buy(run, "revive", run.team[1]);
+  assert.ok(run.allies[1].alive);
+  AS.buy(run, "hire");
+  assert.strictEqual(run.status, "recruit");
+  AS.recruit(run, run.recruitOffer[0]);
+  assert.strictEqual(run.status, "merchant", "back to the shop after hiring");
+  assert.throws(() => AS.buy(run, "hire"));
+  AS.leaveShop(run);
+  assert.strictEqual(run.status, "map");
+  assert.strictEqual(run.shop, null);
+});
+
 test("whole runs play out to a win or a loss", () => {
   for (let n = 0; n < 4; n++) {
     const rng = FG.makeRng(50 + n);
@@ -220,6 +378,8 @@ test("whole runs play out to a win or a loss", () => {
       else if (run.status === "map") AS.enter(run, rng.pick(AS.choices(run)));
       else if (run.status === "picking") AS.pick(run, rng.pick(run.offer.items));
       else if (run.status === "campfire") AS.camp(run, "rest");
+      else if (run.status === "event") { if (run.event.step === "choose") AS.choose(run, run.event.choices.findIndex(c => AS.canTake(run, c))); else AS.eventDone(run); }
+      else if (run.status === "merchant") AS.leaveShop(run);
       else if (run.status === "fighting") { const s = play(AS.startFight(run)); AS.endFight(run, s); }
     }
     assert.ok(run.status === "won" || run.status === "lost", run.status);

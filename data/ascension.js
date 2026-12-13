@@ -86,13 +86,15 @@ FG.ASCENSION = {
   floors: 7,
   lanes: 4,
   paths: 5,   // how many paths are drawn from the bottom up (where they meet, they share a node)
-  // node types: battle, elite, campfire, treasure, boss (mystery, merchant and shrine come in a later phase)
+  // node types: battle, elite, campfire, treasure, mystery (a story event), merchant, shrine, boss
   nodeRules: {
     firstFloor: "battle",      // the act always opens with a fight
     lastFloor: "campfire",     // and rests before the boss
     treasureFloor: 3,          // the middle floor (0-based) is all treasure
     eliteFrom: 2,              // no elite on the first two floors
-    weights: { battle: 55, elite: 14, campfire: 13, treasure: 6 },
+    weights: { battle: 42, elite: 12, campfire: 11, mystery: 20, merchant: 9, shrine: 6 },
+    notFirstTwo: ["merchant", "shrine"],   // not on the first two floors (nothing to spend yet)
+    noRepeat: ["elite", "campfire", "merchant", "shrine"],   // never twice in a row on a path
   },
 
   // ---- difficulty: a level from 1 (the first fight) to about 10 (the summit), read off the Gauntlet's round table
@@ -112,7 +114,17 @@ FG.ASCENSION = {
       moves: [{ name: "Absolute Zero", damageType: "magic", maxHpShare: 0.55, element: "Water", target: "allEnemies", heavy: true }] } },
 
   // ---- rewards and rests ----
-  perkTier: { battle: "round", elite: "elite", boss: "prismatic", treasure: "treasure" },
+  // gold for a won fight (a range, plus perAct for each act already climbed); a treasure chest holds some too
+  gold: { battle: [11, 17], elite: [28, 36], boss: [60, 70], perAct: 3, treasure: [18, 26], start: 0 },
+  // the merchant: 3 perks for sale (the rarity of each slot rolled from these odds), and services
+  merchant: {
+    slots: [{ bronze: 60, silver: 40 }, { silver: 65, gold: 35 }, { gold: 80, prismatic: 20 }],
+    prices: { bronze: 45, silver: 70, gold: 110, prismatic: 170 },
+    mend: { share: 0.3, price: 35 },     // every standing ally heals this share of Max HP (once per visit)
+    revive: { share: 0.5, price: 50 },   // one fallen ally back up with this share (per ally)
+    hire: { price: 80 },                 // a recruit offer (once per visit, while the roster has room)
+  },
+  shrineOffers: 3,   // how many offerings a shrine shows (from FG.ASCENSION_SHRINE, data/ascension-events.js)
   // the rarity of a pick, by node (like FG.ENDLESS.tierChances, but by where you are rather than the round)
   tierChances: {
     battle:   [{ bronze: 75, silver: 22, gold: 3 }, { bronze: 55, silver: 35, gold: 10 }, { bronze: 40, silver: 40, gold: 20 }, { bronze: 30, silver: 40, gold: 30 }, { bronze: 20, silver: 40, gold: 40 }],

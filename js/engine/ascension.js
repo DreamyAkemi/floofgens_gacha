@@ -8,7 +8,8 @@
 //   team/allies  the party (1-3) and each one's HP, energy, effects (as in the Gauntlet); reserve: the others ({ name, ...state })
 //   act, biome   where the party is (act 0-4, a biome id of FG.ASCENSION.biomes); path: the biomes so far
 //   map          this act's nodes: { nodes: [{ id, floor, lane, type, next: [ids] }], boss: id }; pos: the node the party is on
-//   status       recruit | world | map | fighting | picking | campfire | won | lost
+//   status       recruit | world | map | fighting | picking | campfire | event | merchant | won | lost
+//   gold         spent at merchants, shrines and events; event: the story scene (or shrine) open; shop: the merchant's stock
 //   after        what comes once the current screen is done (["recruit", "world"] after a boss...)
 (() => {
   const A = () => FG.ASCENSION;
@@ -23,7 +24,7 @@
     const run = {
       format: "floofquest-ascension-run", mode: "ascension", version: 1, seed, rngState: seed >>> 0,
       leader, team: [leader], allies: [freshAlly()], reserve: [],
-      act: 0, biome: A().route[0][0], path: [A().route[0][0]], map: null, pos: null, visited: [],
+      act: 0, biome: A().route[0][0], path: [A().route[0][0]], map: null, pos: null, visited: [], gold: A().gold.start,
       status: "recruit", after: ["map"], recruitOffer: null,
       round: 1, items: [], sp: null, summons: [], actions: 0, offer: null, rerolled: false, phoenixUsed: false,
       decisions: [], history: [], roundPlan: null, startedAt: new Date().toISOString(),
@@ -79,6 +80,16 @@
     }
     if (step === "world") return nextAct(run);
     if (step === "pick") { run.status = "picking"; return run; }
+    if (step.startsWith("pick:")) { run.offer = rollOffer(run, "event", step.slice(5)); run.status = "picking"; return run; }   // a perk of that rarity
+    if (step.startsWith("fight:")) {   // a fight from an event, on the node the party stands on (then whatever was left to do)
+      const n = nodeOf(run, run.pos);
+      run.roundPlan = planFight(run, { ...n, type: step.slice(6) });
+      run.roundPlan.after = run.after.length ? run.after.slice() : null;
+      run.after = [];
+      run.decisions = []; run.roundStart = null;
+      run.status = "fighting";
+      return run;
+    }
     run.status = step;
     return run;
   };
@@ -120,8 +131,9 @@
       for (let tries = 0; tries < 12; tries++) {
         const t = roll();
         if (t === "elite" && n.floor < rules.eliteFrom) continue;
+        if ((rules.notFirstTwo || []).includes(t) && n.floor < 2) continue;
         if (t === "campfire" && n.floor >= F - 2) continue;   // the boss always has a campfire right before it
-        if ((t === "elite" || t === "campfire" || t === "treasure") && parents(n).some(p => p.type === t)) continue;
+        if ((rules.noRepeat || []).includes(t) && parents(n).some(p => p.type === t)) continue;
         if (t === "treasure") continue;   // treasure only on its own floor (for now)
         n.type = t; break;
       }
@@ -156,10 +168,13 @@
     }
     if (n.type === "treasure") {
       run.offer = rollOffer(run, "treasure");
+      run.found = addGold(run, A().gold.treasure);
       run.after = ["map"];
       run.status = "picking";
       return run;
     }
+    if (n.type === "mystery" || n.type === "shrine") { run.event = n.type === "shrine" ? rollShrine(run) : rollEvent(run); run.after = []; run.status = "event"; return run; }
+    if (n.type === "merchant") { run.shop = rollShop(run); run.after = []; run.status = "merchant"; return run; }
     return advance(run);
   };
 
@@ -212,6 +227,8 @@
   // Called by FG.Endless.endRound once a fight is won (the carry-over is done by then).
   const afterFight = (run, state) => {
     const plan = run.roundPlan;
+    const g = A().gold[plan.kind] || A().gold.battle;
+    run.found = addGold(run, [g[0] + run.act * A().gold.perAct, g[1] + run.act * A().gold.perAct]);
     run.history.push({ act: run.act, biome: run.biome, node: plan.node, kind: plan.kind, actions: state.actionCount - (state.endless.firstAction || 0),
       standing: state.allies.filter(a => a.alive).length });
     run.round += 1;
@@ -225,7 +242,7 @@
       return run;
     }
     run.offer = rollOffer(run, plan.kind);
-    run.after = ["map"];
+    run.after = plan.after || ["map"];
     run.status = "picking";
     return run;
   };
@@ -254,11 +271,12 @@
 
   // ---- perks ----
 
-  const rollOffer = (run, source) => {
+  // source: battle | elite | boss | treasure | event | shop; tier: a fixed rarity (events, shrines), else rolled by source
+  const rollOffer = (run, source, fixed = null) => {
     const { r, save } = rngOf(run);
     const rows = A().tierChances[source === "boss" ? "elite" : source] || A().tierChances.battle;
-    let tier = "prismatic";
-    if (source !== "boss") {
+    let tier = fixed || "prismatic";
+    if (source !== "boss" && !fixed) {
       const chances = Object.entries(rows[Math.min(run.act, rows.length - 1)]).filter(([, c]) => c > 0);
       let x = r.next() * chances.reduce((s, [, c]) => s + c, 0);
       tier = chances[chances.length - 1][0];
@@ -284,19 +302,23 @@
   };
 
   // Take a perk (or skip it: id null).
+  // Take a perk now: Max HP perks raise HP with them (and a between-rounds perk kicks in once).
+  const gainItem = (run, id) => {
+    const before = run.allies.map((a, i) => FG.Endless.maxHpOf(run, i));
+    run.items.push(id);
+    const between = (ITEMS()[id].hooks || {}).betweenRounds;
+    run.allies.forEach((a, i) => {
+      if (!a.alive) return;
+      const after = FG.Endless.maxHpOf(run, i), hp = a.hp == null ? before[i] : a.hp;
+      a.hp = Math.max(1, Math.min(after, hp + Math.max(0, after - before[i])));
+      if (between) between(run, 1, a, after);
+    });
+  };
   const pick = (run, id) => {
     if (run.status !== "picking") throw new Error("Nothing to pick right now");
     if (id != null) {
       if (!run.offer.items.includes(id)) throw new Error("That perk is not on offer");
-      const before = run.allies.map((a, i) => FG.Endless.maxHpOf(run, i));
-      run.items.push(id);
-      const between = (ITEMS()[id].hooks || {}).betweenRounds;
-      run.allies.forEach((a, i) => {   // Max HP perks: the HP goes up with it
-        if (!a.alive) return;
-        const after = FG.Endless.maxHpOf(run, i), hp = a.hp == null ? before[i] : a.hp;
-        a.hp = Math.max(1, Math.min(after, hp + Math.max(0, after - before[i])));
-        if (between) between(run, 1, a, after);
-      });
+      gainItem(run, id);
     }
     return advance(run);
   };
@@ -342,6 +364,139 @@
     return run;
   };
 
+  // ---- gold ----
+
+  const addGold = (run, [lo, hi]) => { const { r, save } = rngOf(run); const n = int(r, lo, hi); save(); run.gold = (run.gold || 0) + n; return n; };
+
+  // ---- outcomes (events, shrines) ----
+
+  const fill = (run, text) => String(text || "").replace(/\{leader\}/g, run.leader).replace(/\{ally\}/g, (run.event && run.event.ally) || run.leader)
+    .replace(/\{biome\}/g, A().biomes[run.biome].name);
+  const cursedLeft = run => Object.keys(ITEMS()).filter(id => ITEMS()[id].cursed && FG.Endless.offerable(run, id));
+  // Can the party take this choice? (gold, someone down, a curse left to take)
+  const canTake = (run, c) => {
+    const need = c.need || {};
+    if (need.gold && (run.gold || 0) < need.gold) return false;
+    if (need.fallen && !roster(run).some(x => !x.st.alive)) return false;
+    const o = c.outcome || {};
+    if (o.curse && !cursedLeft(run).length) return false;
+    if (o.recruit && run.team.length + run.reserve.length >= 5) return false;
+    return true;
+  };
+  // Apply an outcome now; returns { text, steps } (steps: what comes next: "pick:<tier>", "fight:<kind>", "recruit")
+  const applyOutcome = (run, o, steps = [], texts = []) => {
+    if (o.text) texts.push(fill(run, o.text));
+    if (o.gold) run.gold = Math.max(0, (run.gold || 0) + o.gold);
+    if (o.hurt) for (const { name, st } of roster(run)) if (st.alive) { const max = maxHp(run, name), hp = st.hp == null ? max : st.hp; st.hp = Math.max(1, hp - Math.round(max * o.hurt)); }
+    if (o.revive) for (const { name, st } of roster(run)) if (!st.alive) Object.assign(st, freshAlly(), { hp: o.revive >= 1 ? null : Math.round(maxHp(run, name) * o.revive) });
+    if (o.heal) healAll(run, o.heal);
+    if (o.curse) { const { r, save } = rngOf(run); const left = cursedLeft(run); if (left.length) { const id = r.pick(left); gainItem(run, id); texts.push(`Cursed perk: ${ITEMS()[id].name}. ${ITEMS()[id].text}`); } save(); }
+    if (o.recruit) steps.push("recruit");
+    if (o.fight) steps.push(`fight:${o.fight}`);
+    if (o.perk) steps.push(`pick:${o.perk}`);
+    if (o.chance) { const { r, save } = rngOf(run); const win = r.next() < o.chance.p; save(); applyOutcome(run, win ? o.chance.win : o.chance.lose, steps, texts); }
+    return { text: texts.join(" "), steps };
+  };
+
+  // ---- story events and shrines ----
+
+  const rollEvent = run => {
+    const { r, save } = rngOf(run);
+    const seen = new Set(run.seenEvents || []);
+    let pool = FG.ASCENSION_EVENTS.filter(e => (!e.biomes || e.biomes.includes(run.biome)) && !seen.has(e.id));
+    if (!pool.length) pool = FG.ASCENSION_EVENTS.filter(e => !e.biomes || e.biomes.includes(run.biome));
+    const e = r.pick(pool);
+    const others = run.team.filter(n => n !== run.leader);
+    const ally = e.speaker === "ally" && others.length ? r.pick(others) : run.leader;
+    save();
+    (run.seenEvents = run.seenEvents || []).push(e.id);
+    const ev = { kind: "event", id: e.id, title: e.title, ally, speaker: ally, choices: JSON.parse(JSON.stringify(e.choices)), step: "choose", result: null };
+    ev.text = fill({ ...run, event: ev }, e.text);
+    for (const c of ev.choices) c.label = fill({ ...run, event: ev }, c.label);
+    return ev;
+  };
+  const rollShrine = run => {
+    const { r, save } = rngOf(run);
+    const offers = r.shuffle(FG.ASCENSION_SHRINE.slice()).filter(o => canTake(run, o) || (o.need && o.need.gold)).slice(0, A().shrineOffers);
+    save();
+    return { kind: "shrine", id: "shrine", title: "A Mountain Shrine", ally: run.leader, speaker: null, step: "choose", result: null,
+      text: "Moss-covered stones ring a small altar. Something old listens here. It will grant one wish, for an offering.",
+      choices: offers.map(o => ({ label: o.name, hint: o.hint, need: o.need, outcome: o.outcome })).concat({ label: "Leave quietly", outcome: { text: "The party bows and moves on." } }) };
+  };
+  const choose = (run, i) => {
+    const ev = run.event;
+    if (run.status !== "event" || !ev || ev.step !== "choose") throw new Error("No choice to make right now");
+    const c = ev.choices[i];
+    if (!c || !canTake(run, c)) throw new Error("That choice is not open");
+    const { text, steps } = applyOutcome(run, c.outcome || {});
+    ev.step = "result"; ev.picked = i; ev.result = text; ev.steps = steps;
+    return run;
+  };
+  // After the result: what the choice set off (a pick, a fight, a recruit), then the map.
+  const eventDone = run => {
+    const ev = run.event;
+    if (run.status !== "event" || !ev || ev.step !== "result") throw new Error("Nothing to move on from");
+    run.after = (ev.steps || []).concat("map");
+    run.event = null;
+    return advance(run);
+  };
+
+  // ---- the merchant ----
+
+  const rollShop = run => {
+    const { r, save } = rngOf(run);
+    const M = A().merchant, taken = new Set();
+    const roll = chances => { const e = Object.entries(chances); let x = r.next() * e.reduce((a, [, c]) => a + c, 0); for (const [t, c] of e) { x -= c; if (x < 0) return t; } return e[e.length - 1][0]; };
+    const perks = M.slots.map(chances => {
+      let tier = roll(chances);
+      let pool = Object.keys(ITEMS()).filter(id => ITEMS()[id].tier === tier && !ITEMS()[id].cursed && FG.Endless.offerable(run, id) && !taken.has(id));
+      if (!pool.length) { tier = "silver"; pool = Object.keys(ITEMS()).filter(id => ITEMS()[id].tier === tier && FG.Endless.offerable(run, id) && !taken.has(id)); }
+      if (!pool.length) return null;
+      const id = r.pick(pool); taken.add(id);
+      return { id, price: M.prices[ITEMS()[id].tier], sold: false };
+    }).filter(Boolean);
+    save();
+    return { perks, mended: false, hired: false };
+  };
+  const shopPrice = (run, what) => {
+    const M = A().merchant;
+    if (what === "mend") return M.mend.price;
+    if (what === "revive") return M.revive.price;
+    if (what === "hire") return M.hire.price;
+    return null;
+  };
+  // Buy: ["perk", index] | ["mend"] | ["revive", name] | ["hire"]
+  const buy = (run, what, arg) => {
+    if (run.status !== "merchant") throw new Error("No merchant here");
+    const shop = run.shop, M = A().merchant;
+    const pay = n => { if ((run.gold || 0) < n) throw new Error("Not enough gold"); run.gold -= n; };
+    if (what === "perk") {
+      const p = shop.perks[arg];
+      if (!p || p.sold) throw new Error("Not for sale");
+      pay(p.price); p.sold = true;
+      gainItem(run, p.id);
+      return run;
+    }
+    if (what === "mend") { if (shop.mended) throw new Error("Already mended"); pay(M.mend.price); shop.mended = true; healAll(run, M.mend.share); return run; }
+    if (what === "revive") {
+      const x = roster(run).find(o => o.name === arg && !o.st.alive);
+      if (!x) throw new Error("No one to revive");
+      pay(M.revive.price);
+      Object.assign(x.st, freshAlly(), { hp: Math.round(maxHp(run, arg) * M.revive.share) });
+      return run;
+    }
+    if (what === "hire") {
+      if (shop.hired || run.team.length + run.reserve.length >= 5) throw new Error("No one to hire");
+      pay(M.hire.price); shop.hired = true;
+      run.after = ["merchant"];
+      run.recruitOffer = rollRecruits(run);
+      run.status = "recruit";
+      return run;
+    }
+    throw new Error("Not for sale");
+  };
+  const leaveShop = run => { if (run.status !== "merchant") throw new Error("No merchant here"); run.shop = null; run.after = []; return advance(run); };
+
   // ---- fights (the Gauntlet's) and saving ----
 
   const startFight = (run, opts) => FG.Endless.startRound(run, opts);
@@ -354,5 +509,5 @@
   const clear = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* nothing */ } };
 
   FG.Ascension = { newRun, recruit, advance, makeMap, choices, enter, nodeOf, levelOf, scaleAt, planFight, afterFight, forks, chooseBiome,
-    rollOffer, canReroll, reroll, pick, camp, swap, maxHp, roster, startFight, resumeFight, endFight, save, load, clear };
+    rollOffer, canReroll, reroll, pick, camp, swap, maxHp, roster, canTake, choose, eventDone, buy, leaveShop, shopPrice, startFight, resumeFight, endFight, save, load, clear };
 })();
