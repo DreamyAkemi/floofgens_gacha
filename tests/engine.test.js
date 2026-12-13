@@ -548,6 +548,16 @@ test("Hard tier: every alpha fight has a Hard twin with the same layout, tougher
   assert.strictEqual(FG.enemies.duneTyrantHard.enrage.at, 0.6);
 });
 
+test("Chaos tier: every alpha fight has a Chaos twin: the Hard enemies with much bigger stats, labelled Chaos", () => {
+  for (const id of ["alphaEasy", "alphaHard", "desert", "frost", "briar"]) {
+    const hard = FG.encounters[`${id}Hard`], chaos = FG.encounters[`${id}Chaos`];
+    assert.ok(chaos && chaos.chaos && chaos.hardOf === id && chaos.difficulty === "Chaos", id);
+    assert.strictEqual(JSON.stringify(chaos.waves), JSON.stringify(hard.waves), `${id}: same enemies as Hard`);
+    for (const k of ["hp", "atk", "spd"]) assert.ok(chaos.scale[k] > (hard.scale[k] || 1), `${id} ${k}`);
+    assert.ok(chaos.hardTips[0].startsWith("Chaos:"));
+  }
+});
+
 test("alpha: the playable characters and both fights exist and are laid out as designed", () => {
   for (const n of FG.ALPHA.characters) assert.ok(char(n), n);
   const alpha = Object.entries(FG.encounters).filter(([, e]) => e.alpha && !e.hardOf).map(([id]) => id);

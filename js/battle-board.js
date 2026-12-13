@@ -410,7 +410,7 @@
     const playing = S.phase === "player";
     FG.$("wave-label").textContent = run
       ? `Round ${run.round} of ${FG.ENDLESS.rounds} · ${S.endless.queue.length + shownEnemies.filter(e => e.alive).length} left`
-      : `Wave ${S.waveIndex + 1} of ${encounter.waves.length}${encounter.hardOf ? " · Hard" : ""}`;
+      : `Wave ${S.waveIndex + 1} of ${encounter.waves.length}${encounter.hardOf ? ` · ${encounter.difficulty}` : ""}`;
     for (const u of [...S.allies, ...shownEnemies]) {
       FG.updateCard(cards[u.id], u, view);
       cards[u.id].classList.toggle("active", playing && u === S.allies[S.active]);
@@ -1072,7 +1072,7 @@
     const sc = won ? FG.battleScore(S, st) : null;
     let best = 0, newBest = false;
     if (sc) {
-      const key = `fq-best-${encounter.name}${encounter.hardOf ? " (Hard)" : ""}`;
+      const key = `fq-best-${encounter.name}${encounter.hardOf ? ` (${encounter.difficulty})` : ""}`;
       try { best = Number(localStorage.getItem(key)) || 0; if (sc.total > best) { newBest = best > 0; best = sc.total; localStorage.setItem(key, String(best)); } } catch (e) { best = 0; }
     }
     const box = FG.$("result");

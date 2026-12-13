@@ -23,7 +23,7 @@ const renderHome = () => {
     <button class="btn mode" id="m-endless">Gauntlet<small>${FG.Endless.load() ? "Continue your run" : "How far can you go? (new, being balanced)"}</small></button>
     <button class="btn mode" id="m-chars">Characters<small>Kits, stats and stories</small></button>
     <button class="btn mode" id="m-tutorial">Tutorials<small>How to play</small></button>
-    <div class="alpha-tag">Alpha v${FG.VERSION}: ${FG.ALPHA.characters.length} characters and ${Object.values(FG.encounters).filter(e => e.alpha && !e.hardOf).length} fights to try, each on Easy or Hard</div>
+    <div class="alpha-tag">Alpha v${FG.VERSION}: ${FG.ALPHA.characters.length} characters and ${Object.values(FG.encounters).filter(e => e.alpha && !e.hardOf).length} fights to try, each on Easy, Hard or Chaos</div>
     <div class="home-foot">Community fan concept. All characters belong to their respective creators. Fictional gameplay attributes.</div>`;
   FG.$("m-casual").onclick = () => { FG.setup.mode = ""; FG.show("stages"); };
   FG.$("m-endless").onclick = () => FG.show("endless");
@@ -60,7 +60,8 @@ const foeEntry = (id, enc) => {
 const renderStages = () => {
   const sel = FG.setup.encounter;
   const enc = FG.encounters[sel];
-  const baseId = enc.hardOf || sel, hardId = FG.encounters[`${baseId}Hard`] ? `${baseId}Hard` : null;
+  const baseId = enc.hardOf || sel, hardId = FG.encounters[`${baseId}Hard`] ? `${baseId}Hard` : null, chaosId = FG.encounters[`${baseId}Chaos`] ? `${baseId}Chaos` : null;
+  const tier = enc.chaos ? "Chaos" : enc.hardOf ? "Hard" : "";
   const guide = (FG.ENCOUNTER_GUIDE || {})[baseId];
   const tips = guide ? [...(enc.hardTips || []), ...guide.tips] : [];
   const diffTag = e => e.difficulty ? `<span class="diff ${e.difficulty.toLowerCase()}">${e.difficulty}</span>` : "";
@@ -69,19 +70,20 @@ const renderStages = () => {
     <div class="stage-grid">
       <div class="stage-list">${Object.entries(FG.encounters).filter(([id, e]) => FG.isFightOpen(id) && !e.hardOf).map(([id, e]) => `
         <button class="enc ${id === baseId ? "on" : ""}" data-enc="${id}"><strong>${FG.escapeText(e.name)}</strong>
-          <span class="muted">${e.waves.length} wave${e.waves.length > 1 ? "s" : ""}${FG.encounters[`${id}Hard`] ? " · Easy / Hard" : ""}</span></button>`).join("")}</div>
+          <span class="muted">${e.waves.length} wave${e.waves.length > 1 ? "s" : ""}${FG.encounters[`${id}Hard`] ? ` · Easy / Hard${FG.encounters[`${id}Chaos`] ? " / Chaos" : ""}` : ""}</span></button>`).join("")}</div>
       <div class="panel brief">
         <div class="bf-head" ${enc.background ? `style="background-image:linear-gradient(90deg,#2a1a0ee6 0%,#2a1a0e99 55%,#2a1a0e22 100%),url('${FG.asset(enc.background)}')"` : ""}>
           <h2>${FG.escapeText(enc.name)} ${diffTag(enc)}</h2>
           ${hardId ? `<div class="tier-switch" role="group" aria-label="Difficulty">
-            <button class="tier easy ${enc.hardOf ? "" : "on"}" data-tier="${baseId}">Easy</button>
-            <button class="tier hard ${enc.hardOf ? "on" : ""}" data-tier="${hardId}">Hard</button></div>` : ""}
+            <button class="tier easy ${tier ? "" : "on"}" data-tier="${baseId}">Easy</button>
+            <button class="tier hard ${tier === "Hard" ? "on" : ""}" data-tier="${hardId}">Hard</button>${chaosId ? `
+            <button class="tier chaos ${tier === "Chaos" ? "on" : ""}" data-tier="${chaosId}">Chaos</button>` : ""}</div>` : ""}
           <div class="bf-sub">${enc.waves.length} wave${enc.waves.length > 1 ? "s" : ""} · ${enc.waves.reduce((n, w) => n + w.length, 0)} enemies</div>
           <p>${FG.escapeText(enc.blurb || "")}</p>
           <button class="btn primary" id="to-team">Choose your team →</button>
         </div>
         ${guide ? `<div class="bf-cols">
-          <section class="bf-box"><h3>How to win</h3><ul class="bf-tips">${tips.map(t => `<li${t.startsWith("Hard:") ? ` class="hard-tip"` : ""}>${FG.escapeText(t)}</li>`).join("")}</ul>
+          <section class="bf-box"><h3>How to win</h3><ul class="bf-tips">${tips.map(t => `<li${t.startsWith("Hard:") ? ` class="hard-tip"` : t.startsWith("Chaos:") ? ` class="chaos-tip"` : ""}>${FG.escapeText(t)}</li>`).join("")}</ul>
             <p class="bf-weakline">Hitting a weakness icon deals x${FG.BATTLE.weaknessEnemy} damage.</p></section>
           <section class="bf-box"><h3>Recommended team</h3>
             ${guide.team.map(r => { const c = FG.characters.find(x => x.name === r.name); return c ? `<div class="bf-pick"><img src="${c.image}" alt=""><div><b>${FG.escapeText(c.name)}</b> <i class="bf-el" title="${c.element}">${FG.elementIcon(c.element)}</i><div>${FG.escapeText(r.why)}</div></div></div>` : ""; }).join("")}
@@ -96,6 +98,6 @@ const renderStages = () => {
   FG.$("to-team").onclick = FG.$("to-team-2").onclick = () => FG.show("team");
   // picking a stage keeps the chosen tier
   document.querySelectorAll("#screen-stages [data-enc]").forEach(b => b.onclick = () => {
-    const id = b.dataset.enc; FG.setup.encounter = enc.hardOf && FG.encounters[`${id}Hard`] ? `${id}Hard` : id; renderStages(); });
+    const id = b.dataset.enc; FG.setup.encounter = tier && FG.encounters[`${id}${tier}`] ? `${id}${tier}` : id; renderStages(); });
   document.querySelectorAll("#screen-stages [data-tier]").forEach(b => b.onclick = () => { FG.setup.encounter = b.dataset.tier; renderStages(); });
 };

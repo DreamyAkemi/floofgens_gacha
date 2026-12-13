@@ -263,7 +263,7 @@ FG.encounters = {
 // its own par, blurb and extra tips. Built by FG.buildHardFights() below; scores, logs and replays treat it as its own fight.
 FG.HARD_FIGHTS = {
   alphaEasy: {
-    scale: { hp: 1.6, atk: 1.6, def: 1.15, spd: 1.05 }, par: 42,
+    scale: { hp: 2.11, atk: 2.11, def: 1.15, spd: 1.05 }, par: 55,
     blurb: "The meadow fights back: tougher monsters, spores that slow you, a Beetle whose Static Jolt can paralyze, and a Wisp that shreds DEF.",
     tips: ["Hard: Rally Hum is +40% now and lasts 3 turns. The Beetle has to go first.", "Hard: Tattering Gale lowers DEF by 20%. Cover or Shield whoever it targets."],
     enemies: {
@@ -285,7 +285,7 @@ FG.HARD_FIGHTS = {
     },
   },
   alphaHard: {
-    scale: { hp: 0.95, atk: 1.7, def: 1.15, spd: 1.05 }, par: 66,
+    scale: { hp: 1.33, atk: 2.38, def: 1.15, spd: 1.05 }, par: 90,
     blurb: "The Titan wakes up properly: Siphons that weaken, a Ward that shields the Titan, and below 40% HP it enrages and fires Void Nova twice a cycle.",
     tips: ["Hard: below 40% HP the Titan enrages. Void Nova comes twice per cycle: keep a Brace, Unyielding or Shield ready for each.", "Hard: Void Ward also shields the Titan. Kill the right Void Spawn early."],
     enemies: {
@@ -312,7 +312,7 @@ FG.HARD_FIGHTS = {
     },
   },
   desert: {
-    scale: { hp: 1.0, atk: 1.5, def: 1.1, spd: 1.05 }, par: 68,
+    scale: { hp: 1.22, atk: 1.83, def: 1.1, spd: 1.05 }, par: 82,
     blurb: "The dunes at full heat: nastier Venom, a Scarab whose shield is thicker, a Cobra that bites harder out of its haze, and a Tyrant that enrages earlier.",
     tips: ["Hard: the Tyrant enrages at 60% HP, and its enraged Tail Sweep leaves Venom on everyone.", "Hard: Heat Haze also makes the Cobra hit 30% harder on its next move."],
     enemies: {
@@ -344,7 +344,7 @@ FG.HARD_FIGHTS = {
   },
 };
 FG.HARD_FIGHTS.frost = {
-  scale: { hp: 1.05, atk: 1.5, def: 1.1, spd: 1.05 }, par: 70,
+  scale: { hp: 1.26, atk: 1.8, def: 1.1, spd: 1.05 }, par: 80,
   blurb: "The hollow freezes over: Mites that bite deeper, Bats whose breath slows, and a Matron who calls the whiteout earlier and freezes harder.",
   tips: ["Hard: the Matron enrages at 60% HP, and her Deep Freeze also lowers MDEF. Provoke it onto Godking or Shield whoever it names.", "Hard: Frost Breath slows the whole party. Kill the Bats before they stack it."],
   enemies: {
@@ -367,7 +367,7 @@ FG.HARD_FIGHTS.frost = {
   },
 };
 FG.HARD_FIGHTS.briar = {
-  scale: { hp: 1.05, atk: 1.4, def: 1.1, spd: 1.05 }, par: 70,
+  scale: { hp: 1.21, atk: 1.61, def: 1.1, spd: 1.05 }, par: 80,
   blurb: "The whole gang turns out: Bandits that kick harder, Archers whose arrows slow, and a Captain who aims longer and draws his second pistol sooner.",
   tips: ["Hard: Take Aim is +60% now. Cut In or Cover whoever Deadeye Shot names, or save Bullet Ballet's Waltz for it.", "Hard: Arrow Rain slows the whole party. The Archers are fragile: take them out early."],
   enemies: {
@@ -396,6 +396,19 @@ FG.HARD_FIGHTS.briar = {
         ] } },
   },
 };
+// ---- Chaos tier ----
+// `<id>Chaos` (`hardOf: <id>`, `chaos: true`): the Hard fight (same enemies and moves) with its stats pushed much further:
+// `mult` multiplies the Hard scale. No new mechanics, a pure stat check. Tuned so the in-game Auto (FG.smartChoose) all but
+// never wins with any team, while the teams the fight favours can still win with careful play (Easy: Auto wins every time;
+// Hard: about 60% of teams on Auto).
+FG.CHAOS_FIGHTS = {
+  alphaEasy: { mult: { hp: 1.4, atk: 2.0, spd: 1.15 }, par: 77 },
+  alphaHard: { mult: { hp: 1.6, atk: 2.6, spd: 1.2 }, par: 140 },
+  desert: { mult: { hp: 1.5, atk: 2.3, spd: 1.15 }, par: 120 },
+  frost: { mult: { hp: 1.6, atk: 2.6, spd: 1.15 }, par: 125 },
+  briar: { mult: { hp: 1.7, atk: 2.8, spd: 1.2 }, par: 135 },
+};
+FG.CHAOS_TIP = "Chaos: the Hard fight with far stronger, faster enemies. Auto will not carry you: every heavy hit needs an answer, and every turn counts.";
 FG.buildHardFights = () => {
   for (const [id, h] of Object.entries(FG.HARD_FIGHTS)) {
     const base = FG.encounters[id];
@@ -404,6 +417,11 @@ FG.buildHardFights = () => {
     const swap = eid => (h.enemies || {})[eid] ? `${eid}Hard` : eid;
     FG.encounters[`${id}Hard`] = { ...base, hardOf: id, difficulty: "Hard", par: h.par || base.par, scale: h.scale, blurb: h.blurb || base.blurb,
       hardTips: h.tips || [], waves: base.waves.map(w => w.map(swap)) };
+    const c = FG.CHAOS_FIGHTS[id];
+    if (!c) continue;
+    const hard = FG.encounters[`${id}Hard`], scale = { ...hard.scale };
+    for (const [k, m] of Object.entries(c.mult)) scale[k] = Math.round((scale[k] || 1) * m * 100) / 100;
+    FG.encounters[`${id}Chaos`] = { ...hard, chaos: true, difficulty: "Chaos", par: c.par, scale, hardTips: [FG.CHAOS_TIP, ...hard.hardTips] };
   }
 };
 FG.buildHardFights();
