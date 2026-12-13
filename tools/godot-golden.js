@@ -111,3 +111,73 @@ for (let n = 0; n < ENDLESS_RUNS + LOADED; n++) {
 }
 write("endless.json", endless);
 console.log(`${endless.length} Gauntlet runs, ${endless.reduce((n, r) => n + r.rounds.length, 0)} rounds`);
+
+// ---- Ascension runs ----
+// Seeded random choices on every screen; each step records what was done and the run after it, so Godot replays the
+// same steps and compares. Fights are auto-played (a mini-boss drop: the first perk on offer).
+const AS = FG.Ascension;
+const ascension = [];
+for (let n = 0; n < 5; n++) {
+  const rng = FG.makeRng(7000 + n);
+  const leader = playable[(n * 3) % playable.length].name;
+  const run = AS.newRun(leader, 5000 + 13 * n);
+  run.startedAt = "";
+  const rec = { leader, seed: run.seed, start: plain(run), steps: [] };
+  const step = (act, extra = {}) => rec.steps.push({ act, ...extra, run: plain(run) });
+  for (let guard = 0; guard < 400 && run.status !== "won" && run.status !== "lost"; guard++) {
+    const st = run.status;
+    if (st === "recruit") { const name = rng.next() < 0.1 ? null : rng.pick(run.recruitOffer); AS.recruit(run, name); step(["recruit", name]); }
+    else if (st === "world") { const b = rng.pick(AS.forks(run)); AS.chooseBiome(run, b); step(["biome", b]); }
+    else if (st === "map") { const id = rng.pick(AS.choices(run)); AS.enter(run, id); step(["enter", id]); }
+    else if (st === "fighting") {
+      const s = AS.startFight(run);
+      let g = 0;
+      while (s.phase === "player" && g++ < 3000) {
+        if (s.endless.dropsPending > 0) { FG.Endless.openDrop(run); FG.Endless.takeDrop(s, run.offer.items[0]); }
+        if (s.phase !== "player") break;
+        const a = FG.autoChoose(s);
+        run.decisions.push([a.key, a.targetId || null]);
+        FG.act(s, a.key, a.targetId);
+      }
+      AS.endFight(run, s);
+      step(["fight"], { result: s.result, log: s.log, events: s.events });
+    }
+    else if (st === "picking") {
+      if (AS.canReroll(run) && rng.next() < 0.3) { AS.reroll(run); step(["reroll"]); }
+      const id = run.offer.items.length && rng.next() < 0.92 ? rng.pick(run.offer.items) : null;
+      AS.pick(run, id); step(["pick", id]);
+    }
+    else if (st === "campfire") {
+      const ti = run.team.findIndex(x => x !== run.leader);
+      if (run.reserve.length && ti >= 0 && rng.next() < 0.4) { const ri = Math.floor(rng.next() * run.reserve.length); AS.swap(run, ti, ri); step(["swap", ti, ri]); }
+      const c = rng.next() < 0.6 ? "rest" : "forage"; AS.camp(run, c); step(["camp", c]);
+    }
+    else if (st === "event") {
+      if (run.event.step === "choose") {
+        const open = run.event.choices.map((c, i) => i).filter(i => AS.canTake(run, run.event.choices[i]));
+        const i = rng.pick(open); AS.choose(run, i); step(["choose", i]);
+      } else { AS.eventDone(run); step(["eventDone"]); }
+    }
+    else if (st === "merchant") {
+      const shop = run.shop, M = FG.ASCENSION.merchant;
+      const tries = [];
+      shop.perks.forEach((p, i) => { if (!p.sold && run.gold >= p.price && rng.next() < 0.5) tries.push(["perk", i]); });
+      if (!shop.mended && run.gold >= M.mend.price && rng.next() < 0.3) tries.push(["mend"]);
+      const down = AS.roster(run).find(x => !x.st.alive);
+      if (down && rng.next() < 0.7) tries.push(["revive", down.name]);
+      if (!shop.hired && run.team.length + run.reserve.length < 5 && rng.next() < 0.25) tries.push(["hire"]);
+      let bought = false;
+      for (const [what, arg] of tries) {
+        const price = what === "perk" ? shop.perks[arg].price : AS.shopPrice(run, what);
+        if (run.gold < price) continue;
+        AS.buy(run, what, arg); step(["buy", what, arg === undefined ? null : arg]); bought = true;
+        if (run.status !== "merchant") break;
+      }
+      if (run.status === "merchant") { AS.leaveShop(run); step(["leave"]); }
+    }
+    else throw new Error("unknown status " + st);
+  }
+  ascension.push(rec);
+}
+write("ascension.json", ascension);
+console.log(`${ascension.length} Ascension runs: ${ascension.map(r => `${r.leader} ${r.steps.length} steps ${r.steps.at(-1).run.status} act ${r.steps.at(-1).run.act}`).join(", ")}`);

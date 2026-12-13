@@ -17,9 +17,11 @@ Godot engine must play the same seeds to the same results. Balance work done in 
    - [done] Data as JSON in `godot/data/` (`node tools/godot-data.js` writes it from the browser data files)
    - [done] Battle engine, passives, damage, relics, auto-play (Auto): `godot/engine/`. 30 recorded fights (every real kit,
      Easy / Hard / Chaos) replay identically: every log line and every event (`node tools/godot-golden.js` rewrites the records)
-   - Smart Auto (lookahead), ability texts (descriptions, definition lines)
-   - Endless (Gauntlet) and Ascension engines
-   - Headless tests (`godot --headless`) + golden-record parity with the JS engine
+   - [done] Smart Auto (lookahead): 6 recorded fights replay identically
+   - [done] Ability, buff, enemy-move and relic texts: all 417 match
+   - [done] Gauntlet (Endless) engine and every perk: 18 recorded runs (80 rounds, mini-boss drops, resumed rounds) match
+   - [done] Ascension engine (map, fights, recruits, campfires, events, shrines, merchant): 5 recorded climbs match step by step
+   - [done] Headless tests: `godot --headless --path godot -s res://tests/run_tests.gd`
 2. **Battle screen**: cards (living portraits), intents, turn order, skill buttons, SP, energy, statuses, log, speech bubbles,
    phone (portrait) and desktop (landscape) layouts; a VFX framework (shader strokes, blooms, particles, painted flipbooks)
 3. **VFX style review** with you, then each character's kit (DRLa first: the reference)
