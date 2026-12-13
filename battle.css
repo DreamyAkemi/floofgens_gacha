@@ -255,7 +255,8 @@
 .info-pop p{margin:6px 0}
 .pop-title{font:small-caps 800 17px var(--display)}
 .pop-meta{font-size:11px;opacity:.8;display:flex;align-items:center;gap:4px}
-.pop-meta .element-icon{width:14px;height:14px;margin:0}
+.pop-meta .element-icon,.pop-el .element-icon{width:14px;height:14px;margin:0;vertical-align:-2px}
+.pop-el,.pop-el b,.pop-el .element-icon{display:inline;white-space:nowrap}
 .pop-sub{margin-top:8px;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;opacity:.65}
 .pop-row{display:flex;justify-content:space-between;gap:14px;padding:2px 0;border-bottom:1px dotted #8a5b32aa}
 .pop-row .weak{font-style:normal;font-size:10px;color:#a3541a}
