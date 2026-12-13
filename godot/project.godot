@@ -1,9 +1,9 @@
-; FloofQuest: Godot preview (a look at painterly shader effects, not the game)
+; FloofQuest in Godot (the battle board; the shader preview is main.tscn)
 config_version=5
 
 [application]
 config/name="FloofQuest Godot Preview"
-run/main_scene="res://main.tscn"
+run/main_scene="res://scenes/battle.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [display]
