@@ -316,6 +316,22 @@
     card.appendChild(el);
   };
 
+  // The orb breaking: a white flash, purple shards flying out from where it sits, and a big "Shattered!" stamp on the card.
+  const shatterBurst = card => {
+    const box = document.createElement("div");
+    box.className = "orb-shatter";
+    box.innerHTML = `<i class="flash"></i>${Array.from({ length: 12 }, (_, i) => {
+      const a = (i / 12) * Math.PI * 2 + Math.random() * 0.4, d = 60 + Math.random() * 50;
+      return `<i class="shard" style="--dx:${Math.round(Math.cos(a) * d)}px;--dy:${Math.round(Math.sin(a) * d)}px;--r:${Math.round(Math.random() * 540 - 270)}deg;--s:${(0.6 + Math.random() * 0.8).toFixed(2)}"></i>`;
+    }).join("")}`;
+    card.appendChild(box);
+    const stamp = document.createElement("div");
+    stamp.className = "shatter-stamp";
+    stamp.textContent = "Shattered!";
+    card.appendChild(stamp);
+    setTimeout(() => { box.remove(); stamp.remove(); }, 1600);
+  };
+
   // ---- summons (rats) sit on the card of the ally they ride ----
 
   const drawRats = () => {
@@ -788,6 +804,9 @@
     }
     if (ev.type === "damage") return ev.weak && ev.amount && units[ev.targetId] ? `Weakness! ${who(ev.targetId)} takes ${ev.amount}` : null;
     if (ev.type === "down") return `${who(ev.targetId)} is defeated!`;
+    if (ev.type === "orb" && ev.what === "shatter") return `Orb shattered! ${who(ev.carrierId)} is Staggered`;
+    if (ev.type === "orb" && ev.what === "crack") return `The Chaos Orb cracks… ${Math.round(100 * ev.crack / ev.crackMax)}%`;
+    if (ev.type === "cataclysm") return `${who(ev.carrierId)} unleashes ${ev.name}!`;
     if (ev.type === "effect" && ev.kind === "gain") {
       if (/ Weakness$/.test(ev.name || "")) return `${who(ev.targetId)} gains ${/^[AEIOU]/.test(ev.name) ? "an" : "a"} ${ev.name.replace(" Weakness", "")} weakness!`;
       if (ev.name === "Covered") return `${who(ev.targetId)} is covered`;
@@ -1012,8 +1031,15 @@
         if (ev.what === "appear" && ou) chatSay({ system: `${ou.name} carries a Chaos Orb: ${ev.name} in ${ev.count} actions` });
         if (ev.what === "move" && ou) chatSay({ system: `The Chaos Orb moves to ${ou.name}` });
         if (ev.what === "tick" && ev.count <= 3 && oc) { FG.floatText(oc, `${ev.name} in ${ev.count}!`, "bad"); await sleep(250); }
+        if (ev.what === "crack" && oc) {   // a weakness hit chips it: the orb shudders and says how far along the crack is
+          const orb = oc.querySelector(".chaos-orb");
+          if (orb) orb.classList.add("cracking");
+          FG.floatText(oc, `Crack ${Math.round(100 * ev.crack / ev.crackMax)}%`, "unique");
+          FG.audio.play("weakCrack");
+          await sleep(200);
+        }
         if (ev.what === "shatter" && oc) {
-          FG.floatText(oc, "Orb shattered!", "good"); jolt(oc, true); FG.audio.play("boom");
+          shatterBurst(oc); jolt(oc, true); FG.audio.play("boom"); FG.audio.play("weakCrack");
           FG.vfx.banner("Orb shattered!", `${ou ? ou.name : ""} is Staggered`);
           chatSay({ system: `The Chaos Orb shatters! ${ou ? ou.name : ""} is Staggered` });
           await sleep(800);
