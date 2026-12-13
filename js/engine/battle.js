@@ -510,11 +510,11 @@ const useAbilityNow = (state, caster, ability, targets) => {
     } else {
       const hits = expandHits(state, caster, ability, targets);
       if (ability.aoe === "blast") effectTargets = hits.map(h => h.unit);
-      if (ability.damageType && ability.power) emitAoeFx(state, caster, ability, targets, hits);
+      if (ability.damageType && (ability.power || ability.maxHpShare)) emitAoeFx(state, caster, ability, targets, hits);
       const splash = ability.stackBonus && state.endless && caster.side === "ally" ? FG.Endless.tweak(state, caster, "stackHitSplash", 0) : 0;   // Gauntlet: Hollow Throne
       const splashDread = splash && targets[0] ? FG.stacksOf(targets[0], ability.stackBonus.id) : 0;   // the splash is a share of the MAIN hit (its stacks)
       for (const { unit, mult } of hits) {   // an enemy's single-target hit on a covered ally lands on the protector instead (area attacks are not stopped)
-        if (!(ability.damageType && ability.power)) continue;
+        if (!(ability.damageType && (ability.power || ability.maxHpShare))) continue;
         const t = caster.side === "enemy" && ability.target !== "allEnemies" ? FG.coverRedirect(state, [unit])[0] : unit;
         const roll = dodgeRoll(state, caster, ability, t);   // Polar / [Waltz]: the attack may miss
         if (roll && roll.dodged) { dodged.add(t); continue; }
@@ -865,6 +865,7 @@ const applyEffect = (state, caster, target, effect) => {
   if (effect.type === "cover") {
     applyCover(state, caster, target, effect);
   } else if (effect.type === "venom") {   // a delayed hit: when it runs out (duration, the holder's turns) it bursts for `power`% of the stinger's MATK
+    if (effect.replace) target.effects = target.effects.filter(e => e.type !== "venom");   // a Cataclysm's Venom takes the place of a smaller one
     applyBuff(state, target, { key: "venom", name: "Venom", good: false, core: true, noRefresh: true, icon: "venom", description: FG.partText({ type: "venom", power: effect.power, element: effect.element }),
       parts: [{ type: "venom", power: effect.power, element: effect.element || "Earth" }] }, effect.duration, caster);
   } else if (effect.type === "burrow") {   // underground until its next turn (it surfaces when that turn starts): not targetable, not hit by area attacks

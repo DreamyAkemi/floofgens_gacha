@@ -1047,10 +1047,10 @@
           chatSay({ system: `The Chaos Orb shatters! ${ou ? ou.name : ""} is Staggered` });
           await sleep(800);
         }
-      } else if (ev.type === "cataclysm" && card) {   // Chaos tier: the orb ran out
-        jolt(card, true); FG.audio.play("boom");
+      } else if (ev.type === "cataclysm" && cards[ev.carrierId]) {   // Chaos tier: the orb ran out
+        jolt(cards[ev.carrierId], true); shake(); FG.audio.play("boom");
         FG.vfx.banner(ev.name, ev.say || "");
-        chatSay({ system: `${unit ? unit.name : ""} unleashes ${ev.name}!` });
+        chatSay({ system: `${units[ev.carrierId] ? units[ev.carrierId].name : ""} unleashes ${ev.name}!` });
         await sleep(1000);
       } else if (ev.type === "pause") {
         await sleep(ev.ms);

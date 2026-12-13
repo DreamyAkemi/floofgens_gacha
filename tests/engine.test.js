@@ -626,6 +626,24 @@ test("Chaos Orb: Event Horizon wipes Shields and generic buffs (named ones stay)
   assert.ok(asleep(e2), "no shield: asleep");
 });
 
+test("Chaos Orb: Quicksand takes 80% of each ally's Max HP whatever their DEF, and its Venom replaces a smaller one", () => {
+  const dunes = { ...FG.encounters.desertChaos, waves: [FG.encounters.desertChaos.waves[1]] };
+  const t = FG.startBattle(["Soloko", "DRLa", "Oarebt"].map(char), dunes, 2);
+  const tyrant = t.enemies.find(e => e.boss);
+  FG.engine.applyEffect(t, tyrant, t.allies[0], { type: "venom", power: 10, duration: 5 });
+  const from = t.events.length;
+  t.orb.count = 1; const a = FG.autoChoose(t); FG.act(t, a.key, a.targetId);
+  const cat = t.events.findIndex((ev, i) => i >= from && ev.type === "cataclysm");
+  assert.ok(cat >= 0, "it fired");
+  for (const u of t.allies) {
+    const hit = t.events.slice(cat).find(ev => ev.type === "damage" && ev.targetId === u.id);
+    assert.ok(hit, `${u.name} is hit`);
+    assert.ok(Math.abs(hit.amount + (hit.shielded ? Object.values(hit.shielded).reduce((n, x) => n + x, 0) : 0) - Math.round(0.8 * u.maxHp)) <= 1 || hit.amount === Math.round(0.8 * u.maxHp), `${u.name}: 80% of Max HP`);
+  }
+  const v = t.allies[0].effects.filter(e => e.type === "venom");
+  assert.ok(!t.allies[0].alive || (v.length === 1 && v[0].power === 380), "the big Venom replaced the small one");
+});
+
 test("alpha: the playable characters and both fights exist and are laid out as designed", () => {
   for (const n of FG.ALPHA.characters) assert.ok(char(n), n);
   const alpha = Object.entries(FG.encounters).filter(([, e]) => e.alpha && !e.hardOf).map(([id]) => id);

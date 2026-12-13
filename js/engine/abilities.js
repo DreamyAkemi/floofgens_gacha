@@ -194,7 +194,8 @@ FG.describeAbility = (a, side = "ally", element = null) => {
     : { enemy: "one enemy target", allEnemies: "all enemy targets", ally: "one ally target", allAllies: "all ally targets", self: "self" };
   const who = a.aoe === "blast" ? "the target and adjacent targets" : names[a.target];
   const parts = [];
-  if (a.damageType && (a.power || a.perStack)) {
+  if (a.damageType && a.maxHpShare) parts.push(`Deals damage equal to ${Math.round(a.maxHpShare * 100)}% of each target's Max HP to ${who} (ignores DEF and weaknesses; DMG Res and Shields still help)`);
+  else if (a.damageType && (a.power || a.perStack)) {
     const shape = a.aoe === "split" ? "Split" : a.aoe === "blast" ? "Blast"
       : a.target === "allEnemies" || a.target === "allAllies" ? "Full" : "Single";
     const stat = a.scale ? a.scale.toUpperCase() : a.damageType === "magic" ? "MATK" : "ATK";
@@ -229,7 +230,7 @@ FG.describeAbility = (a, side = "ally", element = null) => {
     } else if (e.type === "buff") { const d = FG.NAMED_BUFFS[e.id]; parts.push(apply(e, d.generic ? `${d.name} for ${e.duration}T` : `[${d.name}]`, d.good !== false)); }
     else if (e.type === "provoke") parts.push(apply(e, `${FG.PROVOKE.name} for ${e.duration}T`, false));
     else if (e.type === "cover") parts.push(apply(e, `[${FG.COVER.name}]`, true));
-    else if (e.type === "venom") parts.push(apply(e, `[Venom] for ${e.duration}T`, false) + ` ([Venom] : ${partText(e)})`);
+    else if (e.type === "venom") parts.push(apply(e, `[Venom] for ${e.duration}T`, false) + ` ([Venom] : ${partText(e)})` + (e.replace ? " It replaces any [Venom] already there." : ""));
     else if (e.type === "burrow") parts.push("Burrows underground: it cannot be targeted or hit until its next turn");
     else if (e.type === "setCharge") parts.push(e.add != null ? `Gains ${e.add} [${FG.CHARGE_TYPES[e.id].name}] stacks` : `Sets [${FG.CHARGE_TYPES[e.id].name}] to ${e.count} stacks`);
     else if (e.type === "stacks") {
