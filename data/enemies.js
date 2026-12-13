@@ -239,7 +239,7 @@ FG.enemies.captainThistle = {
     ] },
 };
 
-// waves: a list of waves, each a list of enemy ids
+// waves: a list of waves, each a list of enemy ids: 3 at most (never more than 3 enemies on the field at once)
 // background: the fight's painted battlefield (assets/stages/); backgroundPortrait: its upright version, for phones held
 // upright (the portrait board); without one the landscape picture is cropped. Ready for the next fights: desert.webp (the second Medium fight),
 // snowfield.webp (the Hard fight, two bosses at once). Menus keep the parchment/wood background.
@@ -249,12 +249,12 @@ FG.encounters = {
   alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 28, scale: { hp: 1.4, atk: 1.45 }, background: "assets/stages/meadow-landscape.webp", backgroundPortrait: "assets/stages/meadow-portrait.webp", blurb: "Three monsters in one wave: one that puts you to sleep, one that hits hard and one that rallies the others. A good first fight.", waves: [["mossling", "boltBeetle", "galeWisp"]] },
   alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Easy", par: 52, scale: { hp: 0.85, atk: 1.15 }, background: "assets/stages/canyon-landscape.webp", backgroundPortrait: "assets/stages/canyon-portrait.webp", blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
   desert: { name: "Sunscorched Dunes", alpha: true, difficulty: "Easy", par: 45, scale: { hp: 0.95, atk: 0.95 }, background: "assets/stages/desert-landscape.webp", backgroundPortrait: "assets/stages/desert-portrait.webp", blurb: "Two waves in the sand. Dust Scorpions leave Venom that bursts later (a Shield soaks it, and it fades if the scorpion falls). Then the Dune Tyrant: it burrows out of reach and erupts on whoever it names, its Sand Scarab shields it, and below half HP it gets angry. Everything here is weak to Water and Light.", waves: [["dustScorpion", "dustScorpion"], ["sandScarab", "duneTyrant", "mirageCobra"]] },
-  frost: { name: "Frostbite Hollow", alpha: true, difficulty: "Easy", par: 50, scale: { hp: 1, atk: 1 }, background: "assets/stages/snow-landscape.webp", backgroundPortrait: "assets/stages/snow-portrait.webp", blurb: "Two waves in the snow. A pack of Frost Mites, then the Rime Matron with two Icicle Bats: lots of small hits and frost that chips the whole party, and a Deep Freeze that hits very hard. Everything here is weak to Fire and Dark, and magic melts it.", waves: [["frostMite", "frostMite", "frostMite", "frostMite"], ["icicleBat", "rimeMatron", "icicleBat"]] },
+  frost: { name: "Frostbite Hollow", alpha: true, difficulty: "Easy", par: 50, scale: { hp: 1, atk: 1 }, background: "assets/stages/snow-landscape.webp", backgroundPortrait: "assets/stages/snow-portrait.webp", blurb: "Two waves in the snow. A pack of Frost Mites, then the Rime Matron with two Icicle Bats: lots of small hits and frost that chips the whole party, and a Deep Freeze that hits very hard. Everything here is weak to Fire and Dark, and magic melts it.", waves: [["frostMite", "frostMite", "frostMite"], ["icicleBat", "rimeMatron", "icicleBat"]] },
   briar: { name: "Briar Pass Ambush", alpha: true, difficulty: "Easy", par: 50, scale: { hp: 1, atk: 0.92 }, background: "assets/stages/forest-landscape.webp", backgroundPortrait: "assets/stages/forest-portrait.webp", blurb: "Bandits jump you on the pass: quick, many, and they never stop attacking. Their arrows rain on everyone, and Captain Thistle takes aim before each Deadeye Shot. Everything here is weak to Wind and Light, and shrugs off magic.", waves: [["briarBandit", "briarArcher", "briarBandit"], ["briarArcher", "captainThistle", "briarBandit"]] },
   meadow:  { name: "Meadow Skirmish", waves: [["mossling", "galeWisp"]] },
   cavern:  { name: "Crystal Cavern",  waves: [["emberImp", "stoneGolem", "boltBeetle"], ["shadeWraith", "mossling", "galeWisp"]] },
   titan:   { name: "Void Titan (old)", waves: [["voidTitan"]] },
-  swarm:   { name: "Wild Swarm",      waves: [["mossling", "galeWisp", "emberImp", "boltBeetle", "shadeWraith"]] },
+  swarm:   { name: "Wild Swarm",      waves: [["mossling", "galeWisp", "emberImp"], ["boltBeetle", "shadeWraith"]] },
 };
 
 // ---- Hard tier ----

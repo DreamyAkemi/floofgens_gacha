@@ -28,6 +28,13 @@ const strike = { damageType: "physical", power: 100, target: "enemy" };
 // run a slot-limit test with a given number of buff / debuff slots (the mechanism, whatever the current config says)
 const capped = (n, fn) => { const B = FG.BATTLE, old = [B.maxBuffs, B.maxDebuffs]; B.maxBuffs = B.maxDebuffs = n; try { fn(); } finally { [B.maxBuffs, B.maxDebuffs] = old; } };
 
+test("never more than 3 enemies on the field: every wave of every fight, the Gauntlet and Ascension", () => {
+  for (const [id, e] of Object.entries(FG.encounters)) e.waves.forEach((w, i) => assert.ok(w.length <= 3, `${id} wave ${i + 1} has ${w.length}`));
+  assert.ok(FG.ENDLESS.fieldSize <= 3);
+  for (const [k, f] of Object.entries(FG.ASCENSION.fight)) if (f.enemies) assert.ok(f.enemies[1] <= 3, k);
+  assert.ok(1 + FG.ASCENSION.fight.boss.escorts <= 3);
+});
+
 test("every character is listed once", () => {
   const names = FG.characters.map(c => c.name);
   assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
