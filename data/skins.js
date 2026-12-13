@@ -18,6 +18,10 @@ FG.SKINS = {
   Saffra: [{ id: "foodservice", name: "Food Service", image: "assets/portraits/skins/saffra-foodservice.webp" }],
 };
 
+// Elemental Ascension skins are switched off for now: while false they are not offered anywhere (pickers, Gauntlet unlocks),
+// and anyone wearing one is back on the default portrait. The trials below stay, ready to switch back on.
+FG.ASCENSIONS_ON = false;
+
 // "Elemental Ascension" skins: a gold frame and the element's particles on the portrait (style.css .asc-*), locked until
 // the character's Gauntlet trial is done. Each trial: win the Gauntlet with that character in the party, plus a feat
 // that shows their kit off. `met(run)` reads a finished run (run.feats is counted by js/engine/endless.js);
