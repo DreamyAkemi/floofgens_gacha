@@ -3,7 +3,7 @@
 ## The painted desk (assets/ui/battle-background.webp) sits behind every menu, as in the browser.
 ## A wide window gets the desktop layout; an upright one (a phone) stacks the columns.
 ##
-## Command-line options after `--`: --menu=home|stages|team, --enc=<id>, --team=A,B,C, --shot=out.png (save and quit),
+## Command-line options after `--`: --menu=home|stages|team|characters, --profile=<name> (on Characters), --enc=<id>, --team=A,B,C, --shot=out.png (save and quit),
 ## --scroll=<px> (before the shot), --start (go straight into the fight with --team and --enc).
 extends Control
 class_name FQGame
@@ -17,15 +17,22 @@ var opts := {}
 var host: Control        # the current menu screen (or the battle)
 var board: Control       # the battle, while one is running
 var _rebuild_queued := false
+var char_filters := { "q": "", "element": "", "role": "", "sort": "available" }   # FG.charFilters
+var _char_grid: Container
+var _char_count: Label
+var _profile: FQCharProfile
 
 
 func _ready() -> void:
 	FQData.ensure()
+	FQSkins.sync()
 	theme = load("res://ui/theme.tres")
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if opts.has("shot") or opts.has("nosave"):
+		FQSkins.nosave = true
 	setup.encounter = opts.get("enc", FQData.encounters.keys().filter(func(id): return FQData.encounters[id].get("alpha"))[0])
 	if opts.has("team"):
 		setup.team = Array(opts.team.split(","))
@@ -47,6 +54,10 @@ func _ready() -> void:
 func _shoot() -> void:
 	for i in 8:
 		await get_tree().process_frame
+	if opts.has("profile") and screen == "characters":
+		_open_profile(FQData.character(opts.profile))
+		for i in 12:
+			await get_tree().process_frame
 	if opts.has("scroll") and host is ScrollContainer:
 		host.scroll_vertical = int(opts.scroll)
 	for i in 4:
@@ -93,6 +104,7 @@ func show_screen(name: String) -> void:
 		"home": _home(page, view)
 		"stages": _stages(page)
 		"team": _team(page)
+		"characters": _characters(page)
 
 
 # ---------------------------------------------------------------- home
@@ -119,8 +131,10 @@ func _home(page: MarginContainer, view: Vector2) -> void:
 		["Casual Battle", "Pick a fight, build a team", true, func(): setup.team = setup.team; show_screen("stages")],
 		["Ascension", "Climb the mountain (coming to this version)", false, null],
 		["Gauntlet", "How far can you go? (coming to this version)", false, null],
-		["Characters", "Kits, stats and stories (coming to this version)", false, null],
-		["Tutorials", "How to play (coming to this version)", false, null],
+		["Characters", "Kits, stats and stories", true, func(): show_screen("characters")],
+		# Tutorials: this needs full rework. Scrapped for now (the browser's js/tutorial.js is out of date);
+		# the creator will redo them from scratch, last, once everything else is ported.
+		["Tutorials", "How to play (being reworked)", false, null],
 	]
 	for m in modes:
 		var b := FQMenu.button("", m[0] == "Casual Battle", 26, 78)
@@ -698,7 +712,7 @@ func _slot(i: int, w: float) -> Control:
 	for s in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
 		b.add_theme_stylebox_override(s, sb)
 	var art := TextureRect.new()
-	art.texture = FQUi.tex(c.image)
+	art.texture = FQUi.tex(FQSkins.image_of(c))
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.anchor_left = -0.12
@@ -745,7 +759,7 @@ func _chip(c: Dictionary, w: float) -> Control:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 3)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var f := FQMenu.face(FQUi.tex(c.image), 62, FQMenu.BROWN_2, 2, FQMenu.PAPER_3, 0.05)
+	var f := FQMenu.face(FQUi.tex(FQSkins.image_of(c)), 62, FQMenu.BROWN_2, 2, FQMenu.PAPER_3, 0.05)
 	f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(f)
 	var nm := FQMenu.text(c.name, "display", 15, FQMenu.INK)
@@ -785,6 +799,312 @@ func _chip(c: Dictionary, w: float) -> Control:
 			setup.team.append(c.name)
 		show_screen("team"))
 	return b
+
+
+# ---------------------------------------------------------------- Characters (js/roster.js renderCharacters)
+
+const SORTS := {   # ties fall back to the name (A-Z)
+	"available": "Available first", "name": "Name (A-Z)", "nameDesc": "Name (Z-A)", "element": "Element", "role": "Role" }
+
+
+func _characters(page: MarginContainer) -> void:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 16)
+	page.add_child(col)
+	col.add_child(FQMenu.screen_head("Characters", func(): show_screen("home"), 28 if phone else 32))
+	var wrap := FQMenu.panel(28 if not phone else 16, 22, 28)
+	col.add_child(wrap)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	wrap.add_child(v)
+	var f := char_filters
+	var search := LineEdit.new()
+	search.placeholder_text = "Search characters…"
+	search.text = f.q
+	search.clear_button_enabled = true
+	_field(search)
+	search.text_changed.connect(func(t): f.q = t; _draw_grid())
+	var el := _select(["All elements"] + FQData.ELEMENTS.keys(), f.element)
+	el.item_selected.connect(func(i): f.element = "" if i == 0 else el.get_item_text(i); _draw_grid())
+	var role := _select(["All roles"] + FQData.ROLES.keys(), f.role)
+	role.item_selected.connect(func(i): f.role = "" if i == 0 else role.get_item_text(i); _draw_grid())
+	var sort := _select(SORTS.values(), "")
+	sort.select(SORTS.keys().find(f.sort))
+	sort.item_selected.connect(func(i): f.sort = SORTS.keys()[i]; _draw_grid())
+	var sort_lbl := FQMenu.text("Sort", "body", 13, FQMenu.INK)
+	sort_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if phone:   # stacked: search, then element + role, then sort
+		search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var rows := VBoxContainer.new()
+		rows.add_theme_constant_override("separation", 8)
+		rows.add_child(search)
+		var two := HBoxContainer.new()
+		two.add_theme_constant_override("separation", 8)
+		for o in [el, role]:
+			o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			two.add_child(o)
+		rows.add_child(two)
+		var srow := HBoxContainer.new()
+		srow.add_theme_constant_override("separation", 6)
+		srow.add_child(sort_lbl)
+		sort.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		srow.add_child(sort)
+		rows.add_child(srow)
+		v.add_child(rows)
+	else:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		search.custom_minimum_size.x = 220
+		row.add_child(search)
+		row.add_child(el)
+		row.add_child(role)
+		var gap := Control.new()
+		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(gap)
+		row.add_child(sort_lbl)
+		row.add_child(sort)
+		v.add_child(row)
+	v.add_child(_spacer(14))
+	_char_count = FQMenu.text("", "body", 13, FQMenu.MUTED)
+	v.add_child(_char_count)
+	v.add_child(_spacer(10))
+	_char_grid = GridContainer.new()
+	v.add_child(_char_grid)
+	_draw_grid()
+
+
+## A parchment input (.char-filters input/select).
+func _field(c: Control) -> void:
+	var sb := FQMenu.box(FQMenu.PAPER_2, FQMenu.BROWN_2, 2, 3)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 7
+	sb.content_margin_bottom = 7
+	for s in ["normal", "focus", "read_only", "hover", "pressed", "hover_pressed", "disabled"]:
+		c.add_theme_stylebox_override(s, sb)
+	c.add_theme_font_override("font", FQMenu.font("body"))
+	c.add_theme_font_size_override("font_size", 14)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		c.add_theme_color_override(k, FQMenu.INK)
+	c.add_theme_color_override("font_placeholder_color", Color(FQMenu.INK, 0.55))
+	c.add_theme_color_override("caret_color", FQMenu.INK)
+	c.custom_minimum_size.y = 38
+
+
+func _select(items: Array, current: String) -> OptionButton:
+	var o := OptionButton.new()
+	o.focus_mode = Control.FOCUS_NONE
+	o.fit_to_longest_item = true
+	for it in items:
+		o.add_item(str(it))
+	var at := items.find(current)
+	o.select(at if at >= 0 else 0)
+	_field(o)
+	o.add_theme_color_override("arrow_modulate", FQMenu.INK)
+	o.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var pop := o.get_popup()
+	var ps := FQMenu.box(FQMenu.PAPER, FQMenu.BROWN_2, 2, 3)
+	ps.set_content_margin_all(4)
+	pop.add_theme_stylebox_override("panel", ps)
+	var hs := FQMenu.box(FQMenu.GOLD, Color(0, 0, 0, 0), 0, 2)
+	pop.add_theme_stylebox_override("hover", hs)
+	pop.add_theme_font_override("font", FQMenu.font("body"))
+	pop.add_theme_font_size_override("font_size", 14)
+	pop.add_theme_color_override("font_color", FQMenu.INK)
+	pop.add_theme_color_override("font_hover_color", FQMenu.INK)
+	return o
+
+
+func _visible_characters() -> Array:
+	var f := char_filters
+	var list: Array = FQData.characters.filter(func(c): return (f.q == "" or str(c.name).to_lower().contains(str(f.q).to_lower())) \
+		and (f.element == "" or c.element == f.element) and (f.role == "" or c.role == f.role))
+	var els: Array = FQData.ELEMENTS.keys()
+	var roles: Array = FQData.ROLES.keys()
+	var key := func(c) -> int:
+		match f.sort:
+			"available": return 0 if FQData.is_playable(c) else 1
+			"element": return els.find(c.element)
+			"role": return roles.find(c.role)
+		return 0
+	var desc: bool = f.sort == "nameDesc"
+	list.sort_custom(func(a, b):
+		var ka: int = key.call(a)
+		var kb: int = key.call(b)
+		if ka != kb:
+			return ka < kb
+		return (str(a.name).naturalnocasecmp_to(b.name) > 0) if desc else (str(a.name).naturalnocasecmp_to(b.name) < 0))
+	return list
+
+
+func _draw_grid() -> void:
+	var list := _visible_characters()
+	_char_count.text = "Showing %d of %d characters" % [list.size(), FQData.characters.size()]
+	FQUi.clear(_char_grid)
+	var g: GridContainer = _char_grid
+	var avail := (get_viewport_rect().size.x - 2 * 14 - 2 * 16) if phone else minf(1040.0, get_viewport_rect().size.x - 40) - 2 * 28 - 8
+	var gap := 8 if phone else 14
+	g.columns = 3 if phone else maxi(1, int((avail + gap) / (170 + gap)))
+	g.add_theme_constant_override("h_separation", gap)
+	g.add_theme_constant_override("v_separation", 26 if phone else 44)
+	var w := (avail - (g.columns - 1) * gap) / g.columns
+	if list.is_empty():
+		g.add_child(FQMenu.text("No characters match.", "body", 14, FQMenu.MUTED))
+	for c in list:
+		g.add_child(_ccard(c, w))
+
+
+## A roster card (.ccard): the portrait in the painted menu frame, the role in the frame's bottom circle, the
+## element on a gold-ringed badge at the top right, the name under the frame. Locked ones are grey, "COMING SOON".
+func _ccard(c: Dictionary, w: float) -> Control:
+	var playable := FQData.is_playable(c)
+	var h := w * 967.0 / 760.0
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.flat = true
+	b.custom_minimum_size = Vector2(w, h)
+	for s in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+		b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
+	var body := Control.new()   # moves up on hover
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.size = Vector2(w, h)
+	b.add_child(body)
+	var asc := FQSkins.ascended_of(c) if playable else ""
+	var shadow := Panel.new()   # box-shadow 3px 4px 0 #0005 (and the Ascended / Corrupted ring)
+	var ss := FQMenu.box(Color(0, 0, 0, 0.33), Color(0, 0, 0, 0), 0, 3)
+	shadow.add_theme_stylebox_override("panel", ss)
+	shadow.position = Vector2(3, 4)
+	shadow.size = Vector2(w, h)
+	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(shadow)
+	if asc != "":
+		var ring := Panel.new()
+		var rs := FQMenu.box(Color(0, 0, 0, 0), Color("2a1a36") if asc == "Chaos" else FQMenu.GOLD, 2, 3)
+		rs.draw_center = false
+		rs.shadow_color = Color("5a2a80aa") if asc == "Chaos" else Color("ffd45a99")
+		rs.shadow_size = 14
+		rs.expand_margin_left = 2
+		rs.expand_margin_right = 2
+		rs.expand_margin_top = 2
+		rs.expand_margin_bottom = 2
+		ring.add_theme_stylebox_override("panel", rs)
+		ring.size = Vector2(w, h)
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		body.add_child(ring)
+	var paper := ColorRect.new()
+	paper.color = FQMenu.PAPER_2
+	paper.size = Vector2(w, h)
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(paper)
+	var clip := Control.new()   # .art: left 6%, right 7%, top 5%, bottom 17%; cover, focus 15% from the top
+	clip.clip_contents = true
+	clip.position = Vector2(w * 0.06, h * 0.05)
+	clip.size = Vector2(w * 0.87, h * 0.78)
+	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(clip)
+	var t := FQUi.tex(FQSkins.image_of(c))
+	if t != null:
+		var art := TextureRect.new()
+		art.texture = t
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_SCALE
+		var k := maxf(clip.size.x / t.get_width(), clip.size.y / t.get_height())
+		art.size = Vector2(t.get_width(), t.get_height()) * k
+		art.position = Vector2((clip.size.x - art.size.x) / 2, (clip.size.y - art.size.y) * 0.15)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip.add_child(art)
+	var frame := TextureRect.new()
+	frame.texture = FQUi.tex("ui/menu-card-frame")
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.stretch_mode = TextureRect.STRETCH_SCALE
+	frame.size = Vector2(w, h)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(frame)
+	var rd := w * 0.256   # the role sits in the frame's bottom circle
+	var rc := Vector2(w * 0.487, h * 0.862)
+	var role_bg := Panel.new()
+	var rb := FQMenu.box(Color("f6ead0"), Color("e2c78f"), int(maxf(2, rd * 0.12)), int(rd))
+	role_bg.add_theme_stylebox_override("panel", rb)
+	role_bg.size = Vector2(rd, rd)
+	role_bg.position = rc - role_bg.size / 2
+	role_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(role_bg)
+	var ri := FQUi.icon_rect(FQUi.tex("ui/role-%s" % str(c.role).to_lower()), rd * 1.12)
+	ri.size = Vector2(rd, rd) * 1.12
+	ri.position = rc - ri.size / 2
+	ri.tooltip_text = c.role
+	body.add_child(ri)
+	var ed := w * 0.25   # element badge: top right, overhanging the corner
+	var eb := PanelContainer.new()
+	var es := FQMenu.box(Color("4a2c16"), Color("e2b04a"), 3, int(ed))
+	es.shadow_color = Color(FQUi.element_color(c.element), 0.85)
+	es.shadow_size = 6
+	es.set_content_margin_all(ed * 0.12 + 3)
+	eb.add_theme_stylebox_override("panel", es)
+	eb.size = Vector2(ed, ed)
+	eb.position = Vector2(w * 1.03 - ed, -h * 0.03)
+	eb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	eb.add_child(FQUi.icon_rect(FQUi.element_icon(c.element), ed - 2 * (ed * 0.12 + 3)))
+	body.add_child(eb)
+	var nm := FQMenu.text(c.name, "display", 19 if not phone else 15, Color("f5c279"))
+	nm.add_theme_color_override("font_outline_color", Color("8a3a20"))
+	nm.add_theme_constant_override("outline_size", 6)
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nm.size = Vector2(w + 20, 26)
+	nm.position = Vector2(-10, h - 14)
+	var nf := FontVariation.new()   # letter-spacing 1.6px
+	nf.base_font = FQMenu.font("display")
+	nf.spacing_glyph = 1
+	nm.add_theme_font_override("font", nf)
+	while nm.get_minimum_size().x > w + 10 and nm.get_theme_font_size("font_size") > 9:   # FG.fitText
+		nm.add_theme_font_size_override("font_size", nm.get_theme_font_size("font_size") - 1)
+	body.add_child(nm)
+	if c.get("limited"):
+		var lim := FQMenu.text("LIMITED", "bold", 9, Color("fff0cf"))
+		lim.add_theme_stylebox_override("normal", FQMenu.box(Color("8a2a22"), Color(0, 0, 0, 0), 0, 0, 2))
+		lim.position = Vector2(w - 52, h * 0.81 - 16)
+		body.add_child(lim)
+	b.tooltip_text = "%s, %s, %s" % [c.name, c.element, c.role]
+	if not playable:
+		b.disabled = true
+		body.modulate = Color(1, 1, 1, 0.5)
+		body.material = FQUi.tint_material({ "grey": 1.0 })
+		for ch in body.get_children():
+			ch.use_parent_material = true
+			for g in ch.get_children():
+				g.use_parent_material = true
+		var soon := FQMenu.text("COMING SOON", "bold", 11, Color("fff0cf"))
+		var ns := FQMenu.box(Color(0, 0, 0, 0.67), Color(0, 0, 0, 0), 0, 0)
+		ns.content_margin_top = 4
+		ns.content_margin_bottom = 4
+		soon.add_theme_stylebox_override("normal", ns)
+		soon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var sf := FontVariation.new()
+		sf.base_font = FQMenu.font("bold")
+		sf.spacing_glyph = 1
+		soon.add_theme_font_override("font", sf)
+		soon.size = Vector2(w, 22)
+		soon.position = Vector2(0, h * 0.46)
+		b.add_child(soon)
+	else:
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.mouse_entered.connect(func():   # .ccard:hover{translateY(-3px); box-shadow 3px 8px}
+			body.position.y = -3
+			shadow.position.y = 7)
+		b.mouse_exited.connect(func():
+			body.position.y = 0
+			shadow.position.y = 4)
+		b.pressed.connect(func(): _open_profile(c))
+	return b
+
+
+func _open_profile(c) -> void:
+	if c == null:
+		return
+	if is_instance_valid(_profile):
+		_profile.queue_free()
+	_profile = FQCharProfile.open(self, c, phone)
+	_profile.skin_changed.connect(func(_n): if screen == "characters": _draw_grid())
 
 
 ## An empty party slot's dashed outline (border: 2px dashed brown-2).

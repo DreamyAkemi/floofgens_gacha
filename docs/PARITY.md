@@ -34,16 +34,16 @@ Legend: **Done**, **Partial** (works, pieces missing), **Missing**, **Later** (V
 
 | Screen | Status | Notes |
 |--------|--------|-------|
-| Home | Done | Ascension, Gauntlet, Characters and Tutorials buttons are greyed out until their screens exist. |
+| Home | Done | Ascension and Gauntlet are greyed out until their screens exist; Tutorials is greyed out on purpose (see below). |
 | Casual Battle: stage list and briefing | Done | Tiers, best score with its team, how to win, recommended team, foes and moves. |
 | Choose your team | Done | |
 | Battle board, desktop and phone | Done | Browser-style bottom bar, ten turns, intents, hover / long-press info, keys. |
 | Result screen | Done | Stats table and awards, score, grade, best, Play again, Change party, Export log. |
 | Character profile (in battle) | Partial | Tabs and status details work; the concept's polish and element colours wait (creator: leave it for now). |
-| **Characters** screen (roster grid, filters, sort, profile) | Missing | `js/roster.js`, `js/profile.js`. |
-| **Skins**: picker in the profile, remembered choice | Missing | `js/skins.js`. Godot only has `--skins=` on the command line. |
-| **Chaos skin unlock** after a Chaos clear | Missing | Pop-up and saved unlocks (`js/skins.js`, `js/battle-board.js`). |
-| **Tutorials** | Missing | `js/tutorial.js` (numbers come from the rules data). |
+| **Characters** screen (roster grid, filters, sort, profile) | Done | `game.gd _characters`, `ui/char_profile.gd`. Ascended halo and particles on a worn Ascended / Chaos portrait wait for the VFX pass (the ring around the roster card is there). |
+| **Skins**: picker in the profile, remembered choice | Done | `scripts/skins.gd` (FQSkins), saved in `user://skins.cfg`; worn skins show on the roster, team select and battle cards. Ascension skins stay hidden while `ASCENSIONS_ON` is false, as in the browser. |
+| **Chaos skin unlock** after a Chaos clear | Done | `ui/skin_pop.gd` on the result screen (Wear it now / Later). |
+| **Tutorials** | Scrapped for now | This needs full rework: the creator will redo them from scratch, last. Do not port `js/tutorial.js`. |
 | **Gauntlet** screens: menu (new / continue), perk pick, run end, reinforcements, perk bar | Missing | `js/endless-ui.js`, `js/battle-board.js` (`drawPerks`, `reinforce`, `drop`, `item`). A basic perk bar exists on the board. |
 | **Ascension** screens: world map, nodes, events, climb | Missing | `js/ascension-ui.js` (524 lines). |
 | Options panel | Later | In the browser it only holds music and sound volume. |
@@ -72,8 +72,8 @@ The state is always right (the board redraws from it); these are about showing t
 ## Suggested order
 
 1. ~~Battle feedback gaps~~ (done 2026-12-13; speech-bubble coverage is still partial).
-2. Characters screen with the profile and the skin picker; then the Chaos skin unlock.
-3. Tutorials.
+2. ~~Characters screen, skin picker, Chaos skin unlock~~ (done 2026-12-13).
+3. ~~Tutorials~~: scrapped for now, needs full rework; redone from scratch at the very end.
 4. Gauntlet screens (the engine is ready; reuse the result screen's stats table).
 5. Ascension screens (the biggest).
 6. Then polish, VFX (Luminous Fantasy, every kit) and audio.

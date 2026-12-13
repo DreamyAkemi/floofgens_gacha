@@ -25,6 +25,7 @@ static var ENCOUNTER_GUIDE_NOTE: String
 static var CHAOS_TIP: String
 static var relics: Dictionary
 static var SKINS: Dictionary
+static var SKINS_DATA: Dictionary      # the whole of data/skins.js: SKINS, ASCENSIONS_ON, ASCENSIONS (trial texts)
 static var ALPHA: Dictionary
 static var VERSION: String
 static var ENDLESS: Dictionary
@@ -62,7 +63,8 @@ static func ensure() -> void:
 	ENCOUNTER_GUIDE_NOTE = e.get("ENCOUNTER_GUIDE_NOTE", "")
 	CHAOS_TIP = str(e.get("CHAOS_TIP", ""))
 	relics = read("relics")
-	SKINS = read("skins").SKINS
+	SKINS_DATA = read("skins")
+	SKINS = SKINS_DATA.SKINS
 	var a: Dictionary = read("alpha")
 	ALPHA = a.ALPHA
 	VERSION = a.VERSION

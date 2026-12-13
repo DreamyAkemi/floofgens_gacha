@@ -30,7 +30,7 @@ The browser game stays the functional reference until the Godot version catches 
 | Results screen | Browser flow ported (`ui/result_card.gd`, `ui/stat_table.gd`): ribbon, stage and tier, stats table with awards, score, grade, best (saved with its team), Play again, Change party, Export log. Gauntlet and Ascension versions not yet. |
 | Speech bubbles, Chaos Orb, perk bar | Basic versions present (plain label bubble, text-only Orb bar, perk badges). Not final. |
 | VFX | **Style approved: Luminous Fantasy** (`docs/VFX_STYLE.md`, top). Prototype: `godot/vfx/slash_demo.tscn` (DRLa's Monsoon Reap). The shared module and the kits are not built yet. |
-| Menus | Main scene is now `scenes/game.tscn`: Home, Casual Battle (stage list and briefing), Choose your team, battle, back. Ascension, Gauntlet, Characters and Tutorials are listed on Home but disabled (not ported). |
+| Menus | Main scene is now `scenes/game.tscn`: Home, Casual Battle (stage list and briefing), Choose your team, battle, back. Characters works; Ascension and Gauntlet are listed but disabled (not ported); Tutorials is disabled on purpose (needs full rework, redone from scratch last). |
 | Modes UI, audio, release | Not started (phases 5 to 8). |
 
 ## Art direction
@@ -111,7 +111,7 @@ New `class_name` scripts need a class rescan first: `"$G" --headless --path godo
 Matching the browser game first, polishing after (creator, 2026-12-13). Still open with the creator: who commits at
 hand-off, and which profile parts take the element colour (the profile itself waits).
 
-1. The rest of the menus: Characters (roster grid with filters and the profile), Tutorials, then Gauntlet and Ascension
+1. The rest of the menus: Gauntlet, then Ascension (Characters is done; Tutorials needs full rework and comes last, from scratch)
    (their engines are ported; the screens are not). Reuse `FQMenu` and `FQStatTable`.
 2. Battle-screen parity left over: the browser's Chaos Orb (Godot has a text bar), speech bubbles, the perk bar, the
    Chaos skin unlock pop-up, options sheet contents.
@@ -125,7 +125,21 @@ https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshot
 
 ## Session log
 
-### 2026-12-13 (night, last) - Claude Code: battle moments, uncommitted
+### 2026-12-13 (night, end) - Claude Code: Characters screen and skins; Tutorials scrapped for now
+
+- Creator decision: Tutorials need full rework. Scrapped for now and redone from scratch at the very end; do not port js/tutorial.js.
+
+- Home > Characters now opens the browser's roster (`game.gd _characters`): search, element, role, sort, painted
+  menu-card frames, COMING SOON cards; a card opens `ui/char_profile.gd` (FQCharProfile, the browser's roster profile:
+  portrait, skin picker, pills, lore, stats, abilities in two columns with Status details). The in-battle FQProfile is unchanged.
+- `scripts/skins.gd` (FQSkins) ports js/skins.js: worn skin saved in `user://skins.cfg` (never records.cfg; `nosave`
+  in tests and `--shot`), locked Chaos skins as "???" with the unlock line, `FQUi.skins` kept in sync so battle cards follow.
+- A Chaos win unlocks the party's Chaos skins on the result screen (`ui/skin_pop.gd`, Wear it now / Later).
+- `--menu=characters --profile=Name` for screenshots. Checked against browser screenshots in both layouts; engine 7/7,
+  menu 5/5 (new Characters test), battle 6/6.
+- Still to do: Ascended halo + particles on worn Ascended / Chaos portraits (VFX pass).
+
+### 2026-12-13 (night, last) - Claude Code: battle moments (committed e4cffd4)
 
 - Every engine event now has its moment on the board, as in `js/battle-board.js`: skip (Zzz / Paralyzed / Staggered),
   hpCost, burrow (card sinks into a sand mound, `ui/sand_mound.gdshader` = the CSS gradient), enrage (banner + red rim),

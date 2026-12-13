@@ -6,6 +6,7 @@ func _initialize() -> void:
 	run.call_deferred()
 
 func run() -> void:
+	FQSkins.nosave = true   # never touch the player's saved skins
 	var game = load("res://scenes/game.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
@@ -44,4 +45,33 @@ func run() -> void:
 	await process_frame
 	assert(game.board == null and game.screen == "team")
 	print("PASS: result screen and Change party")
+	# Characters: the roster, its filters, a profile, and wearing a skin
+	game.show_screen("characters")
+	await process_frame
+	assert(game._char_grid.get_child_count() == FQData.characters.size())
+	game.char_filters.q = "dr"
+	game._draw_grid()
+	assert(game._char_grid.get_child_count() == 1)
+	game.char_filters.q = ""
+	game.char_filters.element = "Fire"
+	game._draw_grid()
+	assert(game._char_grid.get_child_count() == FQData.characters.filter(func(c): return c.element == "Fire").size())
+	game.char_filters.element = ""
+	game.char_filters.sort = "nameDesc"
+	assert(game._visible_characters()[0].name.naturalnocasecmp_to(game._visible_characters()[-1].name) > 0)
+	game.char_filters.sort = "available"
+	var jello = FQData.character("Jello")
+	game._open_profile(jello)
+	await process_frame
+	assert(game._profile is FQCharProfile)
+	var was := FQSkins.wearing(jello)
+	var chaos_skin: Dictionary = FQSkins.skins_of(jello).filter(func(s): return s.get("chaos"))[0]
+	assert(FQSkins.locked(chaos_skin))   # not won yet: wearing it falls back to Default
+	FQSkins.wear(jello, "chaos")
+	assert(FQSkins.current(jello).id == "default" and not FQUi.skins.has("Jello"))
+	FQSkins.wear(jello, "christmas")
+	assert(FQUi.skins.get("Jello") == "christmas" and FQSkins.image_of(jello).contains("christmas"))
+	FQSkins.wear(jello, was)
+	game._profile.close()
+	print("PASS: Characters roster, filters, profile and skins")
 	quit(0)

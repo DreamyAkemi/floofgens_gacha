@@ -130,6 +130,15 @@ func _build(state: Dictionary, phone: bool, fast: bool, log_data: Dictionary, sa
 	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(card, "scale", Vector2.ONE, 0.35)
 	tw.tween_property(card, "modulate:a", 1.0, 0.2)
+	# A Chaos stage cleared: the Chaos skins it rewards, for the party's characters, one popup after another
+	if won and save and enc.get("chaos") and enc.get("hardOf"):
+		var fresh: Array = FQSkins.check_chaos(enc.hardOf, state.allies.map(func(a): return a.name))
+		var next := func(again: Callable) -> void:
+			if fresh.is_empty() or not is_inside_tree():
+				return
+			var f: Dictionary = fresh.pop_front()
+			FQSkinPop.open(self, FQData.character(f.character), f.skin, phone).done.connect(func(): again.call(again))
+		get_tree().create_timer(0.6).timeout.connect(func(): next.call(next))
 
 
 ## The card: warm paper with a dark brown frame and a gold inner line.
