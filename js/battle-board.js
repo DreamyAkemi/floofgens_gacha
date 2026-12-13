@@ -307,10 +307,8 @@
   // ringed by how cracked it is (hits on the carrier's weaknesses). Red when 3 or fewer actions are left. ----
   const drawOrb = () => {
     root().querySelectorAll(".chaos-orb").forEach(el => el.remove());
-    root().querySelectorAll(".fcard.has-orb").forEach(el => el.classList.remove("has-orb"));
     const o = orbView, card = o && cards[o.carrierId];
     if (!card) return;
-    card.classList.add("has-orb");   // its debuff icons move down, out of the orb's way
     const el = document.createElement("div");
     el.className = `chaos-orb${o.count <= 3 ? " danger" : ""}`;
     el.style.setProperty("--crack", `${Math.round(100 * o.crack / o.crackMax)}%`);
