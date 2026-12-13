@@ -1,6 +1,6 @@
 # A battle card: the parchment frame, a living portrait (shaders/living.gdshader), the name and an HP bar.
 extends Control
-class_name FQCard
+class_name FQPreviewCard
 
 signal picked(card)
 

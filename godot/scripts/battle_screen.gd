@@ -15,6 +15,11 @@ const PORTRAIT := preload("res://scenes/battle_portrait.tscn")
 const CARD := preload("res://ui/unit_card.tscn")
 const ABILITY := preload("res://ui/ability_button.tscn")
 
+signal change_party   # the result screen's "Change party" (the menus take over)
+signal leave          # "Leave battle" when the menus host this board
+
+var preset := {}      # set by FQGame before adding the board: { team: [names], enc: id }
+
 var fight := FQBattleController.new()
 var opts := {}
 var L: FQBattleLayout                # the layout in use
@@ -46,11 +51,13 @@ func _ready() -> void:
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	if opts.has("team"):
 		fight.team_names = Array(opts.team.split(","))
+	if preset.has("team"):
+		fight.team_names = preset.team
 	if opts.has("skins"):
 		for pair in opts.skins.split(","):
 			var p: PackedStringArray = pair.split(":")
 			FQUi.skins[p[0]] = p[1]
-	fight.enc_id = opts.get("enc", "alphaEasy")
+	fight.enc_id = preset.get("enc", opts.get("enc", "alphaEasy"))
 	fight.auto = opts.has("auto")
 	fight.fast = opts.has("fast")
 	fight.presenter = self
@@ -82,7 +89,7 @@ func _on_resize(force := false) -> void:
 	else:
 		if portrait:
 			for button in buttons:
-				button.custom_minimum_size.x = (get_viewport_rect().size.x - 80) / 2
+				button.custom_minimum_size.x = _phone_button_w()
 		_fit_rows()
 
 
@@ -99,8 +106,7 @@ func _build_layout() -> void:
 	buttons.clear()
 	_shown_turn = ""
 	var tl: FQTimeline = L.get_node("%Timeline")
-	FQUi.frame(L.get_node("%HudStack"))
-	tl.configure(L.token_px, L.token_first_px, 6 if portrait else 10)
+	tl.configure(L.token_px, L.token_first_px)
 	var lg: FQBattleLog = L.get_node("%Log")
 	lg.close_btn.visible = portrait
 	lg.font_px = 24 if portrait else 17
@@ -192,8 +198,8 @@ func _corner_buttons() -> void:
 	btn.fast = FQRoundButton.make("fast", "Fast: shorter waits between moves", px, true)
 	btn.fast.toggled.connect(func(on): fight.fast = on)
 	if not portrait:
-		btn.leave = FQRoundButton.make("leave", "Restart battle", px)
-		btn.leave.pressed.connect(func(): fight.start(randi() % 1000000))
+		btn.leave = FQRoundButton.make("leave", "Leave battle" if preset.has("team") else "Restart battle", px)
+		btn.leave.pressed.connect(_leave)
 	btn.options = FQRoundButton.make("options", "Options", px)
 	btn.options.pressed.connect(_options)
 	if not portrait:
@@ -234,8 +240,8 @@ func _options() -> void:
 	snd.pressed.connect(func(): muted = not muted; snd.text = "Sound: off" if muted else "Sound: on")
 	col.add_child(snd)
 	var leave := Button.new()
-	leave.text = "Restart battle"
-	leave.pressed.connect(func(): sheet.queue_free(); fight.start(randi() % 1000000))
+	leave.text = "Leave battle" if preset.has("team") else "Restart battle"
+	leave.pressed.connect(func(): sheet.queue_free(); _leave())
 	col.add_child(leave)
 	host.add_child(sheet)
 	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -361,8 +367,8 @@ func redraw() -> void:
 	_abilities(now)
 	(L.get_node("%Timeline") as FQTimeline).show_order(st, fight.unit_of)
 	var sp: FQSpBar = L.get_node("%SpBar")
-	sp.show_actor(now)
 	sp.show_sp(st.sp, FQB.max_sp(st), L.coin_px)
+	_place_hud.call_deferred()
 	(L.get_node("%Log") as FQBattleLog).add_from(st, fight.everyone())
 	var wave_n: int = st.encounter.waves.size() if st.encounter.has("waves") else 1
 	(L.get_node("%RibbonText") as Label).text = "Wave %d of %d · %s" % [st.waveIndex + 1, wave_n, st.encounter.get("difficulty", "")]
@@ -413,7 +419,7 @@ func _abilities(now) -> void:
 			var b: FQAbilityButton = ABILITY.instantiate()
 			grid.add_child(b)
 			if big:
-				b.custom_minimum_size = Vector2((get_viewport_rect().size.x - 80) / 2, 100)
+				b.custom_minimum_size = Vector2(_phone_button_w(), 100)
 			b.setup(e, i, now, fight.state, big)
 			b.chosen.connect(_on_ability)
 			buttons.append(b)
@@ -432,6 +438,31 @@ func _abilities(now) -> void:
 		b.set_pending(b.key == fight.pending)
 		if fight.busy:
 			b.set_usable(false)
+
+
+## Phone ability width: two columns with a margin on each side (browser: gap 16px, the board's padding).
+func _phone_button_w() -> float:
+	return (get_viewport_rect().size.x - 2 * 30 - 16) / 2
+
+
+## The SP drawer sits centred on the timeline's top edge, its foot hidden behind the timeline (browser .sp-row).
+func _place_hud() -> void:
+	var tl: FQTimeline = L.get_node("%Timeline")
+	var sp: FQSpBar = L.get_node("%SpBar")
+	var stack: Control = L.get_node("%HudStack")
+	tl.reset_size()
+	sp.reset_size()
+	var w: float = tl.get_combined_minimum_size().x
+	if portrait:
+		w = get_viewport_rect().size.x
+	var tl_h: float = tl.get_combined_minimum_size().y
+	var sp_h: float = sp.get_combined_minimum_size().y
+	var top: float = sp_h + FQSpBar.PAD.top
+	tl.position = Vector2(0, top)
+	tl.size = Vector2(w, tl_h)
+	sp.size = sp.get_combined_minimum_size()
+	sp.position = Vector2((w - sp.size.x) / 2, top - sp_h - FQSpBar.PAD.bottom + 10)
+	stack.custom_minimum_size = Vector2(w, top + tl_h)
 
 
 func _on_ability(b: FQAbilityButton, touch: bool) -> void:
@@ -652,65 +683,26 @@ func _float(card: FQCard, text: String, kind: String) -> void:
 
 # ---------------------------------------------------------------- the end
 
+## Hosted by the menus: back to the team screen. On its own (a test scene): a new fight.
+func _leave() -> void:
+	if preset.has("team"):
+		leave.emit()
+	else:
+		fight.start(randi() % 1000000)
+
+
 func show_result(phase: String) -> void:
 	print("Fight over: %s after %s actions" % [phase, FQU.n(fight.state.actionCount)])
 	if opts.has("exit") and not opts.has("shot"):
 		get_tree().quit()
 		return
-	var host: Control = L.get_node("%Overlay")
-	result = Control.new()
-	result.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	host.add_child(result)
-	var shade := ColorRect.new()
-	shade.color = Color(0.06, 0.04, 0.02, 0.55)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	result.add_child(shade)
-	var box := VBoxContainer.new()
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 14)
-	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	var panel := PanelContainer.new()
-	panel.theme_type_variation = "PopPanel"
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	result.add_child(panel)
-	panel.add_child(box)
-	var won := phase == "won"
-	var title := FQUi.label("Victory!" if won else "Defeat", "Result")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if not won:
-		title.add_theme_color_override("font_color", Color("ff9b8a"))
-	box.add_child(title)
-	var sub := FQUi.label("%s actions" % FQU.n(fight.state.actionCount), "Display")
-	sub.add_theme_font_size_override("font_size", 24)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(sub)
-	for ally in fight.state.allies:
-		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", 14)
-		box.add_child(row)
-		row.add_child(FQFace.of(ally, Vector2(70, 50), false))
-		var summary := FQUi.label("%s    %d / %d HP" % [ally.name, ally.hp, ally.maxHp], "Display")
-		summary.custom_minimum_size.x = 320
-		summary.add_theme_font_size_override("font_size", 25)
-		summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		row.add_child(summary)
-	var again := Button.new()
-	again.custom_minimum_size = Vector2(240, 66)
-	again.add_theme_font_size_override("font_size", 26)
-	again.text = "Fight again"
-	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	again.pressed.connect(func(): result.queue_free(); fight.start(randi() % 1000000))
-	box.add_child(again)
-	result.modulate.a = 0.0
-	title.pivot_offset = Vector2(200, 50)
-	create_tween().tween_property(result, "modulate:a", 1.0, 0.3)
-
-
-# ---------------------------------------------------------------- screenshots (for checking the look)
+	if is_instance_valid(result):
+		result.queue_free()
+	var log_data := { "seed": fight.seed, "encounter": fight.enc_id }
+	var card := FQResultCard.open(L.get_node("%Overlay"), fight.state, portrait, fight.fast, log_data, not (opts.has("shot") or opts.has("nosave")))
+	result = card
+	card.again.connect(func(): card.queue_free(); fight.start(randi() % 1000000))
+	card.change_party.connect(func(): card.queue_free(); change_party.emit())
 
 func _shoot() -> void:
 	for i in 3:

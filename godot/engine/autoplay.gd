@@ -552,3 +552,21 @@ static func battle_stats(state: Dictionary) -> Dictionary:
 		hp_max += a.maxHp
 	return { "list": list, "totalDealt": enemy_damage, "totalTaken": taken, "actions": state.actionCount,
 		"standing": state.allies.filter(func(a): return a.alive).size(), "hpLeft": hp_left, "hpMax": hp_max }
+
+
+## The final score (victories only), as stats.js: speed up to 6000 (actions against the fight's par), survival up to
+## 3000 (health left), damage up to 2000 (dealt against taken). `par` is the encounter's, else the enemies' HP / 120.
+static func battle_score(state: Dictionary, st: Dictionary) -> Dictionary:
+	var enc: Dictionary = state.get("encounter", {})
+	var hp := 0.0
+	for w in enc.get("waves", []):
+		for id in w:
+			var def = FQData.enemies.get(id)
+			hp += float(def.stats.hp) if def != null else 0.0
+	var par := float(enc.par) if enc.get("par") else maxf(8.0, FQU.round_js(hp / 120.0))
+	var speed := FQU.round_js(4000.0 * minf(1.5, par / maxf(1.0, float(st.actions))))
+	var survival := FQU.round_js(3000.0 * (float(st.hpLeft) / float(st.hpMax) if st.hpMax else 0.0))
+	var damage := FQU.round_js(2000.0 * float(st.totalDealt) / maxf(1.0, float(st.totalDealt) + float(st.totalTaken)))
+	var total := speed + survival + damage
+	var grade := "S" if total >= 8500 else "A" if total >= 6000 else "B" if total >= 4500 else "C" if total >= 3000 else "D"
+	return { "total": total, "speed": speed, "survival": survival, "damage": damage, "grade": grade, "par": par }

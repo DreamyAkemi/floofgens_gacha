@@ -1,0 +1,155 @@
+# FloofQuest handover
+
+Shared state between Claude Code and OpenAI Codex (Astra). Both agents work locally in `D:\Projects\FloofQuest\git` on the
+`godot-dev` branch, taking turns. Read `AGENTS.md` first, then this file. Update this file at the end of every substantial
+session: what changed, what is unfinished, and what to do next. Newest notes go at the top of the log at the bottom.
+
+Last updated: 2026-12-13 by Claude Code (browser-parity pass: bottom bar, results, menus; uncommitted). Checkpoint: `a56da8b`.
+
+## Start here (for whoever picks up next)
+
+The creator, Claude Code and Astra work in tandem on the same branch. Before starting:
+
+1. `git log -5` and `git status`: see what the other agent committed and whether anything is left uncommitted.
+2. Read the newest entry in the Session log below, then "Recommended next tasks".
+3. Run the three test suites (see "How to verify UI") so you start from a known-good state.
+4. Pick the first open task that nobody is working on and write a line about it in the log. Note in your log entry
+   anything you changed in code the other agent wrote, so it doesn't come as a surprise.
+
+## Where things stand
+
+FloofQuest is moving from the browser (`index.html`, `js/`, `data/`, ~330 browser tests in `tests/`) to Godot 4.7 for 1.0.
+The browser game stays the functional reference until the Godot version catches up. Plan and phases: `godot/PLAN.md`.
+
+| Area | State |
+|------|-------|
+| Engine port (`godot/engine/`) | Done, with parity against browser golden records: RNG, battle, passives, relics, Auto, Smart Auto, texts (417), Gauntlet + perks, Ascension. |
+| Headless tests | Pass on Godot 4.7.2 (`all passed (7 passed)`). Smoke tests: battle screen 6/6, menus 4/4. |
+| Battle screen (`godot/scenes/`, `godot/ui/`, `godot/scripts/`) | Playable in landscape (1600x900) and portrait (720x1280). Brown & Parchment. Browser-style bottom bar restored (separate ability cards, SP drawer, ten-turn timeline). |
+| Character profile | Tabbed (Abilities / Effects / Stats) with expandable status details. Concept structure, missing polish and element colours. Left as it is for now (creator). |
+| Results screen | Browser flow ported (`ui/result_card.gd`, `ui/stat_table.gd`): ribbon, stage and tier, stats table with awards, score, grade, best (saved with its team), Play again, Change party, Export log. Gauntlet and Ascension versions not yet. |
+| Speech bubbles, Chaos Orb, perk bar | Basic versions present (plain label bubble, text-only Orb bar, perk badges). Not final. |
+| VFX framework | Not started in Godot (only the old shader preview in `godot/main.tscn`). |
+| Menus | Main scene is now `scenes/game.tscn`: Home, Casual Battle (stage list and briefing), Choose your team, battle, back. Ascension, Gauntlet, Characters and Tutorials are listed on Home but disabled (not ported). |
+| Modes UI, audio, release | Not started (phases 5 to 8). |
+
+## Art direction
+
+- **Brown & Parchment is the approved direction** (as in `docs/UI_STYLE.md`): window `#603b1d`, reading panels and buttons
+  `#ecd8ab`, trim `#dcc08a`. Alegreya / Alegreya SC, restrained ornament, painterly art untouched. No procedural wood,
+  cloud/blur textures, noise, geometric shading or extra decoration.
+- **Indigo & Linen is dropped.** It was an earlier proposal (Astra's indigo profile concept). Its *layout* is still the
+  target for the character profile: portrait panel with name, element, role and weakness; HP and energy bars; unique
+  resource; stats grid; active effects; tabs; ability cards with SP badges and collapsible "Status details". Recolour it
+  in Brown & Parchment. Do not use indigo surfaces.
+- **Element colours in the profile**: headers, tabs and badges take the character's element colour (DRLa blue, Saffra red,
+  Erlyn green, ...). Exactly which parts are tinted is still to be confirmed with the creator.
+- **Bottom battle bar follows the browser version, with no background panel**: separate parchment ability cards with a red
+  label ("BASIC · 1"), ability icon, name, cost pill and a large element icon on the right (ultimate faded until ready);
+  SP coins in a small tab above the turn order strip. The single brown panel added in `a56da8b` is not wanted. Commit
+  `ecf925e` already had a browser-like bar (see `desk.png` in the repository root) and is a good starting point.
+- **Order of work**: first match the browser game (`index.html`, `js/`) as closely as possible, then polish. No VFX or audio yet.
+- **Long-term direction** (the creator): hand-painted matte gouache with deliberate brushwork; cheerful, adventurous,
+  welcoming; rich harmonious colours; elegant fantasy silhouettes with restrained decoration; clear type and composition;
+  simple everyday controls, expressive special moments; consistent across every screen and mode. A real RPG interface
+  with painterly materials, not an illustrated greeting card. Think of older Tales of games and classic JRPGs.
+- Protected art (never altered, always the original files): character portraits and skins, element and role icons, unique
+  effect icons, Ascension world map, Ascension backgrounds, battle maps / stage art.
+- VFX follow `docs/VFX_STYLE.md` (painterly cel-shaded "moving gouache"; DRLa's kit is the reference).
+
+## How to verify UI (required before calling UI work done)
+
+Approved mockups are specifications. Render the real scene, look at it, compare with the reference, fix, repeat.
+
+```
+G=C:/Projects/Godot/Software/Godot_v4.7.2-stable_win64_console.exe
+"$G" --path godot --resolution 1600x900 -- --shot=out/land.png --steps=5 --pick=1
+"$G" --path godot --resolution 720x1280 -- --shot=out/port.png --steps=5 --pick=1
+```
+
+Extra options: `--hover=intent|ability|status`, `--profile=N`, `--log`, `--team=...`, `--enc=...`, `--seed=N`,
+`--skins=DRLa:ascended`. Put screenshots outside the repo (or in an ignored folder), not in the repository root.
+
+Tests: `"$G" --headless --path godot -s res://tests/run_tests.gd`, `-s res://tests/battle_screen_smoke.gd` and
+`-s res://tests/menu_smoke.gd`. Menus: `"$G" --path godot res://scenes/game.tscn -- --menu=stages --shot=out/m.png`.
+New `class_name` scripts need a class rescan first: `"$G" --headless --path godot --import` (it also rewrites the
+`.import` files' line endings, see issue 7).
+
+## Known issues and regressions (found 2026-12-13)
+
+1. Fixed: the bottom battle bar is back to the browser's free-standing cards.
+2. Fixed: the full results flow. Left out: the Chaos skin unlock pop-up after a Chaos clear, and the exported log has
+   the seed, team, events and log lines but not the browser's per-turn board snapshots.
+3. Landscape battle log: the top entry is clipped under the "Battle log" header rule.
+4. Long intent names truncate on the plaques ("Tattering G..."); check whether the browser shows them in full.
+5. Profile header runs role and weakness together ("Fighter Weak to") without a separator.
+6. Landscape ability buttons wrap long names to two lines ("Wildflower Meadow"). The browser wraps them too (same width), so this matches.
+7. Opening the project in Godot rewrites ~197 `.import` files with different line endings (`core.autocrlf=true`), which
+   shows them all as modified. A `.gitattributes` (e.g. `*.import text eol=lf`, plus `.tscn`, `.tres`, `.gd`, `.uid`) would
+   stop this. Needs the creator's OK.
+8. About 12 MB of before/after screenshots were committed to the repository root in `a56da8b` (`battle.png`, `desk.png`,
+   `phone.png`, ...). Should move to an ignored folder or be removed, with the creator's OK. Keep `desk.png` (or its
+   equivalent) until the bottom bar is restored: it shows the `ecf925e` bar.
+
+## Decisions to keep
+
+- Engine code is a line-for-line port of `js/engine/`; any rule change goes into both, and golden records
+  (`node tools/godot-golden.js`) plus tests must still match. Data comes from the browser files via `node tools/godot-data.js`.
+- Browser rules still apply: max 3 enemies, generic statuses without brackets, unique ones in [brackets], Easy
+  auto-winnable, Hard ~60%, Chaos skill-only.
+- UI structure: `FQBattleController` (flow, no drawing) -> `battle_screen.gd` (picks layout, redraws on signals) -> layout
+  scenes (containers and anchors only) -> reusable pieces in `godot/ui/`. Colours and helpers in `FQUi` (`scripts/ui.gd`),
+  shared Theme built by `godot/tools/build_theme.gd`.
+- Show all ten turns in browser order; keep full card frames and bright living portraits during turns and targeting.
+- Phone portrait and desktop landscape are both primary targets.
+- Enemy portraits: 4 original painted ones plus 17 resolved by display name in `scripts/ui.gd` (all 40 enemies covered).
+
+## Recommended next tasks
+
+Matching the browser game first, polishing after (creator, 2026-12-13). Still open with the creator: who commits at
+hand-off, and which profile parts take the element colour (the profile itself waits).
+
+1. The rest of the menus: Characters (roster grid with filters and the profile), Tutorials, then Gauntlet and Ascension
+   (their engines are ported; the screens are not). Reuse `FQMenu` and `FQStatTable`.
+2. Battle-screen parity left over: the browser's Chaos Orb (Godot has a text bar), speech bubbles, the perk bar, the
+   Chaos skin unlock pop-up, options sheet contents.
+3. Smaller fixes: issues 3 to 5.
+4. Then the art-direction study (see "Long-term direction") before polishing screens.
+
+Reference: the deployed browser game (v0.5.1, older than the repository: no Ascension or Chaos) is at
+https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshots. The repository's `index.html` is newer.
+
+## Session log
+
+### 2026-12-13 (night) - Claude Code: results screen and menus (uncommitted, needs creator review)
+- Bottom bar finished: phone layout centred with browser sizes (bigger names, cost, tag and icons, 16 / 22 gaps),
+  bolder italic "SP" with 10 px before the coins.
+- Results: `FQAuto.battle_score` (port of `FG.battleScore` in `godot/engine/autoplay.gd`), `FQRecords`
+  (`scripts/records.gd`, `user://records.cfg`, browser keys), `FQStatTable`, `FQResultCard`. Screenshot runs (`--shot`)
+  and tests (`--nosave`) never write saved bests.
+- Menus: `scenes/game.tscn` + `scripts/game.gd` (`FQGame`) is the new main scene; `ui/menu_kit.gd` (`FQMenu`) holds
+  the browser's menu pieces. The battle takes `preset` (team, fight) from the menus and emits `leave` / `change_party`.
+  Phone menus use a 450x800 canvas; the battle still switches to 720x1280 itself.
+- `scripts/card.gd` (the old shader preview's card) was renamed `FQPreviewCard`: it clashed with `FQCard` once Godot
+  rescanned classes.
+- `FQData` gained `ENCOUNTER_GUIDE`, `ENCOUNTER_GUIDE_NOTE`, `CHAOS_TIP`, `is_playable`, `is_fight_open`.
+- New test: `tests/menu_smoke.gd`. All tests pass.
+
+### 2026-12-13 (later) - Claude Code: browser-parity pass started (uncommitted, needs creator review)
+Restored the browser-style bottom bar (no background panel) from `ecf925e`: `godot/ui/ability_button.{tscn,gd}`,
+`sp_bar.gd`, `timeline.gd`, and the Hud block of both layout scenes; `_place_hud()` is back in `battle_screen.gd`.
+Kept Astra's fixes: Pyre ultimate cost and damage preview, split-damage preview. Changes on top of `ecf925e`:
+ten turns as the browser, ally slot-number and enemy letter badges, gold rim on the current turn, teal rim on extra
+turns, a redder tint for Pyre ultimates, and the SP drawer tab behind the turn order (browser `.sp-row`). The
+"Ready" ultimate label was dropped because the browser always shows a percentage. Smoke test passes 6/6. Landscape checked.
+Still to do: check portrait; "SP" should be bolder gold; long ability names wrap ("Wildflower Meadow"); the token
+sizes in the scenes are still Astra's (52/64 landscape, 45/62 portrait), so compare them with the browser's 40/48;
+then the full results screen, then menus (home, stage select, team select, characters, Gauntlet, Ascension, tutorials).
+The character profile is left as it is, at the creator's request.
+
+### 2026-12-13 - Claude Code
+Rebuilt context after moving from a cloud session. Read the docs and history, ran the tests (all pass) and the battle
+scene in both layouts. Wrote this file, added the collaboration section to `AGENTS.md`, added `CLAUDE.md`. No gameplay
+or UI code changed. Correction from the creator the same day: Brown & Parchment is the approved direction and Indigo &
+Linen is dropped. The Art direction section now records that, plus the element-coloured profile and the browser-style
+bottom bar.

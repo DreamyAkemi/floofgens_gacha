@@ -101,31 +101,7 @@ mouse_filter = 2
 theme_override_constants/separation = 44
 alignment = 1
 
-[node name="Hud" type="CenterContainer" parent="Main"]
-layout_mode = 2
-mouse_filter = 2
-
-[node name="HudStack" type="MarginContainer" parent="Main/Hud"]
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_right = 22
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_bottom = 16
-
-[node name="Rows" type="VBoxContainer" parent="Main/Hud/HudStack"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 8
-
-[node name="SpBar" type="HBoxContainer" parent="Main/Hud/HudStack/Rows"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 4
-script = ExtResource("4")
-
-[node name="Abilities" type="GridContainer" parent="Main/Hud/HudStack/Rows"]
+[node name="Abilities" type="GridContainer" parent="Main"]
 custom_minimum_size = Vector2(0, 76)
 unique_name_in_owner = true
 layout_mode = 2
@@ -135,9 +111,30 @@ theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 14
 columns = 4
 
-[node name="Timeline" type="PanelContainer" parent="Main/Hud/HudStack/Rows"]
-unique_name_in_owner = true
+[node name="HudGap" type="Control" parent="Main"]
+custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
+mouse_filter = 2
+
+[node name="Hud" type="CenterContainer" parent="Main"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="HudStack" type="Control" parent="Main/Hud"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 92)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="SpBar" type="HBoxContainer" parent="Main/Hud/HudStack"]
+unique_name_in_owner = true
+layout_mode = 0
+script = ExtResource("4")
+
+
+[node name="Timeline" type="PanelContainer" parent="Main/Hud/HudStack"]
+unique_name_in_owner = true
+layout_mode = 0
 script = ExtResource("3")
 
 [node name="Log" type="PanelContainer" parent="."]

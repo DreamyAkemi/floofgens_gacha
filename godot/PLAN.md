@@ -26,9 +26,10 @@ Godot engine must play the same seeds to the same results. Balance work done in 
    phone (portrait) and desktop (landscape) layouts; a VFX framework (shader strokes, blooms, particles, painted flipbooks)
    - [done] Battle UI in the browser board's look: shared Theme, reusable pieces in `godot/ui/`, a controller between the
      engine and the screen, desktop and phone layout scenes, hover and long-press info, profiles, small tweens
+   - [done] Browser-style bottom bar (separate ability cards, SP drawer, ten turns) and the full results screen
    - [ ] Speech bubbles, Chaos Orb, perk / item bar, summons check with Mlem's rats, the VFX framework
 3. **VFX style review** with you, then each character's kit (DRLa first: the reference)
-4. **Menus, revamped** in the gouache style learned from Ascension: a proper **title screen**, home, roster and profiles,
+4. **Menus, revamped** ([done] browser parity for Home, Casual Battle and team select: `scenes/game.tscn`) in the gouache style learned from Ascension: a proper **title screen**, home, roster and profiles,
    skins, fight select (Easy / Hard / Chaos, records, Chaos Orb), settings, how-to-play
 5. **Modes**: Gauntlet (Endless) and Ascension (world map, acts, events, merchant, shrine)
 6. **Audio**: your music (title, menus, biomes, bosses), SFX, voice lines

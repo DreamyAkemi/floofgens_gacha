@@ -26,7 +26,7 @@ var buttons: Array[Button] = []
 
 var allies: Array = []
 var enemies: Array = []
-var target: FQCard
+var target: FQPreviewCard
 var busy := false
 var k := 1.0               # effect size: follows the card size (bigger on a phone)
 
@@ -101,13 +101,13 @@ func _build() -> void:
 	var cards := Node2D.new(); world.add_child(cards)
 	var team := [["DRLa", "drla", 1180], ["Jello", "jello", 780], ["Erlyn", "erlyn", 1300]]
 	for a in team:
-		var c: FQCard = CardScript.new()
+		var c: FQPreviewCard = CardScript.new()
 		cards.add_child(c)
 		c.setup(a[0], load("res://assets/%s.webp" % a[1]), WATER, a[2], false, frame_tex, font, sh_living, noise)
 		allies.append(c)
 	var foes := [["Mossling", "mossling", 1134], ["Ember Imp", "emberImp", 938], ["Gale Wisp", "galeWisp", 826]]
 	for e in foes:
-		var c: FQCard = CardScript.new()
+		var c: FQPreviewCard = CardScript.new()
 		cards.add_child(c)
 		c.setup(e[0], load("res://assets/%s.webp" % e[1]), WATER, e[2], true, frame_tex, font, sh_living, noise)
 		c.picked.connect(_pick)
@@ -163,16 +163,16 @@ func _layout() -> void:
 	petals.emission_rect_extents = Vector2(vs.x * 0.2, vs.y * 0.45)
 	ripple.material.set_shader_parameter("aspect", vs.x / vs.y)
 	var gap := 34.0
-	var s := minf(vs.x / (3.0 * FQCard.W + 4.0 * gap), vs.y * 0.3 / FQCard.H)
+	var s := minf(vs.x / (3.0 * FQPreviewCard.W + 4.0 * gap), vs.y * 0.3 / FQPreviewCard.H)
 	s = minf(s, 2.1 if tall else 1.35)   # (a phone: the view is tall and narrow, so cards can grow)
 	k = s
 	var rows := [[enemies, vs.y * (0.26 if not tall else 0.25)], [allies, vs.y * (0.62 if not tall else 0.58)]]
 	for row in rows:
 		var list: Array = row[0]
 		for i in list.size():
-			var c: FQCard = list[i]
+			var c: FQPreviewCard = list[i]
 			c.scale = Vector2.ONE * s
-			var cx := vs.x / 2.0 + (i - 1) * (FQCard.W * s + gap)
+			var cx := vs.x / 2.0 + (i - 1) * (FQPreviewCard.W * s + gap)
 			c.position = Vector2(cx, row[1]) - c.size / 2.0
 			c.home = c.position
 	var bs := 1.0 if not tall else s * 1.15   # buttons grow with the cards on a phone
@@ -182,16 +182,16 @@ func _layout() -> void:
 		b.scale = Vector2.ONE * bs
 		b.position = Vector2(vs.x / 2.0 + (i - 1.5) * step + 9.0 * bs, vs.y * (0.86 if not tall else 0.8))
 
-func center_of(c: FQCard) -> Vector2:
+func center_of(c: FQPreviewCard) -> Vector2:
 	return c.home + c.size / 2.0
 
-func _pick(c: FQCard) -> void:
+func _pick(c: FQPreviewCard) -> void:
 	if not c.alive(): return
 	for e in enemies: e.ring.visible = false
 	c.ring.visible = true
 	target = c
 
-func _first_alive() -> FQCard:
+func _first_alive() -> FQPreviewCard:
 	for e in enemies:
 		if e.alive(): return e
 	return null
@@ -218,7 +218,7 @@ func _on_reset() -> void:
 	for e in enemies: e.revive()
 	_pick(enemies[0])
 
-func jab(from: FQCard, to: FQCard) -> void:
+func jab(from: FQPreviewCard, to: FQPreviewCard) -> void:
 	var a := center_of(from)
 	var b := center_of(to)
 	var dir := (b - a).normalized()
@@ -231,7 +231,7 @@ func jab(from: FQCard, to: FQCard) -> void:
 	_impact(to, b, dir, randi_range(380, 460), 1.0)
 	await get_tree().create_timer(0.5).timeout
 
-func monsoon(from: FQCard) -> void:
+func monsoon(from: FQPreviewCard) -> void:
 	var vs := get_viewport_rect().size
 	var rise := create_tween().set_parallel()
 	rise.tween_property(from, "position", from.home + Vector2(0, -26), 0.5).set_trans(Tween.TRANS_SINE)
@@ -275,7 +275,7 @@ func monsoon(from: FQCard) -> void:
 	back.tween_property(from, "modulate", Color.WHITE, 0.5)
 	await get_tree().create_timer(0.8).timeout
 
-func _impact(to: FQCard, at: Vector2, dir: Vector2, dmg: int, power: float) -> void:
+func _impact(to: FQPreviewCard, at: Vector2, dir: Vector2, dmg: int, power: float) -> void:
 	to.take_hit(dir, power)
 	bloom(at, power)
 	splash(at, dir, int(34 * power), power)

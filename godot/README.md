@@ -2,7 +2,19 @@
 
 The move from the browser to Godot 4.7 (see `PLAN.md`). Open this folder (`godot/`) in Godot 4.7 or newer and press Play (F5).
 
-## The battle board (`scenes/battle.tscn`, the main scene)
+## The menus (`scenes/game.tscn`, the main scene)
+
+The browser's screen flow (`scripts/game.gd`, `FQGame`): **Home** -> **Casual Battle** (stage list and the fight
+briefing: Easy / Hard / Chaos, your best with its team, how to win, recommended team, every enemy and its moves) ->
+**Choose your team** -> the battle board -> its result screen (Play again, Change party, Export log), and back.
+Ascension, Gauntlet, Characters and Tutorials are shown on Home but not ported yet. The menu pieces (parchment
+buttons, paper panels, section rules, tags) are in `ui/menu_kit.gd` (`FQMenu`). Best scores are saved in
+`user://records.cfg` (`scripts/records.gd`), with the browser's keys.
+
+Options after `--`: `--menu=home|stages|team`, `--enc=desertHard`, `--team=DRLa,Saffra`, `--start` (straight into the
+fight), and for a screenshot `--shot=out.png --scroll=700`. A phone-shaped window gets a 450x800 menu canvas.
+
+## The battle board (`scenes/battle.tscn`)
 
 A real fight run by the ported engine (Meadow Scuffle with DRLa, Jello and Erlyn unless told otherwise), in the
 browser game's look: painted card frames, intent plaques, the turn plate, ability buttons, SP coins and the timeline.
@@ -14,11 +26,12 @@ browser game's look: painted card frames, intent plaques, the turn plate, abilit
   ability again to use it.
 - Hover (mouse) or long press (finger) on an ability, an enemy move, a buff, the HP bar, a gauge or a turn token
   for details. Right click or long press on a card opens its profile.
-- Corner buttons: **Auto**, **Fast**, **Leave** (a new fight for now), **Options**, **Sound**; on a phone also **Log**.
+- Corner buttons: **Auto**, **Fast**, **Leave** (back to the team screen; a new fight when the board runs on its own), **Options**, **Sound**; on a phone also **Log**.
+- The end of a fight: the browser's result card (`ui/result_card.gd`): stats table (`ui/stat_table.gd`, reusable for Gauntlet runs) with Top damage / Best support / Front line ribbons, score, grade and best (victories), Play again, Change party, Export log (JSON in `user://logs`).
 - A wide window gets the desktop layout (1600x900); an upright one (a phone) gets the portrait layout (720x1280).
 
 Options after `--` on the command line: `--team=Godking,Saffra,Polar --enc=desertHard --seed=7 --auto`,
-`--skins=DRLa:ascended,Jello:chaos` (Ascended and Chaos frames).
+`--skins=DRLa:ascended,Jello:chaos` (Ascended and Chaos frames), `--nosave` (the result screen leaves saved bests alone).
 For a screenshot: `--shot=out.png --steps=5 --pick=1` plays 5 actions on Auto, chooses ability 1, saves and quits;
 add `--hover=intent` or `--hover=ability` for an info box, `--profile=0` for a profile, `--log` for the phone's log.
 
@@ -38,7 +51,8 @@ add `--hover=intent` or `--hover=ability` for an info box, `--profile=0` for a p
 ## Other pieces
 
 - `engine/`: the rules, ported line for line from `js/engine/` (battle, passives, Auto, texts, Gauntlet, perks, Ascension)
-- `tests/`: `godot --headless --path godot -s res://tests/run_tests.gd`, checked against records written by
+- `tests/`: `godot --headless --path godot -s res://tests/run_tests.gd` (engine), `battle_screen_smoke.gd` and
+  `menu_smoke.gd` (screens, run the same way), the engine checked against records written by
   `node tools/godot-golden.js`
 - `data/`: the game data as JSON (`node tools/godot-data.js`); `assets/`: copies of the art (`tools/godot-assets.sh`).
   Body text uses Alegreya (SIL Open Font License, `assets/fonts/OFL-Alegreya.txt`).

@@ -20,6 +20,9 @@ static var characters: Array
 static var enemies: Dictionary
 static var encounters: Dictionary
 static var ENEMY_ART: Dictionary
+static var ENCOUNTER_GUIDE: Dictionary   # stage screen: how to win and the recommended team, per base encounter
+static var ENCOUNTER_GUIDE_NOTE: String
+static var CHAOS_TIP: String
 static var relics: Dictionary
 static var SKINS: Dictionary
 static var ALPHA: Dictionary
@@ -55,6 +58,9 @@ static func ensure() -> void:
 	enemies = e.enemies
 	encounters = e.encounters
 	ENEMY_ART = e.ENEMY_ART
+	ENCOUNTER_GUIDE = e.get("ENCOUNTER_GUIDE", {})
+	ENCOUNTER_GUIDE_NOTE = e.get("ENCOUNTER_GUIDE_NOTE", "")
+	CHAOS_TIP = str(e.get("CHAOS_TIP", ""))
 	relics = read("relics")
 	SKINS = read("skins").SKINS
 	var a: Dictionary = read("alpha")
@@ -100,3 +106,14 @@ static func character(name: String):
 		if c.name == name:
 			return c
 	return null
+
+
+## The alpha's rules: who can be picked and which fights are open (data/alpha.js isPlayable / isFightOpen).
+static func is_playable(c: Dictionary) -> bool:
+	ensure()
+	return ALPHA.characters.has(c.name)
+
+
+static func is_fight_open(id: String) -> bool:
+	ensure()
+	return bool(encounters[id].get("alpha", false))
