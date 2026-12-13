@@ -920,12 +920,31 @@ test("turn order counts actions and projects the next turns", () => {
 
 test("speed timeline: a faster unit acts first and more often", () => {
   const s = FG.startBattle(team(), FG.encounters.meadow, 1, { autoEnemies: false });
-  const fastest = s.allies.concat(s.enemies).sort((a, b) => b.stats.spd - a.stats.spd)[0];
+  const fastest = s.allies.slice().sort((a, b) => b.stats.spd - a.stats.spd)[0];   // enemies never open a fight: the fastest ally does
   assert.strictEqual(FG.turnOrder(s, 12).list[0].id, fastest.id);
   const a = s.allies[0]; a.stats.spd = 300; FG.resetTimeline(s);
   const list = FG.turnOrder(s, 10).list.map(t => t.id);
   assert.strictEqual(list[0], a.id);
   assert.ok(list.filter(id => id === a.id).length >= 3);
+});
+
+test("enemies never open a fight or a wave: every ally acts before the first enemy turn, however fast they are", () => {
+  for (const id of ["alphaEasy", "briarChaos", "desert"]) {
+    const s = FG.startBattle([char("Soloko"), char("Knotanother"), char("Godking")], FG.encounters[id], 3, { autoEnemies: false });   // three slow allies
+    assert.ok(s.enemies.some(e => e.stats.spd > 100));
+    const first = FG.turnOrder(s, 12).list.map(t => t.id);
+    const firstEnemy = first.findIndex(id => id.startsWith("enemy"));
+    assert.ok(s.allies.every(a => first.indexOf(a.id) < firstEnemy), `${id}: ${first.join(",")}`);
+  }
+  const s = FG.startBattle([char("Soloko"), char("Knotanother"), char("Godking")], FG.encounters.desert, 3);
+  for (const e of s.enemies) { e.hp = 1; }
+  let g = 0; while (s.waveIndex === 0 && s.phase === "player" && g++ < 50) { const a = FG.autoChoose(s); FG.act(s, a.key, a.targetId); }
+  for (let k = 0; k < 4 && s.phase === "player"; k++) { const a = FG.autoChoose(s); FG.act(s, a.key, a.targetId); }   // play into wave 2
+  const w = s.events.findIndex(e => e.type === "wave" && e.index === 1);
+  const after = s.events.slice(w).filter(e => e.type === "act" && !e.passive);
+  const firstEnemyAct = after.findIndex(e => e.casterId.startsWith("enemy"));
+  const actedBefore = new Set(after.slice(0, firstEnemyAct < 0 ? after.length : firstEnemyAct).map(e => e.casterId));
+  assert.ok(s.allies.filter(a => a.alive).every(a => actedBefore.has(a.id)), "wave 2: the allies act first too");
 });
 
 test("turn manipulation: shiftTurn moves a unit earlier or later; speed buffs count", () => {

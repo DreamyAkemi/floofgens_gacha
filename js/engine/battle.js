@@ -104,9 +104,17 @@ const spawnWave = state => {
   state.enemies = state.encounter.waves[state.waveIndex].map((id, i) => FG.createEnemy(id, i, state.waveIndex, state.encounter.scale));
   log(state, `Wave ${state.waveIndex + 1}: ${state.enemies.map(e => e.name).join(", ")}`);
   emit(state, { type: "wave", index: state.waveIndex });
+  if (!state.encounter.ambush) holdEnemies(state);
   planIntents(state);
   runHooks(state, "waveStart");
   if (state.encounter.orb) setupOrb(state);
+};
+
+// Enemies never open a fight (or a new wave): each one's first turn comes after every living ally's next turn, however fast it is.
+// (A fight with `ambush: true` would let them strike first; none does yet.)
+const holdEnemies = state => {
+  const ahead = Math.max(0, ...living(state.allies).map(eta));
+  for (const e of state.enemies) e.dist = Math.max(e.dist, ahead * SPD(e));   // a tie goes to the allies
 };
 
 const log = (state, text) => state.log.push(text);

@@ -114,10 +114,9 @@ FG.openEnemyInfo = unit => {
   const moves = moveHtml(unit.moves || def.moves);
   const rage = def.enrage && !unit.enraged ? `<h3 class="wide">Below ${Math.round(def.enrage.at * 100)}% HP: enraged</h3>
     <p class="muted">${FG.escapeText(def.enrage.note || "It gets faster and stronger, and switches to these moves:")}</p>${moveHtml(def.enrage.moves)}` : "";
-  const asc = FG.ascendedOf ? FG.ascendedOf(c) : null;   // an Ascended skin: gold frame and the element's particles
   FG.$("detail").innerHTML = `
     <div class="detail">
-      <img src="${def.image || FG.enemyArt(def, !!def.boss || unit.maxHp > 2000)}" alt="${FG.escapeText(unit.name)}">
+      <img src="${def.image || FG.enemyArt(def, FG.isBossUnit(unit))}" alt="${FG.escapeText(unit.name)}">
       <div>
         <div class="eyebrow">ENEMY</div>
         <h2>${FG.escapeText(unit.name)}</h2>
