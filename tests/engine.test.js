@@ -584,14 +584,14 @@ test("Chaos Orb: at 0 the carrier unleashes its Cataclysm and the count starts o
 });
 
 test("Chaos Orb: weakness hits crack it; shattered, the carrier is Staggered (loses its turn, takes more damage)", () => {
-  const enc = { ...FG.encounters.briarChaos, waves: [FG.encounters.briarChaos.waves[1]] };
+  const enc = { ...FG.encounters.desertChaos, waves: [FG.encounters.desertChaos.waves[1]] };
   const t = FG.startBattle(["Polar", "DRLa", "Soloko"].map(char), enc, 5);
   const boss = t.enemies.find(e => e.id === t.orb.carrierId), polar = t.allies[0];
   const hit = el => FG.engine.dealDamage(t, polar, { name: "x", damageType: "physical", element: el, power: 100, target: "enemy" }, boss, {});
   hit("Fire"); assert.strictEqual(t.orb.crack, 0, "not a weakness: no crack");
-  hit("Wind"); assert.ok(t.orb.crack > 0, "Wind is a weakness: cracks");
+  hit("Water"); assert.ok(t.orb.crack > 0, "Water is a weakness: cracks");
   t.orb.count = 3;
-  t.orb.crack = t.orb.crackMax - 1; hit("Wind");
+  t.orb.crack = t.orb.crackMax - 1; hit("Water");
   assert.strictEqual(t.orb.crack, 0); assert.strictEqual(t.orb.count, t.orb.max, "count starts over");
   assert.ok(boss.effects.some(e => e.type === "stun"), "Staggered");
   // its next turn is skipped
@@ -601,6 +601,39 @@ test("Chaos Orb: weakness hits crack it; shattered, the carrier is Staggered (lo
   FG.engine.nextTurn(t);
   assert.ok(t.events.slice(from).some(e => e.type === "skip" && e.targetId === boss.id && e.reason === "staggered"), "loses its turn");
   assert.ok(!boss.effects.some(e => e.type === "stun"), "then it is over");
+});
+
+test("Chaos Orb: each fight's orb cracks its own way (DoT and Rats; reactions; Fire / Dark with Burn double; denied attacks)", () => {
+  const wave2 = id => ({ ...FG.encounters[id], waves: [FG.encounters[id].waves[FG.encounters[id].waves.length - 1]] });
+  const hitOn = (t, by, carrier, extra = {}, opts = {}) => FG.engine.dealDamage(t, by, { name: "x", damageType: "magic", element: "Light", power: 100, target: "enemy", ...extra }, carrier, opts);
+  // Meadow: a plain hit does nothing; Burn ticks and Rat explosions crack
+  let t = FG.startBattle(["Jello", "Saffra", "Erlyn"].map(char), FG.encounters.alphaEasyChaos, 3);
+  let c = t.enemies.find(e => e.id === t.orb.carrierId);
+  for (const el of ["Fire", "Light", "Wind", "Earth", "Water", "Dark", "Thunder"]) hitOn(t, t.allies[0], c, { element: el });
+  assert.strictEqual(t.orb.crack, 0, "Meadow: plain hits do not crack");
+  hitOn(t, t.allies[1], c, { element: "Fire" }, { dot: true }); const afterBurn = t.orb.crack; assert.ok(afterBurn > 0, "Burn tick cracks");
+  hitOn(t, t.allies[0], c, { rats: true }); assert.ok(t.orb.crack > afterBurn, "Rats crack");
+  // Titan: only reactions
+  t = FG.startBattle(["Knotanother", "DRLa", "Polar"].map(char), wave2("alphaHardChaos"), 3);
+  c = t.enemies.find(e => e.id === t.orb.carrierId);
+  hitOn(t, t.allies[0], c, { element: "Light" }); assert.strictEqual(t.orb.crack, 0, "Titan: a normal hit does not crack");
+  hitOn(t, t.allies[0], c, { reaction: true }); assert.ok(t.orb.crack > 0, "a counter cracks");
+  // Frost: Fire / Dark hits; a Burn tick counts double
+  t = FG.startBattle(["Saffra", "Godking", "Oarebt"].map(char), wave2("frostChaos"), 3);
+  c = t.enemies.find(e => e.id === t.orb.carrierId);
+  hitOn(t, t.allies[2], c, { element: "Light" }); assert.strictEqual(t.orb.crack, 0, "Frost: Light does not crack");
+  const before = c.hp; hitOn(t, t.allies[0], c, { element: "Fire" }); const fire = t.orb.crack; assert.ok(fire > 0 && fire === before - c.hp, "Fire cracks 1:1");
+  const b2 = c.hp; hitOn(t, t.allies[0], c, { element: "Fire" }, { dot: true }); assert.strictEqual(t.orb.crack - fire, 2 * (b2 - c.hp), "Burn counts double");
+  // Briar: dodges, Covers and fully shielded hits; each is a share of the bar
+  t = FG.startBattle(["Polar", "Soloko", "Knotanother"].map(char), wave2("briarChaos"), 3);
+  const enemy = t.enemies.find(e => !e.boss);
+  const [polar, soloko] = t.allies;
+  FG.engine.applyEffect(t, soloko, soloko, { type: "shield", power: 100000, scale: "def" });
+  soloko.effects.find(e => e.type === "shield").value = 100000;
+  FG.engine.dealDamage(t, enemy, { name: "y", damageType: "physical", element: "Earth", power: 100, target: "enemy" }, soloko, {});
+  assert.ok(Math.abs(t.orb.crack - FG.encounters.briarChaos.orb.crackBy.deny * t.orb.crackMax) < 1, "a fully shielded hit cracks");
+  FG.engine.dealDamage(t, enemy, { name: "y", damageType: "physical", element: "Earth", power: 100, target: "enemy" }, polar, {});
+  assert.ok(Math.abs(t.orb.crack - FG.encounters.briarChaos.orb.crackBy.deny * t.orb.crackMax) < 1, "a hit that lands does not");
 });
 
 test("Chaos Orb: Event Horizon wipes Shields and generic buffs (named ones stay); Absolute Zero puts the unshielded to sleep", () => {

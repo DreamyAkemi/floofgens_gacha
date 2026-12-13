@@ -401,27 +401,34 @@ FG.HARD_FIGHTS.briar = {
 // the Hard scale) and a Chaos Orb on the boss (`orb`, see the Chaos Orb in js/engine/battle.js): a countdown of actions to its
 // Cataclysm, which wipes a party that has not prepared for it (Shields, buffs, heals held back, Cover, dodges), and a crack bar
 // filled by hits on the carrier's weaknesses (shatter it to Stagger the carrier).
-//   orb: { carrier (enemy id; default: the boss), countdown (actions), crack (share of the carrier's Max HP), cataclysm }
+//   orb: { carrier (enemy id; default: the boss), countdown (actions), crack (share of the carrier's Max HP), crackBy (what cracks it,
+//          see orbDamage in battle.js; default { weak: 1 }), crackText ("... on <carrier>", for the tooltip), cataclysm }
 //   cataclysm: { name, say, moves (enemy moves, played in order), purge, sleepUnshielded }: see `cataclysm` in battle.js
 // Tuned so the in-game Auto (FG.smartChoose) rarely wins on Chaos (Easy: Auto wins every time; Hard: about 60% of teams).
 FG.CHAOS_FIGHTS = {
-  alphaEasy: { tip: "Chaos: the orb rides the Bolt Beetle. Stampede Hum doubles every enemy's damage for 2 turns: have Shields, Guard or a Cover up, or kill something first. If the Beetle falls, the orb jumps to another monster.", mult: { hp: 1.3, atk: 1.3, spd: 1.1 }, par: 66,
-    orb: { carrier: "boltBeetle", countdown: 14, crack: 0.35, cataclysm: { name: "Stampede Hum", say: "The meadow stampedes!",
-      moves: [{ name: "Stampede Hum", target: "self", effects: [{ type: "damageDealt", value: 1, duration: 2, to: "allies" }] }] } } },
-  alphaHard: { tip: "Chaos: Event Horizon wipes every Shield and generic buff your party has, then hits everyone very hard. Buffing just before it is wasted: be at full HP, and Shield again right after.", mult: { hp: 1.2, atk: 1.2, spd: 1.1 }, par: 108,
-    orb: { countdown: 16, crack: 0.2, cataclysm: { name: "Event Horizon", say: "The Void swallows the light!", purge: true,
-      moves: [{ name: "Event Horizon", damageType: "magic", power: 240, element: "Dark", target: "allEnemies", heavy: true }] } } },
-  desert: { tip: "Chaos: Quicksand takes 80% of everyone's Max HP and leaves a huge Venom that bursts 2 turns later: it is a wipe unless you shatter the orb first. If it lands, Shield or heal before the burst, or kill the Tyrant (its Venom fades with it).", mult: { hp: 1.2, atk: 1.2, spd: 1.1 }, par: 98,
-    orb: { countdown: 16, crack: 0.2, cataclysm: { name: "Quicksand", say: "The dunes swallow everything!",
-      moves: [{ name: "Quicksand", damageType: "physical", maxHpShare: 0.8, element: "Earth", target: "allEnemies", heavy: true, effects: [{ type: "venom", power: 380, duration: 2, replace: true }] }] } } },
-  frost: { tip: "Chaos: Absolute Zero hits everyone very hard, and anyone without a Shield up falls asleep. Shield the party before it lands.", mult: { hp: 1.45, atk: 1.5, spd: 1.1 }, par: 96,
-    orb: { countdown: 16, crack: 0.2, cataclysm: { name: "Absolute Zero", say: "Everything freezes!", sleepUnshielded: true,
-      moves: [{ name: "Absolute Zero", damageType: "magic", power: 450, element: "Water", target: "allEnemies", heavy: true }] } } },
-  briar: { tip: "Chaos: Execution fires two huge shots at your two lowest-HP allies. Keep everyone topped up, and have Cut In, Cover or Waltz ready.", mult: { hp: 1.3, atk: 1.3, spd: 1.1 }, par: 96,
-    orb: { countdown: 16, crack: 0.2, cataclysm: { name: "Execution", say: "Captain Thistle: \"Line them up!\"",
-      moves: [{ name: "Execution", damageType: "physical", power: 560, element: "Earth", target: "lowest", count: 2, heavy: true }] } } },
+  alphaEasy: { tip: "Chaos: the orb rides the Bolt Beetle and only Burn, Venom and Rat explosions on it crack it (Saffra, Jello). Stampede Hum takes half of everyone's Max HP and doubles every enemy's damage for 2 turns: shatter it first, or have Shields and DMG Res up. If the Beetle falls, the orb jumps to another monster.", mult: { hp: 1.3, atk: 1.3, spd: 1.1 }, par: 66,
+    orb: { carrier: "boltBeetle", countdown: 14, crack: 0.12, crackBy: { dot: 1, rats: 1 }, crackText: "Burn, Venom and Rat explosions on",
+      cataclysm: { name: "Stampede Hum", say: "The meadow stampedes!",
+        moves: [{ name: "Stampede", damageType: "physical", maxHpShare: 0.5, element: "Earth", target: "allEnemies", heavy: true },
+          { name: "Stampede Hum", target: "self", effects: [{ type: "damageDealt", value: 1, duration: 2, to: "allies" }] }] } } },
+  alphaHard: { tip: "Chaos: only counters, follow-ups, Ripostes and Pyre Ward flares crack the Titan's orb (Knotanother, DRLa, Polar, Saffra). Event Horizon wipes every Shield and generic buff your party has, then takes 85% of everyone's Max HP: be at full HP, keep DMG Res up, and heal right after.", mult: { hp: 1.2, atk: 1.2, spd: 1.1 }, par: 108,
+    orb: { countdown: 16, crack: 0.09, crackBy: { reaction: 1 }, crackText: "counters, follow-ups, Ripostes and Pyre Ward flares on",
+      cataclysm: { name: "Event Horizon", say: "The Void swallows the light!", purge: true,
+        moves: [{ name: "Event Horizon", damageType: "magic", maxHpShare: 0.85, element: "Dark", target: "allEnemies", heavy: true }] } } },
+  desert: { tip: "Chaos: hits on the Tyrant's Water and Light weaknesses crack its orb (DRLa, Jello, Oarebt). Quicksand takes 80% of everyone's Max HP and leaves a huge Venom that bursts 2 turns later: a wipe unless you shatter the orb first. If it lands, Shield or heal before the burst, or kill the Tyrant (its Venom fades with it).", mult: { hp: 1.2, atk: 1.2, spd: 1.1 }, par: 98,
+    orb: { countdown: 16, crack: 0.2, crackBy: { weak: 1 }, crackText: "Water and Light hits on",
+      cataclysm: { name: "Quicksand", say: "The dunes swallow everything!",
+        moves: [{ name: "Quicksand", damageType: "physical", maxHpShare: 0.8, element: "Earth", target: "allEnemies", heavy: true, effects: [{ type: "venom", power: 380, duration: 2, replace: true }] }] } } },
+  frost: { tip: "Chaos: Fire and Dark hits crack the Matron's orb, and Burn ticks crack it twice as hard (Saffra, Godking). Absolute Zero takes 70% of everyone's Max HP, and anyone without a Shield up falls asleep: shatter it, or Shield the party before it lands.", mult: { hp: 1.45, atk: 1.5, spd: 1.1 }, par: 96,
+    orb: { countdown: 16, crack: 0.15, crackBy: { elements: ["Fire", "Dark"], dot: 2 }, crackText: "Fire and Dark hits (Burn counts double) on",
+      cataclysm: { name: "Absolute Zero", say: "Everything freezes!", sleepUnshielded: true,
+        moves: [{ name: "Absolute Zero", damageType: "magic", maxHpShare: 0.7, element: "Water", target: "allEnemies", heavy: true }] } } },
+  briar: { tip: "Chaos: the Captain's orb cracks a little each time his crew is denied: an attack dodged, taken by a Cover or Cut In, or soaked whole by a Shield (Polar, Soloko, Knotanother). Execution fires two shots of 130% Max HP at your two lowest-HP allies: shatter it, or have Cut In, Cover, Waltz or big Shields ready.", mult: { hp: 1.5, atk: 1.43, spd: 1.1 }, par: 96,
+    orb: { countdown: 16, crack: 1, crackBy: { deny: 0.06 }, crackText: "attacks dodged, Covered or fully Shielded against your party, from",
+      cataclysm: { name: "Execution", say: "Captain Thistle: \"Line them up!\"",
+        moves: [{ name: "Execution", damageType: "physical", maxHpShare: 1.3, element: "Earth", target: "lowest", count: 2, heavy: true }] } } },
 };
-FG.CHAOS_TIP = "Chaos: stronger enemies, and a Chaos Orb on the boss. Every action counts it down; at 0 the boss unleashes its Cataclysm, which wipes an unprepared party. Hitting the orb carrier's weaknesses cracks it: shatter it and the carrier is Staggered (loses its turn, takes 30% more damage).";
+FG.CHAOS_TIP = "Chaos: stronger enemies, and a Chaos Orb on the boss. Every action counts it down; at 0 the boss unleashes its Cataclysm, which all but wipes your party. Each orb cracks only one way (see below), so bring the right characters: shatter it and the carrier is Staggered (loses its turn, takes 30% more damage) and the count starts over.";
 FG.buildHardFights = () => {
   for (const [id, h] of Object.entries(FG.HARD_FIGHTS)) {
     const base = FG.encounters[id];

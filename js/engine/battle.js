@@ -516,8 +516,9 @@ const useAbilityNow = (state, caster, ability, targets) => {
       for (const { unit, mult } of hits) {   // an enemy's single-target hit on a covered ally lands on the protector instead (area attacks are not stopped)
         if (!(ability.damageType && (ability.power || ability.maxHpShare))) continue;
         const t = caster.side === "enemy" && ability.target !== "allEnemies" ? FG.coverRedirect(state, [unit])[0] : unit;
+        if (t !== unit && state.orb) orbDeny(state, t);   // Chaos Orb (Briar): a Cover or Cut In took the hit
         const roll = dodgeRoll(state, caster, ability, t);   // Polar / [Waltz]: the attack may miss
-        if (roll && roll.dodged) { dodged.add(t); continue; }
+        if (roll && roll.dodged) { dodged.add(t); if (state.orb) orbDeny(state, t); continue; }
         dealDamage(state, caster, ability, t, { mult: mult * (roll ? roll.taken : 1) });
         if (roll) roll.done();
       }
@@ -612,7 +613,8 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   if (target.side === "ally" && !target.isSummon && hpBefore > target.hp) runHooks(state, "allyHpLost", target, hpBefore - target.hp);   // Saffra's [Pyre]
   if (caster.side === "ally") { runHooks(state, "damageDealt", caster, target, remaining); if (state.actionHits && target.side === "enemy" && !target.isSummon) state.actionHits.push(target); }
   if (state.endless && !target.isSummon) FG.Endless.itemHooks(state, "hit", [caster, target, remaining]);   // Endless items (lifesteal, kills...)
-  if (state.orb && weak && caster.side === "ally" && target.id === state.orb.carrierId) crackOrb(state, caster, target, amount);   // Chaos Orb: weakness hits crack it
+  if (state.orb && caster.side === "ally" && target.id === state.orb.carrierId) orbDamage(state, ability, amount, weak, element, opts);   // Chaos Orb: the right hits crack it
+  if (state.orb && caster.side === "enemy" && target.side === "ally" && amount > 0 && remaining === 0 && !target.isSummon) orbDeny(state, target);   // Chaos Orb (Briar): a hit a Shield soaked whole
   if (target.hp === 0) {
     if (target.isSummon) { killSummon(state, target, "enemy"); return; }
     runHooks(state, "unitDown", target);
@@ -1111,14 +1113,34 @@ const moveOrb = state => {
   log(state, `The Chaos Orb moves to ${next.name}`);
   orbEvent(state, "move");
 };
-const crackOrb = (state, caster, target, amount) => {
-  const o = state.orb;
-  o.crack += amount;
+// What cracks it is the fight's `crackBy` (default: hits on the carrier's weaknesses). Each rule is a multiplier on the
+// damage it counts: weak (weakness hits), elements + elementMult (hits of those elements), dot (Burn and Venom ticks),
+// rats (Jello's Rat explosions), reaction (counters, follow-ups, Ripostes, Pyre Ward); deny (share of the crack bar for
+// each enemy attack on an ally that a dodge, Cover / Cut In or a Shield took whole).
+const orbRules = state => state.encounter.orb.crackBy || { weak: 1 };
+const orbDamage = (state, ability, amount, weak, element, opts) => {
+  const r = orbRules(state);
+  let n = 0;
+  if (r.weak && weak) n = Math.max(n, r.weak);
+  if (r.elements && r.elements.includes(element)) n = Math.max(n, r.elementMult || 1);
+  if (r.dot && opts.dot) n = Math.max(n, r.dot);
+  if (r.rats && ability.rats) n = Math.max(n, r.rats);
+  if (r.reaction && ability.reaction) n = Math.max(n, r.reaction);
+  if (n > 0) crackOrb(state, amount * n);
+};
+const orbDeny = (state, ally) => {
+  const r = orbRules(state);
+  if (r.deny && ally.side === "ally" && orbCarrier(state)) crackOrb(state, state.orb.crackMax * r.deny);
+};
+const crackOrb = (state, points) => {
+  const o = state.orb, target = orbCarrier(state);
+  if (!target) return;
+  o.crack += points;
   if (o.crack < o.crackMax) { orbEvent(state, "crack"); return; }
   log(state, `  The Chaos Orb shatters! ${target.name} is staggered`);
   o.crack = 0; o.count = o.max; o.lastAction = state.actionCount;
   orbEvent(state, "shatter");
-  applyEffect(state, caster, target, { type: "buff", id: "staggered", duration: 1, skipTick: state.current === target });   // hit during its own action: still loses the next turn
+  applyEffect(state, target, target, { type: "buff", id: "staggered", duration: 1, skipTick: state.current === target });   // hit during its own action: still loses the next turn
 };
 const orbTick = state => {
   const o = state.orb;

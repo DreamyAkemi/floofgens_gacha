@@ -135,7 +135,7 @@
     buildEnemyRow();
     drawPerks();
     chatSay({ system: run ? `Round ${run.round}: ${S.enemies.map(e => e.name).join(", ")} (${S.endless.queue.length} more to come)` : `Wave 1: ${S.enemies.map(e => e.name).join(", ")}` });
-    if (S.orb) { const c = S.enemies.find(e => e.id === S.orb.carrierId); if (c) chatSay({ system: `${c.name} carries a Chaos Orb: ${S.orb.name} in ${S.orb.count} actions. Hit its ${FG.weaknessList(c).join(" or ")} weakness to crack it` }); }
+    if (S.orb) { const c = S.enemies.find(e => e.id === S.orb.carrierId); if (c) chatSay({ system: `${c.name} carries a Chaos Orb: ${S.orb.name} in ${S.orb.count} actions. ${orbHow(c)}` }); }
     fitStage();
     fitNames();
     const setFast = on => { fast = on; FG.$("fast-btn").classList.toggle("on", fast); FG.$("p-fast").classList.toggle("on", fast); applySpeed(); };
@@ -316,6 +316,12 @@
     card.appendChild(el);
   };
 
+  const orbHow = carrier => {   // one line for the chat: what cracks this fight's orb
+    const cfg = encounter.orb, r = (cfg && cfg.crackBy) || { weak: 1 };
+    if (r.deny) return "Deny its crew's attacks (dodge, Cover, full Shields) to crack it";
+    if (r.weak && Object.keys(r).length === 1) return `Hit its ${FG.weaknessList(carrier).join(" or ")} weakness to crack it`;
+    return `Only ${cfg.crackText} it crack it`;
+  };
   // The orb breaking: a white flash, purple shards flying out from where it sits, and a big "Shattered!" stamp on the card.
   const shatterBurst = card => {
     const box = document.createElement("div");
@@ -631,6 +637,10 @@
   const orbInfo = () => {   // the Chaos Orb: what its Cataclysm does, when, and how far it is cracked
     const o = orbView, carrier = S.enemies.find(e => e.id === o.carrierId), cfg = encounter.orb;
     const weak = carrier ? FG.weaknessList(carrier) : [];   // natural weaknesses and any implanted one
+    const rules = (cfg && cfg.crackBy) || { weak: 1 }, deny = Boolean(rules.deny), name = carrier ? FG.escapeText(carrier.name) : "its carrier";
+    const how = deny ? `The orb cracks by ${Math.round(rules.deny * 100)}% each time an enemy attack is denied: dodged, taken by a Cover or Cut In, or soaked whole by a Shield.`
+      : rules.weak && Object.keys(rules).length === 1 ? `Hit ${name} with ${weak.length ? weak.map(el => `<span class="pop-el">${FG.elementIcon(el)} <b>${el}</b></span>`).join(" or ") : "its weaknesses"} damage. Every point of it cracks the orb; ${o.crackMax} shatters it. Nothing else cracks it.`
+      : `Only <b>${FG.escapeText(cfg.crackText || "weakness hits on")} ${name}</b> crack the orb: every point of that damage counts, and ${o.crackMax} shatters it.`;
     const c = cfg && cfg.cataclysm, what = c ? c.moves.map(m => FG.richText(FG.describeAbility(m.target === "lowest" ? { ...m, target: "enemy" } : m, "enemy"))).join(" ") : "";
     const extra = c && c.purge ? "First, every Shield and generic buff on your party is wiped. " : "";
     const after = c && c.sleepUnshielded ? " Anyone without a Shield up when it begins is inflicted with Asleep." : "";
@@ -639,8 +649,8 @@
       <div class="pop-meta">${carrier ? FG.escapeText(carrier.name) : ""} · unleashed in ${o.count} action${o.count === 1 ? "" : "s"} (yours and theirs)</div>
       <div class="desc">${extra}${what}${lowest}${after}</div>
       <div class="pop-sub">How to shatter it</div>
-      <div class="desc">Hit ${carrier ? FG.escapeText(carrier.name) : "its carrier"} with ${weak.length ? weak.map(el => `<span class="pop-el">${FG.elementIcon(el)} <b>${el}</b></span>`).join(" or ") : "its weaknesses"} damage. Every point of weakness damage cracks the orb; ${o.crackMax} of it shatters the orb.</div>
-      <div class="pop-row"><span>Cracked</span><b>${o.crack} / ${o.crackMax} (${Math.round(100 * o.crack / o.crackMax)}%)</b></div>
+      <div class="desc">${how}</div>
+      <div class="pop-row"><span>Cracked</span><b>${deny ? "" : `${o.crack} / ${o.crackMax} `}(${Math.round(100 * o.crack / o.crackMax)}%)</b></div>
       <div class="pop-note">Shatter it and ${carrier ? FG.escapeText(carrier.name) : "its carrier"} is Staggered: it loses its next turn and takes 30% more damage, and the count starts over. If the carrier falls, the orb moves to another enemy.</div>`;
   };
 
@@ -1031,7 +1041,7 @@
         orbView = ev.what === "gone" ? null : { carrierId: ev.carrierId, count: ev.count, max: ev.max, crack: ev.crack, crackMax: ev.crackMax, name: ev.name };
         drawOrb();
         const oc = orbView && cards[orbView.carrierId], ou = orbView && units[orbView.carrierId];
-        if (ev.what === "appear" && ou) chatSay({ system: `${ou.name} carries a Chaos Orb: ${ev.name} in ${ev.count} actions. Hit its ${FG.weaknessList(ou).join(" or ")} weakness to crack it` });
+        if (ev.what === "appear" && ou) chatSay({ system: `${ou.name} carries a Chaos Orb: ${ev.name} in ${ev.count} actions. ${orbHow(ou)}` });
         if (ev.what === "move" && ou) chatSay({ system: `The Chaos Orb moves to ${ou.name}` });
         if (ev.what === "tick" && ev.count <= 3 && oc) { FG.floatText(oc, `${ev.name} in ${ev.count}!`, "bad"); await sleep(250); }
         if (ev.what === "crack" && oc) {   // a weakness hit chips it: the orb shudders and says how far along the crack is

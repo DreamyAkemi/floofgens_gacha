@@ -40,7 +40,7 @@ FG.STACK_TYPES.rats.detonate = (state, caster, enemy, name = "Rat Swarm") => {
   const n = FG.engine.takeStacks(enemy, "rats");
   if (!n) return 0;
   FG.engine.emit(state, { type: "stacks", targetId: enemy.id, stackId: "rats", stackCount: 0 });
-  const hit = { name, damageType: "magic", element: "Light", power: FG.STACK_TYPES.rats.damagePerStack * n, target: "enemy", aoe: "blast", vfx: "ratExplosion", stacks: n };
+  const hit = { name, damageType: "magic", element: "Light", power: FG.STACK_TYPES.rats.damagePerStack * n, target: "enemy", aoe: "blast", vfx: "ratExplosion", stacks: n, rats: true };
   FG.engine.emit(state, { type: "act", casterId: caster.id, name: `${name} x${n}`, cost: 0, spGain: 0, passive: true, say: `Rats explode! (x${n})` });
   FG.engine.log(state, `${caster.name}: ${name} x${n}`);
   const hits = FG.engine.expandHits(state, caster, hit, [enemy]);
@@ -162,7 +162,7 @@ FG.PASSIVES.counter = {
     for (let i = 0; i < times && attacker.alive; i++) {
       FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Counter", cost: 0, spGain: 0, passive: true, counter: true, vfx: p.vfx || "counter", element: "Earth", dtype: "physical", approach: p.approach, say: `${owner.name} counters!` });
       FG.engine.log(state, `${owner.name}: Counter`);
-      const counter = { name: "Counter", damageType: "physical", element: "Earth", power, scale: p.scale, target: "enemy", vfx: p.vfx || "counter" };
+      const counter = { name: "Counter", damageType: "physical", element: "Earth", power, scale: p.scale, target: "enemy", vfx: p.vfx || "counter", reaction: true };
       FG.engine.allyReaction(state, owner, counter, () => FG.engine.singleHit(state, owner, counter, attacker, {}));   // a counter is an ally action: DRLa can follow it up
       FG.engine.gainEnergy(owner, p.energy);
     }
@@ -189,7 +189,7 @@ FG.PASSIVES.waitForIt = {
     FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Wait For It", cost: 0, spGain: 0, passive: true, cast: true, vfx: p.vfx || "followUp", element: "Water", dtype: "physical", approach: p.approach, say: "Wait for it..." });
     FG.engine.log(state, `${owner.name}: Wait For It (follow-up on ${marked.name})`);
     const power = state.endless ? FG.Endless.tweak(state, owner, "followUpPower", p.power) : p.power;   // Tide Pearl (Gauntlet)
-    FG.engine.singleHit(state, owner, { name: "Wait For It", damageType: "physical", element: "Water", power, target: "enemy", vfx: p.vfx || "followUp" }, marked, {});
+    FG.engine.singleHit(state, owner, { name: "Wait For It", damageType: "physical", element: "Water", power, target: "enemy", vfx: p.vfx || "followUp", reaction: true }, marked, {});
     FG.engine.gainEnergy(owner, p.energy);
   },
 };
@@ -301,7 +301,7 @@ FG.PASSIVES.kindling = {
     if (!ward || !attacker.alive) return;
     FG.engine.emit(state, { type: "act", casterId: owner.id, name: "Pyre Ward", cost: 0, spGain: 0, passive: true, counter: true, vfx: "saffraWardHit", approach: "ranged", element: "Fire", dtype: "magic", say: `${owner.name}'s ward flares!` });
     FG.engine.log(state, `${owner.name}: Pyre Ward`);
-    const hit = { name: "Pyre Ward", damageType: "magic", element: ward.element || "Fire", power: ward.power, target: "enemy", vfx: "saffraWardHit" };
+    const hit = { name: "Pyre Ward", damageType: "magic", element: ward.element || "Fire", power: ward.power, target: "enemy", vfx: "saffraWardHit", reaction: true };
     FG.engine.allyReaction(state, owner, hit, () => {
       FG.engine.singleHit(state, owner, hit, attacker, {});
       if (attacker.alive) FG.engine.applyEffect(state, owner, attacker, { type: "buff", id: "burn", duration: p.burnDuration, skipTick: true });   // given during the enemy's action: it still burns at the start of its next two turns
@@ -339,7 +339,7 @@ FG.PASSIVES.showoff = {
     const r = p.riposte;
     FG.engine.emit(state, { type: "act", casterId: owner.id, name: r.name, cost: 0, spGain: 0, passive: true, counter: true, vfx: r.vfx, element: owner.char.element, dtype: "physical", approach: "ranged", say: `${owner.name}: ${r.name}!` });
     FG.engine.log(state, `${owner.name}: ${r.name}`);
-    const hit = { name: r.name, damageType: "physical", element: owner.char.element, power: r.power, target: "enemy", vfx: r.vfx };
+    const hit = { name: r.name, damageType: "physical", element: owner.char.element, power: r.power, target: "enemy", vfx: r.vfx, reaction: true };
     const shots = state.endless ? FG.Endless.tweak(state, owner, "riposteShots", 1) : 1;   // Gauntlet: Showstopper fires twice
     FG.engine.allyReaction(state, owner, hit, () => { for (let i = 0; i < shots && attacker.alive; i++) FG.engine.singleHit(state, owner, hit, attacker, {}); });
   },
