@@ -32,3 +32,13 @@ for (const base of ["alphaEasy", "alphaHard", "desert", "frost", "briar"]) for (
 }
 write("battles.json", fights);
 console.log(`${fights.length} battles: ${fights.filter(f => f.result === "won").length} won`);
+
+// the lookahead player (the in-game Auto): fewer fights, it is slow
+const smart = [];
+[["alphaEasy", 0], ["desertHard", 2], ["frostChaos", 5], ["briar", 3], ["alphaHardChaos", 1], ["briarChaos", 4]].forEach(([encounter, t], i) => {
+  const team = TEAMS[t], seed = 500 + 11 * i;
+  const s = FG.autoFight(team.map(byName), FG.encounters[encounter], seed, { smart: true });
+  smart.push({ team, encounter, seed, smart: true, result: s.result, actionCount: s.actionCount, sp: s.sp, log: s.log, events: s.events });
+});
+write("smart-battles.json", smart);
+console.log(`${smart.length} smart battles: ${smart.filter(f => f.result === "won").length} won`);

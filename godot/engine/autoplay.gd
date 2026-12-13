@@ -353,12 +353,144 @@ static func auto_choose(state: Dictionary) -> Dictionary:
 	return best
 
 
+# ---------------------------------------------------------------- the smart player
+
+const SHARED := ["char", "kit", "moves", "encounter"]
+
+
+## Copy of a battle (units, effects, timeline, random numbers) for "what if" play. Static data (kits, moves, encounters)
+## is shared. Like the JS copy, a unit seen twice (state.current, a squad) is copied once; everything else is copied
+## fresh (an enemy's announced move too, so it no longer matches its move list: the JS copy works the same way).
+static func clone_state(state: Dictionary) -> Dictionary:
+	var memo := { "units": {}, "lists": [] }
+	var out := {}
+	for k in state:
+		if k == "rng" or k == "events" or k == "log" or k == "_dpa":
+			continue
+		out[k] = _copy(state[k], k, memo, state)
+	out.rng = FQRng.new(state.rng.state())
+	out.events = []
+	out.log = []
+	out.autoEnemies = true
+	return out
+
+
+static func _copy(v, key, memo: Dictionary, state: Dictionary):
+	if SHARED.has(key):
+		return v
+	if v is Dictionary:
+		var unit: bool = v.has("side") and v.has("id") and v.has("effects")
+		if unit and memo.units.has(v.id):
+			return memo.units[v.id]
+		var o := {}
+		if unit:
+			memo.units[v.id] = o
+		for k in v:
+			o[k] = _copy(v[k], k, memo, state)
+		return o
+	if v is Array:
+		for pair in memo.lists:
+			if is_same(pair[0], v):
+				return pair[1]
+		var o := []
+		if is_same(v, state.allies) or is_same(v, state.enemies) or is_same(v, state.summons):
+			memo.lists.append([v, o])
+		for x in v:
+			o.append(_copy(x, null, memo, state))
+		return o
+	return v
+
+
+## Every (ability, target) the active ally could pick now.
+static func legal_moves(state: Dictionary) -> Array:
+	var unit: Dictionary = state.allies[state.active]
+	var out := []
+	for entry in FQB.get_actions(state):
+		if not entry.usable:
+			continue
+		var t = entry.ability.get("target")
+		if t == "enemy" or t == "ally":
+			for x in FQB.valid_targets(state, unit, entry.ability):
+				out.append({ "key": entry.key, "targetId": x.id })
+		else:
+			out.append({ "key": entry.key, "targetId": null })
+	return out
+
+
+static func _energy_share(s: Dictionary) -> float:
+	var n := 0.0
+	for a in s.allies:
+		n += a.energy / FQB.ult_cost(a)
+	return n
+
+
+static func snapshot(s: Dictionary) -> Dictionary:
+	var enemy_hp := 0.0
+	var ids := []
+	for e in s.enemies:
+		if e.alive:
+			enemy_hp += e.hp
+			ids.append(e.id)
+	var ally_hp := 0.0
+	for a in s.allies:
+		ally_hp += a.hp
+	return { "enemyHp": enemy_hp, "ids": ids, "allyHp": ally_hp, "deaths": s.allies.filter(func(a): return not a.alive).size(),
+		"energy": _energy_share(s), "sp": s.sp, "waveIndex": s.waveIndex }
+
+
+## How good a battle position is for the party, compared with the start of a lookahead.
+static func worth(before: Dictionary, after: Dictionary) -> float:
+	var left := 0.0
+	for e in after.enemies:
+		if e.alive and before.ids.has(e.id):
+			left += e.hp
+	var dealt: float = before.enemyHp - left
+	var hp := 0.0
+	for a in after.allies:
+		hp += a.hp
+	var taken: float = before.allyHp - hp
+	var deaths: float = after.allies.filter(func(a): return not a.alive).size() - before.deaths
+	var energy: float = _energy_share(after) - before.energy
+	return dealt - 0.7 * taken - 350.0 * deaths + 25.0 * energy + 12.0 * (after.sp - before.sp) \
+		+ (2500.0 if after.result == "won" else 0.0) - (2500.0 if after.result == "lost" else 0.0)
+
+
+## Lookahead player: for each legal move, copy the battle, play the move, let the simple player carry on for a stretch of
+## battle time, and keep the move with the best outcome. horizon: battle time to look ahead; samples: random futures per move.
+static func smart_choose(state: Dictionary, horizon := 230.0, samples := 2) -> Dictionary:
+	var moves := legal_moves(state)
+	if moves.size() <= 1:
+		return { "key": moves[0].key, "targetId": moves[0].targetId } if moves.size() == 1 else auto_choose(state)
+	var before := snapshot(state)
+	var best = null
+	for m in moves:
+		var total := 0.0
+		for k in samples:
+			var sim := clone_state(state)
+			sim.rng = FQRng.new(state.rng.state() + 7919 * (k + 1))
+			var t0: float = sim.time
+			FQB.act(sim, m.key, m.targetId)
+			var guard := 0
+			while sim.phase == "player" and sim.time - t0 < horizon and guard < 12:
+				guard += 1
+				var a := auto_choose(sim)
+				FQB.act(sim, a.key, a.targetId)
+			total += worth(before, sim)
+		var score := total / samples
+		var unit: Dictionary = state.allies[state.active]
+		if m.key == "ultimate" and unit.energy >= FQB.ult_cost(unit):
+			score += abs(score) * 0.15 + 60.0
+		if best == null or score > best.score:
+			best = { "key": m.key, "targetId": m.targetId, "score": score }
+	return best
+
+
 static func auto_fight(chars: Array, encounter: Dictionary, seed: int, opts := {}) -> Dictionary:
 	var state = FQB.start_battle(chars, encounter, seed)
 	var guard = 0
 	while state.phase == "player" and state.actionCount <= FQB.B().maxActions and guard < 5000:
 		guard += 1
-		var a = auto_choose(state)
+		var a = smart_choose(state) if opts.get("smart") else auto_choose(state)
 		FQB.act(state, a.key, a.targetId)
 	return state
 

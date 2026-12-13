@@ -3,15 +3,15 @@ extends RefCounted
 # Seeded auto-played battles must match the browser engine exactly: every log line and every event
 # (tests/golden/battles.json, written by `node tools/godot-golden.js`).
 
-static func fights() -> Array:
-	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/golden/battles.json"))
+static func fights(file := "battles") -> Array:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/golden/%s.json" % file))
 
 
 ## Plays one recorded fight; returns "" when it matches, else where it first differs.
 static func replay(f: Dictionary) -> String:
 	FQData.ensure()
 	var team: Array = f.team.map(func(n): return FQData.character(n))
-	var state := FQAuto.auto_fight(team, FQData.encounters[f.encounter], int(f.seed))
+	var state := FQAuto.auto_fight(team, FQData.encounters[f.encounter], int(f.seed), { "smart": f.get("smart", false) })
 	var where := "%s, %s, seed %d" % [f.encounter, ", ".join(f.team), int(f.seed)]
 	var n: int = min(state.log.size(), f.log.size())
 	for i in n:
@@ -30,8 +30,16 @@ static func replay(f: Dictionary) -> String:
 
 
 func test_auto_battles_match_the_browser_engine() -> void:
+	check(fights())
+
+
+func test_smart_auto_battles_match_the_browser_engine() -> void:
+	check(fights("smart-battles"))
+
+
+func check(list: Array) -> void:
 	var bad := 0
-	for f in fights():
+	for f in list:
 		var why := replay(f)
 		if why != "":
 			bad += 1
