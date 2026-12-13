@@ -1,7 +1,7 @@
 // Screen flow: home -> (casual) stage select -> team select -> board.  Also: characters.
 FG.setup = { team: [], encounter: Object.keys(FG.encounters).find(id => FG.encounters[id].alpha) || Object.keys(FG.encounters)[0] };
 
-const SCREEN_IDS = { endless: "screen-endless", home: "screen-home", stages: "screen-stages", team: "battle-setup", characters: "screen-characters", tutorial: "screen-tutorial" };
+const SCREEN_IDS = { endless: "screen-endless", ascension: "screen-ascension", home: "screen-home", stages: "screen-stages", team: "battle-setup", characters: "screen-characters", tutorial: "screen-tutorial" };
 
 FG.hideScreens = () => { for (const id of Object.values(SCREEN_IDS)) FG.$(id).hidden = true; };
 
@@ -11,7 +11,7 @@ FG.show = name => {
   FG.$(SCREEN_IDS[name]).hidden = false;
   FG.applyUiAssets();
   FG.audio.music("home");
-  ({ endless: () => FG.EndlessUI.renderMenu(), home: renderHome, stages: renderStages, team: FG.renderTeamSelect, characters: FG.renderCharacters, tutorial: FG.renderTutorial })[name]();
+  ({ endless: () => FG.EndlessUI.renderMenu(), ascension: () => FG.AscensionUI.render(), home: renderHome, stages: renderStages, team: FG.renderTeamSelect, characters: FG.renderCharacters, tutorial: FG.renderTutorial })[name]();
   scrollTo(0, 0);
 };
 FG.showSetup = () => { FG.setup.mode = ""; FG.show("team"); };   // used by the board's "Leave battle" / "Change party"
@@ -20,6 +20,7 @@ const renderHome = () => {
   FG.$("screen-home").innerHTML = `
     <h1 class="title"><img class="title-logo" src="${FG.asset("assets/ui/logo.webp")}" alt="FloofQuest"></h1>
     <button class="btn primary mode" id="m-casual">Casual Battle<small>Pick a fight, build a team</small></button>
+    <button class="btn mode" id="m-ascension">Ascension<small>${FG.Ascension.load() ? "Continue your climb" : "Climb the mountain (new!)"}</small></button>
     <button class="btn mode" id="m-endless">Gauntlet<small>${FG.Endless.load() ? "Continue your run" : "How far can you go? (new, being balanced)"}</small></button>
     <button class="btn mode" id="m-chars">Characters<small>Kits, stats and stories</small></button>
     <button class="btn mode" id="m-tutorial">Tutorials<small>How to play</small></button>
@@ -27,6 +28,7 @@ const renderHome = () => {
     <div class="home-foot">Community fan concept. All characters belong to their respective creators. Fictional gameplay attributes.</div>`;
   FG.$("m-casual").onclick = () => { FG.setup.mode = ""; FG.show("stages"); };
   FG.$("m-endless").onclick = () => FG.show("endless");
+  FG.$("m-ascension").onclick = () => FG.show("ascension");
   FG.$("m-chars").onclick = () => FG.show("characters");
   FG.$("m-tutorial").onclick = () => FG.show("tutorial");
 };

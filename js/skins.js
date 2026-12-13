@@ -7,7 +7,8 @@
   const load = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode: just not remembered */ } };
   const saved = load(KEY), unlocked = load(ASC_KEY), chaosWon = load(CHAOS_KEY);   // chaosWon: "<stage>:<character>" -> when
-  FG.skinsOf = c => [{ id: "default", name: "Default", image: c.baseImage || c.image }].concat((FG.SKINS[c.name] || []).filter(sk => FG.ASCENSIONS_ON || !sk.ascended));   // Ascended skins: only while switched on (data/skins.js)
+  // Ascended skins: shown while switched on (data/skins.js), or once won at the top of an Ascension climb
+  FG.skinsOf = c => [{ id: "default", name: "Default", image: c.baseImage || c.image }].concat((FG.SKINS[c.name] || []).filter(sk => FG.ASCENSIONS_ON || !sk.ascended || (sk.unlock && unlocked[sk.unlock])));
   FG.skinLocked = sk => Boolean(sk && ((sk.unlock && !unlocked[sk.unlock]) || (sk.chaos && !chaosWon[`${sk.chaos}:${sk.owner}`])));
   // the line a locked skin shows on hover
   FG.skinLockText = sk => {
@@ -25,6 +26,15 @@
     }
     if (fresh.length) store(CHAOS_KEY, chaosWon);
     return fresh;
+  };
+  // Ascension: the summit unlocks one Ascension skin of the leader's (js/ascension-ui.js)
+  FG.isSkinUnlocked = sk => Boolean(sk && sk.unlock && unlocked[sk.unlock]);
+  FG.unlockAscensionSkin = (name, skinId) => {
+    const sk = (FG.SKINS[name] || []).find(s => s.id === skinId);
+    if (!sk || !sk.unlock) return false;
+    unlocked[sk.unlock] = unlocked[sk.unlock] || new Date().toISOString();
+    store(ASC_KEY, unlocked);
+    return true;
   };
   FG.skinOf = c => saved[c.name] || "default";
   FG.currentSkin = c => FG.skinsOf(c).find(s => s.id === FG.skinOf(c)) || FG.skinsOf(c)[0];

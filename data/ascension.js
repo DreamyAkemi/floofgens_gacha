@@ -78,7 +78,7 @@ FG.ASCENSION = {
   route: [["meadow"], ["forest", "canyon"], ["sakura"], ["volcano", "desert"], ["peak"]],
   worldMap: "assets/ascension/world-map.webp",
   // where each biome sits on the world map art (% of its width / height), for the party's marker
-  mapSpots: { meadow: [46, 84], forest: [18, 58], canyon: [78, 62], sakura: [50, 48], volcano: [22, 28], desert: [80, 34], peak: [52, 8] },
+  mapSpots: { meadow: [45, 84], forest: [17, 58], canyon: [80, 58], sakura: [54, 48], volcano: [24, 27], desert: [82, 33], peak: [55, 9] },
 
   // ---- an act's map: `floors` rows of nodes (bottom to top), up to `lanes` wide, then the boss ----
   floors: 7,

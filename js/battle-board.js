@@ -4,6 +4,7 @@
   let S = null;                 // engine state
   let team = [], encounter = null, relicId = "";
   let run = null;               // Endless mode: the run this round belongs to (js/engine/endless.js); null in a normal fight
+  const climbing = () => Boolean(run && run.mode === "ascension");   // an Ascension fight (js/engine/ascension.js): a Gauntlet round with its own screens
   let shownEnemies = [];        // the enemy row currently on screen (can lag behind S during a wave change)
   let view = { hp: {}, shield: {}, down: {}, stacks: {}, charge: {} };
   let orbView = null;           // Chaos tier: the Chaos Orb as the replay has shown it so far (see drawOrb)
@@ -134,7 +135,7 @@
     }
     buildEnemyRow();
     drawPerks();
-    chatSay({ system: run ? `Round ${run.round}: ${S.enemies.map(e => e.name).join(", ")} (${S.endless.queue.length} more to come)` : `Wave 1: ${S.enemies.map(e => e.name).join(", ")}` });
+    chatSay({ system: climbing() ? `${encounter.name}: ${S.enemies.map(e => e.name).join(", ")}${S.endless.queue.length ? ` (${S.endless.queue.length} more to come)` : ""}` : run ? `Round ${run.round}: ${S.enemies.map(e => e.name).join(", ")} (${S.endless.queue.length} more to come)` : `Wave 1: ${S.enemies.map(e => e.name).join(", ")}` });
     if (S.orb) { const c = S.enemies.find(e => e.id === S.orb.carrierId); if (c) chatSay({ system: `${c.name} carries a Chaos Orb: ${S.orb.name} in ${S.orb.count} actions. ${orbHow(c)}` }); }
     fitStage();
     fitNames();
@@ -143,7 +144,7 @@
     setFast(fast);   // Fast stays on from the last fight: the buttons show it
     FG.$("auto-btn").onclick = FG.$("p-auto").onclick = () => setAuto(!auto);
     setAuto(auto, false);   // so does Auto (the board is drawn right after)
-    FG.$("leave-btn").onclick = FG.$("p-leave").onclick = () => run ? FG.show("endless") : FG.showSetup();   // an Endless round is saved after every action
+    FG.$("leave-btn").onclick = FG.$("p-leave").onclick = () => climbing() ? FG.show("ascension") : run ? FG.show("endless") : FG.showSetup();   // an Endless round is saved after every action
     if (run) FG.$("leave-btn").title = FG.$("p-leave").title = "Your run is saved: continue it from the Gauntlet menu";
     // the phone board's top bar: the log opens as a panel over the board (newest at the bottom, in view);
     // Options and Sound work the page's own buttons (hidden on this board), with the options panel dropping below
@@ -446,7 +447,8 @@
 
   const refreshAll = () => {
     const playing = S.phase === "player";
-    FG.$("wave-label").textContent = run
+    FG.$("wave-label").textContent = climbing() ? `${encounter.name} · ${S.endless.queue.length + shownEnemies.filter(e => e.alive).length} left`
+      : run
       ? `Round ${run.round} of ${FG.ENDLESS.rounds} · ${S.endless.queue.length + shownEnemies.filter(e => e.alive).length} left`
       : `Wave ${S.waveIndex + 1} of ${encounter.waves.length}${encounter.hardOf ? ` · ${encounter.difficulty}` : ""}`;
     for (const u of [...S.allies, ...shownEnemies]) {
@@ -795,7 +797,7 @@
     FG.battleLog.record(S, key, targetId, fast);
     try { FG.act(S, key, targetId); }
     catch (err) { busy = false; console.warn(err.message); refreshAll(); return; }
-    if (run) { run.decisions.push([key, targetId || null]); FG.Endless.save(run); }   // so the round can be resumed
+    if (run) { run.decisions.push([key, targetId || null]); (climbing() ? FG.Ascension : FG.Endless).save(run); }   // so the round can be resumed
     drawActions();
     for (const id in cards) cards[id].classList.remove("targetable", "active");
     await replay(S.events.slice(cursor), before);
@@ -1155,6 +1157,7 @@
   };
 
   const showResult = () => {
+    if (climbing()) { FG.AscensionUI.fightOver(FG.$("result"), S, run); return; }   // Ascension: back to the climb
     if (run) { FG.EndlessUI.roundOver(FG.$("result"), S, run); return; }   // Endless: the item pick or the end of the run
     const won = S.result === "won";
     const st = FG.battleStats(S);
