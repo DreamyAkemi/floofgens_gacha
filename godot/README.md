@@ -2,7 +2,7 @@
 
 A small look at what painterly shader effects could feel like in Godot. It is not the game: no rules, no saves.
 
-Open this folder (`godot/`) in Godot 4.4 or newer and press Play (F5).
+Open this folder (`godot/`) in Godot 4.7 or newer and press Play (F5).
 
 - **Jab**: DRLa's basic attack on the selected enemy (click an enemy card to select it).
 - **Monsoon**: the ultimate: rain, then a painted wave across every enemy.

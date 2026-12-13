@@ -1,6 +1,6 @@
 # FloofQuest → Godot: the move
 
-Decided December 2026: FloofQuest moves from the browser to **Godot 4.4+**, written in **GDScript**.
+Decided December 2026: FloofQuest moves from the browser to **Godot 4.7** (the version you use), written in **GDScript**.
 The browser version stays as it is (the reference) until the Godot version catches up; no 1.0 release in the browser.
 Work happens in `godot/` on the `claude/godot-preview` branch.
 
