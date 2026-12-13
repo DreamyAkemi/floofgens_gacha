@@ -116,4 +116,4 @@ static func is_playable(c: Dictionary) -> bool:
 
 static func is_fight_open(id: String) -> bool:
 	ensure()
-	return bool(encounters[id].get("alpha", false))
+	return encounters.has(id) and bool(encounters[id].get("alpha", false))

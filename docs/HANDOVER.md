@@ -72,7 +72,7 @@ Extra options: `--hover=intent|ability|status`, `--profile=N`, `--log`, `--team=
 `--skins=DRLa:ascended`. Put screenshots outside the repo (or in an ignored folder), not in the repository root.
 
 Tests: `"$G" --headless --path godot -s res://tests/run_tests.gd`, `-s res://tests/battle_screen_smoke.gd` and
-`-s res://tests/menu_smoke.gd`. Menus: `"$G" --path godot res://scenes/game.tscn -- --menu=stages --shot=out/m.png`.
+`-s res://tests/menu_smoke.gd`; every fight on every tier: `-s res://tests/all_fights_run.gd` (about 3 minutes). Menus: `"$G" --path godot res://scenes/game.tscn -- --menu=stages --shot=out/m.png`.
 New `class_name` scripts need a class rescan first: `"$G" --headless --path godot --import` (it also rewrites the
 `.import` files' line endings, see issue 7).
 
@@ -107,6 +107,7 @@ New `class_name` scripts need a class rescan first: `"$G" --headless --path godo
 
 ## Recommended next tasks
 
+**What is ported and what is missing: [docs/PARITY.md](PARITY.md)** (checked 2026-12-13; its suggested order is the plan).
 Matching the browser game first, polishing after (creator, 2026-12-13). Still open with the creator: who commits at
 hand-off, and which profile parts take the element colour (the profile itself waits).
 
@@ -123,6 +124,12 @@ Reference: the deployed browser game (v0.5.1, older than the repository: no Asce
 https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshots. The repository's `index.html` is newer.
 
 ## Session log
+
+### 2026-12-13 (night, later) - Claude Code: parity audit, uncommitted
+Wrote `docs/PARITY.md`: every browser feature against Godot. New `godot/tests/all_fights_run.gd` plays all 5 open
+fights on Easy, Hard and Chaos with two teams (30) through the menus and board on Auto: 30/30 reach the result screen,
+no script errors. Fixed `FQData.is_fight_open` for unknown ids. Missing: Characters, skins picker and Chaos unlocks,
+Tutorials, Gauntlet and Ascension screens, and several battle moments (asleep, enrage, burrow, Cataclysm, ...).
 
 ### 2026-12-13 (late) - Claude Code: VFX prototype, uncommitted
 The creator asked for DRLa's slash in style F (Hybrid, the chosen direction) and C (Luminous Fantasy, which they also
