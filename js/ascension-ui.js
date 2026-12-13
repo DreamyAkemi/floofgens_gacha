@@ -288,7 +288,7 @@
   const storyScene = () => {
     const b = biome(run.biome), ev = run.event, shop = run.status === "merchant";
     const who = !shop && ev && ev.speaker ? charByName(ev.speaker) : null;
-    const actor = who ? `<span class="asc-actor" style="--el:${FG.ELEMENTS[who.element].color}"><img src="${who.image}" alt=""></span>`
+    const actor = who ? `<img class="asc-figure" src="${who.image}" alt="${esc(who.name)}">`   // the full portrait, standing behind the text box
       : `<span class="asc-actor sign t-${shop ? "merchant" : ev && ev.kind === "shrine" ? "shrine" : "mystery"}"><svg class="asc-glyph" viewBox="0 0 24 24">${GLYPH[shop ? "merchant" : ev && ev.kind === "shrine" ? "shrine" : "mystery"]}</svg></span>`;
     return `<div class="asc-story-view" style="--scenery:url('${FG.asset(b.bg)}')"><div class="asc-story-veil"></div>${actor}</div>`;
   };
@@ -352,7 +352,7 @@
     else if (run.status === "merchant") html = shopCard();
     else if (run.status === "won" || run.status === "lost") html = endCard();
     if (!html) return "";
-    const pos = (!run && !picking && !card) || (run && run.status === "map" && v === "world") || (run && run.status === "world") ? "dock" : v === "story" && !card ? "dock story" : "center";
+    const pos = (!run && !picking && !card) || (run && run.status === "map" && v === "world") || (run && run.status === "world") ? "dock" : v === "story" && !card ? `dock story${run.event && run.event.speaker && run.event.kind !== "shrine" ? " speaking" : ""}` : "center";
     return `<div class="asc-modal ${pos}">${html}</div>`;
   };
 
