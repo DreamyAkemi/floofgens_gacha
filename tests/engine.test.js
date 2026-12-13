@@ -304,7 +304,7 @@ test("Mlem: Implant picks a party element the enemy is not weak to; one implant 
 
 test("Mlem: implanted weakness gives x1.5 and +15% damage taken from that element, and Cosmic counts an implanted Light", () => {
   const s = manual(mlemTeam(), FG.encounters.cavern, 1);
-  const e = s.enemies[2];                             // Bolt Beetle: weak to Earth and Fire
+  const e = s.enemies[2];                             // Bolt Beetle: weak to Light and Fire
   e.effects = [];
   const hit = { damageType: "magic", power: 100, element: "Water", target: "enemy" };
   const before = FG.calcDamage(s.allies[2], hit, e).amount;
@@ -1828,12 +1828,13 @@ test("Saffra: allies' HP loss gives Pyre (6 per 10% Max HP), double on the warde
 test("Burn is generic and deals the inflicter's MATK in Fire at the start of the enemy's turn; Flare hits Burning targets harder", () => {
   const s = manual(saffraTeam(), FG.encounters.alphaEasy, 7);
   const sa = s.allies.find(a => a.name === "Saffra"), e = s.enemies[0];
+  const flare = char("Saffra").moves[1];
+  const cold = FG.calcDamage(sa, flare, e).amount;   // the same target before and after it burns
   FG.engine.applyEffect(s, sa, e, { type: "buff", id: "burn", duration: 2 });
   const burn = e.effects.find(x => x.type === "burn");
   assert.ok(burn && !burn.core, "generic");
-  const flare = char("Saffra").moves[1];
-  const cold = FG.calcDamage(sa, flare, s.enemies[1]).amount, hot = FG.calcDamage(sa, flare, e).amount;
-  assert.ok(Math.abs(hot / cold - 1.3) < 0.05 || s.enemies[1].stats.mdef !== e.stats.mdef, "+30 power against Burn");
+  const hot = FG.calcDamage(sa, flare, e).amount;
+  assert.ok(Math.abs(hot / cold - (flare.power + flare.bonusVs.power) / flare.power) < 0.05, "more power against Burn");
   const hp = e.hp; s.phase = "enemy"; s.activeEnemy = e; s.current = e;
   FG.stepEnemy(s);
   assert.ok(e.hp < hp, "burned at turn start");

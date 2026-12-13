@@ -59,7 +59,7 @@ FG.enemies = {
     ],
   },
   boltBeetle: {
-    name: "Bolt Beetle", weaknesses: ["Earth", "Fire"],
+    name: "Bolt Beetle", weaknesses: ["Light", "Fire"],
     stats: { hp: 710, atk: 147, matk: 104, def: 170, mdef: 90, spd: 100 },
     // Meadow Scuffle roles: the buffer. Cycle: Shock Ram, Rally Hum (all enemies deal more damage), Static Jolt.
     moves: [
@@ -245,7 +245,7 @@ FG.enemies.captainThistle = {
 // `alpha: true` marks the fights playable in the v0.1 alpha (see data/alpha.js).
 FG.encounters = {
   // Alpha test fights (v0.1)
-  alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 28, scale: { hp: 1.4, atk: 1.45 }, background: "assets/stages/forest.webp", blurb: "Three monsters in one wave: one that puts you to sleep, one that hits hard and one that rallies the others. A good first fight.", waves: [["mossling", "galeWisp", "boltBeetle"]] },
+  alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 28, scale: { hp: 1.4, atk: 1.45 }, background: "assets/stages/forest.webp", blurb: "Three monsters in one wave: one that puts you to sleep, one that hits hard and one that rallies the others. A good first fight.", waves: [["mossling", "boltBeetle", "galeWisp"]] },
   alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Easy", par: 52, scale: { hp: 0.85, atk: 1.15 }, background: "assets/stages/cavern.webp", blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
   desert: { name: "Sunscorched Dunes", alpha: true, difficulty: "Easy", par: 45, scale: { hp: 0.95, atk: 0.95 }, background: "assets/stages/desert.webp", blurb: "Two waves in the sand. Dust Scorpions leave Venom that bursts later (a Shield soaks it, and it fades if the scorpion falls). Then the Dune Tyrant: it burrows out of reach and erupts on whoever it names, its Sand Scarab shields it, and below half HP it gets angry. Everything here is weak to Water and Light.", waves: [["dustScorpion", "dustScorpion"], ["sandScarab", "duneTyrant", "mirageCobra"]] },
   frost: { name: "Frostbite Hollow", alpha: true, difficulty: "Easy", par: 50, scale: { hp: 1, atk: 1 }, background: "assets/stages/snowfield.webp", blurb: "Two waves in the snow. A pack of Frost Mites, then the Rime Matron with two Icicle Bats: lots of small hits and frost that chips the whole party, and a Deep Freeze that hits very hard. Everything here is weak to Fire and Dark, and magic melts it.", waves: [["frostMite", "frostMite", "frostMite", "frostMite"], ["icicleBat", "rimeMatron", "icicleBat"]] },
@@ -454,7 +454,7 @@ FG.ENCOUNTER_GUIDE = {
     tips: [
       "Bolt Beetle's Rally Hum powers up the other two: take it down first.",
       "Mossling's Drowsy Spores can put an ally to sleep: they lose a turn and cannot dodge or counter. Any hit (not Burn or Venom) wakes them up.",
-      "Gale Wisp and Bolt Beetle are both weak to Earth: Knotanother hits both weaknesses.",
+      "The Bolt Beetle leads them from the middle and is weak to Light and Fire: Jello's Rats blast it and both its neighbours, Saffra burns it. Knotanother's Earth hits the Gale Wisp's weakness.",
     ],
     team: [
       { name: "DRLa", why: "Your damage: Undertow and Monsoon Reap take a monster down per turn or two." },
