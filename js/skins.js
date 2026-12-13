@@ -3,16 +3,33 @@
 // Not loaded by the Studio: it would swap portraits (c.image) that the Studio has to keep as they are in the data.
 // Ascended skins (`unlock` set) stay locked until their Gauntlet trial is done (FG.ASCENSIONS, checked by FG.checkAscensions).
 (() => {
-  const KEY = "floofquest-skins", ASC_KEY = "floofquest-ascensions";
+  const KEY = "floofquest-skins", ASC_KEY = "floofquest-ascensions", CHAOS_KEY = "floofquest-chaos-skins";
   const load = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode: just not remembered */ } };
-  const saved = load(KEY), unlocked = load(ASC_KEY);
+  const saved = load(KEY), unlocked = load(ASC_KEY), chaosWon = load(CHAOS_KEY);   // chaosWon: "<stage>:<character>" -> when
   FG.skinsOf = c => [{ id: "default", name: "Default", image: c.baseImage || c.image }].concat((FG.SKINS[c.name] || []).filter(sk => FG.ASCENSIONS_ON || !sk.ascended));   // Ascended skins: only while switched on (data/skins.js)
-  FG.skinLocked = sk => Boolean(sk && sk.unlock && !unlocked[sk.unlock]);
+  FG.skinLocked = sk => Boolean(sk && ((sk.unlock && !unlocked[sk.unlock]) || (sk.chaos && !chaosWon[`${sk.chaos}:${sk.owner}`])));
+  // the line a locked skin shows on hover
+  FG.skinLockText = sk => {
+    if (sk.chaos) { const e = FG.encounters[sk.chaos]; return `[Locked] Clear ${e ? e.name : sk.chaos} on Chaos with ${sk.owner} in your party.`; }
+    const t = sk.unlock && FG.ASCENSIONS[sk.unlock];
+    return t ? `[Locked] ${t.text.replace(/\[|\]/g, "")}` : "";
+  };
+  // A Chaos stage won: the Chaos skin of every character in the party that this stage rewards. Returns [{ character, skin }] newly unlocked.
+  FG.checkChaosSkins = (stageId, names) => {
+    const fresh = [];
+    for (const name of names) for (const sk of FG.SKINS[name] || []) {
+      if (sk.chaos !== stageId || chaosWon[`${stageId}:${name}`]) continue;
+      chaosWon[`${stageId}:${name}`] = new Date().toISOString();
+      fresh.push({ character: name, skin: sk });
+    }
+    if (fresh.length) store(CHAOS_KEY, chaosWon);
+    return fresh;
+  };
   FG.skinOf = c => saved[c.name] || "default";
   FG.currentSkin = c => FG.skinsOf(c).find(s => s.id === FG.skinOf(c)) || FG.skinsOf(c)[0];
-  // the element of the Ascended skin this character wears, or null: the portrait gets the gold frame and particles
-  FG.ascendedOf = c => { const sk = c && FG.currentSkin(c); return sk && sk.ascended && !FG.skinLocked(sk) ? sk.ascended : null; };
+  // the element of the Ascended skin this character wears ("Chaos" for a Chaos skin), or null: the portrait gets its frame and particles
+  FG.ascendedOf = c => { const sk = c && FG.currentSkin(c); return sk && (sk.ascended || sk.chaos) && !FG.skinLocked(sk) ? (sk.chaos ? "Chaos" : sk.ascended) : null; };
   FG.setSkin = (c, id) => {
     let skin = FG.skinsOf(c).find(s => s.id === id) || FG.skinsOf(c)[0];
     if (FG.skinLocked(skin)) skin = FG.skinsOf(c)[0];
@@ -42,6 +59,7 @@
     Light:  [["asc-mote", 0.75, [7, 12], [5, 9]], ["asc-star", 0.25, [16, 26], [3.5, 6.5]]],
     Water:  [["asc-bubble", 0.7, [7, 14], [5, 8]], ["asc-star", 0.3, [12, 18], [3.5, 6]]],
     Cosmic: [["asc-dust", 0.55, [5, 9], [3, 6]], ["asc-star", 0.3, [14, 22], [4, 7]], ["asc-comet", 0.15, [40, 60], [6, 9]]],
+    Chaos:  [["asc-wisp", 0.55, [16, 30], [5, 8]], ["asc-swirl", 0.25, [22, 36], [6, 10]], ["asc-ember", 0.2, [4, 7], [3, 6]]],   // the same for every character
   };
   FG.ascendFx = (element, n = 10) => {
     let seed = 7;
@@ -57,9 +75,28 @@
     }).join("");
     return `<span class="asc-fx asc-${element.toLowerCase()}" aria-hidden="true">${bits}</span>`;
   };
+  // A new skin: a popup over `box` with its portrait (and its particles), "Wear it now" / "Later". then(): when it closes.
+  FG.skinUnlockPop = (box, c, sk, then = () => {}) => {
+    const fx = sk.chaos ? "Chaos" : sk.ascended, esc = FG.escapeText;
+    const pop = document.createElement("div");
+    pop.className = `asc-pop${sk.chaos ? " chaos" : ""}`;
+    pop.innerHTML = `<div class="asc-pop-card" role="dialog" aria-label="New skin unlocked">
+      <div class="asc-pop-rays" aria-hidden="true"></div>
+      <div class="asc-pop-eyebrow">${sk.chaos ? "Chaos skin unlocked!" : "Skin unlocked!"}</div>
+      <div class="asc-portrait asc-pop-art">${fx ? FG.ascendHalo(fx) : ""}<img src="${FG.asset(sk.image)}" alt="">${fx ? FG.ascendFx(fx, 14) : ""}</div>
+      <h2>${esc(sk.name)}</h2>
+      <p>${esc(sk.owner || (c && c.name) || "")}'s new skin</p>
+      <div class="setup-actions"><button class="btn primary" data-act="wear">Wear it now</button><button class="btn" data-act="later">Later</button></div>
+    </div>`;
+    box.appendChild(pop);
+    const close = () => { pop.remove(); then(); };
+    pop.querySelector("[data-act=wear]").onclick = () => { if (c) FG.setSkin(c, sk.id); close(); };
+    pop.querySelector("[data-act=later]").onclick = close;
+  };
   // the soft glow that breathes behind the portrait (goes before the <img>)
   FG.ascendHalo = element => `<span class="asc-halo asc-${element.toLowerCase()}" aria-hidden="true"></span>`;
 
+  for (const [name, list] of Object.entries(FG.SKINS)) for (const sk of list) sk.owner = name;   // a skin knows whose it is (Chaos unlocks)
   for (const c of FG.characters) {
     c.baseImage = c.image;
     if (!saved[c.name]) continue;

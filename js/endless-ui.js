@@ -211,21 +211,7 @@
   const showAscensions = (box, ids) => {
     const id = ids.shift(), sk = id && FG.ascensionSkin(id), t = id && FG.ASCENSIONS[id];
     if (!sk) return;
-    const c = charByName(t.character);
-    const pop = document.createElement("div");
-    pop.className = "asc-pop";
-    pop.innerHTML = `<div class="asc-pop-card" role="dialog" aria-label="New skin unlocked">
-      <div class="asc-pop-rays" aria-hidden="true"></div>
-      <div class="asc-pop-eyebrow">Skin unlocked!</div>
-      <div class="asc-portrait asc-pop-art">${FG.ascendHalo(sk.ascended)}<img src="${FG.asset(sk.image)}" alt="">${FG.ascendFx(sk.ascended, 14)}</div>
-      <h2>${esc(sk.name)}</h2>
-      <p>${esc(t.character)}'s new skin</p>
-      <div class="setup-actions"><button class="btn primary" data-act="wear">Wear it now</button><button class="btn" data-act="later">Later</button></div>
-    </div>`;
-    box.appendChild(pop);
-    const close = () => { pop.remove(); showAscensions(box, ids); };
-    pop.querySelector("[data-act=wear]").onclick = () => { if (c) FG.setSkin(c, sk.id); close(); };
-    pop.querySelector("[data-act=later]").onclick = close;
+    FG.skinUnlockPop(box, charByName(t.character), sk, () => showAscensions(box, ids));
   };
 
   FG.EndlessUI = { renderMenu, startNew, roundOver, showPick, dropPick, itemCard };

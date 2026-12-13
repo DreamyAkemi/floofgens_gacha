@@ -65,9 +65,8 @@ FG.buffsHtml = unit => {
 // c: a character from the roster. unit (optional): that character's live battle unit.
 // One skin button on the profile. A locked Ascended skin is a black silhouette with a "?", named "???"; hovering it shows the trial.
 const skinButton = (c, sk) => {
-  const locked = FG.skinLocked(sk), trial = locked && FG.ASCENSIONS[sk.unlock];
-  const lock = trial ? `[Locked] ${trial.text.replace(/\[|\]/g, "")}` : "";
-  return `<button class="skin ${FG.skinOf(c) === sk.id ? "on" : ""}${locked ? " locked" : ""}${sk.ascended ? " asc" : ""}" data-skin="${sk.id}"${locked ? ` aria-disabled="true" data-lock="${FG.escapeText(lock)}" aria-label="${FG.escapeText(lock)}"` : ` title="${FG.escapeText(sk.name)}"`}><img src="${FG.asset(sk.image)}" alt="" onerror="this.closest('.skin').hidden=true">${locked ? '<b class="skin-q">?</b>' : ""}<span>${locked ? "???" : FG.escapeText(sk.name)}</span></button>`;
+  const locked = FG.skinLocked(sk), lock = locked ? FG.skinLockText(sk) : "";
+  return `<button class="skin ${FG.skinOf(c) === sk.id ? "on" : ""}${locked ? " locked" : ""}${sk.ascended ? " asc" : ""}${sk.chaos ? " chaos" : ""}" data-skin="${sk.id}"${locked ? ` aria-disabled="true" data-lock="${FG.escapeText(lock)}" aria-label="${FG.escapeText(lock)}"` : ` title="${FG.escapeText(sk.name)}"`}><img src="${FG.asset(sk.image)}" alt="" onerror="this.closest('.skin').hidden=true">${locked ? '<b class="skin-q">?</b>' : ""}<span>${locked ? "???" : FG.escapeText(sk.name)}</span></button>`;
 };
 
 FG.openProfile = (c, unit) => {

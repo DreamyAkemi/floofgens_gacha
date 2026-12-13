@@ -6,7 +6,8 @@ FG.SKINS = {
   DRLa:  [{ id: "christmas", name: "Candy Cane", image: "assets/portraits/skins/drla-christmas.webp" },
     { id: "ascended", name: "Elemental Ascension", image: "assets/portraits/skins/drla-ascended.webp", ascended: "Water", unlock: "drla" }],
   Jello: [{ id: "christmas", name: "Reindeer Games", image: "assets/portraits/skins/jello-christmas.webp" },
-    { id: "ascended", name: "Elemental Ascension", image: "assets/portraits/skins/jello-ascended.webp", ascended: "Light", unlock: "jello" }],
+    { id: "ascended", name: "Elemental Ascension", image: "assets/portraits/skins/jello-ascended.webp", ascended: "Light", unlock: "jello" },
+    { id: "chaos", name: "Corrupted", image: "assets/portraits/skins/jello-chaos.webp", chaos: "alphaEasy" }],
   Oarebt: [{ id: "lunar", name: "Lunar Festival", image: "assets/portraits/skins/oarebt-lunar.webp" }],
   Erlyn: [{ id: "lunar", name: "Lunar Festival", image: "assets/portraits/skins/erlyn-lunar.webp" }],
   Mlem: [{ id: "pyjama", name: "Pyjama Party", image: "assets/portraits/skins/mlem-pyjama.webp" },
@@ -17,6 +18,10 @@ FG.SKINS = {
   Godking: [{ id: "foodservice", name: "Food Service", image: "assets/portraits/skins/godking-foodservice.webp" }],
   Saffra: [{ id: "foodservice", name: "Food Service", image: "assets/portraits/skins/saffra-foodservice.webp" }],
 };
+
+// "Chaos" skins (`chaos: <stage id>`): the corrupted frame and dark wisps (style.css .asc-chaos, .fcard.corrupted), locked until
+// that stage is cleared on Chaos with the character in the party (FG.checkChaosSkins in js/skins.js, called on a Chaos win).
+// Each Chaos stage favours a few characters (data/enemies.js FG.CHAOS_FIGHTS): their Chaos skin is the stage's reward.
 
 // Elemental Ascension skins are switched off for now: while false they are not offered anywhere (pickers, Gauntlet unlocks),
 // and anyone wearing one is back on the default portrait. The trials below stay, ready to switch back on.

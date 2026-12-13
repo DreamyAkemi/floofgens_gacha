@@ -51,7 +51,7 @@ const drawGrid = () => {
   for (const c of list) {
     const card = document.createElement("button");
     const asc = FG.ascendedOf ? FG.ascendedOf(c) : null;   // an Ascended skin: gold glow and the element's particles
-    card.className = "ccard" + (FG.isPlayable(c) ? "" : " locked") + (asc ? " ascended" : "");
+    card.className = "ccard" + (FG.isPlayable(c) ? "" : " locked") + (asc ? (asc === "Chaos" ? " corrupted" : " ascended") : "");
     if (!FG.isPlayable(c)) card.disabled = true;
     card.setAttribute("aria-label", `${c.name}, ${c.element}, ${c.role}`);
     card.innerHTML = `

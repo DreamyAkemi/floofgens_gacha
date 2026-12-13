@@ -63,7 +63,8 @@ FG.makeCard = unit => {
   const boss = FG.isBossUnit(unit);
   if (boss) card.classList.add("boss");
   if (unit.mini) card.classList.add("mini");
-  if (unit.side === "ally" && FG.ascendedOf && FG.ascendedOf(unit.char)) card.classList.add("ascended");   // the gold Elemental Ascension frame   // the Gauntlet's mini-boss: drops a perk
+  const skinFx = unit.side === "ally" && FG.ascendedOf ? FG.ascendedOf(unit.char) : null;
+  if (skinFx) card.classList.add(skinFx === "Chaos" ? "corrupted" : "ascended");   // the gold Elemental Ascension frame, or the corrupted Chaos one   // the gold Elemental Ascension frame   // the Gauntlet's mini-boss: drops a perk
   const tag = boss ? '<i class="rank-tag boss-tag" title="Boss">♛ Boss</i>'
     : unit.mini ? '<i class="rank-tag mini-tag" title="Mini-boss: defeat it to get an extra perk pick after the round">★ Mini-boss</i>' : "";
   card.innerHTML = FG.cardHtml(unit) + FG.cardExtras(unit) + "<i class=\"fglow\"></i>" + tag;

@@ -1186,6 +1186,11 @@
     }
     FG.$("again").onclick = () => FG.startBoard(team, encounter, relicId);
     FG.$("change").onclick = () => FG.showSetup();
+    if (won && enc.chaos && enc.hardOf && FG.checkChaosSkins) {   // a Chaos stage cleared: the Chaos skins it rewards, for the party's characters
+      const fresh = FG.checkChaosSkins(enc.hardOf, S.allies.map(a => a.name));
+      const next = () => { const f = fresh.shift(); if (f) FG.skinUnlockPop(box, FG.characters.find(c => c.name === f.character), f.skin, next); };
+      next();
+    }
     FG.$("export-log").onclick = () => FG.battleLog.download(S, { score: sc || null });
   };
   FG.board = { state: () => S, refresh: () => { syncView(); refreshAll(); }, busy: () => busy, perform: (key, targetId) => perform(key, targetId) };   // used by the dev panel and UI checks

@@ -407,4 +407,38 @@ body.portrait-board:has(#battle-board:not([hidden])) #battle-main{padding-top:en
 @keyframes ascPopIn{from{opacity:0;transform:scale(.6) translateY(30px)}}
 @keyframes ascRays{to{transform:rotate(360deg)}}
 
-@media (prefers-reduced-motion:reduce){.asc-halo,.asc-fx i,.fcard.ascended::before,.asc-pop-rays,.asc-pop-card,.asc-pop{animation:none}.asc-fx{display:none}}
+/* ---------- "Chaos" skins (a Chaos stage's reward, data/skins.js `chaos`): the corrupted frame, a dark breathing halo, smoky wisps,
+   slow dark swirls and a few dim embers. The same for every character (FG.ascendFx("Chaos") in js/skins.js). ---------- */
+.asc-chaos{--asc-core:#1a0d24;--asc-glow:#3b1d52;--asc-edge:#0b0610;--asc-aura:#5a2a80}
+.asc-halo.asc-chaos{background:radial-gradient(circle,#0e0714cc 0,#2a123dbb 30%,#4a1f6a55 52%,transparent 70%);animation:chaosBreath 5s ease-in-out infinite}
+.asc-wisp{border-radius:50%;background:radial-gradient(circle,#140a1ccc 0,#2a1340aa 40%,transparent 70%);filter:blur(2px);
+  animation:chaosWisp var(--d) ease-in-out var(--t) infinite}
+.asc-swirl{border-radius:50%;border:2px solid transparent;border-top-color:#1b0d28cc;border-left-color:#3b1d5299;filter:drop-shadow(0 0 3px #5a2a80aa);
+  animation:chaosSwirl var(--d) linear var(--t) infinite}
+.asc-ember{border-radius:50%;background:radial-gradient(circle,#e7c6ff 0 20%,#8a4fc0 45%,transparent 72%);filter:drop-shadow(0 0 3px #7a3fb0);
+  animation:ascRise var(--d) linear var(--t) infinite}
+@keyframes chaosBreath{0%,100%{opacity:.55;transform:translate(-50%,-50%) scale(.94)}50%{opacity:.9;transform:translate(-50%,-50%) scale(1.06)}}
+@keyframes chaosWisp{0%{opacity:0;transform:translate(0,18px) scale(.5)}20%{opacity:.9}60%{opacity:.7;transform:translate(calc(var(--dx)*.6),-26px) scale(1.2)}
+  100%{opacity:0;transform:translate(var(--dx),-60px) scale(1.7)}}
+@keyframes chaosSwirl{0%{opacity:0;transform:rotate(0) scale(.6)}20%{opacity:.85}80%{opacity:.6}100%{opacity:0;transform:rotate(540deg) scale(1.25)}}
+
+/* the corrupted frame on a battle card: replaces the parchment frame (same size and layout); light name text on the dark slate,
+   and a slow dark pulse creeping in from the edges */
+.has-cardFrame .fcard.corrupted{background-image:url("assets/ui/frame-chaos.webp")}
+.has-cardFrame .fcard.corrupted .fcard-name{color:#ece4f6;text-shadow:0 1px 2px #000}
+.has-cardFrame .fcard.corrupted::before{content:"";position:absolute;inset:3% 4.5%;z-index:2;pointer-events:none;border-radius:6px;
+  box-shadow:inset 0 0 18px 4px #12081c,inset 0 0 34px 8px #3b1d5266;animation:chaosEdge 4.5s ease-in-out infinite}
+.has-cardFrame .fcard.corrupted.down::before{display:none}
+@keyframes chaosEdge{0%,100%{opacity:.55}50%{opacity:1}}
+/* character menu and profile picker */
+.ccard.corrupted{box-shadow:0 0 0 2px #2a1a36,0 0 14px #5a2a80aa,3px 4px 0 #0005}
+.skin.chaos:not(.locked){background:linear-gradient(160deg,#4a3a5a,#1d1426);border-color:#120a1a;color:#ece4f6}
+.skin.chaos.locked .skin-q{color:#b58cff}
+/* the unlock popup, dark */
+.asc-pop.chaos .asc-pop-card{background:linear-gradient(170deg,#3a3142,#16101c);border-color:#5d5566;color:#ece4f6;box-shadow:0 0 0 2px #0b0610,0 0 40px #5a2a80aa,5px 8px 0 #0008}
+.asc-pop.chaos .asc-pop-rays{background:repeating-conic-gradient(from 0deg,#5a2a80 0 6deg,transparent 6deg 18deg)}
+.asc-pop.chaos .asc-pop-eyebrow{background:linear-gradient(#5a3a7a,#2a1840);color:#f1e6ff;box-shadow:0 3px 0 #0b0610}
+.asc-pop.chaos .asc-pop-card h2{color:#d9c2f2}
+.asc-pop.chaos .asc-pop-card p{color:#c9bcd8}
+
+@media (prefers-reduced-motion:reduce){.asc-halo,.asc-fx i,.fcard.ascended::before,.fcard.corrupted::before,.asc-pop-rays,.asc-pop-card,.asc-pop{animation:none}.asc-fx{display:none}}
