@@ -284,6 +284,7 @@
 
 /* a fight's own painted battlefield (encounter.background) replaces the table */
 .table.stage-bg{background:#1d1209 var(--stage-bg) center/cover no-repeat !important;border:0;box-shadow:none}
+.table.portrait.stage-bg{background:#1d1209 var(--stage-bg-p,var(--stage-bg)) center/cover no-repeat !important}
 .table.stage-bg:before,.table.stage-bg:after{display:none}
 .table.stage-bg .hint{color:#f3dfb2;text-shadow:0 1px 3px #000}
 /* wooden table: 9-slice so the props in the corners (lantern, books, coin bag, map) keep their shape */

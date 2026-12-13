@@ -70,7 +70,8 @@ test("a battle: fought on the biome's background, won when every enemy is down (
   AS.enter(run, AS.choices(run)[0]);
   assert.strictEqual(run.status, "fighting");
   const s = AS.startFight(run);
-  assert.strictEqual(s.encounter.background, A.biomes.meadow.bg);
+  assert.strictEqual(s.encounter.background, "assets/stages/meadow-landscape.webp");
+  assert.strictEqual(s.encounter.backgroundPortrait, "assets/stages/meadow-portrait.webp");
   assert.ok(s.enemies.every(e => A.biomes.meadow.enemies.includes(e.defId)));
   assert.ok(!FG.Endless.checkRound(s), "a fight with no boss does not end at once");
   winFight(run);

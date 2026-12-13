@@ -198,7 +198,8 @@
     const finalBoss = n.type === "boss" && run.act === A().route.length - 1;
     const encounter = {
       name: `${biome.name} · ${n.type === "boss" ? FG.enemies[biome.boss].name : n.type === "elite" ? "Elite" : `Floor ${n.floor + 1}`}`,
-      endless: true, ascension: true, difficulty: null, background: biome.bg, scale, waves: [first],
+      endless: true, ascension: true, difficulty: null, scale, waves: [first],
+      background: biome.stage ? `assets/stages/${biome.stage}-landscape.webp` : biome.bg, ...(biome.stage ? { backgroundPortrait: `assets/stages/${biome.stage}-portrait.webp` } : {}),
       par: Math.round((first.length + queue.length) * (n.type === "boss" ? 14 : 9)),
       ...(finalBoss ? { orb: A().finalOrb } : {}),
     };

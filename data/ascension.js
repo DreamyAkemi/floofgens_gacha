@@ -57,24 +57,23 @@ FG.enemies.magmaWyrm = {
 };
 
 FG.ASCENSION = {
-  // `ground`: the act map's painted ground, seen from above (a portrait and a landscape version); a biome without one
-// shows its scenery (`bg`) behind the nodes instead.
+  // `bg`: the biome's scenery (side view). `stage`: its battlefield seen from above (assets/stages/<stage>-landscape.webp and
+// -portrait.webp): the act map's ground and the background of its fights. A biome without one uses its scenery for both.
 // ---- the mountain: one biome per act, bottom to top. Acts 2 and 4 are a fork: the party picks a side on the world map. ----
   biomes: {
-    meadow:  { name: "Sunlit Meadow",      bg: "assets/ascension/bg-meadow.webp",  enemies: ["mossling", "galeWisp", "boltBeetle", "emberImp"], boss: "thunderhorn",
-      ground: { portrait: "assets/ascension/act-meadow-portrait.webp", landscape: "assets/ascension/act-meadow-landscape.webp" },
+    meadow:  { name: "Sunlit Meadow",      bg: "assets/ascension/bg-meadow.webp", stage: "meadow",  enemies: ["mossling", "galeWisp", "boltBeetle", "emberImp"], boss: "thunderhorn",
       intro: "The path starts in the long grass. Somewhere above the clouds is the Peak." },
-    forest:  { name: "Elderwood",          bg: "assets/ascension/bg-forest.webp",  enemies: ["briarBandit", "briarArcher", "mossling", "shadeWraith"], boss: "captainThistle",
+    forest:  { name: "Elderwood",          bg: "assets/ascension/bg-forest.webp", stage: "forest",  enemies: ["briarBandit", "briarArcher", "mossling", "shadeWraith"], boss: "captainThistle",
       intro: "Old trees, older paths. Bandits know these woods better than you do." },
-    canyon:  { name: "Emberleaf Canyon",   bg: "assets/ascension/bg-canyon.webp",  enemies: ["stoneGolem", "galeWisp", "voidSpawn", "voidSpawnGuard"], boss: "voidTitan",
+    canyon:  { name: "Emberleaf Canyon",   bg: "assets/ascension/bg-canyon.webp", stage: "canyon",  enemies: ["stoneGolem", "galeWisp", "voidSpawn", "voidSpawnGuard"], boss: "voidTitan",
       intro: "Red leaves and red stone. Something deep in the canyon is breathing." },
-    sakura:  { name: "Sakura Grove",       bg: "assets/ascension/bg-sakura.webp",  enemies: ["shadeWraith", "voidSpawnTide", "galeWisp", "mossling"], boss: "petalKitsune", mult: { hp: 0.92 },
+    sakura:  { name: "Sakura Grove",       bg: "assets/ascension/bg-sakura.webp", stage: "sakura",  enemies: ["shadeWraith", "voidSpawnTide", "galeWisp", "mossling"], boss: "petalKitsune", mult: { hp: 0.92 },
       intro: "Both paths meet under the blossoms. It is quiet here. Too quiet." },
-    desert:  { name: "Sunscorched Dunes",  bg: "assets/ascension/bg-desert.webp",  enemies: ["dustScorpion", "sandScarab", "mirageCobra"], boss: "duneTyrant",
+    desert:  { name: "Sunscorched Dunes",  bg: "assets/ascension/bg-desert.webp", stage: "desert",  enemies: ["dustScorpion", "sandScarab", "mirageCobra"], boss: "duneTyrant",
       intro: "Ruins half-buried in the sand, and something burrowing under it." },
-    volcano: { name: "Cinderfall Caldera", bg: "assets/ascension/bg-volcano.webp", enemies: ["emberImp", "stoneGolem", "mirageCobra"], boss: "magmaWyrm",
+    volcano: { name: "Cinderfall Caldera", bg: "assets/ascension/bg-volcano.webp", stage: "volcano", enemies: ["emberImp", "stoneGolem", "mirageCobra"], boss: "magmaWyrm",
       intro: "The ground is warm and getting warmer." },
-    peak:    { name: "Frostfang Peak",     bg: "assets/ascension/bg-peak.webp",    enemies: ["frostMite", "icicleBat", "frostMite", "icicleBat"], boss: "rimeMatron", mult: { hp: 1.4, atk: 1.25 },   // small enemies: they need the push
+    peak:    { name: "Frostfang Peak",     bg: "assets/ascension/bg-peak.webp", stage: "snow",    enemies: ["frostMite", "icicleBat", "frostMite", "icicleBat"], boss: "rimeMatron", mult: { hp: 1.4, atk: 1.25 },   // small enemies: they need the push
       intro: "Above the clouds, the wind bites. The Matron waits at the summit." },
   },
   // each act: the biomes it can be (two = a fork, chosen on the world map)

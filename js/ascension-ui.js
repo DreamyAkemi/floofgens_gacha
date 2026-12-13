@@ -231,8 +231,8 @@
   // ---- the act view: nodes on the painted ground ----
 
   const actScene = () => {
-    const b = biome(run.biome), g = b.ground;
-    const style = g ? `--ground-p:url('${FG.asset(g.portrait)}');--ground-l:url('${FG.asset(g.landscape)}')` : `--ground-p:url('${FG.asset(b.bg)}');--ground-l:url('${FG.asset(b.bg)}')`;
+    const b = biome(run.biome), g = b.stage;
+    const style = g ? `--ground-p:url('${FG.asset(`assets/stages/${g}-portrait.webp`)}');--ground-l:url('${FG.asset(`assets/stages/${g}-landscape.webp`)}')` : `--ground-p:url('${FG.asset(b.bg)}');--ground-l:url('${FG.asset(b.bg)}')`;
     const open = new Set(AS().choices(run)), seen = new Set(run.visited);
     const node = n => {
       const t = NODE[n.type], cls = `asc-node t-${n.type} ${open.has(n.id) ? "open" : ""} ${seen.has(n.id) ? "seen" : ""} ${run.pos === n.id ? "here" : ""}`;

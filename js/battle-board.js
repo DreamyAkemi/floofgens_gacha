@@ -163,6 +163,8 @@
     const tb = root().querySelector(".table"), bg = encounter && encounter.background;
     tb.classList.toggle("stage-bg", !!bg);
     if (bg) tb.style.setProperty("--stage-bg", `url("${FG.asset(bg)}")`); else tb.style.removeProperty("--stage-bg");
+    const bgp = bg && (encounter.backgroundPortrait || bg);   // phones held upright: the upright painting, if the fight has one
+    if (bgp) tb.style.setProperty("--stage-bg-p", `url("${FG.asset(bgp)}")`); else tb.style.removeProperty("--stage-bg-p");
   };
 
   const buildEnemyRow = () => {
