@@ -1,0 +1,793 @@
+{
+ "ASCENSION": {
+  "biomes": {
+   "meadow": {
+    "name": "Sunlit Meadow",
+    "bg": "assets/ascension/bg-meadow.webp",
+    "stage": "meadow",
+    "enemies": [
+     "mossling",
+     "galeWisp",
+     "boltBeetle",
+     "emberImp"
+    ],
+    "boss": "thunderhorn",
+    "intro": "The path starts in the long grass. Somewhere above the clouds is the Peak."
+   },
+   "forest": {
+    "name": "Elderwood",
+    "bg": "assets/ascension/bg-forest.webp",
+    "stage": "forest",
+    "enemies": [
+     "briarBandit",
+     "briarArcher",
+     "mossling",
+     "shadeWraith"
+    ],
+    "boss": "captainThistle",
+    "intro": "Old trees, older paths. Bandits know these woods better than you do."
+   },
+   "canyon": {
+    "name": "Emberleaf Canyon",
+    "bg": "assets/ascension/bg-canyon.webp",
+    "stage": "canyon",
+    "enemies": [
+     "stoneGolem",
+     "galeWisp",
+     "voidSpawn",
+     "voidSpawnGuard"
+    ],
+    "boss": "voidTitan",
+    "intro": "Red leaves and red stone. Something deep in the canyon is breathing."
+   },
+   "sakura": {
+    "name": "Sakura Grove",
+    "bg": "assets/ascension/bg-sakura.webp",
+    "stage": "sakura",
+    "enemies": [
+     "shadeWraith",
+     "voidSpawnTide",
+     "galeWisp",
+     "mossling"
+    ],
+    "boss": "petalKitsune",
+    "mult": {
+     "hp": 0.92
+    },
+    "intro": "Both paths meet under the blossoms. It is quiet here. Too quiet."
+   },
+   "desert": {
+    "name": "Sunscorched Dunes",
+    "bg": "assets/ascension/bg-desert.webp",
+    "stage": "desert",
+    "enemies": [
+     "dustScorpion",
+     "sandScarab",
+     "mirageCobra"
+    ],
+    "boss": "duneTyrant",
+    "intro": "Ruins half-buried in the sand, and something burrowing under it."
+   },
+   "volcano": {
+    "name": "Cinderfall Caldera",
+    "bg": "assets/ascension/bg-volcano.webp",
+    "stage": "volcano",
+    "enemies": [
+     "emberImp",
+     "stoneGolem",
+     "mirageCobra"
+    ],
+    "boss": "magmaWyrm",
+    "intro": "The ground is warm and getting warmer."
+   },
+   "peak": {
+    "name": "Frostfang Peak",
+    "bg": "assets/ascension/bg-peak.webp",
+    "stage": "snow",
+    "enemies": [
+     "frostMite",
+     "icicleBat",
+     "frostMite",
+     "icicleBat"
+    ],
+    "boss": "rimeMatron",
+    "mult": {
+     "hp": 1.4,
+     "atk": 1.25
+    },
+    "intro": "Above the clouds, the wind bites. The Matron waits at the summit."
+   }
+  },
+  "route": [
+   [
+    "meadow"
+   ],
+   [
+    "forest",
+    "canyon"
+   ],
+   [
+    "sakura"
+   ],
+   [
+    "volcano",
+    "desert"
+   ],
+   [
+    "peak"
+   ]
+  ],
+  "worldMap": "assets/ascension/world-map.webp",
+  "mapSpots": {
+   "meadow": [
+    45,
+    84
+   ],
+   "forest": [
+    17,
+    58
+   ],
+   "canyon": [
+    80,
+    58
+   ],
+   "sakura": [
+    54,
+    48
+   ],
+   "volcano": [
+    24,
+    27
+   ],
+   "desert": [
+    82,
+    33
+   ],
+   "peak": [
+    55,
+    9
+   ]
+  },
+  "floors": 7,
+  "lanes": 4,
+  "paths": 5,
+  "nodeRules": {
+   "firstFloor": "battle",
+   "lastFloor": "campfire",
+   "treasureFloor": 3,
+   "eliteFrom": 2,
+   "weights": {
+    "battle": 42,
+    "elite": 12,
+    "campfire": 11,
+    "mystery": 20,
+    "merchant": 9,
+    "shrine": 6
+   },
+   "notFirstTwo": [
+    "merchant",
+    "shrine"
+   ],
+   "noRepeat": [
+    "elite",
+    "campfire",
+    "merchant",
+    "shrine"
+   ]
+  },
+  "levelPerAct": 2.3,
+  "levelPerFloor": 0.28,
+  "partySize": {
+   "1": 0.6,
+   "2": 0.78,
+   "3": 1
+  },
+  "fight": {
+   "battle": {
+    "enemies": [
+     3,
+     3
+    ],
+    "queueExtra": [
+     0,
+     1
+    ]
+   },
+   "elite": {
+    "enemies": [
+     3,
+     3
+    ],
+    "queueExtra": [
+     1,
+     2
+    ],
+    "stats": {
+     "hp": 1.35,
+     "atk": 1.15,
+     "def": 1.05
+    }
+   },
+   "boss": {
+    "escorts": 2,
+    "stats": {
+     "hp": 1.25
+    }
+   }
+  },
+  "finalOrb": {
+   "countdown": 18,
+   "crack": 0.15,
+   "crackBy": {
+    "weak": 1,
+    "dot": 1,
+    "reaction": 1
+   },
+   "crackText": "weakness hits, Burn and Venom ticks, counters and follow-ups on",
+   "cataclysm": {
+    "name": "Absolute Zero",
+    "say": "The summit freezes over!",
+    "sleepUnshielded": true,
+    "moves": [
+     {
+      "name": "Absolute Zero",
+      "damageType": "magic",
+      "maxHpShare": 0.55,
+      "element": "Water",
+      "target": "allEnemies",
+      "heavy": true
+     }
+    ]
+   }
+  },
+  "gold": {
+   "battle": [
+    11,
+    17
+   ],
+   "elite": [
+    28,
+    36
+   ],
+   "boss": [
+    60,
+    70
+   ],
+   "perAct": 3,
+   "treasure": [
+    18,
+    26
+   ],
+   "start": 0
+  },
+  "merchant": {
+   "slots": [
+    {
+     "bronze": 60,
+     "silver": 40
+    },
+    {
+     "silver": 65,
+     "gold": 35
+    },
+    {
+     "gold": 80,
+     "prismatic": 20
+    }
+   ],
+   "prices": {
+    "bronze": 45,
+    "silver": 70,
+    "gold": 110,
+    "prismatic": 170
+   },
+   "mend": {
+    "share": 0.3,
+    "price": 35
+   },
+   "revive": {
+    "share": 0.5,
+    "price": 50
+   },
+   "hire": {
+    "price": 80
+   }
+  },
+  "shrineOffers": 3,
+  "tierChances": {
+   "battle": [
+    {
+     "bronze": 75,
+     "silver": 22,
+     "gold": 3
+    },
+    {
+     "bronze": 55,
+     "silver": 35,
+     "gold": 10
+    },
+    {
+     "bronze": 40,
+     "silver": 40,
+     "gold": 20
+    },
+    {
+     "bronze": 30,
+     "silver": 40,
+     "gold": 30
+    },
+    {
+     "bronze": 20,
+     "silver": 40,
+     "gold": 40
+    }
+   ],
+   "elite": [
+    {
+     "gold": 85,
+     "prismatic": 15
+    }
+   ],
+   "treasure": [
+    {
+     "silver": 60,
+     "gold": 35,
+     "prismatic": 5
+    }
+   ]
+  },
+  "campfire": {
+   "heal": 0.35,
+   "revive": 0.5
+  },
+  "afterBossHeal": 0.25,
+  "recruitOffer": 3,
+  "recruitAfterActs": [
+   0
+  ]
+ },
+ "ASCENSION_EVENTS": [
+  {
+   "id": "wishingWell",
+   "title": "The Wishing Well",
+   "speaker": "ally",
+   "text": "An old stone well sits by the path, its bottom glittering with coins. {ally} leans over the edge. \"They say it grants wishes. For a price.\"",
+   "choices": [
+    {
+     "label": "Toss in 30 gold",
+     "hint": "Maybe a perk",
+     "need": {
+      "gold": 30
+     },
+     "outcome": {
+      "gold": -30,
+      "chance": {
+       "p": 0.65,
+       "win": {
+        "text": "The water glows. Something rises to the surface, dripping and shining.",
+        "perk": "silver"
+       },
+       "lose": {
+        "text": "Plink. The coins sink. Nothing happens. {ally} looks a little embarrassed."
+       }
+      }
+     }
+    },
+    {
+     "label": "Fish out a few coins",
+     "hint": "+20 gold",
+     "outcome": {
+      "gold": 20,
+      "text": "{ally} fishes out a handful of wet coins. The well seems to sigh."
+     }
+    },
+    {
+     "label": "Walk on",
+     "outcome": {
+      "text": "Wishes can wait. The party walks on."
+     }
+    }
+   ]
+  },
+  {
+   "id": "woundedTraveler",
+   "title": "A Traveler in Need",
+   "speaker": "leader",
+   "text": "Someone sits against a tree, nursing a twisted ankle. \"Climbing too? I could use a hand... and you look like you could use another fighter.\"",
+   "choices": [
+    {
+     "label": "Share your supplies",
+     "hint": "25 gold: someone may join",
+     "need": {
+      "gold": 25
+     },
+     "outcome": {
+      "gold": -25,
+      "recruit": true,
+      "text": "{leader} bandages the ankle. Grateful, they offer to climb with you."
+     }
+    },
+    {
+     "label": "Point the way down",
+     "outcome": {
+      "heal": 0.1,
+      "text": "{leader} points the safest way back down. Helping out feels good: the party rests a moment."
+     }
+    }
+   ]
+  },
+  {
+   "id": "berryBushes",
+   "title": "Sunberry Bushes",
+   "speaker": "ally",
+   "biomes": [
+    "meadow",
+    "forest",
+    "sakura"
+   ],
+   "text": "Bushes heavy with golden berries line the path. {ally} is already chewing. \"These are amazing. Try some!\"",
+   "choices": [
+    {
+     "label": "Feast",
+     "hint": "Everyone heals 25%",
+     "outcome": {
+      "heal": 0.25,
+      "text": "Sweet, warm and sticky. Everyone feels better."
+     }
+    },
+    {
+     "label": "Pick them to sell",
+     "hint": "+35 gold",
+     "outcome": {
+      "gold": 35,
+      "text": "The party fills a sack. A merchant will pay well for these."
+     }
+    }
+   ]
+  },
+  {
+   "id": "banditToll",
+   "title": "Toll Bridge",
+   "speaker": "leader",
+   "biomes": [
+    "forest",
+    "canyon",
+    "desert"
+   ],
+   "text": "A rope bridge, and a grinning bandit in the middle of it. \"Toll's 40 gold. Or you can try to cross without paying...\" More of them wait in the shadows.",
+   "choices": [
+    {
+     "label": "Pay the toll",
+     "hint": "-40 gold",
+     "need": {
+      "gold": 40
+     },
+     "outcome": {
+      "gold": -40,
+      "text": "The bandit bows deeply and steps aside."
+     }
+    },
+    {
+     "label": "Fight your way across",
+     "hint": "An elite fight",
+     "outcome": {
+      "fight": "elite",
+      "text": "{leader} draws first. The bandits charge!"
+     }
+    }
+   ]
+  },
+  {
+   "id": "abandonedCamp",
+   "title": "Abandoned Camp",
+   "speaker": "ally",
+   "text": "A cold fire, a torn tent, bags left behind in a hurry. {ally} frowns. \"Whoever was here left fast. Should we look around?\"",
+   "choices": [
+    {
+     "label": "Search the bags",
+     "hint": "Gold... or trouble",
+     "outcome": {
+      "chance": {
+       "p": 0.55,
+       "win": {
+        "gold": 50,
+        "text": "A pouch of coins, tucked under a bedroll. Lucky!"
+       },
+       "lose": {
+        "fight": "battle",
+        "text": "Whatever chased them off comes back for seconds!"
+       }
+      }
+     }
+    },
+    {
+     "label": "Rest by the old fire",
+     "hint": "Everyone heals 15%",
+     "outcome": {
+      "heal": 0.15,
+      "text": "The party rekindles the fire and catches its breath."
+     }
+    }
+   ]
+  },
+  {
+   "id": "petalRain",
+   "title": "Petal Rain",
+   "speaker": "ally",
+   "biomes": [
+    "sakura"
+   ],
+   "text": "The wind shakes the trees and the air fills with petals. {ally} goes quiet. It is very peaceful here.",
+   "choices": [
+    {
+     "label": "Meditate",
+     "hint": "Everyone heals 30%",
+     "outcome": {
+      "heal": 0.3,
+      "text": "For a while, nobody says anything. It helps."
+     }
+    },
+    {
+     "label": "Catch a falling petal",
+     "hint": "A Silver perk",
+     "outcome": {
+      "perk": "silver",
+      "text": "{ally} catches a petal mid-air. It shimmers with something strange."
+     }
+    }
+   ]
+  },
+  {
+   "id": "hotSprings",
+   "title": "Hot Springs",
+   "speaker": "leader",
+   "biomes": [
+    "volcano",
+    "peak",
+    "canyon"
+   ],
+   "text": "Steam curls from a pool of warm, blue water among the rocks. {leader} dips a paw in. \"Oh. Oh, that's nice.\"",
+   "choices": [
+    {
+     "label": "Soak",
+     "hint": "The fallen get up, everyone heals 20%",
+     "outcome": {
+      "revive": 0.3,
+      "heal": 0.2,
+      "text": "Sore muscles, frozen paws, bruises: the water takes it all."
+     }
+    },
+    {
+     "label": "Bottle some water",
+     "hint": "+35 gold",
+     "outcome": {
+      "gold": 35,
+      "text": "Spring water like this sells for a lot at the bottom of the mountain."
+     }
+    }
+   ]
+  },
+  {
+   "id": "mirage",
+   "title": "The Mirage Trader",
+   "speaker": "ally",
+   "biomes": [
+    "desert"
+   ],
+   "text": "A stall shimmers in the heat, and behind it a smiling trader made of sand. \"I don't take gold, friends. I take... vigor.\"",
+   "choices": [
+    {
+     "label": "Trade your strength",
+     "hint": "Everyone loses 20% HP: a Gold perk",
+     "outcome": {
+      "hurt": 0.2,
+      "perk": "gold",
+      "text": "A chill runs through the party. The trader hands over a heavy, warm parcel."
+     }
+    },
+    {
+     "label": "Look away",
+     "outcome": {
+      "text": "{ally} blinks. The stall is gone. Was it ever there?"
+     }
+    }
+   ]
+  },
+  {
+   "id": "echo",
+   "title": "A Voice in the Rocks",
+   "speaker": "ally",
+   "biomes": [
+    "canyon",
+    "peak",
+    "volcano"
+   ],
+   "text": "\"Up here...\" a voice calls from a crack in the cliff. \"Help me, and I'll make it worth your while...\"",
+   "choices": [
+    {
+     "label": "Climb up",
+     "hint": "A Gold perk... or an elite",
+     "outcome": {
+      "chance": {
+       "p": 0.5,
+       "win": {
+        "perk": "gold",
+        "text": "A tiny, grateful spirit. It leaves a gift behind."
+       },
+       "lose": {
+        "fight": "elite",
+        "text": "It was a trap!"
+       }
+      }
+     }
+    },
+    {
+     "label": "Keep moving",
+     "outcome": {
+      "text": "{ally} doesn't like the sound of it. Neither does anyone else."
+     }
+    }
+   ]
+  },
+  {
+   "id": "dice",
+   "title": "The Gambler",
+   "speaker": "leader",
+   "text": "A cloaked figure rolls two bone dice on a flat stone. \"Double or nothing, climbers? 40 gold says you lose.\"",
+   "choices": [
+    {
+     "label": "Bet 40 gold",
+     "hint": "Win 80, or lose it",
+     "need": {
+      "gold": 40
+     },
+     "outcome": {
+      "gold": -40,
+      "chance": {
+       "p": 0.5,
+       "win": {
+        "gold": 120,
+        "text": "Double sixes! The gambler pays up, grumbling."
+       },
+       "lose": {
+        "text": "Snake eyes. The gambler grins and pockets the gold."
+       }
+      }
+     }
+    },
+    {
+     "label": "Decline",
+     "outcome": {
+      "text": "{leader} isn't a gambler. Not today, anyway."
+     }
+    }
+   ]
+  },
+  {
+   "id": "idol",
+   "title": "The Cursed Idol",
+   "speaker": "ally",
+   "text": "A small idol of black stone sits on a pedestal, warm to the touch, humming. {ally} can't stop looking at it.",
+   "choices": [
+    {
+     "label": "Take it",
+     "hint": "A Cursed perk and 60 gold",
+     "outcome": {
+      "curse": true,
+      "gold": 60,
+      "text": "Power, with a catch. The idol crumbles, leaving coins in the dust."
+     }
+    },
+    {
+     "label": "Leave it",
+     "outcome": {
+      "text": "Some things are better left alone. {ally} looks back once."
+     }
+    }
+   ]
+  },
+  {
+   "id": "sparringPartner",
+   "title": "A Friendly Duel",
+   "speaker": "ally",
+   "text": "A wandering fighter blocks the path, grinning. \"You look tough. Spar with me! Win and I'll teach you a trick.\"",
+   "choices": [
+    {
+     "label": "Accept the duel",
+     "hint": "A fight, then a Silver perk",
+     "outcome": {
+      "fight": "battle",
+      "perk": "silver",
+      "text": "{ally} cracks a knuckle. \"You're on.\""
+     }
+    },
+    {
+     "label": "Not today",
+     "outcome": {
+      "text": "The fighter shrugs and waves you on."
+     }
+    }
+   ]
+  }
+ ],
+ "ASCENSION_SHRINE": [
+  {
+   "name": "Offering of Blood",
+   "hint": "Everyone loses 25% HP: a Gold perk",
+   "outcome": {
+    "hurt": 0.25,
+    "perk": "gold",
+    "text": "The stone drinks it in. A light kindles in the shrine."
+   }
+  },
+  {
+   "name": "Offering of Gold",
+   "hint": "60 gold: a Gold perk",
+   "need": {
+    "gold": 60
+   },
+   "outcome": {
+    "gold": -60,
+    "perk": "gold",
+    "text": "The coins melt into the stone. Something gleams in their place."
+   }
+  },
+  {
+   "name": "Prayer of Mending",
+   "hint": "40 gold: everyone heals fully",
+   "need": {
+    "gold": 40
+   },
+   "outcome": {
+    "gold": -40,
+    "heal": 1,
+    "text": "Warmth washes over the party. Every wound closes."
+   }
+  },
+  {
+   "name": "Prayer for the Fallen",
+   "hint": "The fallen get back up at full HP",
+   "need": {
+    "fallen": true
+   },
+   "outcome": {
+    "revive": 1,
+    "text": "A soft light, and the fallen open their eyes."
+   }
+  },
+  {
+   "name": "Pact of Ruin",
+   "hint": "A Cursed perk and 100 gold",
+   "outcome": {
+    "curse": true,
+    "gold": 100,
+    "text": "The shrine darkens. Power comes, and a price with it."
+   }
+  },
+  {
+   "name": "Roll of Fate",
+   "hint": "A perk of any rarity",
+   "outcome": {
+    "chance": {
+     "p": 0.5,
+     "win": {
+      "perk": "gold",
+      "text": "Fate smiles."
+     },
+     "lose": {
+      "perk": "bronze",
+      "text": "Fate shrugs."
+     }
+    }
+   }
+  },
+  {
+   "name": "Quiet Prayer",
+   "hint": "Everyone heals 20%",
+   "outcome": {
+    "heal": 0.2,
+    "text": "A moment of calm before the climb goes on."
+   }
+  }
+ ]
+}

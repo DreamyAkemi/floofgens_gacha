@@ -13,8 +13,11 @@ Godot engine must play the same seeds to the same results. Balance work done in 
 ## Phases
 
 1. **Engine port** (no screens)
-   - RNG (same numbers as the JS one), data (characters, enemies, buffs, encounters, Endless items, Ascension, events) as GDScript/JSON
-   - Battle engine, passives, abilities, damage, stats, auto-play (Auto / Smart Auto)
+   - [done] RNG (same numbers as the JS one)
+   - [done] Data as JSON in `godot/data/` (`node tools/godot-data.js` writes it from the browser data files)
+   - [done] Battle engine, passives, damage, relics, auto-play (Auto): `godot/engine/`. 30 recorded fights (every real kit,
+     Easy / Hard / Chaos) replay identically: every log line and every event (`node tools/godot-golden.js` rewrites the records)
+   - Smart Auto (lookahead), ability texts (descriptions, definition lines)
    - Endless (Gauntlet) and Ascension engines
    - Headless tests (`godot --headless`) + golden-record parity with the JS engine
 2. **Battle screen**: cards (living portraits), intents, turn order, skill buttons, SP, energy, statuses, log, speech bubbles,

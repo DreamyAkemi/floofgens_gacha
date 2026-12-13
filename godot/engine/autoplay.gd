@@ -1,0 +1,422 @@
+class_name FQAuto
+## The auto-player (js/engine/autoplay.js): a crude stand-in for a human that picks the highest-scoring usable ability,
+## plus the end-of-fight statistics it reads (js/engine/stats.js).
+
+const BUFFISH := ["statMod", "buff", "damageDealt", "damageTaken", "dmgReduction"]
+
+
+static func g(d, key, default = null):
+	return FQB.g(d, key, default)
+
+
+static func effects_of(ability: Dictionary) -> Array:
+	return ability.effects if ability.get("effects") != null else []
+
+
+# ---------------------------------------------------------------- valuing buffs and debuffs in damage
+
+static func damaging(u: Dictionary) -> Array:
+	var list = FQB.ability_list(u)
+	var out = []
+	for i in list.size() - 1:
+		var a: Dictionary = list[i].ability
+		if g(a, "damageType") and g(a, "power"):
+			out.append(a)
+	return out
+
+
+static func hit_on(u: Dictionary, foe: Dictionary) -> float:
+	var m = 0.0
+	for a in damaging(u):
+		m = max(m, FQB.calc_damage(u, a, foe).amount * (1.6 if a.get("target") == "allEnemies" else 1.0))
+	return m
+
+
+static func typical_hit(u: Dictionary, foes: Array) -> float:
+	var m = 0.0
+	for f in foes:
+		m = max(m, hit_on(u, f))
+	return m
+
+
+static func with_parts(unit: Dictionary, effect: Dictionary, fn: Callable):
+	var saved: Array = unit.effects
+	var parts = []
+	if effect.type == "buff" and not FQData.NAMED_BUFFS.has(effect.get("id")):
+		parts = []
+	elif effect.type in ["buff", "statMod", "damageDealt", "dmgReduction", "damageTaken", "summonBoost", "taunt", "provoke"]:
+		parts = FQB.buff_spec(effect).get("parts", [])
+	var extra = []
+	for p in parts:
+		extra.append(FQU.merged(p, { "turns": 99.0 }))
+	unit.effects = saved + extra
+	var r = fn.call()
+	unit.effects = saved
+	return r
+
+
+## Damage an ally deals per action: what they have really done this fight (after 2 actions), else an estimate.
+static func est_dpa(state: Dictionary, u: Dictionary, foes: Array) -> float:
+	var memo = state.get("_dpa")
+	if memo == null or memo.n != state.events.size():
+		memo = { "n": state.events.size(), "rows": battle_stats(state).list if state.events.size() > 0 else [], "v": {} }
+		state._dpa = memo
+	if memo.v.has(u.id):
+		return memo.v[u.id]
+	var row = null
+	for r in memo.rows:
+		if r.id == u.id:
+			row = r
+	var v = typical_hit(u, foes)
+	var p = FQB.passive_of(u)
+	if p != null and p.get("hook") == "infestation" and foes.size() > 0:
+		v += FQB.calc_damage(u, { "damageType": "magic", "element": "Light", "power": FQData.STACK_TYPES.rats.damagePerStack * 3 }, foes[0]).amount * (1.5 if foes.size() > 1 else 1.0)
+	if row != null and row.actions >= 2:
+		v = max(row.dealt / row.actions, v * 0.5)
+	memo.v[u.id] = v
+	return v
+
+
+static func probe_of(u: Dictionary) -> Dictionary:
+	return { "damageType": "magic" if FQB.current_stat(u, "matk") > FQB.current_stat(u, "atk") else "physical", "power": 100.0, "element": u.element, "target": "enemy" }
+
+
+## How much more damage `attacker` deals to `foe` with `effect` on `who`, as a ratio.
+static func gain_ratio(attacker: Dictionary, foe: Dictionary, who: Dictionary, effect: Dictionary) -> float:
+	var probe = probe_of(attacker)
+	var base: float = FQB.calc_damage(attacker, probe, foe).amount
+	if not base:
+		return 0.0
+	var with: float = with_parts(who, effect, func(): return FQB.calc_damage(attacker, probe, foe).amount)
+	return max(0.0, with / base - 1.0)
+
+
+static func avg(list: Array) -> float:
+	if list.is_empty():
+		return 0.0
+	var n = 0.0
+	for x in list:
+		n += x
+	return n / list.size()
+
+
+static func buff_value(state: Dictionary, holder: Dictionary, effect: Dictionary, foes: Array) -> float:
+	if not holder.alive or foes.is_empty():
+		return 0.0
+	var turns: float = min(float(g(effect, "duration", 2.0)), 3.0)
+	return est_dpa(state, holder, foes) * avg(foes.map(func(f): return gain_ratio(holder, f, holder, effect))) * turns
+
+
+static func debuff_value(state: Dictionary, foe, effect: Dictionary) -> float:
+	if foe == null or not foe.alive:
+		return 0.0
+	var turns: float = min(float(g(effect, "duration", 2.0)), 3.0)
+	var foes = FQB.targetable_enemies(state)
+	var n = 0.0
+	for a in state.allies:
+		if a.alive:
+			n += est_dpa(state, a, foes) * gain_ratio(a, foe, foe, effect)
+	return n * turns * 0.6
+
+
+static func effect_worth(state: Dictionary, unit: Dictionary, ability: Dictionary, candidates: Array, foes: Array) -> Array:
+	var out = []
+	for c in candidates:
+		var value = 0.0
+		for e in effects_of(ability):
+			if e.get("to") == "self" and not FQU.same(c, unit):
+				continue
+			if e.type == "batonPass":
+				value += 0.0 if FQU.same(c, unit) else est_dpa(state, c, foes) * 0.9 * (1.0 + avg(foes.map(func(f): return gain_ratio(c, f, c, { "type": "buff", "id": "firedUp" }))))
+			elif BUFFISH.has(e.type) and c.side == "ally":
+				value += buff_value(state, c, e, foes)
+		out.append({ "unit": c, "value": value })
+	return out
+
+
+static func first_sorted(list: Array, cmp: Callable):
+	var s = FQU.sorted(list, cmp)
+	return s[0] if s.size() > 0 else null
+
+
+## A simple stand-in for a human: picks the highest-scoring usable ability. Returns { key, targetId, score }.
+static func auto_choose(state: Dictionary) -> Dictionary:
+	var unit: Dictionary = state.allies[state.active]
+	var enemies = FQB.targetable_enemies(state)
+	var allies: Array = state.allies.filter(func(a): return a.alive)
+	var taunter = FQB.find_taunter(state)
+	var heavy_ids = []
+	if taunter == null:
+		for e in state.enemies:
+			if e.alive and e.intent != null and g(e.intent.move, "heavy") and e.intent.move.get("target") != "allEnemies":
+				for id in e.intent.targetIds:
+					if allies.any(func(a): return a.id == id and not FQB.has_effect(a, "cover")) and not heavy_ids.has(id):
+						heavy_ids.append(id)
+	var lowest = func(list: Array):
+		var h = list.filter(func(a): return heavy_ids.has(a.id))
+		return first_sorted(h if h.size() > 0 else list, func(a, b): return a.hp / a.maxHp - b.hp / b.maxHp)
+	var best = null
+
+	for entry in FQB.get_actions(state):
+		if not entry.usable:
+			continue
+		var key: String = entry.key
+		var listed: Dictionary = entry.ability
+		var cost: float = entry.cost
+		var ability: Dictionary = FQB.pyre_ability(unit, listed) if key == "ultimate" and listed.get("pyre") else listed
+		if ability.get("target") == "ally" and FQB.valid_targets(state, unit, ability).is_empty():
+			continue
+		var score = 0.0
+		var target_id = null
+		var rats: float = FQB.summons_of(state, unit).size()
+		if g(ability, "byRats"):
+			var top: Dictionary = enemies[0]
+			score = FQB.calc_damage(unit, ability, top).amount * rats * (enemies.size() if ability.get("target") == "allEnemies" else 1.5)
+			target_id = top.id
+		elif g(ability, "perStack"):
+			var hits: Array = FQB.valid_targets(state, unit, ability).map(func(e): return { "e": e, "d": FQB.calc_damage(unit, FQU.merged(ability, { "power": ability.perStack.power * FQB.stacks_of(e, ability.perStack.id) }), e).amount })
+			var top = first_sorted(hits, func(a, b): return b.d - a.d)
+			score = top.d
+			target_id = top.e.id
+		elif g(ability, "damageType"):
+			var hits: Array = enemies.map(func(e): return { "e": e, "d": FQB.calc_damage(unit, ability, e).amount })
+			if g(ability, "volley"):
+				var sum = 0.0
+				for h in hits:
+					sum += h.d
+				score = sum / hits.size() * min(ability.volley.max, ability.volley.base + ability.volley.per * (unit.stack.count if unit.get("stack") else 0.0))
+			elif ability.get("target") == "allEnemies":
+				var sum = 0.0
+				for h in hits:
+					sum += h.d
+				score = sum / (hits.size() if ability.get("aoe") == "split" else 1)
+			else:
+				var top = first_sorted(hits, func(a, b): return b.d - a.d)
+				score = top.d
+				target_id = top.e.id
+		if g(ability, "ratFollow"):
+			score += FQB.calc_damage(unit, { "damageType": "magic", "power": ability.ratFollow }, enemies[0]).amount * rats
+		if g(ability, "detonate"):
+			var per: float = FQB.calc_damage(unit, { "damageType": "magic", "power": FQData.STACK_TYPES.rats.damagePerStack }, enemies[0]).amount
+			var extra = 0.0
+			if ability.get("target") == "allEnemies":
+				for e in effects_of(ability):
+					if e.type == "stacks":
+						extra += e.count
+			for e in enemies:
+				score += (FQB.stacks_of(e, ability.detonate) + extra) * per * 1.5
+		for e in effects_of(ability):
+			var t: String = e.type
+			if t == "implant":
+				score += 200.0 * min(2, enemies.size()) / 2.0 + 60.0
+			elif t == "extendDebuffs":
+				score += 40
+			elif t == "releaseCharge":
+				var per: float = FQB.calc_damage(unit, { "damageType": "magic", "power": FQData.STACK_TYPES[e.stack].damagePerStack }, enemies[0]).amount
+				var room = 0.0
+				for x in enemies:
+					room += FQData.STACK_TYPES[e.stack].max - FQB.stacks_of(x, e.stack)
+				score += min(unit.stack.count if unit.get("stack") else 0.0, room) * per * 0.8
+			elif t == "stacks" and e.id == "dread":
+				score += e.count * (enemies.size() if ability.get("target") == "allEnemies" else 1) * 35.0
+			elif t == "stacks":
+				var per: float = FQB.calc_damage(unit, { "damageType": "magic", "power": FQData.STACK_TYPES.rats.damagePerStack }, enemies[0]).amount
+				score += (e.count + float(g(e, "adjacent", 0.0)) * 2.0) * (1.0 if e.get("chance") == null else e.chance / 100.0) * per * 0.8
+			elif t == "summon":
+				score += ((3.0 - rats) if g(e, "fill") else min(e.count, 3.0 - rats)) * 70.0 + 20.0
+			elif t == "summonBoost":
+				score += 100
+			elif t == "heal":
+				var amount: float = e.power / 100.0 * (unit.maxHp if e.get("scale") == "maxhp" else FQB.current_stat(unit, g(e, "scale", "matk")))
+				var gap = func(a): return a.maxHp - a.hp
+				var danger = func(a): return 1.6 if a.hp / a.maxHp < 0.4 else 1.0
+				if ability.get("target") == "allAllies":
+					var n = 0.0
+					for a in allies:
+						n += min(amount, gap.call(a)) * danger.call(a)
+					score += n * 0.9
+				else:
+					var tt = lowest.call(allies)
+					score += min(amount, gap.call(tt)) * danger.call(tt) * 0.9
+					if e.get("to") != "lowestAlly":
+						target_id = tt.id
+			elif t == "cleanse":
+				var hurt = first_sorted(allies.map(func(a): return { "a": a, "n": a.effects.filter(func(x): return not x.good and not x.get("aura") and not x.get("core") and x.type != "shield").size() }),
+					func(x, y): return y.n - x.n)
+				if hurt != null and hurt.n:
+					score += 50
+					if ability.get("target") == "ally":
+						target_id = hurt.a.id
+			elif t == "energy":
+				score += allies.filter(func(a): return not FQU.same(a, unit) and a.get("kit") != null and a.kit.ultimate != null and a.energy < FQB.ult_cost(a)).size() * 30.0
+			elif t == "buff" and FQData.NAMED_BUFFS.has(e.id) and FQData.NAMED_BUFFS[e.id].effects.any(func(x): return x.type == "regen" or x.type == "allyRegen"):
+				var rx = null
+				for x in FQData.NAMED_BUFFS[e.id].effects:
+					if x.type == "regen" or x.type == "allyRegen":
+						rx = x
+						break
+				var per: float = rx.value * unit.maxHp
+				var n = 0.0
+				for a in allies:
+					n += min(per * float(g(e, "duration", 3.0)), a.maxHp - a.hp + per)
+				score += n * 0.6
+			elif t == "shield":
+				var v = FQU.round_js(e.power / 100.0 * FQB.current_stat(unit, g(e, "scale", "def")))
+				var who: Array = allies if ability.get("target") == "allAllies" else [lowest.call(allies)]
+				var n = 0.0
+				for a in who:
+					n += max(0.0, v - FQB.shield_total(a)) * (1.4 if heavy_ids.has(a.id) else 1.0)
+				score += n * 0.7 + 20.0
+			elif t == "taunt":
+				score += 120
+			elif t == "setCharge" and e.get("id") == "flourish":
+				score += 30.0 * min(e.add, unit.stack.max - unit.stack.count) if unit.get("stack") and unit.stack.count < unit.stack.max else 0.0
+			elif t == "buff" and e.id == "spotlight":
+				score += 0.0 if unit.effects.any(func(x): return x.buffKey == "spotlight") else 70.0
+			elif t == "buff" and e.id == "waltz":
+				score += allies.size() * 45.0
+			elif t == "buff" and e.id == "cutIn":
+				var threat = func(a):
+					var n = 0.0
+					for f in enemies:
+						if f.intent != null and f.intent.move.get("target") == "enemy" and f.intent.targetIds.has(a.id):
+							n += float(g(f.intent.move, "power", 50.0)) * (2.5 if g(f.intent.move, "heavy") else 1.0)
+					return n
+				var cands: Array = FQB.valid_targets(state, unit, ability).filter(func(a): return not FQB.has_effect(a, "cutIn")).map(func(a): return { "a": a, "t": threat.call(a) * (1.5 if a.hp / a.maxHp < 0.5 else 1.0) })
+				var pick = first_sorted(cands, func(x, y): return y.t - x.t)
+				if pick != null and pick.t > 0:
+					target_id = pick.a.id
+					score += 40.0 + pick.t * 0.8
+				else:
+					score += 5
+			elif t == "provoke":
+				var uid = unit.id
+				var aimed_elsewhere = func(f): return f.intent != null and f.intent.move.get("target") == "enemy" and f.intent.targetIds.any(func(id): return id != uid) and not FQB.has_effect(f, "provoke")
+				var threat = func(f): return float(g(f.intent.move, "power", 0.0)) * (2.0 if g(f.intent.move, "heavy") else 1.0)
+				var pick = first_sorted(enemies.filter(aimed_elsewhere), func(x, y): return threat.call(y) - threat.call(x))
+				if pick != null:
+					if target_id == null:
+						target_id = pick.id
+					score += (90.0 if allies.size() > 1 else 10.0) + (140.0 if g(pick.intent.move, "heavy") else 0.0)
+				else:
+					score += 10
+				if unit.hp / unit.maxHp < 0.35:
+					score -= 150
+			elif t == "consumeStacks":
+				score += 0
+			elif t == "cover":
+				score += (150.0 if g(e, "all") else 110.0) * (1.0 if allies.size() > 1 else 0.2) + (120.0 if heavy_ids.any(func(id): return id != unit.id) else 0.0)
+			elif BUFFISH.has(t) or t == "batonPass":
+				if e.get("to") == "self":
+					score += buff_value(state, unit, e, enemies)
+				elif ability.get("target") == "allAllies":
+					for a in allies:
+						score += buff_value(state, a, e, enemies)
+				elif ability.get("target") == "self":
+					score += buff_value(state, unit, e, enemies)
+				elif ability.get("target") == "allEnemies":
+					for f in enemies:
+						score += debuff_value(state, f, e)
+				elif ability.get("target") == "enemy":
+					if target_id == null:
+						target_id = first_sorted(enemies.map(func(f): return { "f": f, "v": debuff_value(state, f, e) }), func(a, b): return b.v - a.v).f.id
+					var on = FQB.find_unit(enemies, target_id)
+					score += debuff_value(state, on if on != null else enemies[0], e) * (1.6 if ability.get("aoe") == "blast" else 1.0)
+			else:
+				score += 80
+		if ability.get("target") == "ally" and effects_of(ability).any(func(e): return (BUFFISH.has(e.type) and e.get("id") != "cutIn") or e.type == "batonPass"):
+			var top = first_sorted(effect_worth(state, unit, ability, FQB.valid_targets(state, unit, ability), enemies), func(a, b): return b.value - a.value)
+			if top != null:
+				score += top.value
+				target_id = top.unit.id
+		if g(ability, "hpCost"):
+			score -= ability.hpCost * unit.hp * (1.2 if unit.hp / unit.maxHp < 0.4 else 0.3)
+		var ls = g(FQB.passive_of(unit), "lifesteal")
+		if ls and g(ability, "damageType") and unit.hp < unit.maxHp:
+			score += score * (ls + 0.04) * 0.6
+		if cost and state.sp - cost < 1:
+			score *= 0.7
+		if key == "ultimate":
+			score *= 1.5
+		if key == "ultimate" and ability.get("pyre") and ability.get("aoe") == "split" and enemies.size() > 1:
+			score *= 0.45
+		if target_id == null and ability.get("target") == "enemy":
+			var pool = FQB.valid_targets(state, unit, ability)
+			if effects_of(ability).any(func(e): return e.type == "implant"):
+				pool = pool.filter(func(e): return not FQB.has_effect(e, "implant")) + pool
+			target_id = (pool[0] if pool.size() > 3 else pool[int(floor(pool.size() / 2.0))]).id
+		if best == null or score > best.score:
+			if target_id == null and ability.get("target") == "ally":
+				var vt = FQB.valid_targets(state, unit, ability)
+				target_id = lowest.call(vt.filter(func(a): return not FQB.has_effect(a, "cover")) + vt).id
+			best = { "key": key, "targetId": target_id, "score": score }
+	return best
+
+
+static func auto_fight(chars: Array, encounter: Dictionary, seed: int, opts := {}) -> Dictionary:
+	var state = FQB.start_battle(chars, encounter, seed)
+	var guard = 0
+	while state.phase == "player" and state.actionCount <= FQB.B().maxActions and guard < 5000:
+		guard += 1
+		var a = auto_choose(state)
+		FQB.act(state, a.key, a.targetId)
+	return state
+
+
+# ---------------------------------------------------------------- end-of-battle statistics (stats.js)
+
+static func battle_stats(state: Dictionary) -> Dictionary:
+	var rows = {}
+	for a in state.allies:
+		rows[a.id] = { "id": a.id, "name": a.name, "char": a.char, "dealt": 0.0, "taken": 0.0, "healed": 0.0, "actions": 0.0, "ultimates": 0.0, "kills": 0.0,
+			"weakHits": 0.0, "biggest": 0.0, "boosted": 0.0, "shielded": 0.0 }
+	var owners = {}
+	var caster = null
+	var enemy_damage = 0.0
+	var is_enemy = func(id): return id is String and id.begins_with("enemy")
+	for ev in state.events:
+		match ev.type:
+			"act":
+				caster = ev.casterId if rows.has(ev.casterId) else null
+				if caster != null and not ev.get("passive"):
+					rows[caster].actions += 1
+			"summon":
+				owners[ev.id] = ev.ownerId
+			"damage":
+				var who = owners[ev.fromId] if ev.get("fromId") != null and owners.has(ev.fromId) else caster
+				if rows.has(ev.targetId):
+					rows[ev.targetId].taken += ev.amount
+				elif who != null and rows.has(who) and is_enemy.call(ev.targetId):
+					var r: Dictionary = rows[who]
+					r.dealt += ev.amount
+					r.biggest = max(r.biggest, ev.amount)
+					if ev.weak:
+						r.weakHits += 1
+				for id in ev.get("boost", {}) if ev.get("boost") != null else {}:
+					if rows.has(id):
+						rows[id].boosted += ev.boost[id]
+				for id in ev.get("shielded", {}) if ev.get("shielded") != null else {}:
+					if rows.has(id):
+						rows[id].shielded += ev.shielded[id]
+				if not rows.has(ev.targetId) and is_enemy.call(ev.targetId):
+					enemy_damage += ev.amount
+			"down":
+				if caster != null and is_enemy.call(ev.targetId):
+					rows[caster].kills += 1
+			"heal":
+				var healer = ev.sourceId if ev.get("sourceId") != null and rows.has(ev.sourceId) else caster
+				if healer != null and rows.has(ev.targetId):
+					rows[healer].healed += ev.amount
+	for a in state.allies:
+		rows[a.id].ultimates = float(state.events.filter(func(e): return e.type == "act" and e.casterId == a.id and e.get("ult")).size())
+	var list: Array = state.allies.map(func(a): return rows[a.id])
+	var taken = 0.0
+	var hp_left = 0.0
+	var hp_max = 0.0
+	for r in list:
+		taken += r.taken
+	for a in state.allies:
+		hp_left += a.hp
+		hp_max += a.maxHp
+	return { "list": list, "totalDealt": enemy_damage, "totalTaken": taken, "actions": state.actionCount,
+		"standing": state.allies.filter(func(a): return a.alive).size(), "hpLeft": hp_left, "hpMax": hp_max }

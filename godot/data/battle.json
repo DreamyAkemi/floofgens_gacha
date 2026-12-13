@@ -1,0 +1,356 @@
+{
+ "BATTLE": {
+  "turnDistance": 10000,
+  "maxSp": 6,
+  "startSp": 5,
+  "energyDefaultUlt": 100,
+  "energyBasic": 10,
+  "energySkill": {
+   "1": 15,
+   "2": 25,
+   "3": 35
+  },
+  "energyOnHit": 10,
+  "summonTargetWeight": 0.6,
+  "summonAoeTaken": 0.5,
+  "blastAdjacent": 0.5,
+  "maxBuffs": 5,
+  "maxDebuffs": 5,
+  "coreSlots": 5,
+  "weaknessEnemy": 1.5,
+  "weaknessAlly": 1.25,
+  "statFloor": 0.2,
+  "dealtFloor": 0.2,
+  "takenFloor": 0.1,
+  "defScale": 100,
+  "shredCap": 1,
+  "reductionCap": 0.9,
+  "maxActions": 400
+ },
+ "ROLE_STATS": {
+  "Fighter": {
+   "hp": 900,
+   "atk": 120,
+   "matk": 60,
+   "def": 70,
+   "mdef": 40,
+   "spd": 105
+  },
+  "Mage": {
+   "hp": 800,
+   "atk": 60,
+   "matk": 125,
+   "def": 40,
+   "mdef": 70,
+   "spd": 95
+  },
+  "Support": {
+   "hp": 950,
+   "atk": 70,
+   "matk": 90,
+   "def": 60,
+   "mdef": 60,
+   "spd": 100
+  },
+  "Tank": {
+   "hp": 1400,
+   "atk": 80,
+   "matk": 60,
+   "def": 110,
+   "mdef": 100,
+   "spd": 85
+  },
+  "Saboteur": {
+   "hp": 850,
+   "atk": 90,
+   "matk": 90,
+   "def": 55,
+   "mdef": 55,
+   "spd": 110
+  }
+ },
+ "ELEMENTS": {
+  "Water": {
+   "icon": "assets/icons/water.webp",
+   "color": "#65cffa"
+  },
+  "Fire": {
+   "icon": "assets/icons/fire.webp",
+   "color": "#ff825d"
+  },
+  "Wind": {
+   "icon": "assets/icons/wind.webp",
+   "color": "#8de7bf"
+  },
+  "Thunder": {
+   "icon": "assets/icons/thunder.webp",
+   "color": "#ffd84d"
+  },
+  "Earth": {
+   "icon": "assets/icons/earth.webp",
+   "color": "#d6ab72"
+  },
+  "Light": {
+   "icon": "assets/icons/light.webp",
+   "color": "#ffe092"
+  },
+  "Dark": {
+   "icon": "assets/icons/dark.webp",
+   "color": "#c2a0f4"
+  },
+  "Cosmic": {
+   "icon": "assets/icons/cosmic.webp",
+   "color": "#cfa7ff"
+  }
+ },
+ "ELEMENT_NONE": {
+  "icon": "assets/icons/none.webp",
+  "color": "#a8a8a8"
+ },
+ "DOT_FLASH": {
+  "burnTick": "#ff7a1f",
+  "venomBurst": "#7fd34e",
+  "paralyzed": "#ffd23a"
+ },
+ "WEAKNESS_ELEMENTS": [
+  "Water",
+  "Fire",
+  "Wind",
+  "Thunder",
+  "Earth",
+  "Light",
+  "Dark"
+ ],
+ "ROLES": {
+  "Fighter": "High single-target damage",
+  "Mage": "Area damage; less single-target than a Fighter",
+  "Support": "Healing and/or niche buffs",
+  "Tank": "Provoke or shields",
+  "Saboteur": "Debuffs that make enemies less dangerous"
+ },
+ "PLACEHOLDER_KITS": {
+  "Fighter": {
+   "basic": {
+    "name": "Strike",
+    "damageType": "physical",
+    "power": 100,
+    "target": "enemy",
+    "spGain": 1
+   },
+   "moves": [
+    {
+     "name": "Heavy Strike",
+     "damageType": "physical",
+     "power": 200,
+     "target": "enemy",
+     "cost": 1
+    },
+    {
+     "name": "Power Surge",
+     "target": "self",
+     "cost": 1,
+     "effects": [
+      {
+       "type": "statMod",
+       "stat": "atk",
+       "value": 0.3,
+       "duration": 2
+      }
+     ]
+    }
+   ],
+   "ultimate": {
+    "name": "Finisher",
+    "damageType": "physical",
+    "power": 400,
+    "target": "enemy"
+   }
+  },
+  "Mage": {
+   "basic": {
+    "name": "Bolt",
+    "damageType": "magic",
+    "power": 100,
+    "target": "enemy",
+    "spGain": 1
+   },
+   "moves": [
+    {
+     "name": "Blast",
+     "damageType": "magic",
+     "power": 150,
+     "aoe": "split",
+     "target": "allEnemies",
+     "cost": 1
+    },
+    {
+     "name": "Focused Burst",
+     "damageType": "magic",
+     "power": 220,
+     "target": "enemy",
+     "cost": 1
+    }
+   ],
+   "ultimate": {
+    "name": "Cataclysm",
+    "damageType": "magic",
+    "power": 200,
+    "target": "allEnemies",
+    "energyCost": 100
+   }
+  },
+  "Support": {
+   "basic": {
+    "name": "Zap",
+    "damageType": "magic",
+    "power": 80,
+    "target": "enemy",
+    "spGain": 1
+   },
+   "moves": [
+    {
+     "name": "Mend",
+     "target": "ally",
+     "cost": 1,
+     "effects": [
+      {
+       "type": "heal",
+       "power": 150
+      }
+     ]
+    },
+    {
+     "name": "Rally",
+     "target": "allAllies",
+     "cost": 1,
+     "effects": [
+      {
+       "type": "statMod",
+       "stat": "atk",
+       "value": 0.2,
+       "duration": 2
+      },
+      {
+       "type": "statMod",
+       "stat": "matk",
+       "value": 0.2,
+       "duration": 2
+      }
+     ]
+    }
+   ],
+   "ultimate": {
+    "name": "Revitalize",
+    "target": "allAllies",
+    "effects": [
+     {
+      "type": "heal",
+      "power": 200
+     }
+    ]
+   }
+  },
+  "Tank": {
+   "basic": {
+    "name": "Shield Bash",
+    "damageType": "physical",
+    "power": 90,
+    "target": "enemy",
+    "spGain": 1
+   },
+   "moves": [
+    {
+     "name": "Provoke",
+     "target": "self",
+     "cost": 1,
+     "effects": [
+      {
+       "type": "taunt",
+       "duration": 2
+      },
+      {
+       "type": "dmgReduction",
+       "value": 0.3,
+       "duration": 2
+      }
+     ]
+    },
+    {
+     "name": "Crushing Blow",
+     "damageType": "physical",
+     "power": 150,
+     "target": "enemy",
+     "cost": 1
+    }
+   ],
+   "ultimate": {
+    "name": "Bulwark",
+    "target": "allAllies",
+    "effects": [
+     {
+      "type": "shield",
+      "power": 150,
+      "scale": "def"
+     }
+    ]
+   }
+  },
+  "Saboteur": {
+   "basic": {
+    "name": "Jab",
+    "damageType": "physical",
+    "power": 90,
+    "target": "enemy",
+    "spGain": 1
+   },
+   "moves": [
+    {
+     "name": "Weaken",
+     "damageType": "physical",
+     "power": 80,
+     "target": "enemy",
+     "cost": 1,
+     "effects": [
+      {
+       "type": "statMod",
+       "stat": "atk",
+       "value": -0.3,
+       "duration": 2
+      },
+      {
+       "type": "statMod",
+       "stat": "matk",
+       "value": -0.3,
+       "duration": 2
+      }
+     ]
+    },
+    {
+     "name": "Expose",
+     "target": "allEnemies",
+     "cost": 1,
+     "effects": [
+      {
+       "type": "damageTaken",
+       "value": 0.2,
+       "duration": 2
+      }
+     ]
+    }
+   ],
+   "ultimate": {
+    "name": "Ruin",
+    "damageType": "magic",
+    "power": 250,
+    "target": "enemy",
+    "effects": [
+     {
+      "type": "damageTaken",
+      "value": 0.3,
+      "duration": 2
+     }
+    ]
+   }
+  }
+ }
+}

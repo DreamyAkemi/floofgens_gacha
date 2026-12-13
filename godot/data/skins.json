@@ -1,0 +1,116 @@
+{
+ "SKINS": {
+  "DRLa": [
+   {
+    "id": "christmas",
+    "name": "Candy Cane",
+    "image": "assets/portraits/skins/drla-christmas.webp"
+   },
+   {
+    "id": "ascended",
+    "name": "Elemental Ascension",
+    "image": "assets/portraits/skins/drla-ascended.webp",
+    "ascended": "Water",
+    "unlock": "drla"
+   }
+  ],
+  "Jello": [
+   {
+    "id": "christmas",
+    "name": "Reindeer Games",
+    "image": "assets/portraits/skins/jello-christmas.webp"
+   },
+   {
+    "id": "ascended",
+    "name": "Elemental Ascension",
+    "image": "assets/portraits/skins/jello-ascended.webp",
+    "ascended": "Light",
+    "unlock": "jello"
+   },
+   {
+    "id": "chaos",
+    "name": "Corrupted",
+    "image": "assets/portraits/skins/jello-chaos.webp",
+    "chaos": "alphaEasy"
+   }
+  ],
+  "Oarebt": [
+   {
+    "id": "lunar",
+    "name": "Lunar Festival",
+    "image": "assets/portraits/skins/oarebt-lunar.webp"
+   }
+  ],
+  "Erlyn": [
+   {
+    "id": "lunar",
+    "name": "Lunar Festival",
+    "image": "assets/portraits/skins/erlyn-lunar.webp"
+   }
+  ],
+  "Mlem": [
+   {
+    "id": "pyjama",
+    "name": "Pyjama Party",
+    "image": "assets/portraits/skins/mlem-pyjama.webp"
+   },
+   {
+    "id": "ascended",
+    "name": "Elemental Ascension",
+    "image": "assets/portraits/skins/mlem-ascended.webp",
+    "ascended": "Cosmic",
+    "unlock": "mlem"
+   }
+  ],
+  "Soloko": [
+   {
+    "id": "summer",
+    "name": "Summer Vibes",
+    "image": "assets/portraits/skins/soloko-summer.webp"
+   }
+  ],
+  "Knotanother": [
+   {
+    "id": "summer",
+    "name": "Summer Vibes",
+    "image": "assets/portraits/skins/knotanother-summer.webp"
+   }
+  ],
+  "Polar": [
+   {
+    "id": "summer",
+    "name": "Summer Vibes",
+    "image": "assets/portraits/skins/polar-summer.webp"
+   }
+  ],
+  "Godking": [
+   {
+    "id": "foodservice",
+    "name": "Food Service",
+    "image": "assets/portraits/skins/godking-foodservice.webp"
+   }
+  ],
+  "Saffra": [
+   {
+    "id": "foodservice",
+    "name": "Food Service",
+    "image": "assets/portraits/skins/saffra-foodservice.webp"
+   }
+  ]
+ },
+ "ASCENSIONS_ON": false,
+ "ASCENSIONS": {
+  "jello": {
+   "character": "Jello",
+   "text": "Win the Gauntlet with Jello in your party, detonate 1,000 [Rats] stacks during that run, and finish the Round 10 boss with a rat explosion."
+  },
+  "drla": {
+   "character": "DRLa",
+   "text": "Win the Gauntlet with DRLa in your party, and during that run, have DRLa deal 1,000 or more damage in a single hit."
+  },
+  "mlem": {
+   "character": "Mlem",
+   "text": "Win the Gauntlet with Mlem in your party, and use Littering 10 times during that run."
+  }
+ }
+}

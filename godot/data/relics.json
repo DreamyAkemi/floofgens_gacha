@@ -1,0 +1,20 @@
+{
+ "luckyCharm": {
+  "name": "Lucky Charm",
+  "enabled": false,
+  "description": "Example relic (turned off): the party starts the fight with 1 extra skill point.",
+  "startSp": 1,
+  "effects": []
+ },
+ "whetstone": {
+  "name": "Whetstone",
+  "enabled": false,
+  "description": "",
+  "effects": [
+   {
+    "type": "damageDealt",
+    "value": 0.1
+   }
+  ]
+ }
+}

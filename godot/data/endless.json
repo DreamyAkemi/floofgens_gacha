@@ -1,0 +1,898 @@
+{
+ "ENDLESS": {
+  "rounds": 10,
+  "fieldSize": 3,
+  "roundTable": [
+   {
+    "size": 4,
+    "bosses": 1,
+    "scale": {
+     "hp": 0.45,
+     "atk": 0.5,
+     "def": 0.6,
+     "spd": 0.92,
+     "boss": {
+      "hp": 0.5
+     }
+    }
+   },
+   {
+    "size": 5,
+    "bosses": 1,
+    "scale": {
+     "hp": 0.55,
+     "atk": 0.6,
+     "def": 0.7,
+     "spd": 0.94,
+     "boss": {
+      "hp": 0.55
+     }
+    }
+   },
+   {
+    "size": 5,
+    "bosses": 1,
+    "scale": {
+     "hp": 0.65,
+     "atk": 0.72,
+     "def": 0.8,
+     "spd": 0.96,
+     "boss": {
+      "hp": 0.6
+     }
+    }
+   },
+   {
+    "size": 6,
+    "bosses": 1,
+    "scale": {
+     "hp": 0.85,
+     "atk": 0.95,
+     "def": 0.92,
+     "spd": 1,
+     "boss": {
+      "hp": 0.7
+     }
+    }
+   },
+   {
+    "size": 7,
+    "bosses": 1,
+    "scale": {
+     "hp": 1.05,
+     "atk": 1.2,
+     "def": 1.02,
+     "spd": 1.02,
+     "boss": {
+      "hp": 0.8
+     }
+    }
+   },
+   {
+    "size": 7,
+    "bosses": 1,
+    "scale": {
+     "hp": 1.3,
+     "atk": 1.45,
+     "def": 1.1,
+     "spd": 1.04,
+     "boss": {
+      "hp": 0.85
+     }
+    }
+   },
+   {
+    "size": 8,
+    "bosses": 1,
+    "scale": {
+     "hp": 1.55,
+     "atk": 1.7,
+     "def": 1.16,
+     "spd": 1.05,
+     "boss": {
+      "hp": 0.9
+     }
+    }
+   },
+   {
+    "size": 9,
+    "bosses": 2,
+    "scale": {
+     "hp": 1.8,
+     "atk": 1.9,
+     "def": 1.2,
+     "spd": 1.06,
+     "boss": {
+      "hp": 0.8
+     }
+    }
+   },
+   {
+    "size": 9,
+    "bosses": 2,
+    "scale": {
+     "hp": 2.05,
+     "atk": 2.1,
+     "def": 1.23,
+     "spd": 1.07,
+     "boss": {
+      "hp": 0.85
+     }
+    }
+   },
+   {
+    "size": 10,
+    "bosses": 2,
+    "scale": {
+     "hp": 2.35,
+     "atk": 2.3,
+     "def": 1.26,
+     "spd": 1.08,
+     "boss": {
+      "hp": 0.9
+     }
+    }
+   }
+  ],
+  "background": "assets/stages/gauntlet.webp",
+  "biomes": [
+   {
+    "id": "meadow",
+    "name": "Meadow",
+    "enemies": [
+     "mossling",
+     "galeWisp",
+     "boltBeetle",
+     "emberImp"
+    ],
+    "bosses": []
+   },
+   {
+    "id": "cavern",
+    "name": "Cavern",
+    "enemies": [
+     "stoneGolem",
+     "shadeWraith",
+     "voidSpawn",
+     "voidSpawnTide",
+     "voidSpawnGuard"
+    ],
+    "bosses": [
+     "voidTitan"
+    ]
+   },
+   {
+    "id": "desert",
+    "name": "Desert",
+    "enemies": [
+     "dustScorpion",
+     "sandScarab",
+     "mirageCobra"
+    ],
+    "bosses": [
+     "duneTyrant"
+    ]
+   }
+  ],
+  "anyBoss": [
+   "voidTitan",
+   "duneTyrant"
+  ],
+  "tiers": {
+   "bronze": {
+    "name": "Bronze",
+    "color": "#c98a4b"
+   },
+   "silver": {
+    "name": "Silver",
+    "color": "#c9d2dc"
+   },
+   "gold": {
+    "name": "Gold",
+    "color": "#f2c94c"
+   },
+   "prismatic": {
+    "name": "Prismatic",
+    "color": "#d9a7ff"
+   }
+  },
+  "tierChances": [
+   {
+    "bronze": 57,
+    "silver": 31,
+    "gold": 12,
+    "prismatic": 0
+   },
+   {
+    "bronze": 52,
+    "silver": 33,
+    "gold": 15,
+    "prismatic": 0
+   },
+   {
+    "bronze": 46,
+    "silver": 36,
+    "gold": 18,
+    "prismatic": 0
+   },
+   {
+    "bronze": 38,
+    "silver": 38,
+    "gold": 24,
+    "prismatic": 0
+   },
+   {
+    "bronze": 32,
+    "silver": 40,
+    "gold": 28,
+    "prismatic": 0
+   },
+   {
+    "bronze": 0,
+    "silver": 50,
+    "gold": 50,
+    "prismatic": 0
+   },
+   {
+    "bronze": 0,
+    "silver": 43,
+    "gold": 57,
+    "prismatic": 0
+   },
+   {
+    "bronze": 0,
+    "silver": 35,
+    "gold": 65,
+    "prismatic": 0
+   },
+   {
+    "bronze": 0,
+    "silver": 27,
+    "gold": 73,
+    "prismatic": 0
+   }
+  ],
+  "miniBoss": {
+   "stats": {
+    "hp": 1.35,
+    "atk": 1.12,
+    "def": 1.05
+   }
+  },
+  "miniTierChances": [
+   {
+    "bronze": 70,
+    "silver": 27,
+    "gold": 3,
+    "prismatic": 0
+   },
+   {
+    "bronze": 66,
+    "silver": 30,
+    "gold": 4,
+    "prismatic": 0
+   },
+   {
+    "bronze": 62,
+    "silver": 33,
+    "gold": 5,
+    "prismatic": 0
+   },
+   {
+    "bronze": 56,
+    "silver": 37,
+    "gold": 7,
+    "prismatic": 0
+   },
+   {
+    "bronze": 50,
+    "silver": 41,
+    "gold": 9,
+    "prismatic": 0
+   },
+   {
+    "bronze": 0,
+    "silver": 86,
+    "gold": 14,
+    "prismatic": 0
+   },
+   {
+    "bronze": 0,
+    "silver": 83,
+    "gold": 17,
+    "prismatic": 0
+   },
+   {
+    "bronze": 0,
+    "silver": 80,
+    "gold": 20,
+    "prismatic": 0
+   },
+   {
+    "bronze": 0,
+    "silver": 77,
+    "gold": 23,
+    "prismatic": 0
+   },
+   {
+    "bronze": 0,
+    "silver": 75,
+    "gold": 25,
+    "prismatic": 0
+   }
+  ],
+  "prismaticAfterRounds": [
+   3,
+   6,
+   9
+  ],
+  "offerSize": 3,
+  "icons": {
+   "bronze": "assets/ui/perk-bronze.webp",
+   "silver": "assets/ui/perk-silver.webp",
+   "gold": "assets/ui/perk-gold.webp",
+   "prismatic": "assets/ui/perk-prismatic.webp"
+  }
+ },
+ "ENDLESS_ITEMS": {
+  "sharpenedClaws": {
+   "name": "Sharpened Claws",
+   "tier": "bronze",
+   "text": "Every ally: ATK +20%.",
+   "stats": {
+    "atk": 0.2
+   }
+  },
+  "starryNotebook": {
+   "name": "Starry Notebook",
+   "tier": "bronze",
+   "text": "Every ally: MATK +20%.",
+   "stats": {
+    "matk": 0.2
+   }
+  },
+  "thickFur": {
+   "name": "Thick Fur",
+   "tier": "bronze",
+   "text": "Every ally: DEF and MDEF +30%.",
+   "stats": {
+    "def": 0.3,
+    "mdef": 0.3
+   }
+  },
+  "snackStash": {
+   "name": "Snack Stash",
+   "tier": "bronze",
+   "text": "Every ally: Max HP +10%.",
+   "stats": {
+    "hp": 0.1
+   }
+  },
+  "zoomies": {
+   "name": "Zoomies",
+   "tier": "bronze",
+   "text": "Every ally: SPD +10.",
+   "stats": {
+    "spd": 10
+   }
+  },
+  "luckyPebble": {
+   "name": "Lucky Pebble",
+   "tier": "bronze",
+   "text": "Every ally deals +10% damage.",
+   "mods": {
+    "dealt": 0.1
+   }
+  },
+  "piggyBank": {
+   "name": "Piggy Bank",
+   "tier": "bronze",
+   "text": "Max SP +1.",
+   "maxSp": 1
+  },
+  "headStart": {
+   "name": "Head Start",
+   "tier": "bronze",
+   "text": "Start every round with +2 SP.",
+   "hooks": {}
+  },
+  "chargedBell": {
+   "name": "Charged Bell",
+   "tier": "bronze",
+   "text": "At the start of every round, every ally gains 30% of their ultimate.",
+   "hooks": {}
+  },
+  "staticSocks": {
+   "name": "Static Socks",
+   "tier": "bronze",
+   "text": "An ally gains +3 energy each time they are hit.",
+   "hooks": {}
+  },
+  "prism": {
+   "name": "Prism",
+   "tier": "bronze",
+   "text": "Hits on an enemy's weakness deal +15% damage."
+  },
+  "emberBadge": {
+   "name": "Ember Badge",
+   "tier": "bronze",
+   "only": {
+    "element": "Fire"
+   },
+   "text": "Fire allies deal +20% damage."
+  },
+  "tideBadge": {
+   "name": "Tide Badge",
+   "tier": "bronze",
+   "only": {
+    "element": "Water"
+   },
+   "text": "Water allies deal +20% damage."
+  },
+  "pebbleBadge": {
+   "name": "Pebble Badge",
+   "tier": "bronze",
+   "only": {
+    "element": "Earth"
+   },
+   "text": "Earth allies deal +20% damage."
+  },
+  "breezeBadge": {
+   "name": "Breeze Badge",
+   "tier": "bronze",
+   "only": {
+    "element": "Wind"
+   },
+   "text": "Wind allies deal +20% damage."
+  },
+  "sparkBadge": {
+   "name": "Spark Badge",
+   "tier": "bronze",
+   "only": {
+    "element": "Thunder"
+   },
+   "text": "Thunder allies deal +20% damage."
+  },
+  "sunBadge": {
+   "name": "Sun Badge",
+   "tier": "bronze",
+   "only": {
+    "element": "Light"
+   },
+   "text": "Light allies deal +20% damage."
+  },
+  "moonBadge": {
+   "name": "Moon Badge",
+   "tier": "bronze",
+   "only": {
+    "element": "Dark"
+   },
+   "text": "Dark allies deal +20% damage."
+  },
+  "starBadge": {
+   "name": "Star Badge",
+   "tier": "bronze",
+   "only": {
+    "element": "Cosmic"
+   },
+   "text": "Cosmic allies deal +20% damage."
+  },
+  "momentum": {
+   "name": "Momentum",
+   "tier": "bronze",
+   "text": "Each kill gives the ally who landed it 15 energy.",
+   "hooks": {}
+  },
+  "welcomeMat": {
+   "name": "Welcome Mat",
+   "tier": "bronze",
+   "text": "Enemies that drop into the field get DEF and MDEF -20% for 2 turns.",
+   "hooks": {}
+  },
+  "comfyBlanket": {
+   "name": "Comfy Blanket",
+   "tier": "bronze",
+   "text": "Between rounds, every standing ally heals 15% of their Max HP.",
+   "hooks": {}
+  },
+  "herbalTea": {
+   "name": "Herbal Tea",
+   "tier": "bronze",
+   "text": "All healing your party does is 15% stronger.",
+   "mods": {
+    "healDone": 0.15
+   }
+  },
+  "matchbox": {
+   "name": "Matchbox",
+   "tier": "bronze",
+   "text": "Basic attacks have a 25% chance to inflict Burn for 2T on the enemy they hit.",
+   "hooks": {}
+  },
+  "warmUp": {
+   "name": "Warm-Up Stretches",
+   "tier": "bronze",
+   "text": "Each ally's first action every round deals +40% damage.",
+   "hooks": {}
+  },
+  "pointyStick": {
+   "name": "Pointy Stick",
+   "tier": "bronze",
+   "text": "+20% damage to enemies above 75% HP."
+  },
+  "elbowPads": {
+   "name": "Elbow Pads",
+   "tier": "bronze",
+   "text": "Allies take 15% less damage from area attacks.",
+   "mods": {
+    "aoeRes": 0.15
+   }
+  },
+  "looseChange": {
+   "name": "Loose Change",
+   "tier": "bronze",
+   "text": "Every 3rd basic attack your party uses gives 1 extra SP.",
+   "hooks": {}
+  },
+  "fortuneCookie": {
+   "name": "Fortune Cookie",
+   "tier": "silver",
+   "text": "Each skill has a 20% chance to cost no SP.",
+   "freeSkillChance": 20
+  },
+  "encore": {
+   "name": "Encore",
+   "tier": "silver",
+   "text": "After an ally uses their ultimate, the other allies gain 10 energy.",
+   "hooks": {}
+  },
+  "spoils": {
+   "name": "Spoils",
+   "tier": "silver",
+   "text": "Each kill restores 1 SP.",
+   "hooks": {}
+  },
+  "ambush": {
+   "name": "Ambush",
+   "tier": "silver",
+   "text": "Enemies that drop into the field lose 10% of their Max HP straight away.",
+   "hooks": {}
+  },
+  "vampireFang": {
+   "name": "Vampire Fang",
+   "tier": "silver",
+   "text": "Allies heal 8% of the damage they deal.",
+   "hooks": {}
+  },
+  "secondWind": {
+   "name": "Second Wind",
+   "tier": "silver",
+   "text": "Once per round, the first ally to fall gets back up with 30% HP."
+  },
+  "bubbleWrap": {
+   "name": "Bubble Wrap",
+   "tier": "silver",
+   "text": "Every ally starts each round with a Shield of 8% of their Max HP.",
+   "hooks": {}
+  },
+  "hotCocoa": {
+   "name": "Hot Cocoa",
+   "tier": "silver",
+   "text": "At the start of every round, every ally is cleansed of all generic debuffs.",
+   "hooks": {}
+  },
+  "thornyMittens": {
+   "name": "Thorny Mittens",
+   "tier": "silver",
+   "text": "When an enemy hits an ally, it takes 20% of that damage back.",
+   "hooks": {}
+  },
+  "underdog": {
+   "name": "Underdog",
+   "tier": "silver",
+   "text": "Allies below 35% HP deal +30% damage."
+  },
+  "bossHunter": {
+   "name": "Boss Hunter",
+   "tier": "silver",
+   "text": "Mini-bosses and bosses take +20% damage."
+  },
+  "stickyNotes": {
+   "name": "Sticky Notes",
+   "tier": "silver",
+   "text": "Debuffs your party inflicts last 1 turn longer.",
+   "tweaks": {}
+  },
+  "batteryPack": {
+   "name": "Battery Pack",
+   "tier": "silver",
+   "text": "Allies gain 20% more energy from every source.",
+   "mods": {
+    "energyGain": 0.2
+   }
+  },
+  "picnicBasket": {
+   "name": "Picnic Basket",
+   "tier": "silver",
+   "text": "Each kill heals the ally with the lowest HP for 6% of their Max HP.",
+   "hooks": {}
+  },
+  "shieldPolish": {
+   "name": "Shield Polish",
+   "tier": "silver",
+   "text": "Shields your party gives are 20% stronger.",
+   "tweaks": {}
+  },
+  "chainReaction": {
+   "name": "Chain Reaction",
+   "tier": "silver",
+   "text": "When an enemy dies, the enemies next to it lose 10% of their Max HP (this can set off another).",
+   "hooks": {}
+  },
+  "tagTeam": {
+   "name": "Tag Team",
+   "tier": "silver",
+   "text": "After an ally uses a skill, the next ally to act deals +20% damage with that action.",
+   "hooks": {}
+  },
+  "rallyFlag": {
+   "name": "Rally Flag",
+   "tier": "silver",
+   "text": "When an ally drops below 30% HP, every other ally gains 20 energy (once per ally each round).",
+   "hooks": {}
+  },
+  "ironWill": {
+   "name": "Iron Will",
+   "tier": "silver",
+   "text": "Debuffs on your allies last 1 turn less (never less than 1).",
+   "tweaks": {}
+  },
+  "overflow": {
+   "name": "Overflow",
+   "tier": "silver",
+   "text": "SP an ally would gain above the max becomes 10 energy each for that ally.",
+   "tweaks": {}
+  },
+  "goldenAcorn": {
+   "name": "Golden Acorn",
+   "tier": "gold",
+   "text": "Every 3rd skill each round costs no SP.",
+   "everyThirdFree": true
+  },
+  "overcharge": {
+   "name": "Overcharge",
+   "tier": "gold",
+   "text": "Ultimates cost 20% less energy.",
+   "mods": {
+    "ultCost": 0.8
+   }
+  },
+  "harmonyCharm": {
+   "name": "Harmony Charm",
+   "tier": "gold",
+   "text": "+8% damage for each different element in your party."
+  },
+  "monoPact": {
+   "name": "Mono Pact",
+   "tier": "gold",
+   "text": "If your whole party shares one element: +35% damage. Otherwise nothing."
+  },
+  "bountyBoard": {
+   "name": "Bounty Board",
+   "tier": "gold",
+   "text": "+3% damage for each kill this round."
+  },
+  "phoenixFeather": {
+   "name": "Phoenix Feather",
+   "tier": "gold",
+   "text": "Once per run, when your party falls, everyone gets back up with 50% HP. Then it burns away."
+  },
+  "curtainCall": {
+   "name": "Curtain Call",
+   "tier": "gold",
+   "text": "After an ally uses their ultimate, they take a free extra turn straight away. Their buffs and debuffs do not run down during it.",
+   "hooks": {}
+  },
+  "rippleEffect": {
+   "name": "Ripple Effect",
+   "tier": "gold",
+   "text": "Single-target attacks also hit the enemies next to the target for 15% of the damage.",
+   "tweaks": {}
+  },
+  "hexLedger": {
+   "name": "Hex Ledger",
+   "tier": "gold",
+   "text": "+12% damage for each debuff on the target, up to +60% ([stacks] and implants count, one each)."
+  },
+  "guillotine": {
+   "name": "Guillotine",
+   "tier": "gold",
+   "text": "A hit that leaves an enemy (not a mini-boss or boss) below 10% HP finishes it off.",
+   "hooks": {}
+  },
+  "timeSkip": {
+   "name": "Time Skip",
+   "tier": "gold",
+   "text": "Once per round, after an ally uses their ultimate, every enemy's next turn is pushed back by 30% of a turn.",
+   "hooks": {}
+  },
+  "bloodPact": {
+   "name": "Blood Pact",
+   "tier": "gold",
+   "cursed": true,
+   "text": "Skills cost 1 SP less, but each one costs its user 8% of their current HP.",
+   "tweaks": {}
+  },
+  "fightersBelt": {
+   "name": "Fighter's Belt",
+   "tier": "gold",
+   "only": {
+    "role": "Fighter"
+   },
+   "text": "Fighters' basic attacks deal +150% damage."
+  },
+  "magesHat": {
+   "name": "Mage's Hat",
+   "tier": "gold",
+   "only": {
+    "role": "Mage"
+   },
+   "text": "Mages' skills deal +40% damage."
+  },
+  "saboteursKit": {
+   "name": "Saboteur's Kit",
+   "tier": "gold",
+   "only": {
+    "role": "Saboteur"
+   },
+   "text": "Saboteurs deal +60% damage to enemies with a debuff."
+  },
+  "supportsWhistle": {
+   "name": "Support's Whistle",
+   "tier": "gold",
+   "only": {
+    "role": "Support"
+   },
+   "text": "When a Support uses a skill, the other allies gain 10 energy.",
+   "hooks": {}
+  },
+  "tanksBanner": {
+   "name": "Tank's Banner",
+   "tier": "gold",
+   "only": {
+    "role": "Tank"
+   },
+   "text": "Tanks take 20% less damage.",
+   "tankRes": 0.2
+  },
+  "glassCannon": {
+   "name": "Glass Cannon",
+   "tier": "gold",
+   "cursed": true,
+   "text": "Every ally deals +50% damage, but has 30% less Max HP.",
+   "mods": {
+    "dealt": 0.5
+   },
+   "stats": {
+    "hp": -0.3
+   }
+  },
+  "sugarRush": {
+   "name": "Sugar Rush",
+   "tier": "gold",
+   "cursed": true,
+   "text": "Every ally: SPD +25, but healing they receive is 30% weaker.",
+   "stats": {
+    "spd": 25
+   },
+   "mods": {
+    "healTaken": -0.3
+   }
+  },
+  "cheeseWheel": {
+   "name": "Cheese Wheel",
+   "tier": "prismatic",
+   "only": {
+    "character": "Jello"
+   },
+   "text": "Jello starts every round with 6 Pocket Rats, and his rat explosions deal +30% damage. [Rats] can now stack to 7.",
+   "tweaks": {},
+   "hooks": {}
+  },
+  "megaphone": {
+   "name": "Megaphone",
+   "tier": "prismatic",
+   "only": {
+    "character": "Oarebt"
+   },
+   "text": "Oarebt has +20% Max HP, and her Baton Pass also gives the ally 25 energy. After her ultimate, her next basic attack becomes Encore: (300% MATK, Full) Light Magic damage to every enemy (once; it does not stack).",
+   "stats": {
+    "hp": 0.2
+   },
+   "hooks": {}
+  },
+  "luckyDice": {
+   "name": "Lucky Dice",
+   "tier": "prismatic",
+   "only": {
+    "character": "Soloko"
+   },
+   "text": "Soloko's own actions give 2 Lucky Seven instead of 1. Jackpot deals 500% DEF instead of 300%. An enemy that hits him has a 50% chance (instead of 35%) to be Paralyzed.",
+   "tweaks": {},
+   "hooks": {}
+  },
+  "pressedFlower": {
+   "name": "Pressed Flower",
+   "tier": "prismatic",
+   "only": {
+    "character": "Erlyn"
+   },
+   "text": "Erlyn's healing is 50% stronger, [Tailwind] fills 50% faster, and Wildflower Meadow lasts 1 turn longer. Hurricane: each time [Tailwind] goes off, a storm hits every enemy for 30% of the HP Erlyn healed to fill it (Wind; DEF and MDEF don't reduce it).",
+   "tweaks": {},
+   "healBonus": {
+    "character": "Erlyn",
+    "value": 0.5
+   },
+   "hooks": {}
+  },
+  "tidePearl": {
+   "name": "Tide Pearl",
+   "tier": "prismatic",
+   "only": {
+    "character": "DRLa"
+   },
+   "text": "DRLa can hold 5 [Tidal Charge] instead of 3, and each enemy kill gives him 1 back. His follow-up attacks deal 200% ATK instead of 140%.",
+   "tweaks": {},
+   "hooks": {}
+  },
+  "spikedCollar": {
+   "name": "Spiked Collar",
+   "tier": "prismatic",
+   "only": {
+    "character": "Knotanother"
+   },
+   "text": "Knotanother's counters deal double damage, and he counters any enemy that hits an ally, not just himself. An attack that hits several allies gets a counter for each.",
+   "tweaks": {}
+  },
+  "hollowThrone": {
+   "name": "Hollow Throne",
+   "tier": "prismatic",
+   "only": {
+    "character": "Godking"
+   },
+   "text": "[Dread] can stack to 9. Soul Rend only consumes half of the target's [Dread] (rounded up) and also hits the adjacent enemies for 25% of its damage. While Godking has [Communion], overhealing from his lifesteal becomes a Shield instead, up to 10% of that ally's Max HP.",
+   "tweaks": {}
+  },
+  "malwareZip": {
+   "name": "Malware.zip",
+   "tier": "prismatic",
+   "only": {
+    "character": "Mlem"
+   },
+   "text": "Mlem can implant 2 [Weakness] on a target, and his ultimate implants one on every enemy it hits. His implants last 2T longer and add +25% more weakness damage. Mlem also gets +30% Max HP and +40% Cosmic DMG.",
+   "stats": {
+    "hp": 0.3
+   },
+   "tweaks": {},
+   "hooks": {}
+  },
+  "undyingEmber": {
+   "name": "Undying Ember",
+   "tier": "prismatic",
+   "only": {
+    "character": "Saffra"
+   },
+   "text": "When Saffra uses Ashfall with 100 [Pyre], she gets 50 [Pyre] back. Ashfall no longer uses up Burns: they still erupt, then stay on with their duration back to full.",
+   "tweaks": {}
+  },
+  "showstopper": {
+   "name": "Showstopper",
+   "tier": "prismatic",
+   "only": {
+    "character": "Polar"
+   },
+   "text": "Polar can hold 6 [Flourish] instead of 5, and his dodge chance can reach 80% instead of 70%. Bullet Ballet fires up to 9 shots instead of 8, and his Riposte fires twice.",
+   "tweaks": {}
+  }
+ }
+}

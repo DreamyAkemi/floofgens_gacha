@@ -1,0 +1,442 @@
+{
+ "NAMED_BUFFS": {
+  "marked": {
+   "name": "Marked",
+   "good": false,
+   "icon": "mark",
+   "unique": true,
+   "description": "DEF -30%. DRLa follows up when an ally damages this enemy",
+   "effects": [
+    {
+     "type": "statMod",
+     "stat": "def",
+     "value": -0.3
+    }
+   ]
+  },
+  "soaked": {
+   "name": "Soaked",
+   "good": false,
+   "icon": "vuln",
+   "effects": [
+    {
+     "type": "damageTaken",
+     "value": 0.2,
+     "element": "Water"
+    }
+   ]
+  },
+  "riptide": {
+   "name": "Riptide",
+   "good": true,
+   "icon": "dmg",
+   "effects": [
+    {
+     "type": "damageDealt",
+     "value": 0.25
+    }
+   ]
+  },
+  "braced": {
+   "name": "Braced",
+   "good": true,
+   "icon": "guard",
+   "description": "Takes 30% less damage, counters 50% harder, and every ally takes 15% less damage",
+   "effects": [
+    {
+     "type": "dmgReduction",
+     "value": 0.3
+    },
+    {
+     "type": "counterBoost",
+     "value": 0.5
+    },
+    {
+     "type": "allyGuard",
+     "value": 0.15
+    }
+   ]
+  },
+  "paralyzed": {
+   "name": "Paralyzed",
+   "good": false,
+   "icon": "paralyze",
+   "generic": true,
+   "description": "SPD -10% and a 40% chance to lose each turn",
+   "effects": [
+    {
+     "type": "statMod",
+     "stat": "spd",
+     "value": -0.1
+    },
+    {
+     "type": "paralyze",
+     "chance": 40
+    }
+   ]
+  },
+  "asleep": {
+   "name": "Asleep",
+   "good": false,
+   "icon": "sleep",
+   "generic": true,
+   "effects": [
+    {
+     "type": "sleep"
+    }
+   ]
+  },
+  "staggered": {
+   "name": "Staggered",
+   "good": false,
+   "icon": "paralyze",
+   "generic": true,
+   "description": "Loses its next turn and takes 30% more damage",
+   "effects": [
+    {
+     "type": "stun"
+    },
+    {
+     "type": "damageTaken",
+     "value": 0.3
+    }
+   ]
+  },
+  "burn": {
+   "name": "Burn",
+   "good": false,
+   "icon": "burn",
+   "generic": true,
+   "effects": [
+    {
+     "type": "burn",
+     "power": 40,
+     "element": "Fire"
+    }
+   ]
+  },
+  "pyreWard": {
+   "name": "Pyre Ward",
+   "good": true,
+   "icon": "guard",
+   "unique": true,
+   "description": "An enemy that hits this ally takes (40% MATK) Fire Magic damage from Saffra and is inflicted with Burn for 2T. HP this ally loses gives Saffra double [Pyre]",
+   "effects": [
+    {
+     "type": "pyreWard",
+     "power": 40,
+     "element": "Fire"
+    }
+   ]
+  },
+  "spotlight": {
+   "name": "Spotlight",
+   "good": true,
+   "icon": "dodge",
+   "description": "Dodge chance +20% (up to 70%). Each dodge gives 2 [Flourish] instead of 1",
+   "effects": [
+    {
+     "type": "dodgeBonus",
+     "value": 20
+    }
+   ]
+  },
+  "waltz": {
+   "name": "Waltz",
+   "good": true,
+   "icon": "dodge",
+   "untilUsed": true,
+   "description": "The next enemy attack that would hit this ally misses, area attacks included. Lasts until it is used",
+   "effects": [
+    {
+     "type": "sureDodge"
+    }
+   ]
+  },
+  "cutIn": {
+   "name": "Cut In",
+   "good": true,
+   "icon": "guard",
+   "unique": true,
+   "description": "The next single-target attack aimed at this ally hits Polar instead, who can dodge it",
+   "effects": [
+    {
+     "type": "cutIn"
+    }
+   ]
+  },
+  "corrupted": {
+   "name": "Corrupted",
+   "good": false,
+   "icon": "corrupt",
+   "effects": [
+    {
+     "type": "statMod",
+     "stat": "def",
+     "value": -0.2
+    },
+    {
+     "type": "statMod",
+     "stat": "mdef",
+     "value": -0.2
+    }
+   ]
+  },
+  "monsterized": {
+   "name": "Monsterized",
+   "good": true,
+   "icon": "spd",
+   "aura": true,
+   "uniqueIcon": "assets/unique/monsterized.webp",
+   "effects": [
+    {
+     "type": "statMod",
+     "stat": "spd",
+     "value": 0.2
+    },
+    {
+     "type": "damageDealt",
+     "element": "Cosmic",
+     "value": 0.3
+    },
+    {
+     "type": "sapOnHit",
+     "chance": 70,
+     "stats": [
+      "atk",
+      "matk",
+      "spd"
+     ],
+     "value": -0.1,
+     "duration": 3
+    }
+   ]
+  },
+  "unyielding": {
+   "name": "Unyielding",
+   "good": true,
+   "icon": "guard",
+   "tickOn": "source",
+   "aura": true,
+   "uniqueIcon": "assets/unique/unyielding.webp",
+   "description": "All allies take 50% less damage and Knotanother counters twice per hit, until Knotanother's next turn",
+   "effects": [
+    {
+     "type": "allyGuard",
+     "value": 0.5
+    },
+    {
+     "type": "doubleCounter"
+    }
+   ]
+  },
+  "communion": {
+   "name": "Communion",
+   "good": true,
+   "icon": "regen",
+   "aura": true,
+   "uniqueIcon": "assets/unique/communion.webp",
+   "effects": [
+    {
+     "type": "lifeshare",
+     "value": 1
+    }
+   ]
+  },
+  "fluffyCompanion": {
+   "name": "Fluffy Companion",
+   "good": true,
+   "icon": "spd",
+   "aura": true,
+   "uniqueIcon": "assets/unique/fluffy-companion.webp",
+   "description": "Oarebt's abilities cost no SP. Cannot be gained again while it is active",
+   "effects": [
+    {
+     "type": "noSpCost"
+    }
+   ]
+  },
+  "rallyingCheer": {
+   "name": "Rallying Cheer",
+   "good": true,
+   "icon": "cheer",
+   "effects": [
+    {
+     "type": "statMod",
+     "stat": "spd",
+     "value": 0.1
+    },
+    {
+     "type": "weaknessMod",
+     "value": 1.7
+    }
+   ]
+  },
+  "wildflowerMeadow": {
+   "name": "Wildflower Meadow",
+   "good": true,
+   "icon": "regen",
+   "description": "While it is up, every ally takes 15% less damage and heals 3% of Erlyn's Max HP at the end of each of their turns",
+   "effects": [
+    {
+     "type": "allyGuard",
+     "value": 0.15
+    },
+    {
+     "type": "allyRegen",
+     "value": 0.03
+    }
+   ]
+  },
+  "tailwindTurn": {
+   "name": "Tailwind",
+   "good": true,
+   "icon": "spd",
+   "aura": true,
+   "description": "An extra turn from Erlyn's [Tailwind]: it does not count as an action, and its hits ignore 20% of the target's DEF / MDEF",
+   "effects": [
+    {
+     "type": "freeAction"
+    },
+    {
+     "type": "ignoreDef",
+     "value": 0.2
+    }
+   ]
+  },
+  "curtainCall": {
+   "name": "Curtain Call",
+   "good": true,
+   "icon": "spd",
+   "description": "A free extra turn after an ultimate (Curtain Call perk): it does not count as an action",
+   "effects": [
+    {
+     "type": "freeAction"
+    }
+   ]
+  },
+  "firedUp": {
+   "name": "Fired Up",
+   "good": true,
+   "icon": "dmg",
+   "effects": [
+    {
+     "type": "ignoreDef",
+     "value": 0.15
+    },
+    {
+     "type": "skillDiscount",
+     "value": 1
+    },
+    {
+     "type": "freeAction"
+    }
+   ]
+  },
+  "heroShield": {
+   "name": "A Hero's Shield",
+   "good": true,
+   "icon": "guard",
+   "effects": [
+    {
+     "type": "statMod",
+     "stat": "def",
+     "value": 0.5
+    },
+    {
+     "type": "statMod",
+     "stat": "mdef",
+     "value": 0.5
+    }
+   ]
+  }
+ },
+ "STACK_TYPES": {
+  "dread": {
+   "name": "Dread",
+   "icon": "dread",
+   "max": 7,
+   "good": false,
+   "statMods": {
+    "matk": -0.3,
+    "mdef": -0.1
+   },
+   "line": "Max 7 stacks. While it has any, MATK -30% and MDEF -10%. Each stack raises Godking's lifesteal on this enemy by 8%. Never runs out by time",
+   "description": "{n} {stacks}. MATK -30% and MDEF -10%. Each stack raises Godking's lifesteal on this enemy by 8%."
+  },
+  "rats": {
+   "name": "Rats",
+   "icon": "rat",
+   "max": 5,
+   "good": false,
+   "damagePerStack": 30,
+   "line": "Max 5 stacks, detonates at the start of the target's turn, dealing ({dmg}% MATK per stack, Blast) Light Magic damage to the target and adjacent targets",
+   "description": "{n} {stacks}. Detonates at the start of the target's turn, dealing ({dmg}% MATK per stack, Blast) Light Magic damage to the target and adjacent targets."
+  }
+ },
+ "CHARGE_TYPES": {
+  "tidalCharge": {
+   "name": "Tidal Charge",
+   "good": true,
+   "unique": true,
+   "max": 3,
+   "icon": "assets/unique/tidal-charge.webp",
+   "line": "Max 3 stacks. Each follow-up spends 1 stack. Only DRLa's ultimate refills it"
+  },
+  "pocketRats": {
+   "name": "Pocket Rats",
+   "good": true,
+   "unique": true,
+   "max": 9,
+   "display": "number",
+   "icon": "assets/unique/pocket-rats.webp",
+   "line": "Max 9 stacks. Gains 1 stack each time [Rats] detonate (however many stacks go off). Set to 3 at the start of each wave"
+  },
+  "tailwind": {
+   "name": "Tailwind",
+   "good": true,
+   "unique": true,
+   "max": 100,
+   "display": "fraction",
+   "icon": "assets/unique/tailwind.webp",
+   "litWhenFull": true,
+   "activeBuff": "tailwindTurn",
+   "line": "Max 100. Erlyn gains Tailwind from the HP his healing actually restores (healing a full-HP ally gives none). At 100, every ally takes an extra turn right away, before the enemies act: these turns do not count as actions, and their hits ignore 20% of the target's DEF / MDEF."
+  },
+  "luckySeven": {
+   "name": "Lucky Seven",
+   "good": true,
+   "unique": true,
+   "max": 7,
+   "display": "fraction",
+   "icon": "assets/unique/lucky-seven.webp",
+   "line": "Max 7 stacks. Gains 3 stacks at the start of each wave, 1 stack whenever an ally is hit by an attack, and 1 stack per action Soloko takes. At 7 stacks, all stacks are spent on Jackpot"
+  },
+  "flourish": {
+   "name": "Flourish",
+   "good": true,
+   "unique": true,
+   "max": 5,
+   "icon": "assets/unique/flourish.webp",
+   "line": "Max 5 stacks. Each stack raises Polar's dodge chance by 10% (10% base). Gains 1 stack per dodge, Trick Shot and Center Stage; loses 2 stacks whenever he is hit. At 5 stacks, area attacks that hit him deal 25% less damage"
+  }
+ },
+ "PYRE": {
+  "name": "Pyre",
+  "icon": "assets/unique/pyre.webp",
+  "line": "Max 100. Fills as allies lose HP (double on the ally with [Pyre Ward]), at the start of each wave and when an ally drops below 30% HP. Ashfall needs 50 and spends all of it; at 100 it hits every enemy in full"
+ },
+ "IMPLANT": {
+  "name": "Weakness",
+  "good": false,
+  "takenBonus": 0.15
+ },
+ "PROVOKE": {
+  "name": "Provoke",
+  "good": false
+ },
+ "COVER": {
+  "name": "Covered",
+  "good": true
+ }
+}
