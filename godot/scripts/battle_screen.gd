@@ -172,9 +172,14 @@ func _show_perks(endless) -> void:
 
 
 func _show_orb(o) -> void:
+	var has_orb: bool = o != null and o.has("carrierId")
+	for id in cards:
+		var c: FQCard = cards[id]
+		if is_instance_valid(c):
+			c.set_orb(o if has_orb and id == o.carrierId else null, _orb_tip)
 	var was_visible := orb_bar.visible
-	orb_bar.visible = o != null and o.has("carrierId")
-	if orb_bar.visible:
+	orb_bar.visible = false   # the browser shows the orb on its carrier's card only
+	if has_orb:
 		var carrier = fight.unit_of(o.carrierId)
 		var who: String = carrier.name if carrier != null else "Chaos"
 		var separator := "\n" if portrait else "  ·  "
@@ -184,6 +189,14 @@ func _show_orb(o) -> void:
 		orb_bar.modulate = Color("ffac99") if o.count <= 3 else Color.WHITE
 	if was_visible != orb_bar.visible:
 		_fit_rows()
+
+
+func _orb_tip() -> String:
+	var o = fight.state.get("orb")
+	if o == null or not o.has("carrierId"):
+		return ""
+	return "[b]Chaos Orb[/b]: %s in %d action%s. Crack %d / %d.\n%s" % [o.name, o.count, "" if o.count == 1 else "s",
+		min(o.crackMax, round(o.crack)), o.crackMax, FQUi._esc(str(fight.state.encounter.get("tip", "")))]
 
 
 func _corner_buttons() -> void:
@@ -360,6 +373,9 @@ func redraw() -> void:
 		if not is_instance_valid(c):
 			continue
 		c.refresh()
+		if c.unit.side == "enemy":
+			c.set_burrowed(c.unit.alive and c.unit.effects.any(func(e): return e.type == "burrowed"))
+			c.set_enraged(c.unit.alive and c.unit.get("enraged", false))
 		var is_now: bool = now != null and c.uid == now.id
 		c.set_state(is_now, FQU.includes(target_ids, id), heavy.has(id))
 		slots[id].relayout()
@@ -574,7 +590,24 @@ func play_event(ev: Dictionary) -> void:
 		c = null
 	match ev.type:
 		"orb":
-			_show_orb(ev)
+			_show_orb(ev if ev.what != "gone" else null)
+			var oc: FQCard = cards.get(ev.get("carrierId", ""))
+			if oc != null and is_instance_valid(oc):
+				match ev.what:
+					"tick":
+						if ev.count <= 3:
+							_float(oc, "%s in %d!" % [ev.name, ev.count], "bad")
+							await fight.wait(0.25)
+					"crack":
+						if oc.orb != null:
+							oc.orb.shudder()
+						_float(oc, "Crack %d%%" % roundi(100.0 * ev.crack / maxf(1.0, ev.crackMax)), "unique")
+						await fight.wait(0.2)
+					"shatter":
+						_shatter(oc)
+						oc.hit(Vector2(0, 1), 1.6)
+						_banner("Orb shattered!", "%s is Staggered" % oc.unit.name)
+						await fight.wait(0.8)
 		"act":
 			var caster: FQCard = cards.get(ev.casterId)
 			if caster != null:
@@ -594,6 +627,13 @@ func play_event(ev: Dictionary) -> void:
 				_flash_name(caster, str(ev.get("name", "")))
 			await fight.wait(0.35)
 		"damage":
+			if c == null:
+				var rat = fight.unit_of(ev.get("targetId", ""))
+				if rat != null and rat.has("hostId") and cards.has(rat.hostId) and is_instance_valid(cards[rat.hostId]):
+					var host: FQCard = cards[rat.hostId]
+					host.refresh()
+					_float(host, "-" + FQU.n(ev.amount), "dmg")
+					await fight.wait(0.35)
 			if c != null:
 				var from: FQCard = cards.get(ev.get("by", ""))
 				var dir := Vector2(0, -1 if c.unit.side == "enemy" else 1)
@@ -619,6 +659,8 @@ func play_event(ev: Dictionary) -> void:
 				c.fall()
 				await fight.wait(0.3)
 		"effect":
+			if c != null and ev.get("name") == "Asleep" and ev.get("kind") == "gain":
+				c.set_asleep(true)
 			if c != null and ev.get("label"):
 				_float(c, str(ev.label), "good" if ev.get("good") else "bad")
 				await fight.wait(0.08)
@@ -627,6 +669,67 @@ func play_event(ev: Dictionary) -> void:
 		"revive":
 			if c != null:
 				c.rise()
+		"skip":   # asleep, paralyzed or staggered: the turn is lost
+			if c != null:
+				var why: String = ev.get("reason", "")
+				_float(c, "Staggered!" if why == "staggered" else "Paralyzed!" if why == "paralyzed" else "Zzz...", "bad")
+				if why == "paralyzed":
+					c.hit(Vector2(1, 0), 0.4)
+				await fight.wait(0.7)
+		"hpCost":   # an ability paid for with HP (Godking)
+			if c != null:
+				c.set_hp(ev.hpAfter)
+				_float(c, "-" + FQU.n(ev.amount), "dmg")
+				await fight.wait(0.3)
+		"burrow":   # the Dune Tyrant goes underground, or bursts out
+			if c != null:
+				c.set_burrowed(ev.hidden)
+				if not ev.hidden:
+					_float(c, "Surfaces!", "bad")
+					c.hit(Vector2(0, -1), 1.2)
+				await fight.wait(0.45 if ev.hidden else 0.3)
+		"enrage":
+			if c != null:
+				c.set_enraged(true)
+				_float(c, "Enraged!", "bad")
+				c.hit(Vector2(0, 1), 1.6)
+				_banner("Enraged!", "%s: faster, stronger, new attack pattern" % ev.get("name", ""))
+				await fight.wait(0.9)
+		"cataclysm":   # Chaos tier: the orb ran out
+			var carrier: FQCard = cards.get(ev.get("carrierId", ""))
+			if carrier != null and is_instance_valid(carrier):
+				carrier.hit(Vector2(0, 1), 1.8)
+			_shake(14.0)
+			_banner(str(ev.get("name", "Cataclysm")), str(ev.get("say", "") if ev.get("say") != null else ""))
+			await fight.wait(1.0)
+		"pause":
+			await fight.wait(float(ev.get("ms", 0)) / 1000.0)
+		"charge":   # a character's own resource (DRLa's [Tidal Charge], ...)
+			if c != null:
+				c.refresh()
+				if not ev.get("silent"):
+					_float(c, "%s %s/%s" % [ev.name, FQU.n(ev.count), FQU.n(ev.max)], "unique")
+					await fight.wait(0.25)
+		"stacks":
+			if c != null:
+				c.refresh()
+				await fight.wait(0.2)
+		"summon":
+			var host: FQCard = cards.get(ev.get("hostId", ""))
+			if host != null and is_instance_valid(host):
+				host.refresh()
+				_float(host, "+" + str(ev.name), "good")
+				await fight.wait(0.3)
+		"summonAct":   # a rat jumps in: its host card hops
+			var host: FQCard = cards.get(ev.get("hostId", ""))
+			if host != null and is_instance_valid(host):
+				host.lunge(Vector2(0, -1))
+				await fight.wait(0.22)
+		"summonDown":
+			var host: FQCard = cards.get(ev.get("hostId", ""))
+			if host != null and is_instance_valid(host):
+				host.refresh()
+				await fight.wait(0.3)
 
 
 func wave_started() -> void:
@@ -660,8 +763,8 @@ func _flash_name(card: FQCard, text: String) -> void:
 ## A number or word floating up off a card. kind: dmg | weak | heal | good | bad.
 func _float(card: FQCard, text: String, kind: String) -> void:
 	var fx: Control = L.get_node("%Fx")
-	var col: Color = { "dmg": Color.WHITE, "weak": Color("ffd25a"), "heal": Color("8dff8a"), "good": Color("bfe8ff"), "bad": Color("ff9b8a") }[kind]
-	var px: int = { "dmg": 32, "weak": 38, "heal": 30, "good": 19, "bad": 19 }[kind]
+	var col: Color = { "dmg": Color.WHITE, "weak": Color("ffd25a"), "heal": Color("8dff8a"), "good": Color("bfe8ff"), "bad": Color("ff9b8a"), "unique": Color("e2c2ff") }[kind]
+	var px: int = { "dmg": 32, "weak": 38, "heal": 30, "good": 19, "bad": 19, "unique": 19 }[kind]
 	var l := FQUi.label(("WEAK  " + text) if kind == "weak" else text, "Display")
 	l.add_theme_font_size_override("font_size", int(px * clampf(k, 0.8, 1.1)))
 	l.add_theme_color_override("font_color", col)
@@ -679,6 +782,114 @@ func _float(card: FQCard, text: String, kind: String) -> void:
 	t.parallel().tween_property(l, "position:y", l.position.y - 44, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.parallel().tween_property(l, "modulate:a", 0.0, 0.35).set_delay(0.7)
 	t.tween_callback(l.queue_free)
+
+
+## A big announcement across the middle of the board (browser FG.vfx.banner): a title and a line under it.
+func _banner(title: String, sub := "") -> void:
+	var fx: Control = L.get_node("%Fx")
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 2)
+	var band := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.1, 0.05, 0.03, 0.78)
+	sb.border_color = FQUi.GOLD_LINE
+	sb.border_width_top = 2
+	sb.border_width_bottom = 2
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 12
+	band.add_theme_stylebox_override("panel", sb)
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.add_child(box)
+	var t := FQUi.label(title, "Display")
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_font_size_override("font_size", int(46 * clampf(k, 0.8, 1.2)))
+	t.add_theme_color_override("font_color", Color("ffe2b0"))
+	t.add_theme_color_override("font_outline_color", Color("3b1408"))
+	t.add_theme_constant_override("outline_size", 10)
+	box.add_child(t)
+	if sub != "":
+		var u := FQUi.label(sub, "Body")
+		u.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		u.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		u.add_theme_font_size_override("font_size", int(19 * clampf(k, 0.8, 1.2)))
+		u.add_theme_color_override("font_color", FQUi.CREAM)
+		box.add_child(u)
+	fx.add_child(band)
+	band.size = Vector2(fx.size.x, 0)
+	band.position = Vector2(0, fx.size.y * 0.42 - band.get_combined_minimum_size().y / 2)
+	band.pivot_offset = Vector2(fx.size.x / 2, band.get_combined_minimum_size().y / 2)
+	band.scale = Vector2(1, 0.2)
+	band.modulate.a = 0.0
+	var tw := band.create_tween()
+	tw.tween_property(band, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(band, "modulate:a", 1.0, 0.12)
+	tw.tween_interval(1.0 if fight.fast else 1.4)
+	tw.tween_property(band, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(band.queue_free)
+
+
+## The whole board shakes (a Cataclysm).
+func _shake(strength: float) -> void:
+	var t := create_tween()
+	for i in 8:
+		var f := strength * (1.0 - i / 8.0)
+		t.tween_property(L, "position", Vector2(randf_range(-f, f), randf_range(-f, f)), 0.04)
+	t.tween_property(L, "position", Vector2.ZERO, 0.06)
+
+
+## The Chaos Orb breaks: a flash, purple shards fly out from where it sat, and a "Shattered!" stamp on the card.
+func _shatter(card: FQCard) -> void:
+	var fx: Control = L.get_node("%Fx")
+	var r := card.get_global_rect()
+	var at := r.end - Vector2(5, 5) - fx.global_position
+	var flash := TextureRect.new()
+	flash.texture = load("res://vfx/brush_kit.gd").dot()
+	flash.modulate = Color("f2d8ff")
+	flash.size = Vector2(80, 80)
+	flash.pivot_offset = Vector2(40, 40)
+	flash.position = at - Vector2(40, 40)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx.add_child(flash)
+	var ft := flash.create_tween().set_parallel(true)
+	ft.tween_property(flash, "scale", Vector2(2.2, 2.2), 0.6).set_ease(Tween.EASE_OUT)
+	ft.tween_property(flash, "modulate:a", 0.0, 0.6)
+	ft.chain().tween_callback(flash.queue_free)
+	for i in 12:
+		var sh := Polygon2D.new()
+		var s := randf_range(0.6, 1.4)
+		sh.polygon = PackedVector2Array([Vector2(0, -11), Vector2(9, -2), Vector2(5, 11), Vector2(-7, 7), Vector2(-9, -4)]) * Transform2D().scaled(Vector2(s, s))
+		sh.vertex_colors = PackedColorArray([Color("f2d8ff"), Color("9d5ee0"), Color("3a1a55"), Color("9d5ee0"), Color("f2d8ff")])
+		sh.position = at
+		fx.add_child(sh)
+		var a := TAU * i / 12.0 + randf() * 0.4
+		var d := randf_range(60, 110)
+		var st := sh.create_tween().set_parallel(true)
+		st.tween_property(sh, "position", at + Vector2(cos(a), sin(a)) * d + Vector2(0, 24), 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		st.tween_property(sh, "rotation", deg_to_rad(randf_range(-270, 270)), 0.9)
+		st.tween_property(sh, "modulate:a", 0.0, 0.5).set_delay(0.4)
+		st.chain().tween_callback(sh.queue_free)
+	var stamp := FQUi.label("Shattered!", "Display")
+	stamp.add_theme_font_size_override("font_size", 26 if not portrait else 18)
+	stamp.add_theme_color_override("font_color", Color("f6e9ff"))
+	stamp.add_theme_color_override("font_outline_color", Color("3a1a55"))
+	stamp.add_theme_constant_override("outline_size", 8)
+	stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stamp.size = Vector2(r.size.x + 40, 40)
+	stamp.position = Vector2(r.position.x - 20, r.position.y + r.size.y * 0.42 - 20) - fx.global_position
+	stamp.pivot_offset = stamp.size / 2
+	stamp.rotation = deg_to_rad(-8)
+	stamp.scale = Vector2(2.2, 2.2)
+	stamp.modulate.a = 0.0
+	fx.add_child(stamp)
+	var tt := stamp.create_tween()
+	tt.tween_property(stamp, "scale", Vector2(0.95, 0.95), 0.2).set_trans(Tween.TRANS_BACK)
+	tt.parallel().tween_property(stamp, "modulate:a", 1.0, 0.15)
+	tt.tween_property(stamp, "scale", Vector2.ONE, 0.1)
+	tt.tween_interval(0.8)
+	tt.tween_property(stamp, "modulate:a", 0.0, 0.4)
+	tt.tween_callback(stamp.queue_free)
 
 
 # ---------------------------------------------------------------- the end

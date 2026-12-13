@@ -125,7 +125,17 @@ https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshot
 
 ## Session log
 
-### 2026-12-13 (night, later) - Claude Code: parity audit, uncommitted
+### 2026-12-13 (night, last) - Claude Code: battle moments, uncommitted
+
+- Every engine event now has its moment on the board, as in `js/battle-board.js`: skip (Zzz / Paralyzed / Staggered),
+  hpCost, burrow (card sinks into a sand mound, `ui/sand_mound.gdshader` = the CSS gradient), enrage (banner + red rim),
+  Cataclysm (banner + shake), charge / stacks pops, summons acting / falling / taking damage, pause.
+- The Chaos Orb is now `ui/chaos_orb.gd` on its carrier's card (the old text bar stays hidden; its text is the tooltip).
+- Lasting looks live in `FQCard.set_burrowed / set_enraged / set_asleep / set_orb` and follow the state on redraw.
+- New `_banner`, `_shake`, `_shatter` in battle_screen.gd. Checked: screenshots landscape + portrait (orb, enrage,
+  burrow), engine 7/7, menu 4/4, battle 6/6, all_fights_run 30/30.
+
+### 2026-12-13 (night, later) - Claude Code: parity audit (committed 6477c94)
 Wrote `docs/PARITY.md`: every browser feature against Godot. New `godot/tests/all_fights_run.gd` plays all 5 open
 fights on Easy, Hard and Chaos with two teams (30) through the menus and board on Auto: 30/30 reach the result screen,
 no script errors. Fixed `FQData.is_fight_open` for unknown ids. Missing: Characters, skins picker and Chaos unlocks,

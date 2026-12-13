@@ -47,6 +47,14 @@ var _glow_tween: Tween
 var _move: Tween
 var _hover := false
 var board_state: Dictionary     # the fight (for summons)
+var burrowed := false           # underground (the Dune Tyrant): sunk into the sand, out of reach
+var enraged := false            # a boss below its enrage line: a pulsing red rim
+var asleep := false             # "Zz" drifting up
+var _sand: Control
+var _rage: Panel
+var _rage_tween: Tween
+var _zzz_tween: Tween
+var orb: FQChaosOrb             # the Chaos Orb, when this card carries it
 
 
 func show_unit(u: Dictionary, st: Dictionary) -> void:
@@ -153,6 +161,7 @@ func refresh() -> void:
 		_unique_refresh()
 	_status_refresh()
 	_summons_refresh()
+	set_asleep(unit.alive and unit.effects.any(func(e): return e.type == "sleep"))
 
 
 ## HP as one event left it (the engine is already further on; the events replay one by one).
@@ -216,7 +225,7 @@ func _apply_lift() -> void:
 		return
 	lift = to
 	var t := create_tween()
-	t.tween_property(self, "position:y", -lift, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(self, "position:y", _base().y, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var s := 1.03 if (targetable and _hover) else 1.0
 	t.parallel().tween_property(self, "scale", Vector2(s, s), 0.18)
 
@@ -420,7 +429,7 @@ func _unique_info() -> String:
 # ---------------------------------------------------------------- motion
 
 func _base() -> Vector2:
-	return Vector2(0, -lift)
+	return Vector2(0, -lift + (22.0 if burrowed else 0.0))
 
 
 ## Struck: the portrait flashes and wobbles, the card squashes and is shoved away from the hit.
@@ -463,3 +472,111 @@ func rise() -> void:
 	down = false
 	_set_down_look(false)
 	refresh()
+
+
+# ---------------------------------------------------------------- states that last (browser: .burrowed, .enraged, .asleep)
+
+## Underground: the card sinks, dims to the sand's colour and a mound of sand covers its feet.
+func set_burrowed(on: bool, animate := true) -> void:
+	if on == burrowed and _sand != null:
+		return
+	burrowed = on
+	if _sand == null:
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://ui/sand_mound.gdshader")
+		_sand = ColorRect.new()
+		_sand.material = m
+		_sand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_sand)
+	_sand.position = Vector2(-size.x * 0.08, size.y * 0.72 + 6)
+	_sand.size = Vector2(size.x * 1.16, size.y * 0.3)
+	_sand.visible = true
+	var d := 0.45 if on else 0.3
+	if not animate:
+		d = 0.01
+	var t := create_tween().set_parallel(true)
+	t.tween_property(self, "position:y", _base().y, d).set_ease(Tween.EASE_IN if on else Tween.EASE_OUT)
+	t.tween_property(self, "self_modulate", Color(0.62, 0.5, 0.38, 0.65) if on else Color.WHITE, d)
+	for ch in get_children():
+		if ch is CanvasItem and ch != _sand and ch != orb and ch != _rage:
+			t.tween_property(ch, "self_modulate", Color(0.62, 0.5, 0.38, 0.65) if on else Color.WHITE, d)
+	t.tween_property(_sand, "modulate:a", 1.0 if on else 0.0, d)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE if on else Control.MOUSE_FILTER_STOP
+
+
+## Enraged: a red rim around the card that keeps pulsing.
+func set_enraged(on: bool) -> void:
+	enraged = on
+	if _rage == null:
+		_rage = Panel.new()
+		_rage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.border_color = Color("e0442e")
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(12)
+		sb.shadow_color = Color(0.88, 0.27, 0.18, 0.55)
+		sb.shadow_size = 18
+		_rage.add_theme_stylebox_override("panel", sb)
+		add_child(_rage)
+		move_child(_rage, 0)
+	_rage.position = Vector2(-2, -2)
+	_rage.size = size + Vector2(4, 4)
+	_rage.visible = on
+	if _rage_tween:
+		_rage_tween.kill()
+	if on:
+		var sb: StyleBoxFlat = _rage.get_theme_stylebox("panel")
+		_rage_tween = create_tween().set_loops()
+		_rage_tween.tween_method(func(v): sb.shadow_size = int(v); sb.shadow_color.a = 0.45 + v / 80.0, 18.0, 26.0, 0.8).set_trans(Tween.TRANS_SINE)
+		_rage_tween.tween_method(func(v): sb.shadow_size = int(v); sb.shadow_color.a = 0.45 + v / 80.0, 26.0, 18.0, 0.8).set_trans(Tween.TRANS_SINE)
+
+
+## Asleep: little "Z"s drift up from the top corner while it sleeps.
+func set_asleep(on: bool) -> void:
+	if on == asleep:
+		return
+	asleep = on
+	if _zzz_tween:
+		_zzz_tween.kill()
+		_zzz_tween = null
+	if on:
+		_zzz_tween = create_tween().set_loops()
+		_zzz_tween.tween_callback(_puff_z)
+		_zzz_tween.tween_interval(0.7)
+
+
+func _puff_z() -> void:
+	if not asleep or not is_inside_tree():
+		return
+	var z := FQUi.label("Z", "Display")
+	z.add_theme_font_size_override("font_size", randi_range(18, 26))
+	z.add_theme_color_override("font_color", Color("e8f2ff"))
+	z.add_theme_color_override("font_outline_color", Color("2b3b66"))
+	z.add_theme_constant_override("outline_size", 6)
+	z.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	z.position = Vector2(size.x * 0.72 + randf_range(-6, 6), size.y * 0.1)
+	add_child(z)
+	var t := z.create_tween().set_parallel(true)
+	t.tween_property(z, "position", z.position + Vector2(randf_range(14, 30), -46), 1.4).set_trans(Tween.TRANS_SINE)
+	t.tween_property(z, "modulate:a", 0.0, 0.6).set_delay(0.8)
+	t.chain().tween_callback(z.queue_free)
+
+
+## The Chaos Orb on this card (o: the engine's orb, or null to remove it).
+func set_orb(o, tip: Callable) -> void:
+	if o == null:
+		if orb != null:
+			orb.queue_free()
+			orb = null
+		return
+	if orb == null:
+		orb = FQChaosOrb.new()
+		add_child(orb)
+		FQInfoPopup.attach(orb, tip)
+	var d := 38.0 if size.x >= W else 32.0
+	orb.size = Vector2(d, d)
+	orb.position = size - Vector2(d, d) + Vector2(14, 14)
+	orb.show_orb(o.count, o.crack, o.crackMax)
+
+

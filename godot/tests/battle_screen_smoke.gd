@@ -11,14 +11,15 @@ func run() -> void:
 	fight.enc_id = "alphaEasyChaos"
 	fight.start(7, false)
 	await process_frame
-	assert(board.orb_bar.visible and board.orb_bar.text.contains("Stampede Hum"))
+	# the orb sits on its carrier's card, as in the browser
+	assert(board.cards.values().any(func(c): return is_instance_valid(c) and c.orb != null) and board.orb_bar.text.contains("Stampede Hum"))
 	assert(fight.choose("basic", true) == "pending")
 	var old = board.cards.values()[0]
 	fight.enc_id = "alphaEasy"
 	fight.start(7, false)
 	await process_frame
 	assert(not is_instance_valid(old))
-	assert(not board.orb_bar.visible and fight.pending == "")
+	assert(not board.cards.values().any(func(c): return is_instance_valid(c) and c.orb != null) and fight.pending == "")
 	for unit in fight.everyone():
 		assert(is_same(board.cards[unit.id].unit, unit))
 	fight.busy = true

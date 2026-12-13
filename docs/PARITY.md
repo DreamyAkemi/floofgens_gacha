@@ -56,14 +56,14 @@ The state is always right (the board redraws from it); these are about showing t
 |--------|--------|---------------|
 | Act, damage, heal, dodge, down, revive, effect labels, waves | Done | |
 | Speech bubbles (voice lines) | Partial | Godot speaks on skills, ultimates and knockouts; the browser's rules (`js/voice.js`) cover more events. |
-| Chaos Orb | Partial | Godot has a text bar; the browser draws the orb on its carrier's card with the countdown and cracks. |
-| Cataclysm (the orb runs out) | Missing | A message and the blow on the carrier. |
-| Asleep: a unit loses its turn (`skip`) | Missing | "Asleep" on the card. |
-| HP paid for a skill (`hpCost`, Godking) | Missing | The HP loss on the card. |
-| Burrow (Dune Tyrant goes under / comes up) | Missing | The card sinks and comes back. |
-| Enrage (boss below half HP) | Missing | A banner and the card's shake. |
-| Resource change (`charge`, `stacks`: DRLa's Tidal Charge, Saffra's Pyre...) | Missing | A pop on the card. |
-| Summons acting / falling (`summonAct`, `summonDown`, Jello's rats) | Partial | Rats sit on their host; their own actions and falls are not shown. |
+| Chaos Orb | Done | The painted orb sits on its carrier's card: countdown, crack ring, red pulse at 3 or fewer, shudder on a crack, shards and a "Shattered!" stamp. |
+| Cataclysm (the orb runs out) | Done | Banner, board shake, the blow on the carrier. |
+| Asleep / paralyzed / staggered: a lost turn (`skip`) | Done | "Zzz..." / "Paralyzed!" / "Staggered!"; drifting Zs while asleep. |
+| HP paid for a skill (`hpCost`, Godking) | Done | The HP loss on the card. |
+| Burrow (Dune Tyrant goes under / comes up) | Done | The card sinks into a sand mound and bursts back out ("Surfaces!"). |
+| Enrage (boss below half HP) | Done | Banner, jolt, pulsing red rim that stays. |
+| Resource change (`charge`, `stacks`: DRLa's Tidal Charge, Saffra's Pyre...) | Done | A pop on the card ("Tidal Charge 2/3"). |
+| Summons (`summon`, `summonAct`, `summonDown`, damage on a rat) | Done | "+Rat" on the host, the host hops when a rat acts, rat damage shows on the host. |
 | Flee, reinforce, drop, item (Gauntlet) | Missing | Comes with the Gauntlet screens. |
 | Battle log (chat style) | Done | Export too. |
 | VFX for abilities and hits | Later | Approved style: Luminous Fantasy (`docs/VFX_STYLE.md`). |
@@ -71,8 +71,7 @@ The state is always right (the board redraws from it); these are about showing t
 
 ## Suggested order
 
-1. Battle feedback gaps (small, high value): skip / asleep, enrage, burrow, Cataclysm, hpCost, resource pops,
-   summons acting, the painted Chaos Orb on its carrier.
+1. ~~Battle feedback gaps~~ (done 2026-12-13; speech-bubble coverage is still partial).
 2. Characters screen with the profile and the skin picker; then the Chaos skin unlock.
 3. Tutorials.
 4. Gauntlet screens (the engine is ready; reuse the result screen's stats table).
