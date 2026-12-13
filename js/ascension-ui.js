@@ -1,5 +1,9 @@
-// Ascension mode screens (engine: js/engine/ascension.js, numbers: data/ascension.js): the menu, the leader pick, recruits,
-// the world map (the fork between acts), the act map of nodes, campfires, perk picks and the end of a run.
+// Ascension mode screens (engine: js/engine/ascension.js, numbers: data/ascension.js).
+// Two full-screen scenes, both on the painted art:
+//   the WORLD view: the big world map under a camera (zoomed in on the party, dragged / pinched / wheel-zoomed), where the climb
+//     starts and ends, acts are entered and the fork between acts is chosen;
+//   the ACT view: the act's painted ground seen from above with its nodes and paths, the boss at the top.
+// Everything else (recruits, campfires, perk picks, the end) is a painted card over the scene.
 // Fights are played on the normal battle board (js/battle-board.js), which calls fightOver() when one ends.
 (() => {
   const A = () => FG.ASCENSION, AS = () => FG.Ascension, ITEMS = () => FG.ENDLESS_ITEMS;
@@ -8,258 +12,420 @@
   const root = () => FG.$("screen-ascension");
   const BEST_KEY = "floofquest-ascension-best";
   const best = () => { try { return JSON.parse(localStorage.getItem(BEST_KEY) || "null"); } catch (e) { return null; } };
-  let run = null;        // the run on screen (also a finished one, until the player leaves its end screen)
-  let picking = false;   // the leader pick of a new run is open
-  let launch = false;    // a fight is to start now (not when the player just left the board: then the menu, with Continue)
-  const NODE = {
-    battle: { icon: "⚔️", name: "Battle", text: "A fight. Win it for a perk pick." },
-    elite: { icon: "💀", name: "Elite", text: "A tougher fight, with more enemies. Win it for a Gold pick (or better)." },
-    campfire: { icon: "🔥", name: "Campfire", text: "Fallen allies get back up. Then rest (heal) or forage (a perk pick), and swap in your reserve." },
-    treasure: { icon: "💎", name: "Treasure", text: "A free perk pick, Silver or better." },
-    boss: { icon: "👑", name: "Boss", text: "The act's boss. Beat it to move on up the mountain." },
-  };
+  const MAP_W = 1024, MAP_H = 1536;   // the world map art
+
+  let run = null;          // the run on screen (also a finished one, until the player leaves its end screen)
+  let picking = false;     // the leader pick of a new run is open
+  let launch = false;      // a fight is to start now (not when the player just left the board: then the menu, with Continue)
+  let worldOpen = false;   // on an act, the player opened the world map
+  let chosen = null;       // at the fork: the biome tapped, waiting for "Climb here"
+  let cam = null;          // the world camera: { s, tx, ty } (screen = map * s + t)
+  let card = null;         // a card opened over the scene by a button (perks, abandon...): a function giving its html
 
   const biome = id => A().biomes[id];
   const save = () => { if (run && run.status !== "won" && run.status !== "lost") AS().save(run); };
 
-  // A yes / no question in the page (the Android WebView ignores window.confirm)
-  const ask = (title, text, yes, onYes) => {
-    const box = document.createElement("div");
-    box.className = "result endless-overlay";
-    box.innerHTML = `<div class="result-card lost endless-ask">
-      <div class="result-ribbon"><h2>${esc(title)}</h2></div>
-      <p class="result-sub">${esc(text)}</p>
-      <div class="setup-actions"><button class="btn primary" data-a="yes">${esc(yes)}</button><button class="btn" data-a="no">Cancel</button></div></div>`;
-    box.onclick = e => {
-      const a = e.target.closest("[data-a]");
-      if (!a && e.target !== box) return;
-      box.remove();
-      if (a && a.dataset.a === "yes") onYes();
-    };
-    root().append(box);
+  // ---- painted pieces ----
+
+  // the rough, brushy edge every painted shape gets (an SVG displacement filter)
+  const DEFS = `<svg class="asc-defs" aria-hidden="true" width="0" height="0"><defs>
+    <filter id="asc-rough" x="-8%" y="-8%" width="116%" height="116%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="10"/></filter>
+    <filter id="asc-rough-s" x="-15%" y="-15%" width="130%" height="130%"><feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="4"/></filter>
+    <filter id="asc-brush" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="11"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter>
+  </defs></svg>`;
+
+  // node glyphs, drawn like ink on a painted token (24x24)
+  const GLYPH = {
+    battle: `<path d="M4.5 4.5 14 14M19.5 4.5 10 14"/><path d="M11.3 16.7l5.4-5.4M7.3 11.3l5.4 5.4"/><path d="M15.2 15.2l4.3 4.3M8.8 15.2l-4.3 4.3"/>`,
+    elite: `<path class="f" d="M6.5 10.5c0-3.6 2.5-6 5.5-6s5.5 2.4 5.5 6c0 1.9-.9 3-2 3.6V18h-7v-3.9c-1.1-.6-2-1.7-2-3.6z"/><path d="M6.8 8.6 3.5 4.2M17.2 8.6l3.3-4.4"/><circle class="k" cx="9.8" cy="11" r="1.4"/><circle class="k" cx="14.2" cy="11" r="1.4"/><path d="M10.5 18v-2M13.5 18v-2"/>`,
+    campfire: `<path class="f" d="M12 3.2c1.2 3 5.2 4.8 5.2 9a5.2 5.2 0 0 1-10.4 0c0-2.1 1-3.3 2.1-4.2 0 2 1 3.1 2.2 3.1-.2-3 .1-5.3.9-7.9z"/><path d="M4.5 20.5 19.5 17M4.5 17l15 3.5"/>`,
+    treasure: `<path class="f" d="M4 10.5h16V19H4z"/><path d="M4 10.5c0-3.3 3.6-5.3 8-5.3s8 2 8 5.3"/><path d="M4 13.5h16"/><rect class="k" x="10.6" y="12.2" width="2.8" height="3.2" rx=".6"/>`,
+    boss: `<path class="f" d="M4.2 17.5 3 7.2l5 4.2L12 5l4 6.4 5-4.2-1.2 10.3z"/><path d="M4.5 20.3h15"/>`,
+  };
+  const glyph = type => `<svg class="asc-glyph" viewBox="0 0 24 24" aria-hidden="true">${GLYPH[type]}</svg>`;
+  const NODE = {
+    battle: { name: "Battle", text: "A fight. Win it for a perk pick." },
+    elite: { name: "Elite", text: "A tougher fight with more enemies. Win it for a Gold pick or better." },
+    campfire: { name: "Campfire", text: "The fallen get back up. Then rest (heal) or forage (a perk pick), and swap in your reserve." },
+    treasure: { name: "Treasure", text: "A free perk pick, Silver or better." },
+    boss: { name: "Boss", text: "The act's boss. Beat it to climb on." },
   };
 
-  // ---- pieces ----
+  const btn = (id, label, opts = {}) => `<button class="gbtn ${opts.primary ? "primary" : ""} ${opts.cls || ""}" ${id ? `id="${id}"` : ""} ${opts.attrs || ""} ${opts.disabled ? "disabled" : ""}><span>${label}</span>${opts.small ? `<small>${opts.small}</small>` : ""}</button>`;
+  const banner = (text, sub = "") => `<div class="asc-banner"><b>${esc(text)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;
 
-  // The party: faces with an HP bar (the leader has a crown), then the reserve, smaller.
+  // The party: painted faces with an HP stroke (the leader wears a crown), then the reserve, smaller.
   const partyStrip = () => {
-    const one = (name, st, opts = {}) => {
+    if (!run) return "";
+    const one = (name, st, reserve) => {
       const c = charByName(name), max = AS().maxHp(run, name), now = !st.alive ? 0 : st.hp == null ? max : st.hp;
-      return `<span class="asc-member ${st.alive ? "" : "down"} ${opts.reserve ? "reserve" : ""}" title="${esc(`${name}: ${st.alive ? `${now} / ${max} HP` : "Down (a campfire gets them back up)"}`)}">
-        <span class="es-face" style="background-image:url('${c.image}')">${name === run.leader ? `<i class="asc-crown" title="Leader">👑</i>` : ""}</span>
+      return `<span class="asc-member ${st.alive ? "" : "down"} ${reserve ? "reserve" : ""}" title="${esc(`${name}: ${st.alive ? `${now} / ${max} HP` : "Down (a campfire gets them back up)"}`)}">
+        <span class="asc-face" style="--el:${FG.ELEMENTS[c.element].color}"><img src="${c.image}" alt="">${name === run.leader ? `<svg class="asc-crown" viewBox="0 0 24 24">${GLYPH.boss}</svg>` : ""}</span>
         <span class="asc-hp"><i style="width:${Math.round(100 * now / max)}%"></i></span>
         <small>${esc(name)}</small></span>`;
     };
-    return `<div class="asc-party">${run.team.map((n, i) => one(n, run.allies[i])).join("")}
-      ${run.reserve.length ? `<span class="asc-res-label">Reserve</span>${run.reserve.map(r => one(r.name, r, { reserve: true })).join("")}` : ""}</div>`;
+    return `<div class="asc-party">${run.team.map((n, i) => one(n, run.allies[i])).join("")}${run.reserve.map(r => one(r.name, r, true)).join("")}</div>`;
   };
-  const perkChips = () => {
-    if (!run.items.length) return "";
-    return `<details class="asc-perks"><summary>Perks (${run.items.length})</summary><div class="ee-chips">${run.items.map(id => {
-      const it = ITEMS()[id], T = FG.ENDLESS.tiers[it.tier];
-      return `<span class="ee-chip t-${it.tier}" data-tip-name="${esc(`${it.name} · ${T.name}`)}" data-tip-desc="${esc(it.text)}" title="${esc(it.text)}"><img src="${FG.asset(FG.Endless.itemIcon(id))}" alt="">${esc(it.name)}</span>`;
-    }).join("")}</div></details>`;
-  };
-  const head = (title, back = true) => `<div class="screen-head"><h2>${esc(title)}</h2>${back ? `<button class="btn" id="asc-back">← Menu</button>` : ""}</div>`;
-  const wireBack = () => { const b = FG.$("asc-back"); if (b) b.onclick = () => { run = null; picking = false; render(); }; };
-  const bg = () => { const b = run && biome(run.biome); root().style.setProperty("--asc-bg", b ? `url('${FG.asset(b.bg)}')` : "none"); root().classList.toggle("asc-has-bg", Boolean(b)); };
+  const perkList = () => run.items.length ? `<div class="ee-chips asc-chips">${run.items.map(id => {
+    const it = ITEMS()[id], T = FG.ENDLESS.tiers[it.tier];
+    return `<span class="ee-chip t-${it.tier}" data-tip-name="${esc(`${it.name} · ${T.name}`)}" data-tip-desc="${esc(it.text)}" title="${esc(it.text)}"><img src="${FG.asset(FG.Endless.itemIcon(id))}" alt="">${esc(it.name)}</span>`;
+  }).join("")}</div>` : `<p class="asc-muted">No perks yet: win fights to earn them.</p>`;
 
-  // ---- the screens ----
+  // ---- the scene ----
 
   const render = () => {
-    root().innerHTML = "";
-    if (!run && picking) return renderLeaderPick();
-    if (!run) return renderMenu();
-    bg();
-    if (run.status === "fighting" && !launch) { run = null; return renderMenu(); }
+    if (run && run.status === "fighting" && !launch) run = null;   // left a fight: the menu (Continue resumes it)
+    if (run && run.status === "fighting") { launch = false; return startFight(); }
     launch = false;
-    ({ recruit: renderRecruit, world: renderWorld, map: renderMap, campfire: renderCampfire, picking: renderPick, fighting: startFight, won: renderEnd, lost: renderEnd })[run.status]();
+    const v = viewOf();
+    const scene = `<div class="asc-scene view-${v}">${DEFS}
+      ${v === "world" ? worldScene() : actScene()}
+      <div class="asc-hud">${hud(v)}</div>
+      ${modal(v)}</div>`;
+    root().innerHTML = scene;
+    if (v === "world") setupWorld(); else layoutAct();
+    wire(v);
+  };
+  const viewOf = () => {
+    if (!run || ["recruit", "world", "won", "lost"].includes(run.status)) return "world";
+    if (run.status === "map" && (!run.introSeen || worldOpen)) return "world";
+    return "act";
   };
 
-  const renderMenu = () => {
-    root().classList.remove("asc-has-bg");
-    const saved = AS().load(), b = best();
-    root().innerHTML = `${head("Ascension", false).replace("</div>", `<button class="btn" id="asc-home">← Back</button></div>`)}
-      <div class="panel endless-menu asc-menu">
-        <img class="asc-menu-map" src="${FG.asset(A().worldMap)}" alt="">
-        <div class="asc-menu-text">
-        <p class="endless-pitch">Climb the mountain to <b>Frostfang Peak</b>, act by act. Pick a <b>leader</b>, then a path up each act's map: fights, elites, campfires and treasure, and a <b>boss</b> at the top. Companions join along the way, perks make the party stronger, HP carries over, and the fallen get back up at campfires.
-        Reach the summit to unlock an <b>Ascension skin</b> for your leader.</p>
-        ${saved ? `<div class="endless-saved">
-            <div class="es-faces">${saved.team.map((n, i) => `<span class="es-face ${saved.allies[i].alive ? "" : "down"}" style="background-image:url('${charByName(n).image}')" title="${esc(n)}"></span>`).join("")}</div>
-            <div class="es-info"><b>Climb in progress</b><span>Act ${saved.act + 1} of ${A().route.length} · ${esc(biome(saved.biome).name)} · ${saved.items.length} perk${saved.items.length === 1 ? "" : "s"}</span></div>
-            <button class="btn primary" id="a-continue">Continue</button>
-            <button class="btn" id="a-abandon">Abandon</button>
-          </div>` : ""}
-        <div class="setup-actions"><button class="btn ${saved ? "" : "primary"}" id="a-new">New climb</button></div>
-        ${b ? `<p class="endless-best">Best climb: <b>${b.won ? "reached the summit" : `Act ${b.act + 1}, ${esc(biome(b.biome).name)}`}</b> led by ${esc(b.leader)}</p>` : ""}
-        <p class="muted endless-note">Ascension is brand new: placeholder bosses, numbers and events will change. Mystery events, merchants, shrines and story scenes are on the way.</p>
-        </div>
-      </div>`;
-    FG.$("asc-home").onclick = () => FG.show("home");
-    FG.$("a-new").onclick = () => {
-      const go = () => { AS().clear(); picking = true; render(); };
-      if (saved) ask("Start a new climb?", "The climb in progress will be lost.", "New climb", go); else go();
-    };
-    if (saved) {
-      FG.$("a-continue").onclick = () => { run = saved; launch = true; render(); };
-      FG.$("a-abandon").onclick = () => ask("Abandon this climb?", "It can't be brought back.", "Abandon", () => { AS().clear(); renderMenu(); });
+  const hud = v => {
+    const back = `<button class="gbtn round" id="asc-back" title="${run ? "Ascension menu (your climb is saved)" : "Home"}"><span>←</span></button>`;
+    if (v === "world") {
+      const title = !run ? "Ascension" : run.status === "won" ? "The summit" : `Act ${Math.min(run.act + 1, A().route.length)} · ${biome(run.biome).name}`;
+      return `<div class="asc-top">${back}${banner(title)}<span></span></div>
+        ${run ? `<div class="asc-party-wrap">${partyStrip()}</div>` : ""}
+        <div class="asc-zoom"><button class="gbtn round" id="z-in" title="Zoom in"><span>+</span></button><button class="gbtn round" id="z-out" title="Zoom out"><span>−</span></button></div>`;
     }
+    return `<div class="asc-top">${back}${banner(`Act ${run.act + 1} · ${biome(run.biome).name}`, `Floor ${run.pos ? Math.min(A().floors, AS().nodeOf(run, run.pos).floor + 1) : 0} of ${A().floors}`)}
+        <button class="gbtn round" id="asc-world" title="World map"><span><svg viewBox="0 0 24 24" class="asc-glyph"><path d="M3.5 6.5l5-2 7 2 5-2v13l-5 2-7-2-5 2z"/><path d="M8.5 4.5v13M15.5 6.5v13"/></svg></span></button></div>
+      <div class="asc-party-wrap">${partyStrip()}<button class="gbtn small" id="asc-perks"><span>Perks · ${run.items.length}</span></button></div>`;
   };
 
-  const charCard = (c, attrs) => `<button class="asc-char" ${attrs} style="--el:${FG.ELEMENTS[c.element].color}">
-      <img src="${c.image}" alt=""><b>${esc(c.name)}</b><span>${FG.elementIcon(c.element)} ${esc(c.element)} · ${esc(c.role)}</span></button>`;
+  // ---- the world view: the map under a camera ----
 
-  const renderLeaderPick = () => {
-    root().classList.remove("asc-has-bg");
-    const list = FG.characters.filter(FG.isPlayable);
-    root().innerHTML = `${head("Choose your leader")}
-      <div class="panel asc-panel">
-        <p class="muted asc-lead">Your leader climbs the whole way and never leaves the party. Reach the summit to unlock their <b>Ascension skin</b>. Before the first fight, a companion joins.</p>
-        <div class="asc-chars">${list.map(c => charCard(c, `data-leader="${esc(c.name)}"`)).join("")}</div>
-      </div>`;
-    wireBack();
-    root().querySelectorAll("[data-leader]").forEach(b => b.onclick = () => { run = AS().newRun(b.dataset.leader); picking = false; save(); render(); });
+  const worldScene = () => `<div class="asc-world-view">
+      <div class="asc-world-bg" style="background-image:url('${FG.asset(A().worldMap)}')"></div>
+      <img class="asc-world-img" src="${FG.asset(A().worldMap)}" alt="" draggable="false">
+      <svg class="asc-trail-svg" aria-hidden="true"></svg>
+      <div class="asc-spots"></div>
+    </div>`;
+
+  // what the camera looks at: the whole mountain (menu, end), or the party (and the fork's two ways)
+  const focus = () => {
+    if (!run || run.status === "won" || run.status === "lost") return { spots: null };
+    if (run.status === "world") return { spots: [run.biome, ...AS().forks(run)] };
+    return { spots: [run.biome] };
   };
-
-  const renderRecruit = () => {
-    const first = run.team.length === 1 && run.act === 0;
-    const into = run.team.length < 3 ? "joins the party" : "joins your reserve (swap them in at a campfire)";
-    root().innerHTML = `${head(first ? "A companion" : "A new face")}
-      <div class="panel asc-panel">
-        ${partyStrip()}
-        <p class="asc-lead">${first ? `${esc(run.leader)} won't climb alone. Who comes along?` : "Someone on the road wants to climb with you."} The one you pick ${into}.</p>
-        <div class="asc-chars three">${run.recruitOffer.map(n => charCard(charByName(n), `data-recruit="${esc(n)}"`)).join("")}</div>
-        <div class="setup-actions"><button class="btn" id="asc-skip">${first ? "Climb alone" : "No thanks"}</button></div>
-      </div>`;
-    wireBack();
-    root().querySelectorAll("[data-recruit]").forEach(b => b.onclick = () => { AS().recruit(run, b.dataset.recruit); save(); render(); });
-    FG.$("asc-skip").onclick = () => {
-      const go = () => { AS().recruit(run, null); save(); render(); };
-      if (first) ask("Climb alone?", "A party of one meets weaker enemies, but it is still a lot harder.", "Climb alone", go); else go();
+  const setupWorld = () => {
+    const view = root().querySelector(".asc-world-view");
+    const W = () => view.clientWidth, H = () => view.clientHeight;
+    const fit = () => Math.min(W() / MAP_W, H() / MAP_H);      // the whole map on screen
+    const cover = () => Math.max(W() / MAP_W, H() / MAP_H);    // no empty edges
+    const maxS = () => cover() * 3;
+    const clamp = c => {
+      c.s = Math.max(fit(), Math.min(maxS(), c.s));
+      const w = MAP_W * c.s, h = MAP_H * c.s;
+      c.tx = w <= W() ? (W() - w) / 2 : Math.min(0, Math.max(W() - w, c.tx));
+      c.ty = h <= H() ? (H() - h) / 2 : Math.min(0, Math.max(H() - h, c.ty));
+      return c;
     };
+    const target = () => {
+      const f = focus();
+      if (!f.spots) return clamp({ s: fit(), tx: 0, ty: 0 });
+      const pts = f.spots.map(id => A().mapSpots[id]).map(([x, y]) => [x / 100 * MAP_W, y / 100 * MAP_H]);
+      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      const spanX = Math.max(...xs) - Math.min(...xs) + 360, spanY = Math.max(...ys) - Math.min(...ys) + 420;   // room around the spots (and the cards)
+      // the card docks on the right (wide screens) or at the bottom (phones): the party's spot stays clear of it
+      const side = W() >= 1000 && W() > H(), cardH = side ? 0 : Math.min(300, H() * 0.36);
+      const vw = side ? W() * 0.58 : W(), vh = H() - cardH - 70;
+      const s = Math.min(cover() * 1.5, Math.max(fit(), Math.min(vw / spanX, vh / spanY)));
+      return clamp({ s, tx: vw / 2 - cx * s, ty: 70 + vh * 0.55 - cy * s });
+    };
+    const img = view.querySelector(".asc-world-img"), spots = view.querySelector(".asc-spots"), svg = view.querySelector(".asc-trail-svg");
+    const toScreen = ([x, y]) => [cam.tx + x / 100 * MAP_W * cam.s, cam.ty + y / 100 * MAP_H * cam.s];
+    const draw = () => {
+      img.style.width = `${MAP_W * cam.s}px`;
+      img.style.transform = `translate(${cam.tx}px, ${cam.ty}px)`;
+      // the spots and the trail stay the same size whatever the zoom: drawn in screen space
+      for (const el of spots.children) { const [x, y] = toScreen(A().mapSpots[el.dataset.spot]); el.style.transform = `translate(${x}px, ${y}px)`; }
+      svg.setAttribute("viewBox", `0 0 ${W()} ${H()}`);
+      const pts = run ? run.path.map(id => toScreen(A().mapSpots[id])) : [];
+      const fork = run && run.status === "world" ? AS().forks(run).map(id => [toScreen(A().mapSpots[run.biome]), toScreen(A().mapSpots[id])]) : [];
+      svg.innerHTML = (pts.length > 1 ? `<polyline class="under" points="${pts.map(p => p.join(",")).join(" ")}"/><polyline class="walked" points="${pts.map(p => p.join(",")).join(" ")}"/>` : "")
+        + fork.map(([a, b]) => `<line class="ahead" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`).join("");
+    };
+    // the spots: every biome, the party's, the open ways
+    const forks = run && run.status === "world" ? AS().forks(run) : [];
+    spots.innerHTML = Object.keys(A().biomes).map(id => {
+      const been = run && run.path.includes(id), here = run && id === run.biome && run.status !== "won", open = forks.includes(id) || (run && here && run.status === "map");
+      const leader = here && charByName(run.leader);
+      return `<button class="asc-spot ${been ? "been" : ""} ${here ? "here" : ""} ${open ? "open" : ""} ${chosen === id ? "chosen" : ""} ${run && run.status === "won" && id === "peak" ? "summit" : ""}" data-spot="${id}" ${open ? "" : "tabindex=-1"}>
+        <i class="pin"></i>${leader ? `<span class="asc-token" style="--el:${FG.ELEMENTS[leader.element].color}"><img src="${leader.image}" alt=""></span>` : ""}
+        <b>${esc(biome(id).name)}</b></button>`;
+    }).join("");
+    // the camera: it starts where it was (if the view was open) and glides to its target
+    // (a travel between acts: the camera flies from the last biome to the new one)
+    const goal = target();
+    // a docked card goes on the side the party's spot leaves free (a spot near the map's edge can't be panned to the middle)
+    const dock = root().querySelector(".asc-modal.dock");
+    if (dock && run && focus().spots) {
+      const [x, y] = A().mapSpots[chosen || run.biome];
+      const sx = goal.tx + x / 100 * MAP_W * goal.s, sy = goal.ty + y / 100 * MAP_H * goal.s;
+      const side = W() >= 1000 && W() > H();
+      dock.classList.toggle("at-left", side && sx > W() * 0.55);
+      dock.classList.toggle("at-top", !side && sy > H() * 0.55);
+    }
+    cam = clamp(cam ? { ...cam } : { ...goal });
+    draw();
+    const from = { ...cam }, t0 = performance.now(), ms = 900, still = Math.abs(from.s - goal.s) < 1e-3 && Math.abs(from.tx - goal.tx) < 1 && Math.abs(from.ty - goal.ty) < 1;
+    let flying = !still;
+    const fly = now => {
+      if (!flying || !view.isConnected) return;
+      const k = Math.min(1, (now - t0) / ms), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      cam = { s: from.s + (goal.s - from.s) * e, tx: from.tx + (goal.tx - from.tx) * e, ty: from.ty + (goal.ty - from.ty) * e };
+      draw();
+      if (k < 1) requestAnimationFrame(fly); else flying = false;
+    };
+    if (flying) requestAnimationFrame(fly);
+    // drag to pan, wheel / pinch to zoom (a drag never counts as a tap on a spot)
+    const pointers = new Map();
+    let moved = 0, pinch = null;
+    const zoomAt = (k, px, py) => { flying = false; const s = cam.s; cam.s = s * k; clamp(cam); const r = cam.s / s; cam.tx = px - (px - cam.tx) * r; cam.ty = py - (py - cam.ty) * r; clamp(cam); draw(); };
+    view.onpointerdown = e => { if (e.target.closest(".gbtn")) return; flying = false; pointers.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } };
+    view.onpointermove = e => {
+      if (!pointers.has(e.pointerId)) return;
+      const [ox, oy] = pointers.get(e.pointerId), dx = e.clientX - ox, dy = e.clientY - oy;
+      pointers.set(e.pointerId, [e.clientX, e.clientY]);
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (moved > 6 && !view.classList.contains("dragging")) { view.classList.add("dragging"); try { view.setPointerCapture(e.pointerId); } catch (err) { /* fine */ } }
+      if (pointers.size === 2 && pinch) {
+        const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = view.getBoundingClientRect();
+        zoomAt(d / pinch, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); pinch = d; return;
+      }
+      cam.tx += dx; cam.ty += dy; clamp(cam); draw();
+    };
+    const up = e => { pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null; if (!pointers.size) setTimeout(() => view.classList.remove("dragging"), 0); };
+    view.onpointerup = view.onpointercancel = up;
+    view.onwheel = e => { e.preventDefault(); const r = view.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); };
+    const zoomBtn = k => { const r = view.getBoundingClientRect(); zoomAt(k, r.width / 2, r.height / 2); };
+    FG.$("z-in").onclick = () => zoomBtn(1.4);
+    FG.$("z-out").onclick = () => zoomBtn(1 / 1.4);
+    spots.querySelectorAll(".asc-spot.open").forEach(el => el.onclick = () => {
+      if (view.classList.contains("dragging") || moved > 6) return;
+      const id = el.dataset.spot;
+      if (run.status === "world") { chosen = id; render(); return; }
+      enterAct();
+    });
+    onResize = () => { cam = target(); draw(); };
   };
+  let onResize = null;
+  window.addEventListener("resize", () => { if (!root().hidden && onResize) onResize(); });
 
-  // The world map: where the party has been, and (between acts) the fork to choose.
-  const worldMap = (forks = []) => {
-    const spot = id => A().mapSpots[id];
-    const trail = run.path.map(spot);
-    const line = trail.map(([x, y]) => `${x},${y}`).join(" ");
-    return `<div class="asc-world">
-      <img src="${FG.asset(A().worldMap)}" alt="">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${line}" /></svg>
-      ${Object.keys(A().biomes).map(id => { const [x, y] = spot(id), been = run.path.includes(id), here = id === run.biome, open = forks.includes(id);
-        return `<${open ? "button" : "span"} class="asc-spot ${been ? "been" : ""} ${here ? "here" : ""} ${open ? "open" : ""}" ${open ? `data-go="${id}"` : ""} style="left:${x}%;top:${y}%">
-          <i></i><b>${esc(biome(id).name)}</b></${open ? "button" : "span"}>`; }).join("")}
+  const enterAct = () => { run.introSeen = true; worldOpen = false; save(); render(); };
+
+  // ---- the act view: nodes on the painted ground ----
+
+  const actScene = () => {
+    const b = biome(run.biome), g = b.ground;
+    const style = g ? `--ground-p:url('${FG.asset(g.portrait)}');--ground-l:url('${FG.asset(g.landscape)}')` : `--ground-p:url('${FG.asset(b.bg)}');--ground-l:url('${FG.asset(b.bg)}')`;
+    const open = new Set(AS().choices(run)), seen = new Set(run.visited);
+    const node = n => {
+      const t = NODE[n.type], cls = `asc-node t-${n.type} ${open.has(n.id) ? "open" : ""} ${seen.has(n.id) ? "seen" : ""} ${run.pos === n.id ? "here" : ""}`;
+      const face = n.type === "boss" ? `<span class="asc-boss-art"><img src="${FG.enemyArt(FG.enemies[b.boss], true)}" alt=""></span>` : glyph(n.type);
+      return `<button class="${cls}" data-node="${n.id}" ${open.has(n.id) ? "" : "disabled"} title="${esc(`${t.name}: ${t.text}`)}" aria-label="${esc(`${t.name}: ${t.text}`)}">
+        <span class="tok"></span>${face}${n.type === "boss" ? `<b class="asc-boss-name">${esc(FG.enemies[b.boss].name)}</b>` : ""}</button>`;
+    };
+    const leader = charByName(run.leader);
+    return `<div class="asc-act-view ${g ? "ground" : "scenery"}" style="${style}">
+      <div class="asc-nodes"><svg class="asc-paths" aria-hidden="true"></svg>${run.map.nodes.map(node).join("")}
+        <span class="asc-token walker" style="--el:${FG.ELEMENTS[leader.element].color}"><img src="${leader.image}" alt=""></span></div>
+      <div class="asc-legend">${Object.entries(NODE).map(([k, t]) => `<span title="${esc(t.text)}">${glyph(k)}${t.name}</span>`).join("")}</div>
     </div>`;
   };
 
-  const renderWorld = () => {
-    const forks = AS().forks(run);
-    root().innerHTML = `${head(`Act ${run.act + 2}: choose the way`)}
-      <div class="panel asc-panel asc-world-panel">
-        ${partyStrip()}
-        <p class="asc-lead">${esc(biome(run.biome).name)} is behind you. The path splits: pick where to climb next.</p>
-        ${worldMap(forks)}
-        <div class="asc-fork">${forks.map(id => `<button class="btn primary" data-go="${id}">${esc(biome(id).name)}<small>${esc(biome(id).intro)}</small></button>`).join("")}</div>
-      </div>`;
-    wireBack();
-    root().querySelectorAll("[data-go]").forEach(b => b.onclick = () => { AS().chooseBiome(run, b.dataset.go); run.introSeen = false; save(); render(); });
-  };
-
-  // The act map: floors from the bottom up, lines between the nodes, the boss on top.
-  const renderMap = () => {
-    const { nodes } = run.map, F = A().floors, W = A().lanes;
-    const open = new Set(AS().choices(run)), seen = new Set(run.visited);
-    const jitter = id => { let h = 0; for (const ch of run.seed + id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return ((h % 100) / 100 - 0.5); };
-    const pos = n => n.type === "boss" ? [50, 6] : [((n.lane + 0.5) / W) * 100 + jitter(n.id) * 9, 94 - (n.floor / F) * 80 + jitter(n.id + "y") * 3];
-    const at = Object.fromEntries(nodes.map(n => [n.id, pos(n)]));
-    const edges = nodes.flatMap(n => n.next.map(m => {
-      const taken = seen.has(n.id) && (seen.has(m) || run.pos === m), next = run.pos === n.id && open.has(m);
-      return `<line x1="${at[n.id][0]}" y1="${at[n.id][1]}" x2="${at[m][0]}" y2="${at[m][1]}" class="${taken ? "taken" : ""} ${next || (run.pos == null && false) ? "next" : ""}" />`;
-    })).join("");
-    const node = n => {
-      const t = NODE[n.type], [x, y] = at[n.id], here = run.pos === n.id;
-      const cls = `asc-node t-${n.type} ${open.has(n.id) ? "open" : ""} ${seen.has(n.id) ? "seen" : ""} ${here ? "here" : ""}`;
-      const tip = `${t.name}: ${t.text}`;
-      return `<button class="${cls}" ${open.has(n.id) ? `data-node="${n.id}"` : "disabled"} style="left:${x}%;top:${y}%" title="${esc(tip)}" aria-label="${esc(tip)}">
-        <span>${n.type === "boss" ? `<img src="${FG.enemyArt(FG.enemies[biome(run.biome).boss], true)}" alt="">` : t.icon}</span></button>`;
+  // nodes are placed in pixels (so the brushy paths keep their shape), again on every resize
+  const layoutAct = () => {
+    const area = root().querySelector(".asc-nodes");
+    if (!area) return;
+    const place = () => {
+      const w = area.clientWidth, h = area.clientHeight, F = A().floors, L = A().lanes;
+      const padX = Math.min(70, w * 0.12), top = Math.min(110, h * 0.13), bottom = Math.min(60, h * 0.07);
+      const jit = (id, k) => { let x = 0; for (const ch of `${run.seed}${id}${k}`) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return (x % 1000) / 1000 - 0.5; };
+      const at = {};
+      for (const n of run.map.nodes) at[n.id] = n.type === "boss" ? [w / 2, top * 0.62]
+        : [padX + (n.lane + 0.5) / L * (w - 2 * padX) + jit(n.id, "x") * (w - 2 * padX) / L * 0.45, h - bottom - n.floor / (F - 0.4) * (h - top - bottom - 40) + jit(n.id, "y") * 14];
+      area.querySelectorAll(".asc-node").forEach(el => { const [x, y] = at[el.dataset.node]; el.style.transform = `translate(${x}px, ${y}px)`; });
+      const seen = new Set(run.visited), open = new Set(AS().choices(run));
+      const curve = (a, b, id) => { const mx = (a[0] + b[0]) / 2 + jit(id, "c") * 30, my = (a[1] + b[1]) / 2; return `M${a[0]},${a[1]} Q${mx},${my} ${b[0]},${b[1]}`; };
+      const paths = run.map.nodes.flatMap(n => n.next.map(m => ({ d: curve(at[n.id], at[m], n.id + m), taken: seen.has(n.id) && (seen.has(m)), next: run.pos === n.id && open.has(m) })));
+      const svg = area.querySelector(".asc-paths");
+      svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+      svg.innerHTML = paths.map(p => `<path class="under" d="${p.d}"/>`).join("") + paths.map(p => `<path class="${p.taken ? "taken" : p.next ? "next" : "trail"}" d="${p.d}"/>`).join("");
+      const walker = area.querySelector(".walker"), here = run.pos ? at[run.pos] : [0, 0];
+      walker.hidden = !run.pos;   // at the start of an act the party waits below the first floor (shown in the corner)
+      walker.style.left = `${here[0] - 24}px`; walker.style.top = `${here[1] - (run.pos ? 82 : 54)}px`;   // (its own animation uses transform)
     };
+    place();
+    onResize = place;
+  };
+
+  // ---- the cards over the scene ----
+
+  const modal = v => {
+    let html = "";
+    if (card) html = card();
+    else if (!run && picking) html = leaderCard();
+    else if (!run) html = menuCard();
+    else if (run.status === "recruit") html = recruitCard();
+    else if (run.status === "world") html = chosen ? forkCard() : `<div class="asc-card slim"><p>${esc(biome(run.biome).name)} is behind you. The path splits: <b>tap where to climb next</b>.</p></div>`;
+    else if (run.status === "map" && v === "world") html = introCard();
+    else if (run.status === "campfire") html = campCard();
+    else if (run.status === "picking") html = pickCard();
+    else if (run.status === "won" || run.status === "lost") html = endCard();
+    if (!html) return "";
+    const pos = (!run && !picking && !card) || (run && run.status === "map" && v === "world") || (run && run.status === "world") ? "dock" : "center";
+    return `<div class="asc-modal ${pos}">${html}</div>`;
+  };
+
+  const menuCard = () => {
+    const saved = AS().load(), b = best();
+    return `<div class="asc-card menu">
+      <h2 class="asc-title">Ascension</h2>
+      <p>Climb the mountain to <b>Frostfang Peak</b>. Pick a leader, choose your path through each land, gather companions and perks, and beat the boss of every act. Reach the summit to unlock an <b>Ascension skin</b> for your leader.</p>
+      ${saved ? `<div class="asc-saved">${saved.team.map((n, i) => `<span class="asc-face sm ${saved.allies[i].alive ? "" : "down"}" style="--el:${FG.ELEMENTS[charByName(n).element].color}"><img src="${charByName(n).image}" alt=""></span>`).join("")}
+          <span><b>Climb in progress</b><small>Act ${saved.act + 1} · ${esc(biome(saved.biome).name)} · ${saved.items.length} perk${saved.items.length === 1 ? "" : "s"}</small></span></div>` : ""}
+      <div class="asc-actions">${saved ? btn("a-continue", "Continue", { primary: true }) + btn("a-abandon", "Abandon") : ""}${btn("a-new", "New climb", { primary: !saved })}</div>
+      ${b ? `<p class="asc-muted">Best climb: <b>${b.won ? "the summit" : `Act ${b.act + 1}, ${esc(biome(b.biome).name)}`}</b>, led by ${esc(b.leader)}</p>` : ""}
+      <p class="asc-muted small">New mode: placeholder bosses and numbers. Mystery events, merchants, shrines and story scenes are on the way.</p>
+    </div>`;
+  };
+
+  const charCard = (c, attrs) => `<button class="asc-char" ${attrs} style="--el:${FG.ELEMENTS[c.element].color}">
+      <span class="asc-face lg" style="--el:${FG.ELEMENTS[c.element].color}"><img src="${c.image}" alt=""></span><b>${esc(c.name)}</b><small>${FG.elementIcon(c.element)} ${esc(c.role)}</small></button>`;
+
+  const leaderCard = () => `<div class="asc-card wide">
+      <h2 class="asc-title">Choose your leader</h2>
+      <p>Your leader climbs the whole way and never leaves the party. A companion joins before the first fight.</p>
+      <div class="asc-chars">${FG.characters.filter(FG.isPlayable).map(c => charCard(c, `data-leader="${esc(c.name)}"`)).join("")}</div>
+      <div class="asc-actions">${btn("a-cancel", "Back")}</div></div>`;
+
+  const recruitCard = () => {
+    const first = run.team.length === 1 && run.act === 0;
+    return `<div class="asc-card">
+      <h2 class="asc-title">${first ? "A companion" : "A new face"}</h2>
+      <p>${first ? `${esc(run.leader)} won't climb alone. Who comes along?` : "Someone on the road wants to climb with you."} ${run.team.length < 3 ? "They join the party." : "They join your reserve: swap them in at a campfire."}</p>
+      <div class="asc-chars three">${run.recruitOffer.map(n => charCard(charByName(n), `data-recruit="${esc(n)}"`)).join("")}</div>
+      <div class="asc-actions">${btn("asc-skip", first ? "Climb alone" : "No thanks")}</div></div>`;
+  };
+
+  const introCard = () => {
     const b = biome(run.biome);
-    root().innerHTML = `${head(`Act ${run.act + 1} · ${b.name}`)}
-      <div class="asc-map-wrap">
-        <div class="asc-side">
-          ${partyStrip()}
-          ${perkChips()}
-          ${!run.introSeen ? `<p class="asc-intro">${esc(b.intro)}</p>` : ""}
-          <div class="asc-legend">${Object.entries(NODE).map(([k, t]) => `<span title="${esc(t.text)}"><i class="t-${k}">${t.icon}</i>${t.name}</span>`).join("")}</div>
-          <p class="asc-hint">${open.size ? "Pick a glowing node to move there." : ""}</p>
-          <button class="btn" id="asc-worldbtn">World map</button>
-        </div>
-        <div class="asc-map" style="--rows:${F + 1}">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${edges}</svg>
-          ${nodes.map(node).join("")}
-        </div>
-      </div>`;
-    wireBack();
-    root().querySelectorAll("[data-node]").forEach(btn => btn.onclick = () => { run.introSeen = true; AS().enter(run, btn.dataset.node); save(); launch = true; render(); });
-    FG.$("asc-worldbtn").onclick = () => showWorldPop();
-    const here = root().querySelector(".asc-node.open") || root().querySelector(".asc-node.here");   // phones: the map scrolls, start at the party
-    if (here && here.scrollIntoView) here.scrollIntoView({ block: "center" });
-  };
-  const showWorldPop = () => {
-    const box = document.createElement("div");
-    box.className = "result endless-overlay asc-world-pop";
-    box.innerHTML = `<div class="result-card won"><div class="result-ribbon"><h2>The mountain</h2></div>${worldMap()}<div class="setup-actions"><button class="btn primary" data-a="close">Back to the map</button></div></div>`;
-    box.onclick = e => { if (e.target === box || e.target.closest("[data-a]")) box.remove(); };
-    root().append(box);
+    return `<div class="asc-card slim">
+      <h2 class="asc-title">${esc(b.name)}</h2><p class="asc-intro">${esc(b.intro)}</p>
+      <div class="asc-actions">${btn("asc-enter", run.introSeen ? `Back to ${esc(b.name)}` : `Enter ${esc(b.name)}`, { primary: true })}</div></div>`;
   };
 
-  const renderCampfire = () => {
+  const forkCard = () => {
+    const b = biome(chosen);
+    return `<div class="asc-card slim">
+      <h2 class="asc-title">${esc(b.name)}</h2><p class="asc-intro">${esc(b.intro)}</p>
+      <div class="asc-actions">${btn("asc-climb", `Climb to ${esc(b.name)}`, { primary: true })}${btn("asc-unchoose", "Look again")}</div></div>`;
+  };
+
+  const campCard = () => {
     const cf = run.campfire, healPct = Math.round(A().campfire.heal * 100);
-    const swaps = run.reserve.map((r, ri) => `<div class="asc-swap"><span class="es-face" style="background-image:url('${charByName(r.name).image}')"></span><b>${esc(r.name)}</b>
-      ${run.team.map((n, ti) => n === run.leader ? "" : `<button class="btn" data-swap="${ti}:${ri}">Swap for ${esc(n)}</button>`).join("")}</div>`).join("");
-    root().innerHTML = `${head("Campfire")}
-      <div class="panel asc-panel asc-camp">
-        <div class="asc-fire" aria-hidden="true">🔥</div>
-        ${cf.revived.length ? `<p class="asc-lead"><b>${cf.revived.map(esc).join(" and ")}</b> ${cf.revived.length === 1 ? "gets" : "get"} back up by the fire (${Math.round(A().campfire.revive * 100)}% HP).</p>` : `<p class="asc-lead">The party sits down by the fire.</p>`}
-        ${partyStrip()}
-        ${swaps ? `<h3 class="ee-head">Reserve</h3><div class="asc-swaps">${swaps}</div>` : ""}
-        <div class="asc-camp-choice">
-          <button class="btn primary" id="cf-rest">Rest<small>Everyone heals ${healPct}% of their Max HP</small></button>
-          <button class="btn primary" id="cf-forage">Forage<small>A perk pick (Silver or better)</small></button>
-        </div>
-      </div>`;
-    wireBack();
-    FG.$("cf-rest").onclick = () => { AS().camp(run, "rest"); save(); render(); };
-    FG.$("cf-forage").onclick = () => { AS().camp(run, "forage"); save(); render(); };
-    root().querySelectorAll("[data-swap]").forEach(b => b.onclick = () => { const [t, r] = b.dataset.swap.split(":").map(Number); AS().swap(run, t, r); save(); render(); });
+    const swaps = run.reserve.map((r, ri) => `<div class="asc-swap"><span class="asc-face sm" style="--el:${FG.ELEMENTS[charByName(r.name).element].color}"><img src="${charByName(r.name).image}" alt=""></span><b>${esc(r.name)}</b>
+      ${run.team.map((n, ti) => n === run.leader ? "" : btn("", `Swap for ${esc(n)}`, { cls: "small", attrs: `data-swap="${ti}:${ri}"` })).join("")}</div>`).join("");
+    return `<div class="asc-card">
+      <div class="asc-fire" aria-hidden="true"><svg viewBox="0 0 24 24" class="asc-glyph big">${GLYPH.campfire}</svg></div>
+      <h2 class="asc-title">Campfire</h2>
+      <p>${cf.revived.length ? `<b>${cf.revived.map(esc).join(" and ")}</b> ${cf.revived.length === 1 ? "gets" : "get"} back up by the fire (${Math.round(A().campfire.revive * 100)}% HP).` : "The party sits down by the fire."}</p>
+      ${partyStrip()}
+      ${swaps ? `<h3 class="asc-sub">Reserve</h3>${swaps}` : ""}
+      <div class="asc-actions">${btn("cf-rest", "Rest", { primary: true, small: `Everyone heals ${healPct}%` })}${btn("cf-forage", "Forage", { primary: true, small: "A perk pick (Silver+)" })}</div></div>`;
   };
 
-  const renderPick = () => {
+  const pickCard = () => {
     const o = run.offer, t = FG.ENDLESS.tiers[o.tier];
     const title = { battle: "Victory!", elite: "Elite down!", boss: `${biome(run.biome).name} cleared!`, treasure: "Treasure!" }[o.source] || "A perk";
-    root().innerHTML = `${head(title)}
-      <div class="panel asc-panel">
-        ${partyStrip()}
-        <div class="ep-tier" style="--tier:${t.color}">${t.name} pick</div>
-        <div class="ep-cards">${o.items.map(id => FG.EndlessUI.itemCard(id, { button: true })).join("")}</div>
-        <div class="setup-actions">
-          <button class="btn" id="ap-reroll" ${AS().canReroll(run) ? "" : "disabled"}>${run.rerolled ? "Rerolled" : AS().canReroll(run) ? "Reroll (1)" : "No reroll on Prismatic"}</button>
-          <button class="btn" id="ap-skip">Skip</button>
-        </div>
-        ${perkChips()}
-      </div>`;
-    wireBack();
-    root().querySelectorAll("[data-take]").forEach(b => b.onclick = () => { AS().pick(run, b.dataset.take); save(); render(); });
-    FG.$("ap-reroll").onclick = () => { AS().reroll(run); save(); render(); };
-    FG.$("ap-skip").onclick = () => ask("Skip this perk?", "You won't get another pick for this one.", "Skip", () => { AS().pick(run, null); save(); render(); });
+    return `<div class="asc-card wide">
+      <h2 class="asc-title">${esc(title)}</h2>
+      <div class="ep-tier" style="--tier:${t.color}">${t.name} pick</div>
+      <div class="ep-cards">${o.items.map(id => FG.EndlessUI.itemCard(id, { button: true })).join("")}</div>
+      <div class="asc-actions">${btn("ap-reroll", run.rerolled ? "Rerolled" : AS().canReroll(run) ? "Reroll (1)" : "No reroll", { disabled: !AS().canReroll(run) })}${btn("ap-skip", "Skip")}</div></div>`;
   };
 
-  const startFight = () => {
-    const resume = Boolean(run.roundStart);
-    FG.startBoard(run.team.map(charByName), null, "", { endless: run, resume });
+  const endCard = () => {
+    const won = run.status === "won", leader = charByName(run.leader);
+    const skins = (FG.SKINS[run.leader] || []).filter(sk => sk.ascended), fights = run.history.length;
+    return `<div class="asc-card">
+      <h2 class="asc-title">${won ? "The summit!" : "The climb is over"}</h2>
+      <p>${won ? `<b>${esc(run.leader)}</b> stands on Frostfang Peak.` : `The party fell in <b>${esc(biome(run.biome).name)}</b> (Act ${run.act + 1}).`} ${fights} fight${fights === 1 ? "" : "s"} won, ${run.items.length} perk${run.items.length === 1 ? "" : "s"}.</p>
+      ${partyStrip()}
+      ${won ? (skins.length ? `<h3 class="asc-sub">Choose ${esc(run.leader)}'s Ascension skin</h3>
+        <div class="asc-skins">${skins.map(sk => `<button class="asc-skin" data-skin="${esc(sk.id)}"><span class="asc-portrait">${FG.ascendHalo(sk.ascended)}<img src="${FG.asset(sk.image)}" alt="">${FG.ascendFx(sk.ascended, 8)}</span><b>${esc(sk.name)}</b>${FG.isSkinUnlocked(sk) ? "<small>Already yours</small>" : ""}</button>`).join("")}</div>`
+        : `<p class="asc-muted">${esc(leader.name)}'s Ascension skin isn't painted yet: it will be waiting for you once it is.</p>`) : ""}
+      <div class="asc-actions">${btn("ae-new", "New climb", { primary: true })}${btn("ae-menu", "Menu")}</div></div>`;
   };
+
+  // A yes / no question (the Android WebView ignores window.confirm)
+  const ask = (title, text, yes, onYes) => {
+    card = () => `<div class="asc-card slim"><h2 class="asc-title">${esc(title)}</h2><p>${esc(text)}</p>
+      <div class="asc-actions">${btn("ask-yes", esc(yes), { primary: true })}${btn("ask-no", "Cancel")}</div></div>`;
+    render();
+    FG.$("ask-yes").onclick = () => { card = null; onYes(); };
+    FG.$("ask-no").onclick = () => { card = null; render(); };
+  };
+
+  // ---- the buttons ----
+
+  const on = (id, fn) => { const el = FG.$(id); if (el) el.onclick = fn; };
+  const all = (sel, fn) => root().querySelectorAll(sel).forEach(el => { el.onclick = () => fn(el); });
+  const wire = v => {
+    on("asc-back", () => { if (!run && !picking) return FG.show("home"); run = null; picking = false; card = null; chosen = null; worldOpen = false; cam = null; render(); });
+    on("asc-world", () => { worldOpen = true; render(); });
+    on("asc-perks", () => { card = () => `<div class="asc-card wide"><h2 class="asc-title">Perks</h2>${perkList()}<div class="asc-actions">${btn("card-close", "Close", { primary: true })}</div></div>`; render(); on("card-close", () => { card = null; render(); }); });
+    if (card) return;
+    // menu
+    on("a-new", () => { const go = () => { AS().clear(); picking = true; cam = null; render(); }; if (AS().load()) ask("Start a new climb?", "The climb in progress will be lost.", "New climb", go); else go(); });
+    on("a-continue", () => { run = AS().load(); cam = null; if (run.status === "fighting") launch = true; render(); });
+    on("a-abandon", () => ask("Abandon this climb?", "It can't be brought back.", "Abandon", () => { AS().clear(); render(); }));
+    on("a-cancel", () => { picking = false; render(); });
+    all("[data-leader]", el => { run = AS().newRun(el.dataset.leader); picking = false; save(); render(); });
+    // recruit
+    all("[data-recruit]", el => { AS().recruit(run, el.dataset.recruit); save(); render(); });
+    on("asc-skip", () => {
+      const go = () => { AS().recruit(run, null); save(); render(); };
+      if (run.team.length === 1 && run.act === 0) ask("Climb alone?", "A party of one meets weaker enemies, but it is still a lot harder.", "Climb alone", go); else go();
+    });
+    // world
+    on("asc-enter", enterAct);
+    on("asc-climb", () => { AS().chooseBiome(run, chosen); chosen = null; run.introSeen = false; save(); render(); });
+    on("asc-unchoose", () => { chosen = null; render(); });
+    // act
+    all(".asc-node.open", el => { AS().enter(run, el.dataset.node); save(); launch = true; render(); });
+    on("cf-rest", () => { AS().camp(run, "rest"); save(); render(); });
+    on("cf-forage", () => { AS().camp(run, "forage"); save(); render(); });
+    all("[data-swap]", el => { const [t, r] = el.dataset.swap.split(":").map(Number); AS().swap(run, t, r); save(); render(); });
+    all("[data-take]", el => { AS().pick(run, el.dataset.take); save(); render(); });
+    on("ap-reroll", () => { AS().reroll(run); save(); render(); });
+    on("ap-skip", () => ask("Skip this perk?", "You won't get another pick for this one.", "Skip", () => { AS().pick(run, null); save(); render(); }));
+    // end
+    on("ae-new", () => { run = null; picking = true; cam = null; render(); });
+    on("ae-menu", () => { run = null; cam = null; render(); });
+    all("[data-skin]", el => {
+      const leader = charByName(run.leader), sk = FG.SKINS[run.leader].find(s => s.id === el.dataset.skin);
+      FG.unlockAscensionSkin(leader.name, sk.id);
+      FG.skinUnlockPop(root(), leader, sk, () => render());
+    });
+  };
+
+  const startFight = () => FG.startBoard(run.team.map(charByName), null, "", { endless: run, resume: Boolean(run.roundStart) });
 
   // ---- the board calls this when a fight is over ----
   const fightOver = (box, S, r) => {
@@ -267,7 +433,7 @@
     if (!S.ascensionHandled) {
       S.ascensionHandled = true;
       AS().endFight(run, S);
-      if (run.status === "won" || run.status === "lost") { AS().clear(); recordBest(); }
+      if (run.status === "won" || run.status === "lost") { AS().clear(); recordBest(); cam = null; }
       else save();
     }
     FG.show("ascension");
@@ -279,30 +445,5 @@
     try { localStorage.setItem(BEST_KEY, JSON.stringify({ won: run.status === "won", act: run.act, biome: run.biome, leader: run.leader, team: run.team, at: new Date().toISOString() })); } catch (e) { /* not saved */ }
   };
 
-  // The end of a climb: the summit (and the leader's skin), or where the party fell.
-  const renderEnd = () => {
-    const won = run.status === "won", leader = charByName(run.leader);
-    const skins = (FG.SKINS[run.leader] || []).filter(sk => sk.ascended);
-    const fights = run.history.length;
-    root().innerHTML = `${head(won ? "The summit!" : "The climb is over")}
-      <div class="panel asc-panel asc-end ${won ? "won" : ""}">
-        ${worldMap()}
-        <p class="asc-lead">${won ? `<b>${esc(run.leader)}</b> stands on Frostfang Peak.` : `The party fell in <b>${esc(biome(run.biome).name)}</b> (Act ${run.act + 1}).`} ${fights} fight${fights === 1 ? "" : "s"} won, ${run.items.length} perk${run.items.length === 1 ? "" : "s"}.</p>
-        ${partyStrip()}
-        ${won ? (skins.length ? `<h3 class="ee-head">Choose ${esc(run.leader)}'s Ascension skin</h3>
-          <div class="asc-skins">${skins.map(sk => `<button class="asc-skin" data-skin="${esc(sk.id)}"><span class="asc-portrait">${FG.ascendHalo(sk.ascended)}<img src="${FG.asset(sk.image)}" alt="">${FG.ascendFx(sk.ascended, 8)}</span><b>${esc(sk.name)}</b>${FG.isSkinUnlocked && FG.isSkinUnlocked(sk) ? "<small>Already yours</small>" : ""}</button>`).join("")}</div>`
-          : `<p class="muted">${esc(leader.name)}'s Ascension skin isn't painted yet: it will be waiting for you once it is.</p>`) : ""}
-        ${perkChips()}
-        <div class="setup-actions"><button class="btn primary" id="ae-new">New climb</button><button class="btn" id="ae-menu">Ascension menu</button></div>
-      </div>`;
-    FG.$("ae-new").onclick = () => { run = null; picking = true; render(); };
-    FG.$("ae-menu").onclick = () => { run = null; render(); };
-    root().querySelectorAll("[data-skin]").forEach(b => b.onclick = () => {
-      const sk = skins.find(s => s.id === b.dataset.skin);
-      FG.unlockAscensionSkin(leader.name, sk.id);
-      FG.skinUnlockPop(root(), leader, sk, () => render());
-    });
-  };
-
-  FG.AscensionUI = { render: () => { render(); }, fightOver, current: () => run };
+  FG.AscensionUI = { render: () => render(), fightOver, current: () => run };
 })();

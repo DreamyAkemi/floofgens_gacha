@@ -57,9 +57,12 @@ FG.enemies.magmaWyrm = {
 };
 
 FG.ASCENSION = {
-  // ---- the mountain: one biome per act, bottom to top. Acts 2 and 4 are a fork: the party picks a side on the world map. ----
+  // `ground`: the act map's painted ground, seen from above (a portrait and a landscape version); a biome without one
+// shows its scenery (`bg`) behind the nodes instead.
+// ---- the mountain: one biome per act, bottom to top. Acts 2 and 4 are a fork: the party picks a side on the world map. ----
   biomes: {
     meadow:  { name: "Sunlit Meadow",      bg: "assets/ascension/bg-meadow.webp",  enemies: ["mossling", "galeWisp", "boltBeetle", "emberImp"], boss: "thunderhorn",
+      ground: { portrait: "assets/ascension/act-meadow-portrait.webp", landscape: "assets/ascension/act-meadow-landscape.webp" },
       intro: "The path starts in the long grass. Somewhere above the clouds is the Peak." },
     forest:  { name: "Elderwood",          bg: "assets/ascension/bg-forest.webp",  enemies: ["briarBandit", "briarArcher", "mossling", "shadeWraith"], boss: "captainThistle",
       intro: "Old trees, older paths. Bandits know these woods better than you do." },
