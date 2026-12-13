@@ -153,6 +153,7 @@
     linear-gradient(160deg,color-mix(in srgb,var(--c1,var(--el)) 78%,var(--paper-2)),color-mix(in srgb,var(--c2,var(--el)) 78%,var(--paper-2)))}
 .fcard-art img{position:absolute;width:122%;left:-11%;top:6%;height:78%;object-fit:contain}
 .enemy .fcard-art img{width:76%;left:12%;top:20%;height:56%}
+.enemy .fcard-art.painted img{width:122%;left:-11%;top:6%;height:78%}
 .fcard-name{position:absolute;z-index:2;left:0;width:100%;box-sizing:border-box;white-space:nowrap;text-align:center;font-family:var(--display)}
 .ally .fcard-name{top:5px;padding:0 30px;font-variant:small-caps;font-weight:800;font-size:17px;color:var(--ink);
   text-shadow:0 0 3px var(--cream),0 0 3px var(--cream),0 0 5px var(--cream)}
@@ -299,6 +300,7 @@
 .has-cardFrame .fcard-art{inset:15% 0 0 0;border:0;border-radius:0;background:none}
 .has-cardFrame .fcard-art img{width:118%;left:-9%;top:-2%;height:104%}
 .has-cardFrame .enemy .fcard-art img{width:76%;left:12%;top:12%;height:66%}
+.has-cardFrame .enemy .fcard-art.painted img{width:118%;left:-9%;top:-2%;height:104%}
 .has-cardFrame .fcard-name{top:1%;padding:0 8px;text-shadow:none;color:#3b2614;font-size:18px;letter-spacing:.3px}
 .has-cardFrame .ally .fcard-name{padding:0 30px}
 .has-cardFrame .fcard-bars{z-index:2;left:8.5%;right:8.5%;bottom:7%}
@@ -372,7 +374,7 @@
 .chat-line{display:flex;align-items:center;gap:5px;margin:0 0 5px}
 .chat-line.system{justify-content:center;font-style:italic;color:#e6cf9f;font-size:12px;margin:3px 0 6px;text-align:center}
 .chat-face{flex:none;width:34px;height:24px;border-radius:4px;border:1.5px solid #d9b97a;background-color:#6b4a2a;background-size:205%;background-position:50% 30%;background-repeat:no-repeat;position:relative}
-.chat-face.enemy{background:#3a1410;display:grid;place-items:center}
+.chat-face.enemy{background-color:#3a1410;display:grid;place-items:center}
 .chat-face img{width:18px;height:18px}
 .chat-colon{flex:none;color:#e6cf9f}
 .chat-text{font-weight:700;color:#fff3cf}
@@ -469,7 +471,9 @@
 .to-action small{font:800 10px var(--serif);letter-spacing:1.5px;color:#d9b97a}
 .to-action b{font:800 24px var(--serif);color:#fff3cf}
 .to-icon{position:relative;flex:none;width:40px;height:40px;border-radius:50%;border:2px solid #d9b97a;background:#6b4a2a center 22%/175% no-repeat;display:grid;place-items:center;box-shadow:1px 2px 2px #0008}
-.to-icon.enemy{background:#3a1410;border-color:#d86a5a}
+.to-icon.enemy{background-color:#3a1410;border-color:#d86a5a}
+.to-icon.enemy.painted{background-size:140%;background-position:50% 45%}
+.chat-face.enemy.painted{background-size:150%;background-position:50% 45%}
 .to-icon.enemy img{width:22px;height:22px}
 .to-icon .let{position:absolute;right:-5px;bottom:-5px;min-width:16px;height:16px;border-radius:8px;background:#8a2a22;border:1.5px solid #f6e7bd;color:#fff;font:800 10px/13px var(--serif);text-align:center}
 .to-icon.cur{width:48px;height:48px;border-color:#f2c14e;box-shadow:0 0 0 2px #f2c14e,0 0 10px 2px #f2c14e88}

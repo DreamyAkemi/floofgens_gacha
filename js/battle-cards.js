@@ -1,8 +1,12 @@
 // Card markup shared by the battle screens: the tabletop "card" look from the mockup.
 // Background follows element.
 
-// Placeholder creature art for enemies (swap in real art later with an `image` field on the enemy).
+// Enemy art: its painted portrait (FG.ENEMY_ART, data/enemies.js), else a drawn placeholder blob.
+// The enemy's painted portrait, or null (then the placeholder blob).
+FG.paintedEnemy = def => { const p = def && (def.image || (FG.ENEMY_ART && FG.ENEMY_ART[def.name])); return p ? FG.asset(p) : null; };
 FG.enemyArt = (def, boss) => {
+  const painted = FG.paintedEnemy(def);
+  if (painted) return painted;
   const el = def.moves.find(m => m.element);
   const color = el ? FG.ELEMENTS[el.element].color : "#aab";
   const horns = boss ? `<path d="M30 40 18 12l22 18ZM90 40 102 12 80 30Z" fill="#2a2030"/>` : "";
@@ -23,12 +27,13 @@ FG.weakCircle = elements => `<div class="weak-circle n${elements.length}" title=
 FG.cardHtml = unit => {
   const isAlly = unit.side === "ally";
   const def = isAlly ? null : FG.enemies[unit.defId];
-  const art = isAlly ? unit.char.image : (def.image || FG.enemyArt(def, !!def.boss || def.stats.hp > 2000));
+  const art = isAlly ? unit.char.image : FG.enemyArt(def, !!def.boss || def.stats.hp > 2000);
+  const painted = isAlly || Boolean(FG.paintedEnemy(def));   // painted art fills the frame like a character's; the blob sits smaller
   const tint = isAlly ? FG.ELEMENTS[unit.element].color : "#c9a15a";
   const asc = isAlly && FG.ascendedOf ? FG.ascendedOf(unit.char) : null;   // an Ascended skin: halo behind, particles in front (the gold frame is .fcard.ascended)
   return `
     <div class="fcard-inner">
-      <div class="fcard-art" style="--el:${tint}">${asc ? FG.ascendHalo(asc) : ""}<img src="${art}" alt="">${asc ? FG.ascendFx(asc, 7) : ""}</div>
+      <div class="fcard-art ${painted ? "painted" : ""}" style="--el:${tint}">${asc ? FG.ascendHalo(asc) : ""}<img src="${art}" alt="">${asc ? FG.ascendFx(asc, 7) : ""}</div>
       <div class="fcard-name">${FG.escapeText(unit.name)}</div>
     </div>
     <div class="fcard-float"></div>`;   // outside the clipped inner area, so long labels are never cut

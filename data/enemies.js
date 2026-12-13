@@ -521,3 +521,12 @@ FG.ENCOUNTER_GUIDE = {
   },
 };
 FG.ENCOUNTER_GUIDE_NOTE = "Recommended teams are the ones that reach S most often on Hard, with good play. Bring sustain: a tank (Knotanother, Soloko) or a healer (Erlyn). Oarebt and Mlem make others hit harder rather than hitting hard themselves: pair them with DRLa or Jello. A team with no damage dealer to boost struggles.";
+
+// Painted enemy portraits (assets/enemies/, 680x680, facing left), by enemy name: every variant (Hard, Tide...) shares one.
+// An enemy with no portrait here keeps the drawn placeholder (FG.enemyArt). A def's own `image` still wins.
+FG.ENEMY_ART = {
+  "Mossling": "assets/enemies/mossling.webp",
+  "Ember Imp": "assets/enemies/emberImp.webp",
+  "Gale Wisp": "assets/enemies/galeWisp.webp",
+  "Bolt Beetle": "assets/enemies/boltBeetle.webp",
+};

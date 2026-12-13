@@ -1,6 +1,10 @@
 // The image files of the game, for FloofStudio's library (a browser cannot list a folder). Rewritten by Studio's Save and by
 // tools/build-asset-manifest.js. Do not hand-edit.
 FG.ASSET_MANIFEST = [
+ { "path": "assets/enemies/boltBeetle.webp", "bytes": 154702 },
+ { "path": "assets/enemies/emberImp.webp", "bytes": 155684 },
+ { "path": "assets/enemies/galeWisp.webp", "bytes": 140422 },
+ { "path": "assets/enemies/mossling.webp", "bytes": 154364 },
  { "path": "assets/fx/monsoon-sweep.webp", "bytes": 95000 },
  { "path": "assets/icons/cosmic.webp", "bytes": 6724 },
  { "path": "assets/icons/dark.webp", "bytes": 6292 },

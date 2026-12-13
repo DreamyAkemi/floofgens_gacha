@@ -7,6 +7,7 @@ FG.Studio = FG.Studio || {};
   S.ASSET_FOLDERS = [
     { id: "portraits", path: "assets/portraits/", title: "Portraits", aspect: 1, size: 680, help: "Character art: square, 680 × 680 WebP." },
     { id: "skins", path: "assets/portraits/skins/", title: "Skins", aspect: 1, size: 680, help: "Alternate portraits (skins): square, 680 × 680 transparent WebP. Give one to a character in the Data tab, “Skins” section." },
+    { id: "enemies", path: "assets/enemies/", title: "Enemies", aspect: 1, size: 680, help: "Enemy portraits: square, 680 × 680 transparent WebP, facing left. Listed by enemy name in FG.ENEMY_ART (data/enemies.js)." },
     { id: "ui", path: "assets/ui/", title: "Battle UI", aspect: null, help: "Frames, ribbons, buttons, icons and bars of the battle screen. Each file fills a slot (see UI slots)." },
     { id: "icons", path: "assets/icons/", title: "Element icons", aspect: 1, help: "The element badges (and the ultimate icon)." },
     { id: "fx", path: "assets/fx/", title: "Effect art", aspect: null, help: "Pictures and sprite sheets used by animations (Effects tab). A sheet is frames side by side or in a grid; tell the layer how many." },

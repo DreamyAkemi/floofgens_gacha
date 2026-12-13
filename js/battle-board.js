@@ -281,6 +281,8 @@
     ? `<span class="chat-face rat" title="${FG.escapeText(u.name)}">🐀</span>`
     : u.side === "ally"
     ? `<span class="chat-face" title="${FG.escapeText(u.name)}" style="background-image:url('${u.char.image}')"><i class="let ally">${u.slot + 1}</i></span>`
+    : FG.paintedEnemy(FG.enemies[u.defId])
+    ? `<span class="chat-face enemy painted" title="${FG.escapeText(u.name)}" style="background-image:url('${FG.paintedEnemy(FG.enemies[u.defId])}')"><i class="let">${String.fromCharCode(65 + u.slot)}</i></span>`
     : `<span class="chat-face enemy" title="${FG.escapeText(u.name)}"><img src="${FG.asset(FG.UI_ASSETS.enemyIcon)}" alt=""><i class="let">${String.fromCharCode(65 + u.slot)}</i></span>`;
   const chatSay = ({ unit, text, system, sub, cls = "" }) => {
     const box = FG.$("chat");
@@ -363,9 +365,12 @@
     const u = unitsById()[t.id];
     el.className = `to-icon ${t.side === "enemy" ? "enemy" : ""} ${cur ? "cur" : ""} ${t.free ? "free" : ""}`;
     el.title = `${u.name}${t.free ? " (extra turn: free)" : ""}`;
-    el.style.backgroundImage = t.side === "ally" ? `url('${u.char.image}')` : "";
+    const face = t.side === "ally" ? u.char.image : FG.paintedEnemy(FG.enemies[u.defId]);   // a painted enemy shows its face too
+    el.style.backgroundImage = face ? `url('${face}')` : "";
+    el.classList.toggle("painted", t.side === "enemy" && Boolean(face));
     el.innerHTML = t.side === "ally"
       ? `<i class="let ally">${u.slot + 1}</i>${t.free ? `<i class="to-free">»</i>` : ""}`
+      : face ? `<i class="let">${t.letter}</i>`
       : `<img src="${FG.asset(FG.UI_ASSETS.enemyIcon)}" alt=""><i class="let">${t.letter}</i>`;
   };
   // Which surviving turns changed place relative to the others: the ones outside the longest run that kept its order.
