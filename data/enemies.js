@@ -457,9 +457,9 @@ FG.ENCOUNTER_GUIDE = {
       "The Bolt Beetle leads them from the middle and is weak to Light and Fire: Jello's Rats blast it and both its neighbours, Saffra burns it. Knotanother's Earth hits the Gale Wisp's weakness.",
     ],
     team: [
-      { name: "DRLa", why: "Your damage: Undertow and Monsoon Reap take a monster down per turn or two." },
-      { name: "Oarebt", why: "Pep Talk and Baton Pass on DRLa: more turns for him means fewer turns for them." },
-      { name: "Knotanother", why: "Earth hits two weaknesses; Cover keeps Oarebt alive." },
+      { name: "Jello", why: "Rats on the Bolt Beetle in the middle: every explosion hits its Light weakness and splashes both neighbours." },
+      { name: "Mlem", why: "Zero-Day implants a Light weakness on the Mossling or the Wisp, so Jello's Rats hit all three weaknesses; Matrix Breach cracks their DEF and MDEF." },
+      { name: "Knotanother", why: "Earth hits the Gale Wisp's weakness; his counters punish their hits, and Cover keeps Jello or Mlem alive." },
     ],
   },
   alphaHard: {
