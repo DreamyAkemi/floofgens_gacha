@@ -14,6 +14,10 @@ config/name="FloofQuest Godot Preview"
 run/main_scene="res://scenes/game.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
+[autoload]
+
+FQSound="*res://scripts/sound.gd"
+
 [display]
 
 window/size/viewport_width=1600

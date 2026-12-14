@@ -128,6 +128,26 @@ https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshot
 
 ## Session log
 
+### 2026-12-14 - Opus, audio direction studies (while Astra was paused)
+
+The creator is rebuilding the whole soundscape from scratch, procedurally. None of the browser sounds carry over.
+Direction, approvals and rules are in [docs/AUDIO_STYLE.md](AUDIO_STYLE.md). Generator: `audio-src/sfx_study.py`
+(Python + NumPy + SciPy, `python audio-src/sfx_study.py <out_dir> [names]`). It renders outside the repo. Approved renders are in `audio-src/approved/`.
+Seven listening studies led to the approval of the **DS output filter**, the **interface click** (wooden mallet with a grace note) and the
+**dialogue tick** (soft wooden tick in a tiny room, no compression). Element sounds will be recipes driven by each skill's VFX.
+
+**Wired into Godot.** `audio-src/fqsound.py` (agreed style) + `audio-src/build.py` render sounds into `godot/assets/audio/sfx/`
+as uncompressed PCM. A new autoload, **`FQSound`** (`scripts/sound.gd`, registered in `project.godot`), plays them. Every button
+now clicks by itself through a `node_added` hook, so no menu or UI file was edited. `fq_silent` meta opts a button out. `speak()` mixes dialogue
+ticks sample-accurately: plain `AudioStreamPlayer.play()` landed letters 61-78 ms apart, which was audibly uneven. Verified by recording
+Godot's output (`tests/audio_check.tscn` with the movie writer). Test: `tests/audio_smoke.gd`, 4/4. All other suites still pass, including Astra's
+`home_study_smoke`. How to add a sound: [AUDIO_STYLE.md](AUDIO_STYLE.md#making-a-sound-and-using-it-in-godot).
+Not yet: dialogue in actual dialogue UI, per-character pitches, options sliders, music. Opus did not touch Astra's home/workshop study
+or UI files. Committed on its own: only the audio files, `project.godot`'s autoload and this entry. Astra's uncommitted edits
+(AGENTS.md, UI_STYLE.md, this file's other notes, the workshop study) were left out and are still in the working tree.
+For Astra: the reimport created `.uid` files next to `tests/mix_smoke.gd`, `ui/hero_sheet.gd`, `ui/mix_materials.gd` and
+`workshop/workshop.gd`. They are yours to commit. Buttons in your workshop scenes now click too. Set meta `fq_silent` to opt out.
+
 ### 2026-12-14 - Astra, Mix applied to the game
 
 - The workshop and roster share `ui/hero_sheet.gd` and `ui/mix_materials.gd`. Production has both skill tabs,
