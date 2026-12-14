@@ -4,11 +4,27 @@ FloofQuest's own gouache illustrations are the primary visual reference for ever
 
 Aim for the clarity and playfulness of a modern Japanese fantasy RPG painted by a traditional gouache illustrator. The world should feel warm, cheerful and adventurous. The interface should feel made by the same hand that painted the characters and places.
 
+## Approved Godot reference - Brown & Parchment
+
+The creator approved **Mix (M)** on 2026-12-14. Match the actual Godot renders
+[desktop](ui/approved-mix-1600x900.png) and [phone](ui/approved-mix-450x800.png).
+Run `godot --path godot res://workshop/workshop.tscn`. The top A/B/M selector belongs only to the workshop.
+
+- **A's window and colour.** Use the Ascension card's warm cream-to-parchment gradient and uneven painted perimeter.
+  Place the original portrait directly on the light paper. Keep dark brown type and generous breathing room.
+- **B's controls.** Preserve the demonstrated button sizes, gently irregular rectangular corners and shallow shadow.
+  Use parchment (#ECD8AB), ochre for the main action, and the character's element for the active tab and ability header.
+  Keep status details expandable. On phones, place identity beside the portrait so ability text is visible immediately.
+- **Implementation.** The workshop and roster use [hero_sheet.gd](../godot/ui/hero_sheet.gd). Mix uses surface style 0 and control style 1
+  from [mix_materials.gd](../godot/ui/mix_materials.gd). Use FQMenu.panel for windows and FQPainted.control_params for controls. Limit procedural roughness to the edges.
+- The creator rejected C's angular frame and A's raised, overly round buttons. The earlier solid brown profile
+  background and diagonal corner instructions are superseded. Preserve brown as an accent.
+
 ## Structure before screens
 
 Keep decorative detail to less than half the density of the illustrated profile and victory concepts. Omit scenery, floral trim, bubbly shapes and illustrated backdrops inside controls. Use restrained matte paint on functional surfaces and quiet, high-contrast reading fields. Reserve space for full ability text, costs, durations and stat values before ornament. Use shared ability categories and expandable status definitions.
 
-Review a component sheet first. Brown & Parchment is the chosen foundation. Use a solid matte brown window (#603B1D), parchment buttons and reading panels (#ECD8AB), and quiet trim (#DCC08A) with comfortable outer margins and a fine inset frame with restrained corner details. Keep ordinary surfaces clean. Avoid procedural noise, clouds, blur, wood grain and repeated texture overlays. Warm cream reading panels supply warmth. Keep the original portrait directly on the brown window. Preserve the brushwork in the artwork. Use elemental color for icons and gauges. Match the straight diagonal cuts of the frame on exposed panel, tab, button and badge corners. Keep internal edges flush. Check for seams at portrait and landscape widths. Keep health, energy and status colors consistent across characters. Keep decorations minimal. Review character profile, menu and battle UI in order.
+Keep health, energy and status colours consistent across characters. Check for seams and clipping at both widths.
 
 ## Painting and composition
 

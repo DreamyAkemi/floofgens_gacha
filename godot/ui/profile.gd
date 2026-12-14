@@ -34,7 +34,10 @@ func _surface(parent: Container, color: Color, pad := 10, top := true, bottom :=
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
-	FQUi.bevel(style, mini(pad, 10), top, bottom)
+	style.corner_radius_top_left = 9 if top else 0
+	style.corner_radius_top_right = 9 if top else 0
+	style.corner_radius_bottom_left = 9 if bottom else 0
+	style.corner_radius_bottom_right = 9 if bottom else 0
 	style.set_content_margin_all(pad)
 	panel.add_theme_stylebox_override("panel", style)
 	parent.add_child(panel)
@@ -64,19 +67,11 @@ func _meter(parent: Container, title: String, value: float, maximum: float, colo
 func _select(index: int) -> void:
 	for i in tabs.size():
 		pages[i].visible = i == index
-		var style := StyleBoxFlat.new()
-		style.bg_color = accent.lightened(0.12) if i == index else accent
-		FQUi.bevel(style)
-		style.border_width_bottom = 4
-		style.border_color = FQUi.TRIM if i == index else accent
-		tabs[i].add_theme_stylebox_override("normal", style)
-		tabs[i].add_theme_stylebox_override("hover", style)
-		tabs[i].add_theme_stylebox_override("pressed", style)
+		FQMenu.button_color(tabs[i], accent if i==index else FQMenu.PAPER, FQMenu.CREAM if i==index else FQMenu.INK)
 
 
 func _page(parent: Container, strip: Container, title: String) -> VBoxContainer:
-	var tab := Button.new()
-	tab.text = title
+	var tab := FQMenu.button(title,false,28 if phone else 24,68 if phone else 52,8)
 	tab.size_flags_horizontal = SIZE_EXPAND_FILL
 	tab.custom_minimum_size.y = 68 if phone else 52
 	tab.add_theme_font_size_override("font_size", 28 if phone else 24)
@@ -110,7 +105,7 @@ func _summary(parent: Container, effects: Array) -> void:
 	identity.alignment = BoxContainer.ALIGNMENT_CENTER
 	identity.size_flags_horizontal = SIZE_EXPAND_FILL
 	hero.add_child(identity)
-	var nameplate := _label(unit.name, 40, FQUi.CREAM)
+	var nameplate := _label(unit.name, 40, FQUi.INK)
 	nameplate.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(nameplate)
 	var meta := HFlowContainer.new()
@@ -118,14 +113,14 @@ func _summary(parent: Container, effects: Array) -> void:
 	identity.add_child(meta)
 	if unit.side == "ally":
 		meta.add_child(FQUi.icon_rect(FQUi.element_icon(unit.element), 25))
-		meta.add_child(_label(unit.element, 21, FQUi.CREAM))
+		meta.add_child(_label(unit.element, 21, FQUi.INK))
 		meta.add_child(FQUi.icon_rect(FQUi.tex("ui/role-%s" % str(unit.role).to_lower()), 25))
-		meta.add_child(_label(unit.role, 21, FQUi.CREAM))
+		meta.add_child(_label(unit.role, 21, FQUi.INK))
 		if unit.char.get("weakness"):
-			meta.add_child(_label("Weak to", 20, FQUi.PAPER))
+			meta.add_child(_label("  ·  Weak to", 20, FQUi.INK))
 			meta.add_child(FQUi.icon_rect(FQUi.element_icon(unit.char.weakness), 24))
 	else:
-		meta.add_child(_label("Boss · Weak to" if FQUi.is_boss(unit) else "Weak to", 22, FQUi.PAPER))
+		meta.add_child(_label("Boss · Weak to" if FQUi.is_boss(unit) else "Weak to", 22, FQUi.INK))
 		for el in FQB.weakness_list(unit):
 			meta.add_child(FQUi.icon_rect(FQUi.element_icon(el), 24))
 	var stack = unit.get("stack")
@@ -165,11 +160,7 @@ func _build(portrait: bool) -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
-	var panel := PanelContainer.new()
-	var padding := StyleBoxEmpty.new()
-	padding.set_content_margin_all(26)
-	panel.add_theme_stylebox_override("panel", padding)
-	FQUi.frame(panel)
+	var panel := FQMenu.panel(26,26,26)
 	var vp := get_viewport_rect().size
 	center.add_child(panel)
 	var col := VBoxContainer.new()
@@ -177,7 +168,7 @@ func _build(portrait: bool) -> void:
 	panel.add_child(col)
 
 	var ally: bool = unit.side == "ally"
-	accent = Color("412616") if ally else FQUi.BURGUNDY
+	accent = FQMenu.accent(unit.element) if ally else FQUi.BURGUNDY
 	panel.custom_minimum_size = Vector2(minf(vp.x - 48, 1380), vp.y - 60)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 14)
@@ -208,7 +199,7 @@ func _build(portrait: bool) -> void:
 	content.add_theme_constant_override("separation", 12)
 	columns.add_child(content)
 	var strip := HBoxContainer.new()
-	strip.add_theme_constant_override("separation", 2)
+	strip.add_theme_constant_override("separation", 8)
 	content.add_child(strip)
 	var kit_list := _page(content, strip, "Abilities" if ally else "Moves")
 	var status := _page(content, strip, "Effects (%d)" % (effects.size() + int(shield > 0)))
@@ -218,7 +209,7 @@ func _build(portrait: bool) -> void:
 	if shield > 0:
 		_block(status, "Shield", "Absorbs %s more damage." % FQU.n(shield), FQUi.TEXT_GOOD)
 	if effects.is_empty() and shield <= 0:
-		status.add_child(_label("No active buffs or debuffs.", 25, FQUi.CREAM))
+		status.add_child(_label("No active buffs or debuffs.", 25, FQUi.INK))
 	for b in effects:
 		var tint := FQUi.TEXT_GOOD if b.good else FQUi.TEXT_BAD
 		if b.parts.any(func(part): return part.get("aura")):
@@ -286,7 +277,7 @@ func _block(list: Container, title: String, description: String, tint: Color, ic
 	var card := VBoxContainer.new()
 	card.add_theme_constant_override("separation", 0)
 	list.add_child(card)
-	var special := tag == "Ultimate"
+	var special := not tag.is_empty()
 	var bg := accent if special else FQUi.PAPER
 	if tag == "":
 		bg = tint.lerp(FQUi.PAPER, 0.6)

@@ -119,8 +119,7 @@ func _build_layout() -> void:
 	var tl: FQTimeline = L.get_node("%Timeline")
 	tl.configure(L.token_px, L.token_first_px)
 	var lg: FQBattleLog = L.get_node("%Log")
-	lg.close_btn.visible = portrait
-	lg.font_px = 24 if portrait else 17
+	lg.configure(portrait)
 	lg.closed.connect(func(): _toggle_log(false))
 	_corner_buttons()
 	_setup_orb()

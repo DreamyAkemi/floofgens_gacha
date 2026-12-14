@@ -38,8 +38,7 @@ func _render(state: Dictionary) -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
-	card = PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _paper(phone))
+	card = FQMenu.panel(16 if phone else 36, 18 if phone else 22, 18 if phone else 22)
 	center.add_child(card)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

@@ -109,6 +109,8 @@ func show_screen(name: String) -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	host = scroll
+	if is_instance_valid(_profile) and screen == "characters":
+		scroll.hide()
 	var page := MarginContainer.new()   # .screen: max 1040 wide, centred, 26 / 20 / 40 padding
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var side := maxf(20.0, (view.x - 1040.0) / 2.0) if not phone else 14.0
@@ -156,6 +158,7 @@ func _home(page: MarginContainer, view: Vector2) -> void:
 	]
 	for m in modes:
 		var b := FQMenu.button("", m[0] == "Casual Battle", 26, 78)
+		b.accessibility_name = m[0]
 		b.custom_minimum_size.x = w
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		var lines := VBoxContainer.new()
@@ -276,16 +279,8 @@ func _stages(page: MarginContainer) -> void:
 
 ## A stage in the list (.enc): paper-2, brown-2 border; the chosen one gold with a dark border.
 func _enc_button(title: String, sub: String, on: bool) -> Button:
-	var b := Button.new()
-	b.focus_mode = Control.FOCUS_NONE
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var sb := FQMenu.box(FQMenu.GOLD if on else FQMenu.PAPER_2, FQMenu.BROWN_DARK if on else FQMenu.BROWN_2, 2, 3)
-	var hover := sb.duplicate()
-	hover.bg_color = FQMenu.GOLD if on else FQMenu.PAPER_2.lightened(0.12)
-	for s in ["normal", "pressed", "focus", "disabled"]:
-		b.add_theme_stylebox_override(s, sb)
-	b.add_theme_stylebox_override("hover", hover)
-	b.add_theme_stylebox_override("hover_pressed", hover)
+	var b := FQMenu.button("",on,16,50)
+	b.accessibility_name = title
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -663,32 +658,38 @@ func _team(page: MarginContainer) -> void:
 	v.add_theme_constant_override("separation", 10)
 	wrap.add_child(v)
 	var what := "[b][color=#3b2614]Gauntlet run.[/color][/b] This party plays the whole run" if endless else "Fighting: [b][color=#3b2614]%s[/color][/b]" % FQUi._esc(enc.name)
-	v.add_child(FQMenu.rich("[color=#6b5233]%s. Pick 1 to 3 characters. They act left to right, so order matters. Click a chosen one to remove it.[/color]" % what, 15))
+	v.add_child(FQMenu.rich("[color=#6b5233]%s. Pick 1 to 3 characters. They act left to right, so order matters. Select a party member to remove them.[/color]" % what, 15))
 	v.add_child(_spacer(10))
-	v.add_child(FQMenu.section("Your party"))
+	v.add_child(FQMenu.section("Your party   %d / 3"%setup.team.size(),17))
 	var slots := HBoxContainer.new()
 	slots.add_theme_constant_override("separation", 14)
 	var slot_w := 150.0 if not phone else (get_viewport_rect().size.x - 2 * 14 - 2 * 16 - 28) / 3.0
 	for i in 3:
 		slots.add_child(_slot(i, slot_w))
-	v.add_child(slots)
-	var acts := HBoxContainer.new()
+	var setup_row: BoxContainer = VBoxContainer.new() if phone else HBoxContainer.new()
+	setup_row.add_theme_constant_override("separation",12 if phone else 44)
+	setup_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(setup_row)
+	setup_row.add_child(slots)
+	var acts: BoxContainer = HBoxContainer.new() if phone else VBoxContainer.new()
+	acts.alignment = BoxContainer.ALIGNMENT_CENTER
+	if not phone: acts.custom_minimum_size.x = 244
 	acts.add_theme_constant_override("separation", 10)
-	var rnd := FQMenu.button("Random party", false, 14, 38)
+	var rnd := FQMenu.button("Random party", false, 17, 48)
 	rnd.pressed.connect(func():
 		var pool := FQData.characters.filter(FQData.is_playable).map(func(c): return c.name)
 		pool.shuffle()
 		setup.team = pool.slice(0, 3)
 		show_screen("team"))
 	acts.add_child(rnd)
-	var start := FQMenu.button("Start run" if endless else "Start battle", true, 14, 38)
+	var start := FQMenu.button("Start run" if endless else "Start battle", true, 17, 48)
 	start.tooltip_text = "1 to 3 characters"
 	start.pressed.connect(_start_battle)
 	FQMenu.enable(start, setup.team.size() > 0)
 	acts.add_child(start)
-	v.add_child(acts)
+	setup_row.add_child(acts)
 	v.add_child(_spacer(10))
-	v.add_child(FQMenu.section("Roster"))
+	v.add_child(FQMenu.section("Roster   ·   Party full" if setup.team.size()==3 else "Roster",17))
 	var grid := GridContainer.new()
 	var avail := (get_viewport_rect().size.x - 2 * 14 - 2 * 16) if phone else 1000.0 - 60
 	grid.columns = maxi(1, int((avail + 8) / (112 + 8)))
@@ -728,7 +729,7 @@ func _slot(i: int, w: float) -> Control:
 	b.custom_minimum_size = Vector2(w, h)
 	b.clip_contents = true
 	var tint := FQMenu.PAPER_2.lerp(FQUi.element_color(c.element), 0.35)
-	var sb := FQMenu.box(tint, FQMenu.BROWN_2, 3, 3, 0, Vector2(3, 4), Color(0, 0, 0, 0.31))
+	var sb := FQMenu.box(tint,FQMenu.accent(c.element),2,9)
 	for s in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
 		b.add_theme_stylebox_override(s, sb)
 	var art := TextureRect.new()
@@ -768,7 +769,7 @@ func _chip(c: Dictionary, w: float) -> Control:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(w, 0)
-	var sb := FQMenu.box(FQMenu.PAPER_2, FQMenu.BROWN_2, 2, 3)
+	var sb := FQMenu.box(Color("ffefd0"), Color("bc935b"), 1, 8)
 	var hover := sb.duplicate()
 	hover.bg_color = FQMenu.GOLD
 	for s in ["normal", "pressed", "focus", "disabled"]:
@@ -813,7 +814,15 @@ func _chip(c: Dictionary, w: float) -> Control:
 			child.use_parent_material = true
 		f.use_parent_material = true
 	elif not usable:
-		b.modulate.a = 0.4
+		b.tooltip_text = "Already in party" if picked else "Remove a party member to free a slot"
+		b.modulate.a = 1.0 if picked else 0.80
+		if picked:
+			var number := FQMenu.text(str(setup.team.find(c.name)+1), "bold", 16, FQMenu.INK)
+			number.add_theme_stylebox_override("normal", FQMenu.box(Color("f6c361"),FQMenu.BROWN,1,7,2))
+			number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			number.position = Vector2(w-30,5)
+			number.custom_minimum_size.x = 24
+			b.add_child(number)
 	b.pressed.connect(func():
 		if setup.team.size() < 3:
 			setup.team.append(c.name)
@@ -895,7 +904,7 @@ func _characters(page: MarginContainer) -> void:
 
 ## A parchment input (.char-filters input/select).
 func _field(c: Control) -> void:
-	var sb := FQMenu.box(FQMenu.PAPER_2, FQMenu.BROWN_2, 2, 3)
+	var sb := FQMenu.box(Color("ffefd0"), Color("bc935b"), 1, 8)
 	sb.content_margin_left = 10
 	sb.content_margin_right = 10
 	sb.content_margin_top = 7
@@ -903,12 +912,12 @@ func _field(c: Control) -> void:
 	for s in ["normal", "focus", "read_only", "hover", "pressed", "hover_pressed", "disabled"]:
 		c.add_theme_stylebox_override(s, sb)
 	c.add_theme_font_override("font", FQMenu.font("body"))
-	c.add_theme_font_size_override("font_size", 14)
+	c.add_theme_font_size_override("font_size", 16)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		c.add_theme_color_override(k, FQMenu.INK)
 	c.add_theme_color_override("font_placeholder_color", Color(FQMenu.INK, 0.55))
 	c.add_theme_color_override("caret_color", FQMenu.INK)
-	c.custom_minimum_size.y = 38
+	c.custom_minimum_size.y = 44
 
 
 func _select(items: Array, current: String) -> OptionButton:
@@ -1119,11 +1128,13 @@ func _ccard(c: Dictionary, w: float) -> Control:
 
 
 func _open_profile(c) -> void:
-	if c == null:
+	if c == null or not FQData.is_playable(c):
 		return
 	if is_instance_valid(_profile):
 		_profile.queue_free()
-	_profile = FQCharProfile.open(self, c, phone)
+	host.hide()
+	_profile = FQCharProfile.open(self, c, phone, setup.team, _visible_characters())
+	_profile.closed.connect(func(): host.show())
 	_profile.skin_changed.connect(func(_n): if screen == "characters": _draw_grid())
 
 
@@ -1285,7 +1296,8 @@ func _gauntlet(page: MarginContainer) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	wrap.add_child(v)
-	v.add_child(FQMenu.rich("Enemies keep coming: when one falls, the next drops in. Each round ends with a [b]boss[/b]. Between rounds, pick [b]1 of 3 perks[/b] (one reroll); after Rounds 3, 6 and 9 it's a [b]Prismatic[/b] pick. Each round has a [b]mini-boss[/b] that drops a perk the moment it falls. HP carries over, and a fallen ally stays down. Clear [b]Round %s[/b] to win." % FQU.n(E.rounds), 16))
+	v.add_child(FQMenu.text("Clear %s rounds to win" % FQU.n(E.rounds), "display", 25, FQMenu.INK))
+	v.add_child(FQMenu.rich("HP carries over between rounds. Fallen allies stay down.", 17))
 	if saved != null:
 		var box := PanelContainer.new()
 		var sb := FQMenu.box(Color(1, 1, 1, 0.4), FQMenu.BROWN_2, 2, 6)
@@ -1318,7 +1330,7 @@ func _gauntlet(page: MarginContainer) -> void:
 		info.add_child(FQMenu.text("Round %s of %s · %d perk%s%s" % [FQU.n(saved.round), FQU.n(E.rounds), n, "" if n == 1 else "s",
 			" · picking a perk" if saved.status == "picking" else ""], "body", 15, FQMenu.INK))
 		flow.add_child(info)
-		var go := FQMenu.button("Continue run", true, 14, 40)
+		var go := FQMenu.button("Continue run", true, 17, 47)
 		go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		go.pressed.connect(func(): _continue_run(saved))
 		flow.add_child(go)
@@ -1331,7 +1343,7 @@ func _gauntlet(page: MarginContainer) -> void:
 					show_screen("gauntlet")))
 		flow.add_child(drop)
 	var acts := HBoxContainer.new()
-	var fresh := FQMenu.button("New run", saved == null, 14, 40)
+	var fresh := FQMenu.button("New run", saved == null, 17, 47)
 	var go_new := func():
 		FQEndless.clear()
 		setup.mode = "endless"
@@ -1349,6 +1361,13 @@ func _gauntlet(page: MarginContainer) -> void:
 	if not best.is_empty():
 		v.add_child(FQMenu.rich("Best run: [b]%s[/b] with %s" % ["won all %s rounds" % FQU.n(E.rounds) if best.won else "Round %s" % FQU.n(best.round),
 			", ".join(best.team.map(func(t): return FQUi._esc(t)))], 15))
+	v.add_child(FQMenu.section("How it works",17))
+	for line in [
+		"[b]Reinforcements[/b]   A new enemy replaces each one you defeat. Beat the boss to finish the round.",
+		"[b]Perks[/b]   Pick a perk when the mini-boss falls. Between rounds, choose one of three perks with one reroll.",
+		"[b]Prismatic[/b]   After rounds 3, 6 and 9 you get a Prismatic pick."
+	]:
+		v.add_child(FQMenu.rich(line,16))
 	v.add_child(FQMenu.rich("[color=#6b5233]The Gauntlet is new and still being balanced: the perk list, enemies and numbers will change. Every round can be exported as a fight log from the result screen.[/color]", 13))
 
 

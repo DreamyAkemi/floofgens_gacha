@@ -8,7 +8,8 @@ class_name FQAbilityButton
 signal chosen(button: FQAbilityButton, touch: bool)
 
 @onready var glow: Panel = $Glow
-@onready var back: FQPatch = $Back
+var back: FQPainted
+var fill := FQMenu.PAPER
 @onready var element: TextureRect = $Element
 @onready var icon: TextureRect = $Row/Icon
 @onready var name_label: Label = $Row/Text/Name
@@ -50,7 +51,10 @@ static func cost_text(e: Dictionary, u: Dictionary) -> String:
 
 
 func _ready() -> void:
-	back.material = FQUi.tint_material()
+	back = FQPainted.make(FQPainted.control_params(fill), Vector4.ZERO, 12)
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(back)
+	move_child(back,1)
 	icon.material = FQUi.tint_material()
 	var p := FQInfoPopup.attach(self, info)
 	p.tapped.connect(func(touch): if usable: _bounce(); chosen.emit(self, touch))
@@ -72,10 +76,8 @@ func setup(e: Dictionary, index: int, u: Dictionary, st: Dictionary, big := fals
 	var kind := "Basic" if key == "basic" else "Ultimate" if key == "ultimate" else "Skill"
 	tag_label.text = ("%s · %d" % [kind, index + 1]).to_upper()
 	tag.theme_type_variation = "TagUltimate" if key == "ultimate" else "Tag"
-	if key == "ultimate":   # gilded, like the browser's sepia-gold ultimate
-		back.material.set_shader_parameter("hue", -0.09 if a.get("pyre") else -0.04)   # Pyre: the browser's redder tint
-		back.material.set_shader_parameter("saturation", 1.6)
-		back.modulate = Color(1.12, 0.98, 0.72)
+	if key == "ultimate":
+		fill = Color("ed9961") if a.get("pyre") else Color("f6c361")
 	if big:   # the phone's 2x2 grid (browser .table.portrait .ability): bigger name, cost, tag, icons
 		name_label.add_theme_font_size_override("font_size", 22)
 		cost_label.add_theme_font_size_override("font_size", 16)
@@ -90,11 +92,10 @@ func setup(e: Dictionary, index: int, u: Dictionary, st: Dictionary, big := fals
 func set_usable(on: bool) -> void:
 	usable = on
 	var off := not on
-	back.material.set_shader_parameter("grey", 0.7 if off else 0.0)
-	back.material.set_shader_parameter("brightness", 0.85 if off else 1.0)
+	back.recolor(Color("c4b397") if off else fill)
 	icon.material.set_shader_parameter("grey", 0.8 if off else 0.0)
 	element.modulate.a = 0.3 if off else 0.7
-	name_label.modulate = Color(1, 1, 1, 0.55) if off else Color.WHITE
+	name_label.modulate = Color(1, 1, 1, 0.75) if off else Color.WHITE
 	tag.modulate = Color(0.75, 0.75, 0.75) if off else Color.WHITE
 	mouse_default_cursor_shape = Control.CURSOR_ARROW if off else Control.CURSOR_POINTING_HAND
 

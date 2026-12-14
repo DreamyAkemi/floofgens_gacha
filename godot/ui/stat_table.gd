@@ -135,6 +135,8 @@ func build(st: Dictionary) -> void:
 		sup_cell.add_child(sup)
 		if parts_line.get_child_count() > 0:
 			sup_cell.add_child(parts_line)
+		else:
+			parts_line.free()
 		row.add_child(sup_cell)
 		for col in [[thousands(r.taken), 4, "Damage taken"], [str(int(r.actions)), 5, "Actions taken"], [str(int(r.kills)), 6, "Enemies finished off"], [thousands(r.biggest), 7, "Biggest single hit"]]:
 			var n := _text(col[0], 15, INK, false)

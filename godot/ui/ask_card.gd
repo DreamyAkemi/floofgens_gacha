@@ -26,8 +26,7 @@ func _render(title: String, text: String, yes: String, phone: bool) -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
-	card = PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _paper(phone))
+	card = FQMenu.panel(16 if phone else 36, 18 if phone else 22, 18 if phone else 22)
 	center.add_child(card)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)

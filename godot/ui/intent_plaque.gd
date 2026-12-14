@@ -12,7 +12,7 @@ const H := 40.0
 var enemy: Dictionary
 var state: Dictionary
 var compact := false
-var patch: FQPatch
+var patch: FQPainted
 var row: HBoxContainer
 var heavy_hit: Array = []     # the allies a heavy move would hit (their cards pulse red)
 
@@ -23,16 +23,13 @@ func setup(e: Dictionary, st: Dictionary, small := false) -> void:
 	compact = small
 	custom_minimum_size.y = H
 	mouse_filter = Control.MOUSE_FILTER_PASS
-	patch = FQPatch.new()
-	patch.texture = FQUi.tex("ui/button")
-	patch.set_margins(140, 140)
-	patch.set_anchors_preset(Control.PRESET_FULL_RECT)
-	patch.material = FQUi.tint_material()
+	patch = FQPainted.make(FQPainted.control_params(FQMenu.PAPER),Vector4.ZERO,10)
+	patch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(patch)
 	row = HBoxContainer.new()
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 12
-	row.offset_right = -12
+	row.offset_left = 7
+	row.offset_right = -7
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 4)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -76,10 +73,7 @@ func refresh() -> void:
 		for t in heavy_hit:
 			share = max(share, FQB.calc_damage(enemy, move, t).amount / t.maxHp)
 	var red := danger or share >= 0
-	patch.material.set_shader_parameter("hue", -0.08 if red else 0.0)
-	patch.material.set_shader_parameter("saturation", 2.2 if red else 1.0)
-	patch.modulate = Color(1.15, 0.85, 0.8) if red else Color.WHITE
-
+	patch.recolor(Color("f4aa79") if red else FQMenu.PAPER)
 	var fs := 17 if compact else 15
 	if move.get("element") != null:
 		row.add_child(FQUi.icon_rect(FQUi.element_icon(move.element), 16))
@@ -112,8 +106,9 @@ func refresh() -> void:
 		row.add_child(chip)
 	# a long name squeezes: the name gives way, never the faces
 	var natural: float = name_l.get_minimum_size().x
-	var room: float = size.x - 24 - (row.get_combined_minimum_size().x - natural)
+	var room: float = size.x - 14 - (row.get_combined_minimum_size().x - natural)
 	if natural > room:
+		name_l.add_theme_font_size_override("font_size",clampi(floori(fs*room/natural),13,fs))
 		name_l.clip_text = true
 		name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_l.custom_minimum_size.x = max(30.0, room)

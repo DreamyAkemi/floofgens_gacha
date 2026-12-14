@@ -16,6 +16,18 @@ var normal_params := {}
 var hover_params := {}
 
 
+## Shared Mix control from the approved workshop. Colour changes leave the edge stable.
+static func control_params(fill: Color, edge := Color.TRANSPARENT) -> Dictionary:
+	return {"c0":fill, "c1":fill, "c2":fill, "radii":Vector4(9,13,9,12),
+		"rough":1.35, "grain":0.072, "shadow_alpha":0.2, "shadow_y":3.0,
+		"shadow_blur":6.0, "rim_color":edge, "rim_width":1.5}
+
+
+func recolor(fill: Color) -> void:
+	for key in ["c0", "c1", "c2"]:
+		mat.set_shader_parameter(key, fill)
+
+
 ## `params` sets the shader (see asc_paint.gdshader); `margins` is the content padding (left, top, right, bottom).
 static func make(params: Dictionary, margins: Vector4, p_pad := 24.0) -> FQPainted:
 	var p := FQPainted.new()
@@ -49,6 +61,9 @@ func _apply(params: Dictionary) -> void:
 ## Makes it a button. `hover` overrides shader parameters while the pointer is over it.
 func make_button(hover := {}) -> FQPainted:
 	clickable = true
+	focus_mode = Control.FOCUS_ALL
+	focus_entered.connect(func(): if not disabled: _apply(hover_params))
+	focus_exited.connect(func(): _apply(normal_params))
 	hover_params = hover
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -62,6 +77,7 @@ func make_button(hover := {}) -> FQPainted:
 
 func set_disabled(on: bool) -> void:
 	disabled = on
+	focus_mode = Control.FOCUS_NONE if on else Control.FOCUS_ALL
 	modulate.a = 0.5 if on else 1.0
 	mouse_default_cursor_shape = Control.CURSOR_ARROW if on else Control.CURSOR_POINTING_HAND
 	if on:
@@ -71,7 +87,10 @@ func set_disabled(on: bool) -> void:
 func _on_input(e: InputEvent) -> void:
 	if disabled:
 		return
-	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed:
+	if e.is_action_pressed("ui_accept"):
+		accept_event()
+		pressed.emit()
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed:
 		if Rect2(Vector2.ZERO, size).has_point(e.position):
 			accept_event()
 			pressed.emit()

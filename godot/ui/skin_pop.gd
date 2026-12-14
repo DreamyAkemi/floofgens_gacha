@@ -29,19 +29,7 @@ func _build(phone: bool) -> void:
 	add_child(bg)
 	var view := get_viewport_rect().size
 	var w := minf(view.x * 0.92, 380.0)
-	var card := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("2a2232") if chaos else Color("f8e7b4")
-	sb.border_color = Color("5d5566") if chaos else Color("c9962e")
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(10)
-	sb.shadow_color = Color("5a2a80aa") if chaos else Color("ffd45a88")
-	sb.shadow_size = 30
-	sb.content_margin_left = 26
-	sb.content_margin_right = 26
-	sb.content_margin_top = 20
-	sb.content_margin_bottom = 22
-	card.add_theme_stylebox_override("panel", sb)
+	var card := FQMenu.panel(26,20,22)
 	card.custom_minimum_size.x = w
 	card.clip_contents = false
 	var rays := _Rays.new()   # .asc-pop-rays: stripes turning behind the card's content
@@ -78,10 +66,10 @@ func _build(phone: bool) -> void:
 	art.size = Vector2(aw, aw)
 	art_box.add_child(art)
 	v.add_child(art_box)
-	var name := FQMenu.text(sk.name, "display", 28, Color("d9c2f2") if chaos else Color("6b4410"))
+	var name := FQMenu.text(sk.name, "display", 28, Color("4a2e66") if chaos else FQMenu.INK)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(name)
-	var owner := FQMenu.text("%s's new skin" % sk.get("owner", c.get("name", "")), "body", 15, Color("c9bcd8") if chaos else Color("4a3216"))
+	var owner := FQMenu.text("%s's new skin" % sk.get("owner", c.get("name", "")), "body", 15, FQMenu.INK)
 	owner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(owner)
 	var gap := Control.new()

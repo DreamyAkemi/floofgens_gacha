@@ -23,7 +23,7 @@ const GLYPH := {
 	"treasure": '<path class="f" d="M4 10.5h16V19H4z"/><path d="M4 10.5c0-3.3 3.6-5.3 8-5.3s8 2 8 5.3"/><path d="M4 13.5h16"/><rect class="k" x="10.6" y="12.2" width="2.8" height="3.2" rx=".6"/>',
 	"boss": '<path class="f" d="M4.2 17.5 3 7.2l5 4.2L12 5l4 6.4 5-4.2-1.2 10.3z"/><path d="M4.5 20.3h15"/>',
 	"mystery": '<path class="f" d="M12 2.8c4.6 0 8.6 3.6 8.6 8.9s-4 9.5-8.6 9.5-8.6-4.1-8.6-9.5S7.4 2.8 12 2.8z"/><path d="M9.1 9.3c.2-1.8 1.5-2.9 3.1-2.9 1.8 0 3 1.1 3 2.6 0 2.3-3.1 2.5-3.1 4.9"/><circle class="k" cx="12.1" cy="17.2" r="1.2"/>',
-	"merchant": '<path class="f" d="M7.5 8.2h9l2.2 10.3c.2 1.1-.6 2-1.7 2H7c-1.1 0-1.9-.9-1.7-2z"/><path d="M9 8.2V6.8a3 3 0 0 1 6 0v1.4"/><circle class="k" cx="12" cy="14.4" r="2.3"/>',
+	"merchant": '<path class="f" d="M9 8 6 3l4 1 2-2 2 2 4-1-3 5c8 6 8 14-3 14S1 14 9 8Z"/><path d="M8 8h8"/><circle class="k" cx="12" cy="15" r="2.6"/>',
 	"shrine": '<path class="f" d="M7.6 20.4V9.6h8.8v10.8"/><path d="M3.5 7.2c3 .8 14 .8 17 0M5.2 9.6h13.6"/><path d="M12 12.6v4.6"/><circle class="k" cx="12" cy="12.4" r="1.1"/><path d="M5.5 20.6h13"/>',
 	"gold": '<circle class="f" cx="12" cy="12" r="8.3"/><circle cx="12" cy="12" r="5.6"/><path d="M12 9.2v5.6"/>',
 	"world": '<path d="M3.5 6.5l5-2 7 2 5-2v13l-5 2-7-2-5 2z"/><path d="M8.5 4.5v13M15.5 6.5v13"/>',
@@ -65,9 +65,7 @@ const OCHRE_PARAMS := { "c0": Color("ffe9a8"), "c1": OCHRE, "c2": OCHRE_D, "mid"
 ## A painted button (.gbtn): stone, or ochre when `primary`; an optional second line (`small`); `round` for the
 ## circular corner buttons. `px` is the label size.
 static func button(label: String, primary := false, small := "", px := 17, round := false) -> FQPainted:
-	var params := STONE_PARAMS.duplicate()
-	if primary:
-		params.merge(OCHRE_PARAMS, true)
+	var params := FQPainted.control_params(Color("f6c361") if primary else Color("ecd8ab"))
 	if round:
 		params.radii = Vector4(23, 23, 23, 23)
 	var b := FQPainted.make(params, Vector4(0, 0, 0, 0) if round else Vector4(22, 6, 22, 7), 14.0)
@@ -75,6 +73,7 @@ static func button(label: String, primary := false, small := "", px := 17, round
 	hover.c0 = (params.c0 as Color).lightened(0.08)
 	hover.c1 = (params.c1 as Color).lightened(0.08)
 	b.make_button(hover)
+	b.accessibility_name = label
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", -2)
@@ -96,6 +95,7 @@ static func button(label: String, primary := false, small := "", px := 17, round
 static func round_button(what: String, tip: String) -> FQPainted:
 	var b := button("" if GLYPH.has(what) else what, false, "", 24, true)
 	b.tooltip_text = tip
+	b.accessibility_name = tip
 	if GLYPH.has(what):
 		var g := glyph(what, 24)
 		g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -107,9 +107,7 @@ static func round_button(what: String, tip: String) -> FQPainted:
 
 ## A choice on an event card (.asc-choice): its label, and a hint (or why it can't be taken) on the right.
 static func choice(label: String, hint: String, open: bool) -> FQPainted:
-	var params := { "mode": 0, "center": Vector2(0.2, 0.2), "spread": Vector2(1.2, 1.6), "c0": Color("fff8e6"), "c1": STONE,
-		"c2": Color("b9a684"), "mid": 0.7, "radii": Vector4(14, 20, 12, 18), "rough": 2.0, "grain": 0.09,
-		"shadow_alpha": 0.3, "shadow_y": 3.0, "shadow_blur": 5.0 }
+	var params := FQPainted.control_params(Color("ecd8ab"))
 	if not open:
 		params.merge({ "c0": Color("eee3cc"), "c1": Color("cbbd9e"), "c2": Color("cbbd9e") }, true)
 	var hover := params.duplicate()
@@ -126,6 +124,7 @@ static func choice(label: String, hint: String, open: bool) -> FQPainted:
 		var s := text(hint, "bold", 13, MUTED)
 		s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(s)
+	c.accessibility_name = label + " " + hint
 	c.set_disabled(not open)
 	if not open:
 		c.modulate.a = 0.55

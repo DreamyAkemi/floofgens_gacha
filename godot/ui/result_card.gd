@@ -50,8 +50,7 @@ func _build(state: Dictionary, phone: bool, fast: bool, log_data: Dictionary, sa
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
-	card = PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _paper(phone))
+	card = FQMenu.panel(16 if phone else 36, 18 if phone else 22, 18 if phone else 22)
 	center.add_child(card)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -101,10 +100,7 @@ func _build(state: Dictionary, phone: bool, fast: bool, log_data: Dictionary, sa
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 12)
 	for b in [["Play again", again], ["Change party", change_party], ["Export log", null]]:
-		var btn := Button.new()
-		btn.text = b[0]
-		btn.custom_minimum_size = Vector2(0, 56 if phone else 46)
-		btn.add_theme_font_size_override("font_size", 22 if phone else 18)
+		var btn := FQMenu.button(b[0], b[0]=="Play again", 22 if phone else 18, 56 if phone else 46, 14)
 		if b[1] != null:
 			var sig: Signal = b[1]
 			btn.pressed.connect(func(): sig.emit())
@@ -141,39 +137,6 @@ func _build(state: Dictionary, phone: bool, fast: bool, log_data: Dictionary, sa
 		get_tree().create_timer(0.6).timeout.connect(func(): next.call(next))
 
 
-## The card: warm paper with a dark brown frame and a gold inner line.
-func _paper(phone: bool) -> StyleBox:
-	var sb := StyleBoxTexture.new()
-	var g := Gradient.new()
-	g.set_color(0, PAPER_TOP.lightened(0.15))
-	g.set_color(1, PAPER_BOTTOM)
-	g.add_point(0.35, PAPER_TOP)
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	gt.fill_from = Vector2(0.5, 0)
-	gt.fill_to = Vector2(0.5, 1)
-	gt.width = 8
-	gt.height = 64
-	sb.texture = gt
-	var frame := StyleBoxFlat.new()
-	frame.bg_color = Color(0, 0, 0, 0)
-	frame.draw_center = false
-	frame.border_color = FRAME
-	frame.set_border_width_all(10)
-	frame.shadow_color = Color(0, 0, 0, 0.7)
-	frame.shadow_size = 24
-	frame.shadow_offset = Vector2(0, 12)
-	var both := _Layered.new()
-	both.layers = [frame, sb]
-	both.inset = INSET
-	both.content_margin_left = 16 if phone else 36
-	both.content_margin_right = 16 if phone else 36
-	both.content_margin_top = 22 if not phone else 18
-	both.content_margin_bottom = 22 if not phone else 18
-	return both
-
-
-## A green (victory) or red (defeat) ribbon with notched tails behind its ends (.result-ribbon).
 func _ribbon(text: String, won: bool, phone: bool, px := 0) -> Control:
 	var c := CenterContainer.new()
 	var r := _Ribbon.new()
@@ -289,20 +252,6 @@ func _export(state: Dictionary, sc: Dictionary, log_data: Dictionary) -> String:
 	f.close()
 	OS.shell_open(ProjectSettings.globalize_path("user://logs"))
 	return "Saved"
-
-
-## Draws several boxes on top of each other, then a 2 px inset line just inside the frame.
-class _Layered extends StyleBox:
-	var layers: Array
-	var inset: Color
-
-	func _draw(ci: RID, rect: Rect2) -> void:
-		layers[1].draw(ci, rect.grow(-10))
-		layers[0].draw(ci, rect)
-		RenderingServer.canvas_item_add_rect(ci, Rect2(rect.position + Vector2(10, 10), Vector2(rect.size.x - 20, 2)), inset)
-		RenderingServer.canvas_item_add_rect(ci, Rect2(rect.position + Vector2(10, rect.size.y - 12), Vector2(rect.size.x - 20, 2)), inset)
-		RenderingServer.canvas_item_add_rect(ci, Rect2(rect.position + Vector2(10, 10), Vector2(2, rect.size.y - 20)), inset)
-		RenderingServer.canvas_item_add_rect(ci, Rect2(rect.position + Vector2(rect.size.x - 12, 10), Vector2(2, rect.size.y - 20)), inset)
 
 
 ## The ribbon band, with darker notched tails tucked behind each end and a hard shadow below.

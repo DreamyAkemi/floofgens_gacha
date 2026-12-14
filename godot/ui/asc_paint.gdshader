@@ -59,6 +59,7 @@ vec3 ramp(float t) {
 }
 
 void fragment() {
+	vec4 tint = COLOR; // Preserve inherited fades, hover and disabled states.
 	vec2 box = rect_size - vec2(2.0 * pad);
 	vec2 p = local - vec2(pad);
 	vec2 h = box * 0.5;
@@ -94,4 +95,5 @@ void fragment() {
 		vec3 c = mix(vec3(0.0), col, inside / max(a, 0.001));
 		COLOR = vec4(c, a * c0.a);
 	}
+	COLOR *= tint;
 }

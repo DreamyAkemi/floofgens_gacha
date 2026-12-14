@@ -39,8 +39,8 @@ Legend: **Done**, **Partial** (works, pieces missing), **Missing**, **Later** (V
 | Choose your team | Done | |
 | Battle board, desktop and phone | Done | Browser-style bottom bar, ten turns, intents, hover / long-press info, keys. |
 | Result screen | Done | Stats table and awards, score, grade, best, Play again, Change party, Export log. |
-| Character profile (in battle) | Partial | Tabs and status details work; the concept's polish and element colours wait (creator: leave it for now). |
-| **Characters** screen (roster grid, filters, sort, profile) | Done | `game.gd _characters`, `ui/char_profile.gd`. Ascended halo and particles on a worn Ascended / Chaos portrait wait for the VFX pass (the ring around the roster card is there). |
+| Character profile (in battle) | Done | Mix profile with elemental headers, status details, meters and live stats. |
+| **Characters** screen (roster grid, filters, sort, profile) | Done | `game.gd _characters`, `ui/char_profile.gd` and `ui/hero_sheet.gd`. The roster profile can now add and remove party members. Ascended halo and particles on a worn Ascended / Chaos portrait wait for the VFX pass (the ring around the roster card is there). |
 | **Skins**: picker in the profile, remembered choice | Done | `scripts/skins.gd` (FQSkins), saved in `user://skins.cfg`; worn skins show on the roster, team select and battle cards. Ascension skins stay hidden while `ASCENSIONS_ON` is false, as in the browser. |
 | **Chaos skin unlock** after a Chaos clear | Done | `ui/skin_pop.gd` on the result screen (Wear it now / Later). |
 | **Tutorials** | Scrapped for now | This needs full rework: the creator will redo them from scratch, last. Do not port `js/tutorial.js`. |

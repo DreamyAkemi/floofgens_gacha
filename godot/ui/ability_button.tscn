@@ -1,8 +1,6 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://ui/ability_button.gd" id="1"]
-[ext_resource type="Script" path="res://ui/patch.gd" id="2"]
-[ext_resource type="Texture2D" path="res://assets/ui/skill-button.webp" id="3"]
 
 [node name="AbilityButton" type="Control"]
 custom_minimum_size = Vector2(180, 75)
@@ -26,17 +24,6 @@ offset_top = 6.0
 offset_right = -6.0
 offset_bottom = -6.0
 mouse_filter = 2
-
-[node name="Back" type="Control" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-script = ExtResource("2")
-texture = ExtResource("3")
-margin_left = 120
-margin_right = 120
 
 [node name="Element" type="TextureRect" parent="."]
 modulate = Color(1, 1, 1, 0.7)

@@ -4,7 +4,8 @@ Shared state between Claude Code and OpenAI Codex (Astra). Both agents work loca
 `godot-dev` branch, taking turns. Read `AGENTS.md` first, then this file. Update this file at the end of every substantial
 session: what changed, what is unfinished, and what to do next. Newest notes go at the top of the log at the bottom.
 
-Last updated 2026-12-14 by Opus (Ascension screens, uncommitted). Pushed through `983e836`. The water study and docs are local.
+Last updated 2026-12-14 by Astra. The local branch includes Opus's Ascension work at `09ebd64`.
+UI rollout pending review and commit. Last known push through `983e836`.
 Check `git status` for concurrent changes. Push only when the creator asks.
 
 ## Start here (for whoever picks up next)
@@ -31,25 +32,20 @@ The browser game stays the functional reference until the Godot version catches 
 | Headless tests | Pass on Godot 4.7.2 (`all passed (7 passed)`). Smoke tests: battle screen 6/6, menus 5/5, Gauntlet 4/4, Ascension 6/6. Every fight on every tier: `all_fights_run.gd`, 30/30. |
 | Battle screen (`godot/scenes/`, `godot/ui/`, `godot/scripts/`) | Playable in landscape (1600x900) and portrait (720x1280). Brown & Parchment. Browser-style bottom bar restored (separate ability cards, SP drawer, ten-turn timeline). |
 | Characters and skins | Characters screen (roster, filters, sort, profile with skin picker), worn skins remembered (`user://skins.cfg`), Chaos skin unlocks. |
-| In-battle character profile | Tabbed (Abilities / Effects / Stats) with expandable status details. Concept structure, missing polish and element colours. Left as it is for now (creator). |
+| In-battle character profile | Tabbed (Abilities / Effects / Stats) with expandable status details. Mix window and tabs, elemental headers, current meters and stats. |
 | Results screen | Browser flow ported (`ui/result_card.gd`, `ui/stat_table.gd`): ribbon, stage and tier, stats table with awards, score, grade, best (saved with its team), Play again, Change party, Export log, and the Chaos skin unlock pop-up after a Chaos clear. The Gauntlet has its own perk pick and run end (`ui/perk_pick.gd`, `ui/run_end.gd`); Ascension uses its own painted cards. |
 | Battle moments | Every engine event is shown as in the browser: the painted Chaos Orb on its carrier (cracks, shatter), Cataclysm, enrage, burrow, sleep / paralysis / stagger, HP costs, resource pops, summons. |
 | Speech bubbles, perk bar | Basic versions (plain label bubble, perk badges). Bubbles cover fewer lines than the browser's `js/voice.js`. Not final. |
 | VFX | **Luminous Fantasy**. Keep the original M demo for the peak. Follow [Astra's water study](VFX_STYLE.md#water-motion) for splash, droplets and breakup. Shared module and kits still pending. |
 | Menus | Main scene is now `scenes/game.tscn`: Home, Casual Battle (stage list and briefing), Choose your team, battle, back. Characters, Gauntlet and Ascension work; Tutorials is disabled on purpose (needs full rework, redone from scratch last). |
-| Modes UI, audio, release | Not started (phases 5 to 8). |
+| Modes UI, audio, release | Mode screens implemented. Audio and release work pending. |
 
 ## Art direction
 
-- **Brown & Parchment is the approved direction** (as in `docs/UI_STYLE.md`): window `#603b1d`, reading panels and buttons
-  `#ecd8ab`, trim `#dcc08a`. Alegreya / Alegreya SC, restrained ornament, painterly art untouched. No procedural wood,
-  cloud/blur textures, noise, geometric shading or extra decoration.
-- **Indigo & Linen is dropped.** It was an earlier proposal (Astra's indigo profile concept). Its *layout* is still the
-  target for the character profile: portrait panel with name, element, role and weakness; HP and energy bars; unique
-  resource; stats grid; active effects; tabs; ability cards with SP badges and collapsible "Status details". Recolour it
-  in Brown & Parchment. Do not use indigo surfaces.
-- **Element colours in the profile**: headers, tabs and badges take the character's element colour (DRLa blue, Saffra red,
-  Erlyn green, ...). Exactly which parts are tinted is still to be confirmed with the creator.
+- **[Brown & Parchment Mix](UI_STYLE.md) approved 2026-12-14.** A's gradient parchment window and B's flatter
+  rectangular buttons. Follow the desktop and phone renders in `docs/ui/`. Element colour on selected tabs and
+  ability headers. Keep the existing artwork. The workshop supersedes the older brown and indigo profile references.
+  Preserve gameplay information such as active effects and character resources when adapting the in-battle profile.
 - **Bottom battle bar follows the browser version, with no background panel**: separate parchment ability cards with a red
   label ("BASIC · 1"), ability icon, name, cost pill and a large element icon on the right (ultimate faded until ready);
   SP coins in a small tab above the turn order strip. The single brown panel added in `a56da8b` is not wanted. Commit
@@ -87,9 +83,9 @@ New `class_name` scripts need a class rescan first: `"$G" --headless --path godo
 1. Fixed: the bottom battle bar is back to the browser's free-standing cards.
 2. Fixed: the full results flow, including the Chaos skin unlock pop-up. Left out: the exported log has the seed, team,
    events and log lines but not the browser's per-turn board snapshots.
-3. Landscape battle log: the top entry is clipped under the "Battle log" header rule.
-4. Long intent names truncate on the plaques ("Tattering G..."); check whether the browser shows them in full.
-5. Profile header runs role and weakness together ("Fighter Weak to") without a separator.
+3. Battle log now pads the last page to start on a full row. Verify under very long multi-line entries.
+4. Intent names fit down to 13 px before ellipsis. Hover or hold for the full text.
+5. Fixed the missing role and weakness separator in the battle profile.
 6. Landscape ability buttons wrap long names to two lines ("Wildflower Meadow"). The browser wraps them too (same width), so this matches.
 7. Opening the project in Godot rewrites ~197 `.import` files with different line endings (`core.autocrlf=true`), which
    shows them all as modified. A `.gitattributes` (e.g. `*.import text eol=lf`, plus `.tscn`, `.tres`, `.gd`, `.uid`) would
@@ -117,13 +113,13 @@ New `class_name` scripts need a class rescan first: `"$G" --headless --path godo
 
 **What is ported and what is missing: [docs/PARITY.md](PARITY.md)** (checked 2026-12-13; its suggested order is the plan).
 Matching the browser game first, polishing after (creator, 2026-12-13). Still open with the creator: who commits at
-hand-off, and which profile parts take the element colour (the in-battle profile itself waits).
+hand-off. The approved Mix uses elemental colour on selected tabs and ability headers.
 
 1. Every mode is now ported (Tutorials waits on purpose: full rework, last). Play-test Ascension with the creator.
 2. Battle-screen parity left over: speech bubbles (fewer lines than the browser), the perk bar, options sheet contents
    (the browser only has volume sliders, so it waits for audio).
-3. Smaller fixes: issues 3 to 5.
-4. Then the art-direction study (see "Long-term direction") before polishing screens.
+3. Review the Mix rollout with the creator, particularly phone text, skin picker, team selection and battle log.
+4. Test on a physical phone and check long labels, scroll gestures and keyboard focus across modal dialogs.
 5. VFX: turn the prototype into a shared Godot VFX module, then rebuild every character's kit in Luminous Fantasy
    (DRLa first), wired to the battle. Follow `docs/VFX_STYLE.md`.
 
@@ -131,6 +127,35 @@ Reference: the deployed browser game (v0.5.1, older than the repository: no Asce
 https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshots. The repository's `index.html` is newer.
 
 ## Session log
+
+### 2026-12-14 - Astra, Mix applied to the game
+
+- The workshop and roster share `ui/hero_sheet.gd` and `ui/mix_materials.gd`. Production has both skill tabs,
+  real skins, next hero in filtered order and party selection bound to setup.team. It never edits an ongoing run.
+- Reused Opus's FQAsc.card and centralized the flatter button recipe in FQPainted.control_params. Applied to
+  menu panels, battle actions and intent plaques, profiles, results, Gauntlet, Ascension and reward dialogs.
+  Kept the protected paintings, cards, maps, timeline and open battle layout.
+- Captured 24 views each at 1600x900 and 450x800. Run the five existing suites plus
+  `godot --headless --resolution 450x800 --path godot -s res://tests/mix_smoke.gd -- --nosave`.
+  Repeat at 1600x900. For extra modal screenshots omit --headless and append --review=<existing directory>.
+  The new checks exercise input on all 50 kit tabs, skin changes and the party cap. Physical touch untested.
+- Fixed an orphaned support row in the results table. Menu smoke and the repeat 30-fight run
+  (`--fixed-fps 30`) exited cleanly. The engine suite and optional reward capture still reported
+  resources in use at shutdown. No combat rules or save format changes.
+
+
+### 2026-12-14 - Astra, UI workshop Mix approved
+
+Run `godot --path godot res://workshop/workshop.tscn`. A/B/M switch between Ascension, Refined and
+Mix. The creator prefers A's gradient and uneven parchment window with B's flatter, less rounded
+buttons at their existing sizes. C was rejected. Mix is the approved default, captured at both
+1600x900 and 450x800. N cycles four heroes. This standalone study previews one skill per hero and uses temporary
+party and wardrobe state. No production screen changes. Keep the existing art and Ascension shader.
+Opus's painted edges work well on large cards. B reduces depth on repeated controls for readability.
+Captured 1600x900 and 450x800 on meadow and volcano. Tested tabs, status expansion, skins, party and
+hero changes with simulated mouse input. No physical phone test. Pass `-- --out=<absolute_dir>`
+for six stills, optionally `--movie=yes` with `--fixed-fps 24` before the scene for interaction frames.
+The creator approved Mix. Keep the comparison selector out of the game.
 
 ### 2026-12-14 - Opus (Claude Code): Ascension screens
 

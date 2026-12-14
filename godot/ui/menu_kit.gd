@@ -75,22 +75,23 @@ static func box(fill: Color, edge: Color, width := 2, radius := 3, pad := 0.0, s
 	return sb
 
 
-## The paper panel (.panel / .setup-wrap): paper, a 3 px double brown-2 border, a hard 5x6 shadow.
+## Use the same gradient and uneven perimeter as the approved Ascension window.
 static func panel(pad_x := 26.0, pad_top := 20.0, pad_bottom := 26.0) -> PanelContainer:
-	var p := PanelContainer.new()
-	var sb := DoubleBorder.new()
-	sb.content_margin_left = pad_x
-	sb.content_margin_right = pad_x
-	sb.content_margin_top = pad_top
-	sb.content_margin_bottom = pad_bottom
-	p.add_theme_stylebox_override("panel", sb)
-	return p
+	var card := FQAsc.card(0,Vector4(pad_x,pad_top,pad_x,pad_bottom))
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	return card
+
+
+static func accent(element) -> Color:
+	return {"Water":Color("245986"), "Light":Color("865716"), "Wind":Color("286557"),
+		"Earth":Color("7d4629"), "Fire":Color("993e28"), "Thunder":Color("845215"),
+		"Dark":Color("614578"), "Cosmic":Color("534d91")}.get(element,BROWN_DARK)
 
 
 ## A small box on a panel (.bf-box / .bf-foe): paper-2, 2 px brown-2 border, rounded 4, hard shadow.
 static func inset(pad := Vector4(14, 10, 14, 10)) -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb := box(PAPER_2, BROWN_2, 2, 4, 0, Vector2(2, 3), Color(0, 0, 0, 0.19))
+	var sb := box(Color("ffefd0"), Color("dcc08a"), 1, 10)
 	sb.content_margin_left = pad.x
 	sb.content_margin_top = pad.y
 	sb.content_margin_right = pad.z
@@ -178,48 +179,60 @@ static func element_badge(el, d: float) -> Control:
 	return p
 
 
-## A parchment button (button.webp, painted ends kept, middle stretched): ink small caps. `primary` is the
-## browser's warmer, more saturated version; disabled is faded.
-static func button(label: String, primary := false, px := 16, height := 40.0) -> Button:
+## Native buttons retain focus, keyboard, touch and accessibility behaviour.
+static func button(label: String, primary := false, px := 16, height := 44.0, margin := 20) -> Button:
 	var b := Button.new()
 	b.text = label
-	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	for s in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
-		var e := StyleBoxEmpty.new()
-		e.content_margin_left = 26
-		e.content_margin_right = 26
-		b.add_theme_stylebox_override(s, e)
+	for state in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
+		var empty := StyleBoxEmpty.new()
+		empty.content_margin_left = margin
+		empty.content_margin_right = margin
+		b.add_theme_stylebox_override(state, empty)
 	b.add_theme_font_override("font", font("display"))
 	b.add_theme_font_size_override("font_size", px)
-	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(c, INK)
-	b.add_theme_color_override("font_disabled_color", Color(INK, 0.6))
-	b.custom_minimum_size.y = height
-	var art := FQPatch.new()
-	art.texture = FQUi.tex("ui/button")
-	art.set_margins(140, 140)
-	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	b.custom_minimum_size.y = maxf(44,height)
+	var art := FQPainted.make(FQPainted.control_params(PAPER), Vector4.ZERO, 14)
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	art.show_behind_parent = true
-	var mat := FQUi.tint_material()
-	if primary:   # saturate(1.5) sepia(.2)
-		mat.set_shader_parameter("saturation", 1.5)
-		mat.set_shader_parameter("hue", -0.02)
-	art.material = mat
 	b.add_child(art)
-	var shadow := func(): art.modulate = Color(1.08, 1.08, 1.08) if b.is_hovered() and not b.disabled else Color.WHITE
-	b.mouse_entered.connect(shadow)
-	b.mouse_exited.connect(shadow)
 	b.set_meta("art", art)
+	button_color(b, Color("f6c361") if primary else PAPER)
+	b.mouse_entered.connect(_refresh.bind(b))
+	b.mouse_exited.connect(_refresh.bind(b))
+	b.focus_entered.connect(_refresh.bind(b))
+	b.focus_exited.connect(_refresh.bind(b))
+	b.button_down.connect(_refresh.bind(b, true))
+	b.button_up.connect(_refresh.bind(b))
 	return b
 
 
-## Turns a parchment button on or off (greyed and faded when off, as .btn:disabled).
+static func button_color(b: Button, fill: Color, ink := INK) -> void:
+	b.set_meta("fill", fill)
+	for state in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
+		b.add_theme_color_override(state, ink)
+	b.add_theme_color_override("font_disabled_color", Color("594a36"))
+	_refresh(b)
+
+
+static func _refresh(b: Button, down := false) -> void:
+	var art: FQPainted = b.get_meta("art")
+	var fill: Color = b.get_meta("fill")
+	if b.disabled:
+		fill = Color("c4b397")
+	elif down:
+		fill = fill.darkened(0.13)
+	elif b.is_hovered():
+		fill = fill.lightened(0.12)
+	art.recolor(fill)
+	art.mat.set_shader_parameter("rim_color", Color("b47425") if b.has_focus() else Color.TRANSPARENT)
+	art.position.y = 2 if down else 0
+
+
 static func enable(b: Button, on: bool) -> void:
 	b.disabled = not on
-	var art: FQPatch = b.get_meta("art")
-	art.material.set_shader_parameter("grey", 0.0 if on else 0.6)
-	b.modulate.a = 1.0 if on else 0.55
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if on else Control.CURSOR_ARROW
+	_refresh(b)
 
 
 ## The title row of a screen (.screen-head): a cream small-caps title with a shadow, and "← Back" on the right.
@@ -237,16 +250,3 @@ static func screen_head(title: String, back: Callable, px := 32) -> HBoxContaine
 	b.pressed.connect(back)
 	h.add_child(b)
 	return h
-
-
-## The border of .panel: a 3 px "double" line (two 1 px brown-2 lines with paper between) and a hard shadow.
-class DoubleBorder extends StyleBox:
-	func _draw(ci: RID, rect: Rect2) -> void:
-		RenderingServer.canvas_item_add_rect(ci, Rect2(rect.position + Vector2(5, 6), rect.size), Color(0, 0, 0, 0.4))
-		RenderingServer.canvas_item_add_rect(ci, rect, FQMenu.PAPER)
-		for inset in [0.0, 2.0]:
-			var r := rect.grow(-inset)
-			RenderingServer.canvas_item_add_rect(ci, Rect2(r.position, Vector2(r.size.x, 1)), FQMenu.BROWN_2)
-			RenderingServer.canvas_item_add_rect(ci, Rect2(r.position + Vector2(0, r.size.y - 1), Vector2(r.size.x, 1)), FQMenu.BROWN_2)
-			RenderingServer.canvas_item_add_rect(ci, Rect2(r.position, Vector2(1, r.size.y)), FQMenu.BROWN_2)
-			RenderingServer.canvas_item_add_rect(ci, Rect2(r.position + Vector2(r.size.x - 1, 0), Vector2(1, r.size.y)), FQMenu.BROWN_2)
