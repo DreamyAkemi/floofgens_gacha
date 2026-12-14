@@ -16,7 +16,8 @@ const CARD := preload("res://ui/unit_card.tscn")
 const ABILITY := preload("res://ui/ability_button.tscn")
 
 signal change_party   # the result screen's "Change party" (the menus take over)
-signal leave          # "Leave battle" when the menus host this board
+signal leave          # "Leave battle" when the menus host this board (a Gauntlet run: back to its menu)
+signal new_run(team: Array)   # the end of a Gauntlet run: "New run" (the team screen, this party preselected)
 
 var preset := {}      # set by FQGame before adding the board: { team: [names], enc: id }
 
@@ -37,6 +38,7 @@ var dialogue_rng := RandomNumberGenerator.new()
 var bubble: Label
 var previous_lines := {}
 var perk_bar: HBoxContainer
+var perk_badges := {}                # Gauntlet perk tier -> its badge on the perk bar
 var orb_bar: Label
 var _shown_turn := ""
 var _hover_intent: FQIntentPlaque
@@ -58,6 +60,13 @@ func _ready() -> void:
 			var p: PackedStringArray = pair.split(":")
 			FQUi.skins[p[0]] = p[1]
 	fight.enc_id = preset.get("enc", opts.get("enc", "alphaEasy"))
+	if opts.has("shot") or opts.has("nosave"):
+		FQEndless.nosave = true
+	if preset.has("endless"):   # a Gauntlet round (the run saves itself after every action)
+		fight.endless_run = preset.endless
+		fight.resume = preset.get("resume", false)
+	elif opts.has("gauntlet"):   # screenshots: a run played on Auto up to round --gauntlet=N
+		fight.endless_run = test_run(fight.team_names, int(opts.gauntlet), int(opts.get("seed", "7")))
 	fight.auto = opts.has("auto")
 	fight.fast = opts.has("fast")
 	fight.presenter = self
@@ -150,6 +159,7 @@ func _show_perks(endless) -> void:
 	var visible_before := perk_bar.visible
 	perk_bar.visible = endless != null
 	FQUi.clear(perk_bar)
+	perk_badges.clear()
 	if endless != null:
 		for tier in ["bronze", "silver", "gold", "prismatic"]:
 			var entries := PackedStringArray()
@@ -163,6 +173,7 @@ func _show_perks(endless) -> void:
 			badge.add_child(FQUi.icon_rect(FQUi.tex(FQData.ENDLESS.icons[tier]), 44 if portrait else 32))
 			badge.add_child(FQUi.label("x%d" % entries.size(), "Display"))
 			perk_bar.add_child(badge)
+			perk_badges[tier] = badge
 			var info := "[b]%s[/b]\n%s" % [tier.capitalize(), FQUi._esc("\n".join(entries))]
 			FQInfoPopup.attach(badge, func(): return info)
 		if perk_bar.get_child_count() == 0:
@@ -356,6 +367,8 @@ func redraw() -> void:
 	var st := fight.state
 	if cards.is_empty():
 		_build_board()
+	elif st.get("endless") != null and st.enemies.any(func(e): return not cards.has(e.id)):
+		_build_enemies()   # enemies dropped in without being shown (skipped ahead, or a resumed round)
 	_show_orb(st.orb)
 	_show_perks(st.endless)
 	var now = fight.acting()
@@ -386,8 +399,13 @@ func redraw() -> void:
 	sp.show_sp(st.sp, FQB.max_sp(st), L.coin_px)
 	_place_hud.call_deferred()
 	(L.get_node("%Log") as FQBattleLog).add_from(st, fight.everyone())
-	var wave_n: int = st.encounter.waves.size() if st.encounter.has("waves") else 1
-	(L.get_node("%RibbonText") as Label).text = "Wave %d of %d · %s" % [st.waveIndex + 1, wave_n, st.encounter.get("difficulty", "")]
+	var ribbon: Label = L.get_node("%RibbonText")
+	if st.get("endless") != null:   # Gauntlet: the round, and how many enemies are still to beat
+		var left: int = st.endless.queue.size() + st.enemies.filter(func(e): return e.alive).size()
+		ribbon.text = "Round %s of %s · %d left" % [FQU.n(fight.endless_run.round), FQU.n(FQData.ENDLESS.rounds), left]
+	else:
+		var wave_n: int = st.encounter.waves.size() if st.encounter.has("waves") else 1
+		ribbon.text = "Wave %d of %d · %s" % [st.waveIndex + 1, wave_n, st.encounter.get("difficulty", "")]
 	if btn.has("auto") and btn.auto.button_pressed != fight.auto:
 		btn.auto.set_pressed_no_signal(fight.auto)
 	if btn.has("fast") and btn.fast.button_pressed != fight.fast:
@@ -666,6 +684,33 @@ func play_event(ev: Dictionary) -> void:
 				await fight.wait(0.08)
 		"wave":
 			await fight.wait(0.6)
+		"reinforce":   # Gauntlet: the next enemy drops into the spot of the one that fell
+			await fight.wait(0.38)
+			var fresh = null
+			for e in fight.state.enemies:
+				if e.id == ev.id:
+					fresh = e
+			if fresh != null:
+				_drop_in(int(ev.slot), fresh)
+			if ev.get("boss"):
+				_banner(str(ev.name), "Boss")
+			elif ev.get("mini"):
+				_banner(str(ev.name), "Mini-boss, carrying a perk")
+			await fight.wait(0.52)
+		"flee":   # the round is won: the enemies still standing run off
+			if c != null:
+				_float(c, "Flees", "bad")
+				c.fall()
+				await fight.wait(0.2)
+		"drop":   # the Gauntlet's mini-boss fell: the fight pauses for its perk (or after the round, if it was the last blow)
+			if c != null:
+				_float(c, "Perk dropped!", "unique")
+			await fight.wait(0.65)
+			if fight.drop_waiting():
+				await drop_pick()
+		"item":   # a perk did something
+			_flash_perk(str(ev.get("id", "")))
+			await fight.wait(0.25)
 		"revive":
 			if c != null:
 				c.rise()
@@ -909,11 +954,137 @@ func show_result(phase: String) -> void:
 		return
 	if is_instance_valid(result):
 		result.queue_free()
+	if fight.endless_run != null:
+		_round_over()
+		return
 	var log_data := { "seed": fight.seed, "encounter": fight.enc_id }
 	var card := FQResultCard.open(L.get_node("%Overlay"), fight.state, portrait, fight.fast, log_data, not (opts.has("shot") or opts.has("nosave")))
 	result = card
 	card.again.connect(func(): card.queue_free(); fight.start(randi() % 1000000))
 	card.change_party.connect(func(): card.queue_free(); change_party.emit())
+
+# ---------------------------------------------------------------- the Gauntlet (js/battle-board.js + js/endless-ui.js)
+
+## A mini-boss drop, picked over the paused board: the perk works right away. Save & quit leaves the fight
+## paused for good (the run resumes from its save, still on this pick).
+func drop_pick() -> void:
+	var r: Dictionary = fight.endless_run
+	FQEndless.open_drop(r)
+	FQEndless.save(r)
+	var pick := FQPerkPick.open_pick(L.get_node("%Overlay"), r, portrait, true)
+	var id: String = await pick.chosen
+	pick.queue_free()
+	if id == "":
+		fight.halt()
+		leave.emit()
+		return
+	FQEndless.take_drop(fight.state, id)
+	FQEndless.save(r)
+	_show_perks(fight.state.endless)
+	_flash_perk(id)
+	for a in fight.state.allies:   # Max HP perks
+		if cards.has(a.id) and is_instance_valid(cards[a.id]):
+			cards[a.id].refresh()
+
+
+## The enemy that fell in spot `i` makes way for `u`, which drops in from above.
+func _drop_in(i: int, u: Dictionary) -> void:
+	var row: HBoxContainer = L.get_node("%EnemyRow")
+	var old: Node = row.get_child(i) if i < row.get_child_count() else null
+	if old != null:
+		for id in slots.keys():
+			if slots[id] == old:
+				cards.erase(id)
+				slots.erase(id)
+				plaques.erase(id)
+		row.remove_child(old)
+		old.queue_free()
+	var slot := _slot_for(u, row)
+	row.move_child(slot, mini(i, row.get_child_count() - 1))
+	var c: FQCard = cards[u.id]
+	c.set_hp(u.maxHp, 0.0)
+	_fit_rows()
+	slot.modulate.a = 0.0
+	create_tween().tween_property(slot, "modulate:a", 1.0, 0.25)
+	c.hit(Vector2(0, 1), 0.9)
+
+
+## A perk just did something: its tier's badge on the perk bar pulses.
+func _flash_perk(id: String) -> void:
+	if not FQData.ENDLESS_ITEMS.has(id):
+		return
+	var badge: Control = perk_badges.get(FQData.ENDLESS_ITEMS[id].tier)
+	if badge == null or not is_instance_valid(badge):
+		return
+	badge.pivot_offset = badge.size / 2
+	var tw := create_tween()
+	tw.tween_property(badge, "scale", Vector2(1.25, 1.25), 0.12)
+	tw.tween_property(badge, "scale", Vector2.ONE, 0.2)
+
+
+## The round's battle is over: the run takes its result, then the perk pick, or the end of the run.
+func _round_over() -> void:
+	var r: Dictionary = fight.endless_run
+	var st := fight.state
+	if not st.has("endlessHandled"):
+		st.endlessHandled = true
+		FQEndless.end_round(r, st)
+		if r.status == "picking":
+			FQEndless.save(r)
+		else:
+			FQEndless.clear()
+			if not (opts.has("shot") or opts.has("nosave")):
+				FQRecords.save_gauntlet_best(r)
+	if r.status == "picking":
+		_between_rounds()
+		return
+	var end := FQRunEnd.open_end(L.get_node("%Overlay"), r, st, portrait)
+	result = end
+	end.new_run.connect(func(): new_run.emit(r.team.duplicate()))
+	end.menu.connect(func(): leave.emit())
+
+
+func _between_rounds() -> void:
+	var r: Dictionary = fight.endless_run
+	var pick := FQPerkPick.open_pick(L.get_node("%Overlay"), r, portrait)
+	result = pick
+	var id: String = await pick.chosen
+	if id == "":
+		leave.emit()
+		return
+	FQEndless.pick(r, id)
+	FQEndless.save(r)
+	pick.queue_free()
+	if r.status == "picking":   # the next pick waits (a mini-boss drop that fell on the round's last blow)
+		_between_rounds()
+		return
+	fight.start(0)   # the next round
+
+
+## Screenshots: a new run (`names`) played on Auto, taking the first perk each time, until
+## round `to` (`stop_at_pick`: on the pick before it). The run is never saved (FQEndless.nosave).
+static func test_run(names: Array, to: int, run_seed: int, stop_at_pick := false) -> Dictionary:
+	var r := FQEndless.new_run(names.map(func(n): return FQData.character(n)), run_seed)
+	while r.round < to and r.status == "fighting":
+		var s := FQEndless.start_round(r)
+		var guard := 0
+		while s.phase == "player" and guard < 3000:
+			guard += 1
+			if float(FQB.g(s.endless, "dropsPending", 0.0)) > 0:
+				FQEndless.open_drop(r)
+				FQEndless.take_drop(s, r.offer.items[0])
+			if s.phase != "player":
+				break
+			var a := FQAuto.auto_choose(s)
+			r.decisions.append([a.key, a.get("targetId")])
+			FQB.act(s, a.key, a.get("targetId"))
+		FQEndless.end_round(r, s)
+		if stop_at_pick and r.status == "picking" and r.round + 1 >= to:
+			return r   # waiting on the pick before round `to`
+		while r.status == "picking":
+			FQEndless.pick(r, r.offer.items[0])
+	return r
+
 
 func _shoot() -> void:
 	for i in 3:

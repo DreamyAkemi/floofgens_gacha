@@ -4,8 +4,8 @@ Shared state between Claude Code and OpenAI Codex (Astra). Both agents work loca
 `godot-dev` branch, taking turns. Read `AGENTS.md` first, then this file. Update this file at the end of every substantial
 session: what changed, what is unfinished, and what to do next. Newest notes go at the top of the log at the bottom.
 
-Last updated: 2026-12-14 by Claude Code. All work is committed on the local `godot-dev` (latest: see `git log -1`).
-Not pushed: GitHub `origin/godot-dev` is still at `a56da8b`; push only when the creator asks.
+Last updated 2026-12-14 by Astra. Pushed through `983e836`. The water study and docs are local.
+Check `git status` for concurrent changes. Push only when the creator asks.
 
 ## Start here (for whoever picks up next)
 
@@ -32,11 +32,11 @@ The browser game stays the functional reference until the Godot version catches 
 | Battle screen (`godot/scenes/`, `godot/ui/`, `godot/scripts/`) | Playable in landscape (1600x900) and portrait (720x1280). Brown & Parchment. Browser-style bottom bar restored (separate ability cards, SP drawer, ten-turn timeline). |
 | Characters and skins | Characters screen (roster, filters, sort, profile with skin picker), worn skins remembered (`user://skins.cfg`), Chaos skin unlocks. |
 | In-battle character profile | Tabbed (Abilities / Effects / Stats) with expandable status details. Concept structure, missing polish and element colours. Left as it is for now (creator). |
-| Results screen | Browser flow ported (`ui/result_card.gd`, `ui/stat_table.gd`): ribbon, stage and tier, stats table with awards, score, grade, best (saved with its team), Play again, Change party, Export log, and the Chaos skin unlock pop-up after a Chaos clear. Gauntlet and Ascension versions not yet. |
+| Results screen | Browser flow ported (`ui/result_card.gd`, `ui/stat_table.gd`): ribbon, stage and tier, stats table with awards, score, grade, best (saved with its team), Play again, Change party, Export log, and the Chaos skin unlock pop-up after a Chaos clear. The Gauntlet has its own perk pick and run end (`ui/perk_pick.gd`, `ui/run_end.gd`); the Ascension version not yet. |
 | Battle moments | Every engine event is shown as in the browser: the painted Chaos Orb on its carrier (cracks, shatter), Cataclysm, enrage, burrow, sleep / paralysis / stagger, HP costs, resource pops, summons. |
 | Speech bubbles, perk bar | Basic versions (plain label bubble, perk badges). Bubbles cover fewer lines than the browser's `js/voice.js`. Not final. |
-| VFX | **Style approved: Luminous Fantasy** (`docs/VFX_STYLE.md`, top). Prototype: `godot/vfx/slash_demo.tscn` (DRLa's Monsoon Reap). The shared module and the kits are not built yet. |
-| Menus | Main scene is now `scenes/game.tscn`: Home, Casual Battle (stage list and briefing), Choose your team, battle, back. Characters works; Ascension and Gauntlet are listed but disabled (not ported); Tutorials is disabled on purpose (needs full rework, redone from scratch last). |
+| VFX | **Luminous Fantasy**. Keep the original M demo for the peak. Follow [Astra's water study](VFX_STYLE.md#water-motion) for splash, droplets and breakup. Shared module and kits still pending. |
+| Menus | Main scene is now `scenes/game.tscn`: Home, Casual Battle (stage list and briefing), Choose your team, battle, back. Characters and Gauntlet work; Ascension is listed but disabled (not ported); Tutorials is disabled on purpose (needs full rework, redone from scratch last). |
 | Modes UI, audio, release | Not started (phases 5 to 8). |
 
 ## Art direction
@@ -119,7 +119,7 @@ New `class_name` scripts need a class rescan first: `"$G" --headless --path godo
 Matching the browser game first, polishing after (creator, 2026-12-13). Still open with the creator: who commits at
 hand-off, and which profile parts take the element colour (the in-battle profile itself waits).
 
-1. The rest of the menus: Gauntlet, then Ascension (Characters is done; Tutorials needs full rework and comes last, from scratch)
+1. The rest of the menus: Ascension (Characters and Gauntlet are done; Tutorials needs full rework and comes last, from scratch)
    (their engines are ported; the screens are not). Reuse `FQMenu` and `FQStatTable`.
 2. Battle-screen parity left over: speech bubbles (fewer lines than the browser), the perk bar, options sheet contents
    (the browser only has volume sliders, so it waits for audio).
@@ -132,6 +132,31 @@ Reference: the deployed browser game (v0.5.1, older than the repository: no Asce
 https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshots. The repository's `index.html` is newer.
 
 ## Session log
+
+### 2026-12-14 - Opus (Claude Code): Gauntlet screens
+
+- Home > Gauntlet works end to end, as js/endless-ui.js: menu (pitch, run in progress with faces, Continue / Abandon,
+  New run, best run), team screen in Gauntlet mode ("Start run"), rounds on the normal board (enemies drop into the
+  fallen one's spot with Boss / Mini-boss banners, "Round N of 10 · X left" ribbon, perk bar pulses when a perk acts),
+  mini-boss drop picked mid-round over the paused board, round-end pick (reroll once, Save & quit), run end card.
+- The run saves after every action (`user://endless-run.json`, the browser's format) and resumes by replaying its
+  choices; Save & quit mid-drop resumes on the same pick. Best run in `records.cfg` section [gauntlet].
+- `FQEndless.nosave` (new, set by `--shot` / `--nosave` and the tests) keeps tests from touching a saved run.
+- Screenshots: `res://scenes/battle.tscn -- --gauntlet=N --steps=K --shot=...` (a run auto-played to round N);
+  menu: `-- --menu=gauntlet --gauntlet=2 --picking` and `--continue` (the pick over the menu).
+  Checked against browser shots in landscape and portrait: same perks offered, and the seed-7 run falls in
+  Round 10 after 445 actions in both.
+- New test `tests/gauntlet_smoke.gd` (4 PASS, about 1 minute). Also fixed a pre-existing error: the battle log
+  scrolled after its layout was freed (`ui/battle_log.gd to_bottom`).
+- For Astra to review: `ui/tier_box.gd` draws the Prismatic rainbow rim with a small shader (`ui/tier_rim.gdshader`).
+
+
+### 2026-12-14 - Astra, Monsoon Reap comparison
+
+The creator preferred the [right-hand water study](vfx/monsoon-water-study.webp). The final blue
+fragments linger too long. Check cleanup during battle integration. Added and tested the standalone
+`godot/vfx/compare.tscn` in the shared project. See [run instructions](VFX_STYLE.md#water-motion).
+Opus's original demo and live battle effects are unchanged.
 
 ### 2026-12-14 - Claude Code: handover tidy
 

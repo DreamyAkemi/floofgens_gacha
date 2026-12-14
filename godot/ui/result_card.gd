@@ -174,12 +174,12 @@ func _paper(phone: bool) -> StyleBox:
 
 
 ## A green (victory) or red (defeat) ribbon with notched tails behind its ends (.result-ribbon).
-func _ribbon(text: String, won: bool, phone: bool) -> Control:
+func _ribbon(text: String, won: bool, phone: bool, px := 0) -> Control:
 	var c := CenterContainer.new()
 	var r := _Ribbon.new()
 	r.fill = Color("357a41") if won else Color("923131")
 	r.shade = Color("1b4222") if won else Color("4e1717")
-	var l := _text(text, 48 if phone else 44, Color("fff5dc"), "CardName")
+	var l := _text(text, px if px > 0 else 48 if phone else 44, Color("fff5dc"), "CardName")
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.4))
 	l.add_theme_constant_override("shadow_offset_y", 2)
 	var m := MarginContainer.new()

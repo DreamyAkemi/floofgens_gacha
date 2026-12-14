@@ -758,9 +758,12 @@ static func resume_round(run: Dictionary, opts := {}) -> Dictionary:
 # ---------------------------------------------------------------- saving (user://)
 
 const SAVE_PATH := "user://endless-run.json"
+static var nosave := false   # tests and screenshots: never touch the player's saved run
 
 
 static func save(run: Dictionary) -> void:
+	if nosave:
+		return
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(_mark_inf(run, null)))
@@ -776,7 +779,7 @@ static func load_run():
 
 
 static func clear() -> void:
-	if FileAccess.file_exists(SAVE_PATH):
+	if not nosave and FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(SAVE_PATH)
 
 

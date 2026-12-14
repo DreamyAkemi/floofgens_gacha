@@ -9,8 +9,9 @@ extends Control
 class_name FQGame
 
 const BATTLE := preload("res://scenes/battle.tscn")
+const BATTLE_SCRIPT := preload("res://scripts/battle_screen.gd")
 
-var setup := { "team": [], "encounter": "" }   # FG.setup: the chosen fight and party (names, in order)
+var setup := { "team": [], "encounter": "", "mode": "" }   # FG.setup: the chosen fight and party (names, in order); mode "endless": a Gauntlet party
 var screen := "home"
 var phone := false
 var opts := {}
@@ -33,6 +34,7 @@ func _ready() -> void:
 		opts[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	if opts.has("shot") or opts.has("nosave"):
 		FQSkins.nosave = true
+		FQEndless.nosave = true
 	setup.encounter = opts.get("enc", FQData.encounters.keys().filter(func(id): return FQData.encounters[id].get("alpha"))[0])
 	if opts.has("team"):
 		setup.team = Array(opts.team.split(","))
@@ -56,6 +58,10 @@ func _shoot() -> void:
 		await get_tree().process_frame
 	if opts.has("profile") and screen == "characters":
 		_open_profile(FQData.character(opts.profile))
+		for i in 12:
+			await get_tree().process_frame
+	if opts.has("continue") and screen == "gauntlet":   # the saved run's perk pick, over the menu
+		_continue_run(BATTLE_SCRIPT.test_run(["DRLa", "Jello", "Erlyn"], int(opts.get("gauntlet", "2")), 7, true))
 		for i in 12:
 			await get_tree().process_frame
 	if opts.has("scroll") and host is ScrollContainer:
@@ -105,6 +111,7 @@ func show_screen(name: String) -> void:
 		"stages": _stages(page)
 		"team": _team(page)
 		"characters": _characters(page)
+		"gauntlet": _gauntlet(page)
 
 
 # ---------------------------------------------------------------- home
@@ -128,9 +135,9 @@ func _home(page: MarginContainer, view: Vector2) -> void:
 	col.add_child(gap)
 	var w := minf(420.0, view.x * 0.88)
 	var modes := [
-		["Casual Battle", "Pick a fight, build a team", true, func(): setup.team = setup.team; show_screen("stages")],
+		["Casual Battle", "Pick a fight, build a team", true, func(): setup.mode = ""; show_screen("stages")],
 		["Ascension", "Climb the mountain (coming to this version)", false, null],
-		["Gauntlet", "How far can you go? (coming to this version)", false, null],
+		["Gauntlet", "How far can you go?", true, func(): show_screen("gauntlet")],
 		["Characters", "Kits, stats and stories", true, func(): show_screen("characters")],
 		# Tutorials: this needs full rework. Scrapped for now (the browser's js/tutorial.js is out of date);
 		# the creator will redo them from scratch, last, once everything else is ported.
@@ -636,14 +643,16 @@ func _team(page: MarginContainer) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 16)
 	page.add_child(col)
-	col.add_child(FQMenu.screen_head("Choose your team", func(): show_screen("stages"), 28 if phone else 32))
+	var endless: bool = setup.mode == "endless"   # picking the party for a new Gauntlet run
+	col.add_child(FQMenu.screen_head("Choose your team", func(): show_screen("gauntlet" if endless else "stages"), 28 if phone else 32))
 	var enc: Dictionary = FQData.encounters[setup.encounter]
 	var wrap := FQMenu.panel(30 if not phone else 16, 22, 30)
 	col.add_child(wrap)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	wrap.add_child(v)
-	v.add_child(FQMenu.rich("[color=#6b5233]Fighting: [b][color=#3b2614]%s[/color][/b]. Pick 1 to 3 characters. They act left to right, so order matters. Click a chosen one to remove it.[/color]" % FQUi._esc(enc.name), 15))
+	var what := "[b][color=#3b2614]Gauntlet run.[/color][/b] This party plays the whole run" if endless else "Fighting: [b][color=#3b2614]%s[/color][/b]" % FQUi._esc(enc.name)
+	v.add_child(FQMenu.rich("[color=#6b5233]%s. Pick 1 to 3 characters. They act left to right, so order matters. Click a chosen one to remove it.[/color]" % what, 15))
 	v.add_child(_spacer(10))
 	v.add_child(FQMenu.section("Your party"))
 	var slots := HBoxContainer.new()
@@ -661,7 +670,7 @@ func _team(page: MarginContainer) -> void:
 		setup.team = pool.slice(0, 3)
 		show_screen("team"))
 	acts.add_child(rnd)
-	var start := FQMenu.button("Start battle", true, 14, 38)
+	var start := FQMenu.button("Start run" if endless else "Start battle", true, 14, 38)
 	start.tooltip_text = "1 to 3 characters"
 	start.pressed.connect(_start_battle)
 	FQMenu.enable(start, setup.team.size() > 0)
@@ -1122,18 +1131,141 @@ class Dashed extends Control:
 func _start_battle() -> void:
 	if setup.team.is_empty():
 		return
+	if setup.mode == "endless":   # a new Gauntlet run (EndlessUI.startNew)
+		var run := FQEndless.new_run(setup.team.map(func(n): return FQData.character(n)))
+		FQEndless.save(run)
+		setup.mode = ""
+		_open_board({ "team": run.team.duplicate(), "endless": run })
+		return
+	_open_board({ "team": setup.team.duplicate(), "enc": setup.encounter })
+
+
+func _open_board(preset: Dictionary) -> void:
 	if is_instance_valid(host):
 		host.queue_free()
 	board = BATTLE.instantiate()
-	board.preset = { "team": setup.team.duplicate(), "enc": setup.encounter }
+	board.preset = preset
 	add_child(board)
 	board.change_party.connect(_leave_battle)
-	board.leave.connect(_leave_battle)
+	if preset.has("endless"):   # a Gauntlet round: leaving goes back to the Gauntlet menu (the run is saved)
+		board.leave.connect(func(): _leave_battle("gauntlet"))
+		board.new_run.connect(func(team: Array):
+			setup.mode = "endless"
+			setup.team = team
+			_leave_battle("team"))
+	else:
+		board.leave.connect(_leave_battle)
 
 
 ## "Leave battle" / "Change party": back to the team screen (FG.showSetup).
-func _leave_battle() -> void:
+func _leave_battle(to := "team") -> void:
 	if is_instance_valid(board):
 		board.queue_free()
 	board = null
-	show_screen("team")
+	show_screen(to)
+
+
+# ---------------------------------------------------------------- the Gauntlet menu (js/endless-ui.js renderMenu)
+
+func _gauntlet(page: MarginContainer) -> void:
+	var E: Dictionary = FQData.ENDLESS
+	var saved = FQEndless.load_run()
+	var best := FQRecords.gauntlet_best()
+	if opts.has("gauntlet"):   # screenshots: a run in progress, played on Auto up to round --gauntlet=N (never saved)
+		saved = BATTLE_SCRIPT.test_run(["DRLa", "Jello", "Erlyn"], int(opts.gauntlet), 7, opts.has("picking"))
+		best = { "round": 4.0, "won": false, "team": ["DRLa", "Jello", "Erlyn"] }
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 16)
+	page.add_child(col)
+	col.add_child(FQMenu.screen_head("Gauntlet", func(): show_screen("home"), 28 if phone else 32))
+	var wrap := FQMenu.panel(26 if not phone else 16, 20, 26)
+	wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if not phone else Control.SIZE_EXPAND_FILL
+	wrap.custom_minimum_size.x = 760 if not phone else 0
+	col.add_child(wrap)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	wrap.add_child(v)
+	v.add_child(FQMenu.rich("Enemies keep coming: when one falls, the next drops in. Each round ends with a [b]boss[/b]. Between rounds, pick [b]1 of 3 perks[/b] (one reroll); after Rounds 3, 6 and 9 it's a [b]Prismatic[/b] pick. Each round has a [b]mini-boss[/b] that drops a perk the moment it falls. HP carries over, and a fallen ally stays down. Clear [b]Round %s[/b] to win." % FQU.n(E.rounds), 16))
+	if saved != null:
+		var box := PanelContainer.new()
+		var sb := FQMenu.box(Color(1, 1, 1, 0.4), FQMenu.BROWN_2, 2, 6)
+		sb.content_margin_left = 14
+		sb.content_margin_right = 14
+		sb.content_margin_top = 12
+		sb.content_margin_bottom = 12
+		box.add_theme_stylebox_override("panel", sb)
+		v.add_child(box)
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", 14)
+		flow.add_theme_constant_override("v_separation", 10)
+		box.add_child(flow)
+		var faces := HBoxContainer.new()
+		faces.add_theme_constant_override("separation", 6)
+		for i in saved.team.size():
+			var f := FQMenu.face(FQUi.art_of({ "side": "ally", "name": saved.team[i], "char": FQData.character(saved.team[i]) }), 44, Color("8a6a3a"))
+			f.tooltip_text = saved.team[i]
+			if not saved.allies[i].alive:
+				f.modulate = Color(0.45, 0.45, 0.45)
+			faces.add_child(f)
+		flow.add_child(faces)
+		var info := VBoxContainer.new()
+		info.add_theme_constant_override("separation", 0)
+		info.custom_minimum_size.x = 160
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		info.add_child(FQMenu.text("Run in progress", "bold", 15, FQMenu.INK))
+		var n: int = saved.items.size()
+		info.add_child(FQMenu.text("Round %s of %s · %d perk%s%s" % [FQU.n(saved.round), FQU.n(E.rounds), n, "" if n == 1 else "s",
+			" · picking a perk" if saved.status == "picking" else ""], "body", 15, FQMenu.INK))
+		flow.add_child(info)
+		var go := FQMenu.button("Continue run", true, 14, 40)
+		go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		go.pressed.connect(func(): _continue_run(saved))
+		flow.add_child(go)
+		var drop := FQMenu.button("Abandon", false, 14, 40)
+		drop.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		drop.pressed.connect(func():
+			FQAsk.open_ask(self, "Abandon this run?", "It can't be brought back.", "Abandon", phone).answered.connect(func(yes):
+				if yes:
+					FQEndless.clear()
+					show_screen("gauntlet")))
+		flow.add_child(drop)
+	var acts := HBoxContainer.new()
+	var fresh := FQMenu.button("New run", saved == null, 14, 40)
+	var go_new := func():
+		FQEndless.clear()
+		setup.mode = "endless"
+		setup.team = []
+		show_screen("team")
+	fresh.pressed.connect(func():
+		if saved == null:
+			go_new.call()
+			return
+		FQAsk.open_ask(self, "Start a new run?", "The run in progress will be lost.", "New run", phone).answered.connect(func(yes):
+			if yes:
+				go_new.call()))
+	acts.add_child(fresh)
+	v.add_child(acts)
+	if not best.is_empty():
+		v.add_child(FQMenu.rich("Best run: [b]%s[/b] with %s" % ["won all %s rounds" % FQU.n(E.rounds) if best.won else "Round %s" % FQU.n(best.round),
+			", ".join(best.team.map(func(t): return FQUi._esc(t)))], 15))
+	v.add_child(FQMenu.rich("[color=#6b5233]The Gauntlet is new and still being balanced: the perk list, enemies and numbers will change. Every round can be exported as a fight log from the result screen.[/color]", 13))
+
+
+## Continue a saved run: back into its round (replaying the choices made so far), or to its perk pick.
+func _continue_run(run: Dictionary) -> void:
+	if run.status != "picking":
+		_open_board({ "team": run.team.duplicate(), "endless": run, "resume": true })
+		return
+	var pick := FQPerkPick.open_pick(self, run, phone)
+	var id: String = await pick.chosen
+	pick.queue_free()
+	if id == "":
+		show_screen("gauntlet")
+		return
+	FQEndless.pick(run, id)
+	FQEndless.save(run)
+	if run.status == "picking":
+		_continue_run(run)
+		return
+	_open_board({ "team": run.team.duplicate(), "endless": run })

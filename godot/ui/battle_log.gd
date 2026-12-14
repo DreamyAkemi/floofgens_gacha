@@ -70,8 +70,10 @@ func add_from(st: Dictionary, units: Array) -> void:
 
 ## Show the newest lines (also when the log opens: while hidden it can't scroll).
 func to_bottom() -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
+	for i in 2:
+		if not is_inside_tree():   # the layout was replaced (a new fight or round) before it scrolled
+			return
+		await get_tree().process_frame
 	scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
 
 

@@ -33,3 +33,21 @@ static func save_best(enc: Dictionary, score: Dictionary, team: Array, actions: 
 	f.set_value("record", stage_key(enc), { "score": score.total, "grade": score.grade, "team": team, "actions": actions,
 		"at": Time.get_datetime_string_from_system(true) })
 	f.save(PATH)
+
+
+## The Gauntlet's best run (the browser's "floofquest-endless-best"): { round, won, team, items, at }, or {}.
+static func gauntlet_best() -> Dictionary:
+	return _file().get_value("gauntlet", "best", {})
+
+
+## Keeps a run as the best if it went further (a win beats any loss; a loss only beats a lower round).
+static func save_gauntlet_best(run: Dictionary) -> void:
+	var won: bool = run.status == "won"
+	var reached: float = FQData.ENDLESS.rounds if won else run.round
+	var b := gauntlet_best()
+	if not b.is_empty() and (b.won or b.round >= reached) and not (won and not b.won):
+		return
+	var f := _file()
+	f.set_value("gauntlet", "best", { "round": reached, "won": won, "team": run.team, "items": run.items.size(),
+		"at": Time.get_datetime_string_from_system(true) })
+	f.save(PATH)

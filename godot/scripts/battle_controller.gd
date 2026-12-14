@@ -21,14 +21,23 @@ var busy := false
 var pending := ""                 # the ability chosen for the acting ally, waiting for a target or a second tap
 var presenter: Object
 var ev_index := 0
+var endless_run = null            # a Gauntlet run: this fight plays its current round (FQEndless), else null
+var resume := false               # the next start() replays the round's saved choices first (a run continued)
 var _run := 0                     # bumps on a new fight, so a loop from an old one stops
 
 
 func start(p_seed: int, go := true) -> void:
 	seed = p_seed
 	_run += 1
-	var team: Array = team_names.map(func(n): return FQData.character(n))
-	state = FQB.start_battle(team, FQData.encounters[enc_id], seed, { "autoEnemies": false })
+	if endless_run != null:
+		var r: Dictionary = endless_run
+		state = FQEndless.resume_round(r, { "autoEnemies": false }) if resume else FQEndless.start_round(r, { "autoEnemies": false })
+		resume = false
+		seed = int(r.roundPlan.seed)
+		team_names = r.team.duplicate()
+	else:
+		var team: Array = team_names.map(func(n): return FQData.character(n))
+		state = FQB.start_battle(team, FQData.encounters[enc_id], seed, { "autoEnemies": false })
 	ev_index = state.events.size()
 	busy = false
 	pending = ""
@@ -79,6 +88,16 @@ func next() -> void:
 	if state.phase == "won" or state.phase == "lost":
 		busy = true
 		finished.emit(state.phase)
+		return
+	if drop_waiting():
+		busy = true
+		if presenter != null:
+			await presenter.drop_pick()
+		else:
+			take_first_drop()
+		if run != _run:
+			return
+		next()
 		return
 	if state.phase == "enemy":
 		busy = true
@@ -165,6 +184,9 @@ func act(key: String, target_id) -> void:
 	busy = true
 	_set_pending("")
 	FQB.act(state, key, target_id)
+	if endless_run != null:   # so the round can be resumed from its save
+		endless_run.decisions.append([key, target_id])
+		FQEndless.save(endless_run)
 	await replay()
 	if run == _run:
 		next()
@@ -197,7 +219,9 @@ func replay() -> void:
 func skip(steps: int) -> void:
 	var played := 0
 	while (played < steps or state.phase == "enemy") and (state.phase == "player" or state.phase == "enemy"):
-		if state.phase == "enemy":
+		if drop_waiting():
+			take_first_drop()
+		elif state.phase == "enemy":
 			FQB.step_enemy(state)
 		else:
 			var c := FQAuto.auto_choose(state)
@@ -212,6 +236,22 @@ func skip(steps: int) -> void:
 			presenter.wave_started()
 	busy = state.phase != "player"
 	changed.emit()
+
+
+## Stops this fight's turn loop for good (left mid-pick: the run resumes from its save).
+func halt() -> void:
+	_run += 1
+	busy = true
+
+
+## Gauntlet: a mini-boss fell and its perk waits to be picked (the fight pauses until it is).
+func drop_waiting() -> bool:
+	return endless_run != null and (state.phase == "player" or state.phase == "enemy") and float(FQB.g(state.endless, "dropsPending", 0.0)) > 0
+
+
+func take_first_drop() -> void:
+	FQEndless.open_drop(endless_run)
+	FQEndless.take_drop(state, endless_run.offer.items[0])
 
 
 func _set_pending(key: String) -> void:

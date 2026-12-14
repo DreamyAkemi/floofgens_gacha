@@ -26,7 +26,7 @@ Legend: **Done**, **Partial** (works, pieces missing), **Missing**, **Later** (V
 |---------|--------|-------|
 | Battle rules, passives, statuses, Auto, Smart Auto, texts | Done | Line-for-line port, golden records. |
 | All 5 open fights on Easy / Hard / Chaos, waves, enrage, burrow, Chaos Orb rules | Done | All 30 runs end cleanly. |
-| Gauntlet (Endless) rules and perks | Done (engine) | No screens yet, see below. |
+| Gauntlet (Endless) rules and perks | Done | Engine and screens. |
 | Ascension rules | Done (engine) | No screens yet, see below. |
 | Relics | n/a | Disabled in the browser too. |
 
@@ -34,7 +34,7 @@ Legend: **Done**, **Partial** (works, pieces missing), **Missing**, **Later** (V
 
 | Screen | Status | Notes |
 |--------|--------|-------|
-| Home | Done | Ascension and Gauntlet are greyed out until their screens exist; Tutorials is greyed out on purpose (see below). |
+| Home | Done | Ascension is greyed out until its screens exist; Tutorials is greyed out on purpose (see below). |
 | Casual Battle: stage list and briefing | Done | Tiers, best score with its team, how to win, recommended team, foes and moves. |
 | Choose your team | Done | |
 | Battle board, desktop and phone | Done | Browser-style bottom bar, ten turns, intents, hover / long-press info, keys. |
@@ -44,7 +44,7 @@ Legend: **Done**, **Partial** (works, pieces missing), **Missing**, **Later** (V
 | **Skins**: picker in the profile, remembered choice | Done | `scripts/skins.gd` (FQSkins), saved in `user://skins.cfg`; worn skins show on the roster, team select and battle cards. Ascension skins stay hidden while `ASCENSIONS_ON` is false, as in the browser. |
 | **Chaos skin unlock** after a Chaos clear | Done | `ui/skin_pop.gd` on the result screen (Wear it now / Later). |
 | **Tutorials** | Scrapped for now | This needs full rework: the creator will redo them from scratch, last. Do not port `js/tutorial.js`. |
-| **Gauntlet** screens: menu (new / continue), perk pick, run end, reinforcements, perk bar | Missing | `js/endless-ui.js`, `js/battle-board.js` (`drawPerks`, `reinforce`, `drop`, `item`). A basic perk bar exists on the board. |
+| **Gauntlet** screens: menu (new / continue / abandon, best run), team select in Gauntlet mode, perk pick (between rounds and mid-round mini-boss drops, reroll, Save & quit), run end, reinforcements, perk bar | Done | `game.gd _gauntlet`, `ui/perk_pick.gd`, `ui/run_end.gd`, `ui/ask_card.gd`, `ui/tier_box.gd`; the run saves to `user://endless-run.json` after every action and resumes by replaying its choices; the best run is kept in `records.cfg` [gauntlet]. Not ported: the in-battle chat lines (the Godot board has no chat). |
 | **Ascension** screens: world map, nodes, events, climb | Missing | `js/ascension-ui.js` (524 lines). |
 | Options panel | Later | In the browser it only holds music and sound volume. |
 
@@ -64,7 +64,7 @@ The state is always right (the board redraws from it); these are about showing t
 | Enrage (boss below half HP) | Done | Banner, jolt, pulsing red rim that stays. |
 | Resource change (`charge`, `stacks`: DRLa's Tidal Charge, Saffra's Pyre...) | Done | A pop on the card ("Tidal Charge 2/3"). |
 | Summons (`summon`, `summonAct`, `summonDown`, damage on a rat) | Done | "+Rat" on the host, the host hops when a rat acts, rat damage shows on the host. |
-| Flee, reinforce, drop, item (Gauntlet) | Missing | Comes with the Gauntlet screens. |
+| Flee, reinforce, drop, item (Gauntlet) | Done | Drop-in with Boss / Mini-boss banners; the perk bar badge pulses on `item`. |
 | Battle log (chat style) | Done | Export too. |
 | VFX for abilities and hits | Later | Approved style: Luminous Fantasy (`docs/VFX_STYLE.md`). |
 | Music and sound effects | Later | |
@@ -74,6 +74,6 @@ The state is always right (the board redraws from it); these are about showing t
 1. ~~Battle feedback gaps~~ (done 2026-12-13; speech-bubble coverage is still partial).
 2. ~~Characters screen, skin picker, Chaos skin unlock~~ (done 2026-12-13).
 3. ~~Tutorials~~: scrapped for now, needs full rework; redone from scratch at the very end.
-4. Gauntlet screens (the engine is ready; reuse the result screen's stats table).
+4. ~~Gauntlet screens~~ done.
 5. Ascension screens (the biggest).
 6. Then polish, VFX (Luminous Fantasy, every kit) and audio.
