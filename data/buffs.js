@@ -40,6 +40,10 @@ FG.STACK_TYPES = {
   dread: { name: "Dread", icon: "dread", max: 7, good: false, statMods: { matk: -0.3, mdef: -0.1 },
     line: "Max 7 stacks. While it has any, MATK -30% and MDEF -10%. Each stack raises Godking's lifesteal on this enemy by 8%. Never runs out by time",
     description: "{n} {stacks}. MATK -30% and MDEF -10%. Each stack raises Godking's lifesteal on this enemy by 8%." },
+  // The Magma Wyrm's (Cinderfall Caldera): the caldera heats up each cycle.  dealtPerStack: damage dealt + that share per stack
+  heat: { name: "Heat", icon: "dmg", max: 5, good: true, dealtPerStack: 0.15,
+    line: "Max 5 stacks. Each stack raises the holder's damage by 15%. Never runs out by time",
+    description: "{n} {stacks}. Each stack raises damage dealt by 15%." },
   //   damagePerStack  % MATK of Light Magic damage per stack when they detonate (Blast); the one place this number lives
   rats: { name: "Rats", icon: "rat", max: 5, good: false, damagePerStack: 30,
     line: "Max 5 stacks, detonates at the start of the target's turn, dealing ({dmg}% MATK per stack, Blast) Light Magic damage to the target and adjacent targets",

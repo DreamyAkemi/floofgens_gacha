@@ -227,33 +227,64 @@ FG.legalMoves = state => {
 const worth = (before, after) => {
   const hp = list => list.reduce((n, u) => n + u.hp, 0);
   // only the enemies that were there at the start: in the Gauntlet a kill brings a fresh enemy in, and its HP is no loss
-  const dealt = before.enemyHp - after.enemies.reduce((n, e) => n + (e.alive && before.ids.has(e.id) ? e.hp : 0), 0);
+  // damage counts more on the enemies that hurt most for their HP (focus fire: a fragile hard hitter goes first), and a kill
+  // ends its threat for good
+  let dealt = 0;
+  for (const e of after.enemies) {
+    if (!before.ids.has(e.id)) continue;
+    const w = before.danger.get(e.id) || 1;
+    dealt += (before.hp.get(e.id) - (e.alive ? e.hp : 0)) * w + (e.alive ? 0 : 120 * w);
+  }
   const taken = before.allyHp - hp(after.allies);
   const deaths = after.allies.filter(a => !a.alive).length - before.deaths;
   const energy = after.allies.reduce((n, a) => n + a.energy / FG.ultCost(a), 0) - before.energy;
-  return dealt - 0.7 * taken - 350 * deaths + 25 * energy + 12 * (after.sp - before.sp) + (after.result === "won" ? 2500 : 0) - (after.result === "lost" ? 2500 : 0);
+  // allies left low are one hit from falling: a threat-aware player counts that risk, not just the deaths inside the lookahead
+  const low = list => list.filter(a => a.alive && a.hp < a.maxHp * 0.25).length;
+  const atRisk = low(after.allies) - before.low;
+  return dealt - 0.7 * taken - 350 * deaths - 120 * atRisk + 25 * energy + 12 * (after.sp - before.sp) + (after.result === "won" ? 2500 : 0) - (after.result === "lost" ? 2500 : 0);
 };
-const snapshot = s => ({ enemyHp: s.enemies.reduce((n, e) => n + (e.alive ? e.hp : 0), 0), ids: new Set(s.enemies.filter(e => e.alive).map(e => e.id)), allyHp: s.allies.reduce((n, a) => n + a.hp, 0),
-  deaths: s.allies.filter(a => !a.alive).length, energy: s.allies.reduce((n, a) => n + a.energy / FG.ultCost(a), 0), sp: s.sp, waveIndex: s.waveIndex });
+// How dangerous each enemy is for its HP (its stronger attack stat x speed / HP left), as a weight around 1 (0.6 to 1.8).
+const dangerWeights = s => {
+  const foes = s.enemies.filter(e => e.alive && !e.isSummon);
+  const raw = foes.map(e => Math.max(FG.currentStat(e, "atk"), FG.currentStat(e, "matk")) * FG.currentStat(e, "spd") * (1 + FG.effectSum(e, "damageDealt")) / Math.max(1, e.hp));
+  const mean = raw.reduce((n, x) => n + x, 0) / Math.max(1, raw.length);
+  return new Map(foes.map((e, i) => [e.id, Math.max(0.6, Math.min(1.8, 0.5 + 0.5 * raw[i] / mean))]));
+};
+const snapshot = s => ({ enemyHp: s.enemies.reduce((n, e) => n + (e.alive ? e.hp : 0), 0), ids: new Set(s.enemies.filter(e => e.alive).map(e => e.id)),
+  hp: new Map(s.enemies.map(e => [e.id, e.alive ? e.hp : 0])), danger: dangerWeights(s), allyHp: s.allies.reduce((n, a) => n + a.hp, 0),
+  deaths: s.allies.filter(a => !a.alive).length, low: s.allies.filter(a => a.alive && a.hp < a.maxHp * 0.25).length, energy: s.allies.reduce((n, a) => n + a.energy / FG.ultCost(a), 0), sp: s.sp, waveIndex: s.waveIndex });
 
 // Lookahead player: for each legal move, copy the battle, play the move, let the simple player (autoChoose) carry on for
 // a stretch of battle time (free turns cost no time, so they are rewarded), and keep the move with the best outcome.
 //   horizon  battle time to look ahead (one enemy of speed 100 acts every 100)
 //   samples  random futures per move (enemy targets and chances differ between them)
+// Threat-aware: the lookahead stretches until every telegraphed heavy hit (a red intent) and a Chaos Orb's Cataclysm due soon
+// have landed, so a move that prepares for them (Shield, Cover, a DEF buff, a heal held back) is scored by what it prevents.
+const threatReach = state => {
+  let time = 0, actions = 0;
+  for (const e of state.enemies) {
+    if (!e.alive || !e.intent || !e.intent.move.heavy) continue;
+    time = Math.max(time, e.dist / Math.max(1, FG.currentStat(e, "spd")) + 15);
+  }
+  if (state.orb && state.orb.count <= 6) actions = state.orb.count + 1;
+  return { time: Math.min(time, 600), actions };
+};
 FG.smartChoose = (state, { horizon = 230, samples = 2 } = {}) => {
   const moves = FG.legalMoves(state);
   if (moves.length <= 1) return moves[0] ? { key: moves[0].key, targetId: moves[0].targetId } : FG.autoChoose(state);
   const before = snapshot(state);
+  const reach = threatReach(state);
+  horizon = Math.max(horizon, reach.time);
   let best = null;
   for (const m of moves) {
     let total = 0;
     for (let k = 0; k < samples; k++) {
       const sim = FG.cloneState(state);
       sim.rng = FG.makeRng(state.rng.state() + 7919 * (k + 1));
-      const t0 = sim.time;
+      const t0 = sim.time, a0 = sim.actionCount;
       FG.act(sim, m.key, m.targetId);
       let guard = 0;
-      while (sim.phase === "player" && sim.time - t0 < horizon && guard++ < 12) {
+      while (sim.phase === "player" && (sim.time - t0 < horizon || sim.actionCount - a0 < reach.actions) && guard++ < 20) {
         const a = FG.autoChoose(sim);
         FG.act(sim, a.key, a.targetId);
       }

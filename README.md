@@ -19,6 +19,7 @@ Open index.html in your browser (no build or server required).
 - assets-src/ui/: the raw painted art as exported; tools/process-ui-assets.py cleans, crops and shrinks it into assets/ui/ (re-run after replacing any file)
 - tools/extract-portrait-colors.py: finds two dominant colours per portrait and writes data/portrait-colors.js (card background gradients); re-run after adding portraits
 - tools/simulate.js: auto-plays thousands of battles to check balance (`node tools/simulate.js`)
+- tools/balance-audit.js: one report on every kit, enemy and team against docs/BALANCE.md, with flags (`node tools/balance-audit.js [--sim] [--smart]`)
 - tests/engine.test.js: rule tests (`node tests/engine.test.js`)
 - docs/VOICE_LINES.md: the speech-bubble lines; `node tools/voice-lines.js` turns it into data/voice-lines.js, and js/voice.js decides who speaks when (tests/voice.test.js)
 - docs/DESIGN.md: game design rules

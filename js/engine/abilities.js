@@ -207,7 +207,8 @@ FG.describeAbility = (a, side = "ally", element = null) => {
   // buffs on allies / self read "Gains" or "Grants ... to", debuffs read "Inflicts ... on"
   const apply = (e, text, good) => {
     const out = apply0(e, text, good);
-    return e.chance !== undefined && e.type !== "stacks" ? out.replace(/^Inflicts/, `${e.chance}% chance to inflict`) : out;
+    const res = e.chance !== undefined && e.type !== "stacks" ? out.replace(/^Inflicts/, `${e.chance}% chance to inflict`) : out;
+    return e.unlessShielded ? `${res} unless a Shield holds` : res;
   };
   const apply0 = (e, text, good) => {
     if (e.to === "allies") return `Grants ${text} to all ally targets`;
@@ -220,6 +221,7 @@ FG.describeAbility = (a, side = "ally", element = null) => {
   const generic = new Map();   // generic buffs / debuffs given to the same targets read as one sentence: "Grants ATK +20% for 3T and MATK +20% for 3T to ..."
   for (const e of a.effects || []) {
     if (e.type === "heal") parts.push(`Heals ${e.to === "lowestAlly" ? "the ally with the lowest HP" : who} for (${e.power}% ${e.scale === "maxhp" ? "Max HP" : (e.scale || "matk").toUpperCase()})`);
+    else if (e.type === "dispel") parts.push(`Strips ${e.count || 1} generic buff${(e.count || 1) > 1 ? "s" : ""} from ${who}`);
     else if (e.type === "cleanse") parts.push(`Removes ${e.count || 1} generic debuff${(e.count || 1) > 1 ? "s" : ""} from ${who}`);
     else if (e.type === "energy") parts.push(`${e.othersOnly ? "Every other ally" : who} gains ${e.value} energy`);
     else if (e.type === "shield") parts.push(apply(e, `(Shield ${e.power}% ${(e.scale || "def").toUpperCase()})`, true));

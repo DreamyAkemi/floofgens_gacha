@@ -128,6 +128,49 @@ https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshot
 
 ## Session log
 
+### Opus, battle design: philosophy, foundations and the Meadow pilot (2026-12-14)
+- **Direction approved by the creator** ("let's give it a shot"): docs/BATTLE_DESIGN.md. Fights are strategy (read the
+  board, plan ahead), lean but never lock, buffs sized to change outcomes, tiers defined with bot targets.
+- **Balance audit tool:** `node tools/balance-audit.js [--sim] [--smart] [--tier Hard] [--fight id] [--out file.md]`
+  (documented in docs/BALANCE.md).
+- **Browser engine (not Godot):** enemy targeting habits (`habit`), Chaos orb families with a 25% fallback, the lookahead
+  bot reads threats and focuses fire (this is also the in-game Auto), `shredCap` 0.6, Polar's Trick Shot 60% ATK.
+- **Meadow Scuffle rebuilt** (two waves, the Thunderhorn as boss, Lower Horns then Stampede) on Easy, Hard and Chaos;
+  tuned with both bots (numbers in docs/BATTLE_DESIGN.md, "Built").
+- **For Astra:** nothing in godot/ was touched, and the golden records were not regenerated. Porting this changes
+  Meadow, the orb rules, targeting, the smart Auto, shred and Polar; regenerate the records with tools/godot-golden.js
+  then. The browser's intent popover gained one text line (the habit).
+- **Second pass:** Polar can no longer dodge telegraphed heavy hits and dodges area attacks at half chance (back in line
+  with the other tanks); Chaos stats only on the orb's wave (`multLastWave`, Meadow) so the orb's lean shows; Meadow Hard
+  HP eased (lookahead 89% for teams with a tank or healer). Saffra stays weak on Chaos: a kit question.
+- **All seven boss fights built** (creator: "feel free to take creative decisions"): the five rebuilt plus Sakura Grove
+  (Petal Kitsune) and Cinderfall Caldera (Magma Wyrm), on Easy, Hard and Chaos, tuned with both bots (table in
+  docs/BATTLE_DESIGN.md, "All seven fights"). New engine pieces: `dispel`, `unlessShielded`, the [Heat] stack,
+  `multLastWave` / `waveScale`. The browser's fight list shows all seven (checked in the browser, no console errors).
+- **Character identity pass:** proposal in docs/CHARACTER_IDENTITY.md, nothing applied. Finding: survival decides Hard
+  (tanks and Erlyn lift every fight, damage dealers and Oarebt pull down); proposals for DRLa, Saffra, Jello, Oarebt,
+  Mlem and an enemy Pierce keyword.
+- **For Astra, important:** do not run `tools/godot-data.js` or `tools/godot-golden.js` until this battle work is
+  ported to Godot's engine. The browser data now uses things Godot's engine does not know yet (enemy `habit`, the
+  `dispel` effect, `unlessShielded`, the Heat stack, `crackBy.families`, `multLastWave`, Polar's `aoeDodge` /
+  `heavyDodge`, `FG.SCORING`), so regenerating would break Godot's fights or its golden tests. Godot's committed data
+  and golden records are untouched, so Godot plays exactly as before.
+- **For Astra (Godot):** new enemies `thunderhornMeadow`, `petalKitsuneGrove`, `magmaWyrmCaldera`, `shadeWraithGrove`,
+  `emberImpCaldera`, `stoneGolemCaldera` share the art of their namesakes (portraits go by enemy name). Ascension still
+  uses the old placeholder bosses until the creator says to switch.
+- **Scoring reworked** (creator approved): tempo, safety and mastery, each team judged against its own measured par
+  and usual HP; grade lines per tier from the lookahead bot. Engine: `state.track` (lowest HP, allies down, heavy
+  threats, exposed windows, wasted SP), `FG.scoreInputs`, `FG.battleScore`, `FG.fightTier`, `FG.SCORE_VERSION`
+  (old saved bests are replaced by the next win). Values in `FG.SCORING` (data/battle-config.js), written by
+  `node tools/score-calibrate.js --write`. Details in docs/BATTLE_DESIGN.md, "Scoring". The browser's victory screen now
+  shows the three parts under the grade (approved; checked at 1920x1080 and on a phone). Godot needs the same.
+- **Roles and subroles** (creator's draft plus Opus's Challenger tank, approved): docs/CHARACTER_IDENTITY.md. Jello is
+  an Arcanist, Saffra an Invoker, Knotanother and Polar Challengers.
+- **Waiting:** the creator plays the fights; Mlem's Monsterized change and the Pierce keyword are approved but not built. Idea noted for later: JRPG-sized
+  numbers (enemy HP and ally damage x10), with the kit rewrite and Astra.
+- tests/voice.test.js fails on the uncommitted docs/VOICE_LINES.md edits (not from this work); all other suites pass.
+
+
 ### 2026-12-14 - Opus, menu music chosen and the three tracks looped
 
 - The creator chose a new menu theme, `menu_willow_recorder` ("Willow Green", alto recorder, 94 bpm, in

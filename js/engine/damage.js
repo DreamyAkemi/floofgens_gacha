@@ -71,7 +71,8 @@ FG.calcDamage = (caster, ability, target) => {
   const defence = FG.effectiveDefence(caster, target, magic ? "mdef" : "def");
   const element = FG.abilityElement(caster, ability);
 
-  const dealt = Math.max(FG.BATTLE.dealtFloor, 1 + FG.effectSum(caster, "damageDealt", e => !e.element || e.element === element) + FG.lowHpBonus(caster)
+  const stackDealt = caster.effects.reduce((n, e) => n + (e.type === "stacks" && FG.STACK_TYPES[e.id] && FG.STACK_TYPES[e.id].dealtPerStack ? FG.STACK_TYPES[e.id].dealtPerStack * e.count : 0), 0);   // [Heat]
+  const dealt = Math.max(FG.BATTLE.dealtFloor, 1 + FG.effectSum(caster, "damageDealt", e => !e.element || e.element === element) + FG.lowHpBonus(caster) + stackDealt
     + (caster.mods ? FG.Endless.dealtBonus(caster, ability, target, element) : 0));   // caster.mods: Endless items only
   const taken = Math.max(FG.BATTLE.takenFloor,   // vulnerability (DMG Taken Up); damage reduction is its own bucket below
     1 + FG.effectSum(target, "damageTaken", e => !e.element || e.element === element)

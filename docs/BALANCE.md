@@ -17,7 +17,8 @@ damage = power% x attack stat                          (ATK, MATK, or DEF for Kn
 ```
 
 - **Shred** = every DEF Down on the target + every DEF ignore on the attacker, in **one additive pool**
-  (DRLa's Marked 30% + Oarebt's Fired Up 15% + Tailwind 20% = 65% of the DEF gone). Capped at 100% (`shredCap`).
+  (DRLa's Marked 30% + Oarebt's Fired Up 15% + Tailwind 20% = 65%). Capped at 60% (`shredCap`, since 2026-12-14): past
+  that, each point of shred is worth far more than the last (docs/BATTLE_DESIGN.md).
 - **DEF Up** multiplies the base on its own, so a shred is never wasted against a buffed enemy.
 - **DMG Res** (damage reduction, `dmgReduction` effects) is the mirror of DMG Up: a flat "takes X% less damage", its own
   multiplier, separate from DEF / MDEF Up (those change a stat, so they do more on a unit that already has DEF).
@@ -86,6 +87,10 @@ Every character has unique stats, inside the band of their job:
 | Healer | 1200-1400 | 80-100 | 70-100 |
 | Support / amplifier | 650-850 | 45-110 | 35-70 |
 
+Polar is the evasion tank: HP and DEF below the tank band on purpose, made up for by his dodge. His basic attack is
+60% ATK (was 90%, above every damage dealer's), so his damage comes from Ripostes and his ultimate.
+Telegraphed heavy hits cannot be dodged, and area attacks face half his chance: heavy hits need another answer.
+
 Damage split in a team: the dealer about 70%, the tank or bruiser 20-30%, supports little to none.
 A sustain slot is either a healer (less damage, keeps the team up) or a tank / bruiser (more damage, no healing).
 
@@ -96,3 +101,20 @@ Defence should be a real answer, not a side note:
 - An enemy that hits one damage type hard (heavy magic, heavy physical) should make the matching DEF / MDEF kit the
   default pick for that fight; DMG Res is the general answer to big hits.
 - Healing scales from Max HP; Shields from DEF or Max HP.
+
+## The balance audit (`node tools/balance-audit.js`)
+One report that checks the kits and enemies against these rules. It only reads data and plays fights in memory.
+- Without options (a second or two):
+  - every kitted character's stats against its job band, and effective HP;
+  - every ability's damage against a reference boss (DEF / MDEF 200);
+  - SP efficiency: what a skill adds over a basic attack, per SP swing (its cost plus the basic's +1);
+  - basic attacks compared across the roster, ultimate damage per 100 energy;
+  - every damage-buff source by bucket and who it reaches, and each team's multiplier ceiling;
+  - each enemy's tier band, DEF / MDEF split and biggest hit as a share of the frailest and toughest ally's HP, per tier.
+- `--sim` plays every team of 3 on every fight of a tier (`--tier Hard`, the default) with the fast bot, about 2 minutes:
+  each character's win-rate, speed and safety impact (teams with them against teams without), and their share of the
+  best and worst 10% of teams. `--smart` uses the lookahead bot (about 1.5 s a fight; pair it with `--fights 2`).
+- Ends with a **Flags** list: everything outside these rules. `--out report.md` writes it to a file.
+- Buffs the engine applies in code rather than data (Baton Pass's Fired Up, Erlyn's Tailwind, Mlem's implant) are
+  listed by hand in `CODE_SOURCES` at the top of section 3; add new ones there.
+

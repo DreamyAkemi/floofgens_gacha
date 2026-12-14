@@ -604,9 +604,9 @@ FG.characters = [
       "name": "Trick Shot",
       "vfx": "polarTrickShot",
       "approach": "ranged",
-      "description": "Deals (90% ATK, Single) Wind Physical damage to one enemy target. Gains 1 [Flourish].",
+      "description": "Deals (60% ATK, Single) Wind Physical damage to one enemy target. Gains 1 [Flourish].",
       "damageType": "physical",
-      "power": 90,
+      "power": 60,
       "target": "enemy",
       "spGain": 1,
       "effects": [{ "type": "setCharge", "id": "flourish", "add": 1, "to": "self" }]
@@ -650,7 +650,7 @@ FG.characters = [
     },
     "passive": {
       "name": "Showoff",
-      "description": "Polar has a 10% chance to dodge enemy attacks, area attacks included, plus 10% per [Flourish] (70% at most). A dodged attack deals no damage and is not a hit. Each dodge gives 1 [Flourish] and 10 energy, and Polar ripostes, dealing (50% ATK, Single) Wind Physical damage to the attacker. Each hit he takes costs 2 [Flourish]. After 2 hits in a row, he dodges the next attack for sure.",
+      "description": "Polar has a 10% chance to dodge enemy attacks, plus 10% per [Flourish] (70% at most); area attacks at half that chance, and telegraphed heavy hits cannot be dodged. A dodged attack deals no damage and is not a hit. Each dodge gives 1 [Flourish] and 10 energy, and Polar ripostes, dealing (50% ATK, Single) Wind Physical damage to the attacker. Each hit he takes costs 2 [Flourish]. After 2 hits in a row, he dodges the next attack for sure.",
       "hook": "showoff",
       "charge": "flourish",
       "chargeStart": 0,
@@ -660,6 +660,8 @@ FG.characters = [
       "pity": 2,
       "hitLoss": 2,
       "aoeTaken": 0.75,
+      "aoeDodge": 0.5,
+      "heavyDodge": 0,
       "energy": 10,
       "riposte": { "name": "Riposte", "power": 50, "vfx": "polarRiposte" },
       "definitions": [{ "charge": "flourish" }]

@@ -28,7 +28,29 @@ FG.BATTLE = {
   takenFloor: 0.1,
 
   defScale: 100,        // damage multiplier = defScale / (defScale + DEF)
-  shredCap: 1,          // DEF Down + DEF ignore add up in one pool; at 1 they can strip all of it (docs/BALANCE.md)
+  shredCap: 0.6,        // DEF Down + DEF ignore add up in one pool, at most 60% of DEF (past that, returns accelerate; docs/BATTLE_DESIGN.md)
   reductionCap: 0.9,    // DMG Res effects add up; a unit never takes less than 10% of a hit this way
   maxActions: 400,      // simulator gives up after this many actions
 };
+
+// Scoring (FG.battleScore in js/engine/stats.js; docs/BATTLE_DESIGN.md, "Scoring"). `fights`, `pace`, `guard` and
+// `grades` are measured with the lookahead bot: run `node tools/score-calibrate.js` after changing fights or kits.
+//   fights[id]: par (the bot's typical actions to win with an average team) and low (the lowest party HP share it keeps,
+//               less 10 points per ally down)
+//   pace[name]: teams with this character take this much longer (a team's par uses the mean of its three members)
+//   guard[name]: teams with this character keep this much more HP at their lowest (mean of the three members)
+//   grades[tier]: the totals for S, A, B and C
+FG.SCORING = {
+  parts: { tempo: 3500, safety: 3500, mastery: 3000 },
+  tempoFloor: 0.5, tempoFull: 1.4,    // tempo is 0 at half par's pace, full at 40% faster than par (par itself: 56%)
+  safetyAt: 0.55, safetySpan: 0.6,    // keeping what the team usually keeps at its lowest is 55% of safety; 27 points more is full, 33 less is 0
+  fallCost: 0.1,                      // each ally down counts as 10 points less HP kept
+  defaultLow: 0.45,                   // fights not measured (Ascension, tutorials)
+};
+// <score-calibration> written by tools/score-calibrate.js --write
+FG.SCORING.fights = {alphaEasy: {par: 65, low: 0.73}, alphaEasyHard: {par: 77, low: 0.53}, alphaEasyChaos: {par: 72, low: 0.44}, alphaHard: {par: 65, low: 0.75}, alphaHardHard: {par: 83, low: 0.49}, alphaHardChaos: {par: 78, low: 0.45}, desert: {par: 69, low: 0.77}, desertHard: {par: 93, low: 0.49}, desertChaos: {par: 75, low: 0.56}, frost: {par: 59, low: 0.8}, frostHard: {par: 84, low: 0.58}, frostChaos: {par: 72, low: 0.43}, briar: {par: 66, low: 0.76}, briarHard: {par: 84, low: 0.62}, briarChaos: {par: 76, low: 0.6}, sakura: {par: 62, low: 0.74}, sakuraHard: {par: 82, low: 0.46}, sakuraChaos: {par: 83, low: 0.34}, volcano: {par: 65, low: 0.72}, volcanoHard: {par: 85, low: 0.53}, volcanoChaos: {par: 71, low: 0.39}};
+FG.SCORING.pace = {Knotanother: 1.11, Jello: 0.65, Mlem: 0.84, Oarebt: 1.29, DRLa: 0.6, Soloko: 0.95, Erlyn: 1.62, Godking: 1.11, Saffra: 0.56, Polar: 1.62};
+FG.SCORING.guard = {Knotanother: 0.003, Jello: -0.142, Mlem: -0.229, Oarebt: -0.128, DRLa: -0.05, Soloko: 0.205, Erlyn: 0.246, Godking: 0.023, Saffra: -0.092, Polar: 0.034};
+FG.SCORING.grades = {Easy: [6950, 5450, 4000, 2300], Hard: [7950, 6500, 4850, 3850], Chaos: [8900, 7550, 5750, 3850]};
+// </score-calibration>
+

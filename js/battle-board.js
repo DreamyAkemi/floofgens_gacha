@@ -323,6 +323,7 @@
 
   const orbHow = carrier => {   // one line for the chat: what cracks this fight's orb
     const cfg = encounter.orb, r = (cfg && cfg.crackBy) || { weak: 1 };
+    if (r.families) return `${r.families.map(f => FG.ORB_FAMILIES[f].name).join(" and ")} crack it (any hit chips it)`;
     if (r.deny) return "Deny its crew's attacks (dodge, Cover, full Shields) to crack it";
     if (r.weak && Object.keys(r).length === 1) return `Hit its ${FG.weaknessList(carrier).join(" or ")} weakness to crack it`;
     return `Only ${cfg.crackText} it crack it`;
@@ -636,7 +637,8 @@
       return dmgLine(real === t ? t.name : `${t.name} (covered: ${real.name} takes it)`, FG.calcDamage(enemy, move, real));
     }).join("") : "";
     const forced = targets && FG.provoker(S, enemy) ? `<div class="pop-note">Provoked: it must target ${FG.escapeText(FG.provoker(S, enemy).name)}.</div>`
-      : targets && FG.findTaunter(S, enemy) ? '<div class="pop-note">A taunt is forcing this target.</div>' : "";
+      : targets && FG.findTaunter(S, enemy) ? '<div class="pop-note">A taunt is forcing this target.</div>'
+      : enemy.habit && FG.HABITS[enemy.habit] && move.target === "enemy" ? `<div class="pop-note">${FG.HABITS[enemy.habit].name}: ${FG.HABITS[enemy.habit].text}</div>` : "";   // targeting habit (docs/BATTLE_DESIGN.md P6)
     return `<div class="pop-title">${FG.escapeText(move.name)}</div>
       <div class="pop-meta">${FG.escapeText(enemy.name)} · ${move.damageType ? `${move.damageType === "magic" ? "Magic" : "Physical"} · ${FG.elementIcon(move.element)} ${move.element}` : "Support"}</div>
       <div class="desc">${FG.richText(FG.describeAbility(move, "enemy"))}</div>
@@ -647,7 +649,8 @@
     const o = orbView, carrier = S.enemies.find(e => e.id === o.carrierId), cfg = encounter.orb;
     const weak = carrier ? FG.weaknessList(carrier) : [];   // natural weaknesses and any implanted one
     const rules = (cfg && cfg.crackBy) || { weak: 1 }, deny = Boolean(rules.deny), name = carrier ? FG.escapeText(carrier.name) : "its carrier";
-    const how = deny ? `The orb cracks by ${Math.round(rules.deny * 100)}% each time an enemy attack is denied: dodged, taken by a Cover or Cut In, or soaked whole by a Shield.`
+    const how = rules.families ? FG.orbCrackText(cfg)
+      : deny ? `The orb cracks by ${Math.round(rules.deny * 100)}% each time an enemy attack is denied: dodged, taken by a Cover or Cut In, or soaked whole by a Shield.`
       : rules.weak && Object.keys(rules).length === 1 ? `Hit ${name} with ${weak.length ? weak.map(el => `<span class="pop-el">${FG.elementIcon(el)} <b>${el}</b></span>`).join(" or ") : "its weaknesses"} damage. Every point of it cracks the orb; ${o.crackMax} shatters it. Nothing else cracks it.`
       : `Only <b>${FG.escapeText(cfg.crackText || "weakness hits on")} ${name}</b> crack the orb: every point of that damage counts, and ${o.crackMax} shatters it.`;
     const c = cfg && cfg.cataclysm, what = c ? c.moves.map(m => FG.richText(FG.describeAbility(m.target === "lowest" ? { ...m, target: "enemy" } : m, "enemy"))).join(" ") : "";
@@ -1163,6 +1166,14 @@
     await settle();
   };
 
+  // The score's three parts under the total, each with a bar and what it measures (title tooltip)
+  FG.scoreParts = sc => {
+    const cfg = FG.SCORING.parts, parts = [
+      ["Tempo", sc.tempo, cfg.tempo, "Actions taken against your team's par"],
+      ["Safety", sc.safety, cfg.safety, "How low your party's HP fell (allies down count too), against what this team usually keeps"],
+      ["Mastery", sc.mastery, cfg.mastery, "Heavy hits survived, exposed enemies focused, SP not wasted, Chaos orbs shattered"]];
+    return `<div class="score-parts">${parts.map(([name, v, max, why]) => `<div class="score-part" title="${why}"><span class="sp-name">${name}</span><span class="sp-num">${v.toLocaleString()}<small> / ${max.toLocaleString()}</small></span><span class="sp-bar"><i style="width:${Math.round(100 * v / max)}%"></i></span></div>`).join("")}</div>`;
+  };
   const showResult = () => {
     if (climbing()) { FG.AscensionUI.fightOver(FG.$("result"), S, run); return; }   // Ascension: back to the climb
     if (run) { FG.EndlessUI.roundOver(FG.$("result"), S, run); return; }   // Endless: the item pick or the end of the run
@@ -1173,10 +1184,11 @@
     if (sc) {
       const key = FG.stageBestKey(encounter);
       try {
-        best = Number(localStorage.getItem(key)) || 0;
+        const old = (() => { try { return JSON.parse(localStorage.getItem(`${key} record`) || "null"); } catch (e) { return null; } })();
+        best = old && old.v !== FG.SCORE_VERSION ? 0 : Number(localStorage.getItem(key)) || 0;   // a best from an older score formula does not count: the first win under the new one replaces it
         if (sc.total > best) {   // a new best: its score, and the team that set it (shown on the stage screen)
           newBest = best > 0; best = sc.total; localStorage.setItem(key, String(best));
-          localStorage.setItem(`${key} record`, JSON.stringify({ score: sc.total, grade: sc.grade, team: S.allies.map(a => a.name), actions: st.actions, at: new Date().toISOString() }));
+          localStorage.setItem(`${key} record`, JSON.stringify({ v: FG.SCORE_VERSION, score: sc.total, grade: sc.grade, team: S.allies.map(a => a.name), actions: st.actions, at: new Date().toISOString() }));
         }
       } catch (e) { best = 0; }
     }
@@ -1189,7 +1201,7 @@
       ${enc.name ? `<div class="result-stage">${FG.escapeText(enc.name)}${enc.difficulty ? ` <span class="diff ${enc.difficulty.toLowerCase()}">${enc.difficulty}</span>` : ""}</div>` : ""}
       <p class="result-sub">${won ? `Cleared in ${st.actions} actions with ${st.standing} of ${S.allies.length} standing` : "Your party fell. Try a different lineup or order."}</p>
       ${FG.statTable(st)}
-      ${sc ? `<div class="score-box"><div class="score-label">Score</div><div class="score-num" id="score-num">0</div><div class="score-grade g${sc.grade}">${sc.grade}</div>${best ? `<div class="score-best">${newBest ? "New best!" : `Best: ${n(best)}`}</div>` : ""}</div>` : ""}
+      ${sc ? `<div class="score-box"><div class="score-label">Score</div><div class="score-num" id="score-num">0</div><div class="score-grade g${sc.grade}">${sc.grade}</div>${FG.scoreParts(sc)}${best ? `<div class="score-best">${newBest ? "New best!" : `Best: ${n(best)}`}</div>` : ""}</div>` : ""}
       <div class="setup-actions">
         <button class="btn primary" id="again">Play again</button>
         <button class="btn" id="change">Change party</button>

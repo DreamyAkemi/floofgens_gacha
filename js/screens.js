@@ -35,8 +35,8 @@ const renderHome = () => {
 
 // What an enemy group looks like before you fight it: names, weaknesses and moves.
 // One enemy on the fight briefing: portrait, stats (with the fight's scale), weaknesses and every move in order.
-const foeEntry = (id, enc) => {
-  const def = FG.enemies[id], sc = enc.scale || {};
+const foeEntry = (id, enc, wave = 0) => {
+  const def = FG.enemies[id], sc = (enc.waveScale && enc.waveScale[wave]) || enc.scale || {};
   const hp = Math.round(def.stats.hp * (sc.hp || 1)), atk = k => Math.round(def.stats[k] * (sc.atk || 1));
   const dfn = k => Math.round(def.stats[k] * (sc.def || 1)), spd = Math.round(def.stats.spd * (sc.spd || 1));
   const moveRow = m => `<div class="bf-move"><div class="bf-mv-head"><b>${FG.escapeText(m.name)}</b><span>${m.damageType ? m.damageType : "move"}${m.element ? ` · ${m.element}` : ""}${m.target === "allEnemies" ? " · all" : ""}</span></div>
@@ -112,7 +112,7 @@ const renderStages = () => {
             <p class="bf-note">${FG.escapeText(FG.ENCOUNTER_GUIDE_NOTE)}</p></section>
         </div>` : ""}
         ${enc.waves.map((w, i) => `<div class="wave-title">Wave ${i + 1}</div><div class="bf-foes">${w.filter((id, k) => w.indexOf(id) === k).map(id => {
-          const n = w.filter(x => x === id).length; return (n > 1 ? `<div class="bf-count">×${n}</div>` : "") + foeEntry(id, enc); }).join("")}</div>`).join("")}
+          const n = w.filter(x => x === id).length; return (n > 1 ? `<div class="bf-count">×${n}</div>` : "") + foeEntry(id, enc, i); }).join("")}</div>`).join("")}
         <div class="setup-actions"><button class="btn primary" id="to-team-2">Choose your team →</button></div>
       </div>
     </div>`;

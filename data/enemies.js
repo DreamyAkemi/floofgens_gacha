@@ -9,7 +9,7 @@
 // answer: Cover, a Shield, a DEF / MDEF buff, a heal ready, or killing / hiding from the one about to swing.
 FG.enemies = {
   mossling: {
-    name: "Mossling", weaknesses: ["Fire", "Wind"],
+    name: "Mossling", weaknesses: ["Fire", "Wind"], habit: "brawler",
     stats: { hp: 810, atk: 131, matk: 126, def: 120, mdef: 90, spd: 95 },
     // Meadow Scuffle roles: the debuffer. Cycle: Spore Shot, Vine Lash, Drowsy Spores (can put an ally to sleep).
     // Meadow is the first fight: one area attack in it at most (the Wisp's Whirlwind).
@@ -30,7 +30,7 @@ FG.enemies = {
     ],
   },
   galeWisp: {
-    name: "Gale Wisp", weaknesses: ["Thunder", "Earth"],
+    name: "Gale Wisp", weaknesses: ["Thunder", "Earth"], habit: "marksman",
     stats: { hp: 590, atk: 83, matk: 218, def: 80, mdef: 150, spd: 115 },
     // Meadow Scuffle roles: the glass cannon (hits hardest). Cycle: Cutting Gust, Whirlwind (light AoE), Tattering Gale (lowers DEF).
     moves: [
@@ -59,7 +59,7 @@ FG.enemies = {
     ],
   },
   boltBeetle: {
-    name: "Bolt Beetle", weaknesses: ["Light", "Fire"],
+    name: "Bolt Beetle", weaknesses: ["Light", "Fire"], habit: "brawler",
     stats: { hp: 710, atk: 147, matk: 104, def: 170, mdef: 90, spd: 100 },
     // Meadow Scuffle roles: the buffer. Cycle: Shock Ram, Rally Hum (all enemies deal more damage), Static Jolt.
     moves: [
@@ -68,10 +68,25 @@ FG.enemies = {
       { name: "Static Jolt", damageType: "magic", power: 65, element: "Thunder", target: "enemy" },
     ],
   },
+  // Meadow Scuffle's boss (docs/BATTLE_DESIGN.md 7.1): the herd's old king. Rallies the meadow, charges whoever hit it last,
+  // and telegraphs its Stampede a turn ahead by lowering its horns (it takes more damage while they are down: burst it, or brace).
+  // Same art as the Ascension Thunderhorn (art: "thunderhorn"), its own moves.
+  thunderhornMeadow: {
+    name: "Thunderhorn", boss: true, art: "thunderhorn", weaknesses: ["Light", "Fire"], habit: "brawler",
+    stats: { hp: 1100, atk: 140, matk: 115, def: 180, mdef: 100, spd: 92 },
+    moves: [
+      { name: "Horn Charge", damageType: "physical", power: 90, element: "Thunder", target: "enemy" },
+      { name: "Rally Hum", target: "self", effects: [{ type: "damageDealt", value: 0.25, duration: 2, to: "allies" }] },
+      { name: "Thunderclap", damageType: "magic", power: 45, element: "Thunder", target: "allEnemies" },
+      { name: "Lower Horns", target: "self", effects: [{ type: "damageTaken", value: 0.25, duration: 1, to: "self" }] },
+      { name: "Stampede", damageType: "physical", power: 120, element: "Thunder", target: "allEnemies", heavy: true },
+    ],
+  },
   voidTitan: {
     // The Titan fight is built for magic teams: everything here has thick DEF and thin MDEF, and nothing is weak to Water
     // or Light (Mlem's implant is how Light gets a weakness).
-    name: "Void Titan", boss: true, weaknesses: ["Earth", "Fire"],
+    // Marksman: Crushing Blow goes for whoever has dealt the most damage (Cover them, or let a tank out-damage them).
+    name: "Void Titan", boss: true, weaknesses: ["Earth", "Fire"], habit: "marksman",
     stats: { hp: 1950, atk: 135, matk: 202, def: 270, mdef: 110, spd: 90 },
     // Five-move cycle with a telegraph: Crushing Blow, Withering Pulse (weakens DEF/MDEF), Crushing Blow,
     // Gather Void (the Titan is exposed but about to hit hard), Void Nova (the big AoE).
@@ -85,18 +100,19 @@ FG.enemies = {
     ],
   },
   voidSpawn: {
-    name: "Void Spawn", weaknesses: ["Fire", "Wind"],
+    // Hexers: they go for whoever carries the most buffs, and Siphon strips one (spread your buffs, or kill them fast)
+    name: "Void Spawn", weaknesses: ["Fire", "Wind"], habit: "hexer",
     stats: { hp: 370, atk: 60, matk: 90, def: 140, mdef: 60, spd: 100 },
     moves: [
-      { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy" },
+      { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy", effects: [{ type: "dispel", count: 1 }] },
     ],
   },
 };
 
 // ---- Sunscorched Dunes (Medium): every desert enemy is weak to Water and Light ----
 // Wave 1: two Dust Scorpions. Their sting leaves [Venom]: no damage now, a burst when it runs out (a Shield soaks it), gone if the scorpion falls.
-FG.enemies.dustScorpion = {
-  name: "Dust Scorpion", weaknesses: ["Water", "Light"],
+FG.enemies.dustScorpion = {   // Hunter: stings the ally with the lowest share of HP (Shields and heals on the wounded)
+  name: "Dust Scorpion", weaknesses: ["Water", "Light"], habit: "hunter",
   stats: { hp: 530, atk: 120, matk: 140, def: 130, mdef: 80, spd: 108 },
   moves: [
     { name: "Pincer", damageType: "physical", power: 80, element: "Earth", target: "enemy" },
@@ -105,7 +121,7 @@ FG.enemies.dustScorpion = {
 };
 // Wave 2, left: the Sand Scarab hardens its boss with a Shield (Carapace). Kill it first or burst through the shield.
 FG.enemies.sandScarab = {
-  name: "Sand Scarab", weaknesses: ["Water", "Light"],
+  name: "Sand Scarab", weaknesses: ["Water", "Light"], habit: "brawler",
   stats: { hp: 900, atk: 105, matk: 110, def: 280, mdef: 100, spd: 90 },
   moves: [
     { name: "Horn Charge", damageType: "physical", power: 85, element: "Earth", target: "enemy" },
@@ -115,8 +131,8 @@ FG.enemies.sandScarab = {
 };
 // Wave 2, middle (boss): the Dune Tyrant. Burrow (announced a turn ahead) puts it underground until its next turn, when it erupts on the
 // ally its intent names. If nobody is left to hide behind it slams instead. Below half HP it is enraged: faster, harder, a new cycle.
-FG.enemies.duneTyrant = {
-  name: "Dune Tyrant", boss: true, weaknesses: ["Water", "Light"],
+FG.enemies.duneTyrant = {   // Brawler: its Eruption names whoever hit it last, so a tank that does the hitting draws it
+  name: "Dune Tyrant", boss: true, weaknesses: ["Water", "Light"], habit: "brawler",
   stats: { hp: 2190, atk: 150, matk: 125, def: 200, mdef: 160, spd: 92 },
   moves: [
     { name: "Crushing Bite", damageType: "physical", power: 85, element: "Earth", target: "enemy" },
@@ -134,8 +150,8 @@ FG.enemies.duneTyrant = {
     ] },
 };
 // Wave 2, right: the Mirage Cobra. Heat Haze (announced) halves the damage it takes until its next turn: hit something else then.
-FG.enemies.mirageCobra = {
-  name: "Mirage Cobra", weaknesses: ["Water", "Light"],
+FG.enemies.mirageCobra = {   // Marksman: hunts your best damage dealer
+  name: "Mirage Cobra", weaknesses: ["Water", "Light"], habit: "marksman",
   stats: { hp: 790, atk: 90, matk: 190, def: 100, mdef: 170, spd: 112 },
   moves: [
     { name: "Searing Fang", damageType: "magic", power: 95, element: "Fire", target: "enemy" },
@@ -148,12 +164,12 @@ FG.enemies.mirageCobra = {
 // Left Void Spawn of wave 2: can put an ally to sleep.
 FG.enemies.voidSpawnTide = { ...FG.enemies.voidSpawn, weaknesses: ["Fire", "Thunder"], stats: { ...FG.enemies.voidSpawn.stats, hp: 740 },
   moves: [
-    { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy" },
+    { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy", effects: [{ type: "dispel", count: 1 }] },
     { name: "Lulling Siphon", damageType: "magic", power: 60, element: "Dark", target: "enemy", effects: [{ type: "buff", id: "asleep", duration: 1, chance: 30 }] },
   ] };
 // Right-hand Void Spawn of wave 2: sturdier (740 HP) than the fragile wave-1 pair.
 // Right Void Spawn of wave 2 also sturdier; it hardens its allies' DEF and MDEF.
-FG.enemies.voidSpawnGuard = { ...FG.enemies.voidSpawn, stats: { ...FG.enemies.voidSpawn.stats, hp: 740 },
+FG.enemies.voidSpawnGuard = { ...FG.enemies.voidSpawn, habit: undefined, stats: { ...FG.enemies.voidSpawn.stats, hp: 740 },
   moves: [
     { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy" },
     { name: "Void Ward", target: "self", effects: [{ type: "statMod", stat: "def", value: 0.2, duration: 2, to: "allies" }, { type: "statMod", stat: "mdef", value: 0.2, duration: 2, to: "allies" }] },
@@ -163,16 +179,16 @@ FG.enemies.voidSpawnGuard = { ...FG.enemies.voidSpawn, stats: { ...FG.enemies.vo
 // Everything is weak to Fire and Dark, with thick DEF and thin MDEF (magic melts it). Lots of small hits and frost that chips
 // the whole party: every hit on Godking gives the attacker [Dread], every HP lost fills Saffra's [Pyre], and a crowd of small
 // monsters is what Flare and Ashfall are for. The Matron's Deep Freeze is a big magic hit: Provoke it onto Godking (high MDEF).
-FG.enemies.frostMite = {
-  name: "Frost Mite", weaknesses: ["Fire", "Dark"],
+FG.enemies.frostMite = {   // Brawlers: a pack of small hits on whoever hit them last (counters, Ripostes and Shields shine)
+  name: "Frost Mite", weaknesses: ["Fire", "Dark"], habit: "brawler",
   stats: { hp: 360, atk: 118, matk: 80, def: 170, mdef: 55, spd: 112 },
   moves: [
     { name: "Nip", damageType: "physical", power: 60, element: "Water", target: "enemy" },
     { name: "Chill Bite", damageType: "physical", power: 50, element: "Water", target: "enemy", effects: [{ type: "statMod", stat: "spd", value: -0.1, duration: 2 }] },
   ],
 };
-FG.enemies.icicleBat = {
-  name: "Icicle Bat", weaknesses: ["Fire", "Dark"],
+FG.enemies.icicleBat = {   // Hunters: dive on the most wounded ally
+  name: "Icicle Bat", weaknesses: ["Fire", "Dark"], habit: "hunter",
   stats: { hp: 560, atk: 135, matk: 120, def: 180, mdef: 70, spd: 118 },
   moves: [
     { name: "Icicle Dive", damageType: "physical", power: 75, element: "Water", target: "enemy" },
@@ -180,21 +196,21 @@ FG.enemies.icicleBat = {
   ],
 };
 // Boss: the Rime Matron. Hailstones chip everyone; Deep Freeze (announced, red) is the big hit. Below half HP: Whiteout.
-FG.enemies.rimeMatron = {
-  name: "Rime Matron", boss: true, weaknesses: ["Fire", "Dark"],
+FG.enemies.rimeMatron = {   // Hexer: Deep Freeze lands on the ally carrying the most buffs, and puts them to sleep unless a Shield holds
+  name: "Rime Matron", boss: true, weaknesses: ["Fire", "Dark"], habit: "hexer",
   stats: { hp: 2300, atk: 110, matk: 190, def: 270, mdef: 110, spd: 92 },
   moves: [
     { name: "Hailstones", damageType: "magic", power: 35, element: "Water", target: "allEnemies" },
     { name: "Frost Lance", damageType: "magic", power: 90, element: "Water", target: "enemy" },
     { name: "Hailstones", damageType: "magic", power: 35, element: "Water", target: "allEnemies" },
-    { name: "Deep Freeze", damageType: "magic", power: 260, element: "Water", target: "enemy", heavy: true },
+    { name: "Deep Freeze", damageType: "magic", power: 260, element: "Water", target: "enemy", heavy: true, effects: [{ type: "buff", id: "asleep", duration: 1, unlessShielded: true }] },
   ],
   enrage: { at: 0.5, say: "The Rime Matron calls a whiteout!",
     effects: [{ type: "statMod", stat: "spd", value: 0.15 }],
     moves: [
       { name: "Whiteout", damageType: "magic", power: 45, element: "Water", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.1, duration: 2 }] },
       { name: "Frost Lance", damageType: "magic", power: 95, element: "Water", target: "enemy" },
-      { name: "Deep Freeze", damageType: "magic", power: 270, element: "Water", target: "enemy", heavy: true },
+      { name: "Deep Freeze", damageType: "magic", power: 270, element: "Water", target: "enemy", heavy: true, effects: [{ type: "buff", id: "asleep", duration: 1, unlessShielded: true }] },
     ] },
 };
 
@@ -202,8 +218,8 @@ FG.enemies.rimeMatron = {
 // A gang of quick bandits weak to Wind and Light, low DEF and high MDEF (physical hits land better). They attack a lot:
 // every attack is a dodge and a Riposte waiting to happen, and their arrows rain on the whole party (Polar dodges those too).
 // The Captain's Deadeye Shot is announced on one ally: Cut In sends it to Polar, Waltz makes it miss.
-FG.enemies.briarBandit = {
-  name: "Briar Bandit", weaknesses: ["Wind", "Light"],
+FG.enemies.briarBandit = {   // Hunters: fast knives on the most wounded ally
+  name: "Briar Bandit", weaknesses: ["Wind", "Light"], habit: "hunter",
   stats: { hp: 560, atk: 150, matk: 60, def: 75, mdef: 160, spd: 120 },
   moves: [
     { name: "Shiv", damageType: "physical", power: 70, element: "Earth", target: "enemy" },
@@ -211,8 +227,8 @@ FG.enemies.briarBandit = {
     { name: "Dirty Kick", damageType: "physical", power: 55, element: "Earth", target: "enemy", effects: [{ type: "statMod", stat: "def", value: -0.25, duration: 2 }] },
   ],
 };
-FG.enemies.briarArcher = {
-  name: "Briar Archer", weaknesses: ["Wind", "Light"],
+FG.enemies.briarArcher = {   // Marksman: shoots your best damage dealer from the back line
+  name: "Briar Archer", weaknesses: ["Wind", "Light"], habit: "marksman",
   stats: { hp: 480, atk: 160, matk: 60, def: 60, mdef: 150, spd: 112 },
   moves: [
     { name: "Arrow", damageType: "physical", power: 75, element: "Wind", target: "enemy" },
@@ -220,8 +236,8 @@ FG.enemies.briarArcher = {
   ],
 };
 // Boss: Captain Thistle. Take Aim (it takes more damage too), then Deadeye Shot. Below half HP: faster, two shots a cycle.
-FG.enemies.captainThistle = {
-  name: "Captain Thistle", boss: true, weaknesses: ["Wind", "Light"],
+FG.enemies.captainThistle = {   // Marksman: Take Aim, then Deadeye Shot on your best damage dealer (Cover them, Shield them, or burst him while he aims)
+  name: "Captain Thistle", boss: true, weaknesses: ["Wind", "Light"], habit: "marksman",
   stats: { hp: 2350, atk: 170, matk: 80, def: 140, mdef: 210, spd: 104 },
   moves: [
     { name: "Saber Slash", damageType: "physical", power: 85, element: "Earth", target: "enemy" },
@@ -246,15 +262,75 @@ FG.enemies.captainThistle = {
 // `alpha: true` marks the fights playable in the v0.1 alpha (see data/alpha.js).
 FG.encounters = {
   // Alpha test fights (v0.1)
-  alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 28, scale: { hp: 1.4, atk: 1.45 }, background: "assets/stages/meadow-landscape.webp", backgroundPortrait: "assets/stages/meadow-portrait.webp", blurb: "Three monsters in one wave: one that puts you to sleep, one that hits hard and one that rallies the others. A good first fight.", waves: [["mossling", "boltBeetle", "galeWisp"]] },
-  alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Easy", par: 52, scale: { hp: 0.85, atk: 1.15 }, background: "assets/stages/canyon-landscape.webp", backgroundPortrait: "assets/stages/canyon-portrait.webp", blurb: "Two waves: a pair of fragile Void Spawn, then the Void Titan with two Void Spawn at its side. Read the Titan's moves before you act.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
-  desert: { name: "Sunscorched Dunes", alpha: true, difficulty: "Easy", par: 45, scale: { hp: 0.95, atk: 0.95 }, background: "assets/stages/desert-landscape.webp", backgroundPortrait: "assets/stages/desert-portrait.webp", blurb: "Two waves in the sand. Dust Scorpions leave Venom that bursts later (a Shield soaks it, and it fades if the scorpion falls). Then the Dune Tyrant: it burrows out of reach and erupts on whoever it names, its Sand Scarab shields it, and below half HP it gets angry. Everything here is weak to Water and Light.", waves: [["dustScorpion", "dustScorpion"], ["sandScarab", "duneTyrant", "mirageCobra"]] },
-  frost: { name: "Frostbite Hollow", alpha: true, difficulty: "Easy", par: 50, scale: { hp: 1, atk: 1 }, background: "assets/stages/snow-landscape.webp", backgroundPortrait: "assets/stages/snow-portrait.webp", blurb: "Two waves in the snow. A pack of Frost Mites, then the Rime Matron with two Icicle Bats: lots of small hits and frost that chips the whole party, and a Deep Freeze that hits very hard. Everything here is weak to Fire and Dark, and magic melts it.", waves: [["frostMite", "frostMite", "frostMite"], ["icicleBat", "rimeMatron", "icicleBat"]] },
-  briar: { name: "Briar Pass Ambush", alpha: true, difficulty: "Easy", par: 50, scale: { hp: 1, atk: 0.92 }, background: "assets/stages/forest-landscape.webp", backgroundPortrait: "assets/stages/forest-portrait.webp", blurb: "Bandits jump you on the pass: quick, many, and they never stop attacking. Their arrows rain on everyone, and Captain Thistle takes aim before each Deadeye Shot. Everything here is weak to Wind and Light, and shrugs off magic.", waves: [["briarBandit", "briarArcher", "briarBandit"], ["briarArcher", "captainThistle", "briarBandit"]] },
+  alphaEasy: { name: "Meadow Scuffle", alpha: true, difficulty: "Easy", par: 55, scale: { hp: 0.9, atk: 1.6 }, background: "assets/stages/meadow-landscape.webp", backgroundPortrait: "assets/stages/meadow-portrait.webp", blurb: "Read the board. The Mossling and the Bolt Beetle turn on whoever hit them last; the Gale Wisp hunts your best damage dealer. Then the Thunderhorn: it lowers its horns a turn before its Stampede hits everyone. Burst it while the horns are down, or brace.", waves: [["mossling", "boltBeetle", "galeWisp"], ["boltBeetle", "thunderhornMeadow"]] },
+  alphaHard: { name: "The Void Titan", alpha: true, difficulty: "Easy", par: 70, scale: { hp: 0.85, atk: 1.55 }, background: "assets/stages/canyon-landscape.webp", backgroundPortrait: "assets/stages/canyon-portrait.webp", blurb: "Weather the siege, strike the window. The Void Spawn go for whoever carries the most buffs and Siphon strips one: spread your buffs. The Titan's Crushing Blow hunts your best damage dealer; Gather Void leaves it exposed for a turn before Void Nova hits everyone. Everything here shrugs off physical hits and melts to magic.", waves: [["voidSpawn", "voidSpawn"], ["voidSpawnTide", "voidTitan", "voidSpawnGuard"]] },
+  desert: { name: "Sunscorched Dunes", alpha: true, difficulty: "Easy", par: 60, scale: { hp: 0.7, atk: 1.15 }, background: "assets/stages/desert-landscape.webp", backgroundPortrait: "assets/stages/desert-portrait.webp", blurb: "Tempo and delayed damage. Dust Scorpions sting your most wounded ally with Venom that bursts later (a Shield soaks it, and it fades if the scorpion falls). Then the Dune Tyrant: it burrows out of reach and erupts on whoever hit it last, its Sand Scarab shields it, and the Mirage Cobra hunts your best damage dealer. Everything here is weak to Water and Light.", waves: [["dustScorpion", "dustScorpion"], ["sandScarab", "duneTyrant", "mirageCobra"]] },
+  frost: { name: "Frostbite Hollow", alpha: true, difficulty: "Easy", par: 65, scale: { hp: 0.75, atk: 1.15 }, background: "assets/stages/snow-landscape.webp", backgroundPortrait: "assets/stages/snow-portrait.webp", blurb: "Many small hits, one great freeze. A pack of Frost Mites turns on whoever hits them (counters and Ripostes feast here). Then the Rime Matron with two Icicle Bats that dive on your most wounded: her Deep Freeze lands on whoever carries the most buffs and puts them to sleep unless a Shield holds. Everything here is weak to Fire and Dark, and magic melts it.", waves: [["frostMite", "frostMite", "frostMite"], ["icicleBat", "rimeMatron", "icicleBat"]] },
+  briar: { name: "Briar Pass Ambush", alpha: true, difficulty: "Easy", par: 65, scale: { hp: 0.75, atk: 1.0 }, background: "assets/stages/forest-landscape.webp", backgroundPortrait: "assets/stages/forest-portrait.webp", blurb: "The duel. Bandits jump you on the pass: fast knives on your most wounded, archers on your best damage dealer. Captain Thistle takes aim at your top damage dealer, then fires a Deadeye Shot; while he aims he takes more damage. Everything here is weak to Wind and Light, and shrugs off magic.", waves: [["briarBandit", "briarArcher", "briarBandit"], ["briarArcher", "captainThistle", "briarBandit"]] },
+  sakura: { name: "Sakura Grove", alpha: true, difficulty: "Easy", par: 65, scale: { hp: 0.75, atk: 1.05 }, background: "assets/stages/sakura-landscape.webp", backgroundPortrait: "assets/stages/sakura-portrait.webp", blurb: "The debuff war. Shade Wraiths drain whoever carries the most buffs and strip one; the Petal Kitsune weakens the whole party, bewitches your best-buffed ally, hides behind a Veil of blossoms and gathers her tails before Nine-Tail Blaze. Cleanse, spread your buffs, keep re-applying them. The Wraiths are weak to Light and Thunder, the Kitsune to Fire and Dark.", waves: [["shadeWraithGrove", "galeWisp", "shadeWraithGrove"], ["shadeWraithGrove", "petalKitsuneGrove"]] },
+  volcano: { name: "Cinderfall Caldera", alpha: true, difficulty: "Easy", par: 65, scale: { hp: 0.75, atk: 1.45 }, background: "assets/stages/volcano-landscape.webp", backgroundPortrait: "assets/stages/volcano-portrait.webp", blurb: "A race against the heat. Ember Imps hunt your best damage dealer while a Stone Golem walls them off. Then the Magma Wyrm: it hardens its scales, and every cycle it stokes the caldera (its damage rises for good) before it Erupts over everyone. Win fast. Everything here is weak to Water and Earth.", waves: [["emberImpCaldera", "stoneGolemCaldera", "emberImpCaldera"], ["emberImpCaldera", "magmaWyrmCaldera"]] },
   meadow:  { name: "Meadow Skirmish", waves: [["mossling", "galeWisp"]] },
   cavern:  { name: "Crystal Cavern",  waves: [["emberImp", "stoneGolem", "boltBeetle"], ["shadeWraith", "mossling", "galeWisp"]] },
   titan:   { name: "Void Titan (old)", waves: [["voidTitan"]] },
   swarm:   { name: "Wild Swarm",      waves: [["mossling", "galeWisp", "emberImp"], ["boltBeetle", "shadeWraith"]] },
+};
+
+// ---- Sakura Grove: "the debuff war" (docs/BATTLE_DESIGN.md) ----
+// Everything here weakens you, strips your buffs and hides behind blossoms. Cleanse, spread your buffs, keep re-applying them,
+// and break the Veil. The Shade Wraiths are weak to Light and Thunder, the Kitsune to Fire and Dark.
+FG.enemies.shadeWraithGrove = {   // Hexer: Soul Drain on whoever carries the most buffs, and it strips one
+  name: "Shade Wraith", art: "shadeWraith", weaknesses: ["Light", "Thunder"], habit: "hexer",
+  stats: { hp: 780, atk: 64, matk: 175, def: 100, mdef: 170, spd: 108 },
+  moves: [
+    { name: "Soul Drain", damageType: "magic", power: 95, element: "Dark", target: "enemy", effects: [{ type: "dispel", count: 1 }] },
+    { name: "Wail", damageType: "magic", power: 50, element: "Dark", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.1, duration: 2 }] },
+    { name: "Soul Drain", damageType: "magic", power: 95, element: "Dark", target: "enemy", effects: [{ type: "dispel", count: 1 }] },
+  ],
+};
+// The grove's guardian. Petal Storm weakens the party, Bewitch strips two buffs from the most buffed, Blossom Veil shields her,
+// and her tails gather (she takes more damage) before Nine-Tail Blaze sweeps everyone. Same art as Ascension's Kitsune.
+FG.enemies.petalKitsuneGrove = {
+  name: "Petal Kitsune", boss: true, art: "petalKitsune", weaknesses: ["Fire", "Dark"], habit: "hexer",
+  stats: { hp: 1800, atk: 110, matk: 175, def: 130, mdef: 170, spd: 108 },
+  moves: [
+    { name: "Petal Storm", damageType: "magic", power: 45, element: "Wind", target: "allEnemies", effects: [{ type: "statMod", stat: "atk", value: -0.15, duration: 2 }, { type: "statMod", stat: "matk", value: -0.15, duration: 2 }] },
+    { name: "Bewitch", damageType: "magic", power: 70, element: "Fire", target: "enemy", effects: [{ type: "dispel", count: 2 }] },
+    { name: "Blossom Veil", target: "self", effects: [{ type: "shield", power: 100, scale: "matk" }] },
+    { name: "Gathering Tails", target: "self", effects: [{ type: "damageTaken", value: 0.25, duration: 1, to: "self" }] },
+    { name: "Nine-Tail Blaze", damageType: "magic", power: 110, element: "Fire", target: "allEnemies", heavy: true },
+  ],
+};
+
+// ---- Cinderfall Caldera: "the race against the heat" ----
+// Glass-cannon Ember Imps hunt your best damage dealer, a Stone Golem walls them; the Magma Wyrm hardens its scales and the
+// caldera heats up every cycle (its damage keeps rising): win fast. Everything is weak to Water and Earth.
+FG.enemies.emberImpCaldera = {   // Marksman, fragile: kill it first or Cover your damage dealer
+  name: "Ember Imp", art: "emberImp", weaknesses: ["Water", "Earth"], habit: "marksman",
+  stats: { hp: 560, atk: 75, matk: 170, def: 70, mdef: 130, spd: 110 },
+  moves: [
+    { name: "Flame Dart", damageType: "magic", power: 100, element: "Fire", target: "enemy" },
+    { name: "Cinder Burst", damageType: "magic", power: 55, element: "Fire", target: "allEnemies" },
+  ],
+};
+FG.enemies.stoneGolemCaldera = {   // Brawler, armored: thick DEF, thin MDEF; magic or shred to break it
+  name: "Stone Golem", art: "stoneGolem", weaknesses: ["Water", "Earth"], habit: "brawler",
+  stats: { hp: 1100, atk: 120, matk: 80, def: 260, mdef: 80, spd: 80 },
+  moves: [
+    { name: "Rock Slam", damageType: "physical", power: 110, element: "Earth", target: "enemy" },
+    { name: "Bulwark", target: "self", effects: [{ type: "statMod", stat: "def", value: 0.3, duration: 2, to: "allies" }] },
+    { name: "Earthshaker", damageType: "physical", power: 60, element: "Earth", target: "allEnemies" },
+  ],
+};
+FG.enemies.magmaWyrmCaldera = {   // Brawler; Stoke the Caldera raises its damage for good (stacks each cycle): the fight is a race
+  name: "Magma Wyrm", boss: true, art: "magmaWyrm", weaknesses: ["Water", "Earth"], habit: "brawler",
+  stats: { hp: 2000, atk: 160, matk: 160, def: 220, mdef: 140, spd: 90 },
+  moves: [
+    { name: "Lava Spit", damageType: "magic", power: 85, element: "Fire", target: "enemy" },
+    { name: "Molten Scales", target: "self", effects: [{ type: "statMod", stat: "def", value: 0.3, duration: 2, to: "self" }, { type: "statMod", stat: "mdef", value: 0.3, duration: 2, to: "self" }] },
+    { name: "Tail Lash", damageType: "physical", power: 95, element: "Earth", target: "enemy" },
+    { name: "Stoke the Caldera", target: "self", effects: [{ type: "stacks", id: "heat", count: 1 }, { type: "damageTaken", value: 0.25, duration: 1, to: "self" }] },
+    { name: "Eruption", damageType: "magic", power: 100, element: "Fire", target: "allEnemies", heavy: true },
+  ],
 };
 
 // ---- Hard tier ----
@@ -264,9 +340,10 @@ FG.encounters = {
 // its own par, blurb and extra tips. Built by FG.buildHardFights() below; scores, logs and replays treat it as its own fight.
 FG.HARD_FIGHTS = {
   alphaEasy: {
-    scale: { hp: 2.2, atk: 2.2, def: 1.15, spd: 1.05 }, par: 55,
-    blurb: "The meadow fights back: tougher monsters, spores that slow you, a Beetle whose Static Jolt can paralyze, and a Wisp that shreds DEF.",
-    tips: ["Hard: Rally Hum is +40% now and lasts 3 turns. The Beetle has to go first.", "Hard: Tattering Gale lowers DEF by 20%. Cover or Shield whoever it targets."],
+    scale: { hp: 1.05, atk: 1.9, def: 1.1, spd: 1.05 }, par: 80,
+    blurb: "The meadow fights back: spores that put whoever hits the Mossling to sleep, a Beetle whose Static Jolt can paralyze, a Wisp that shreds your best damage dealer's DEF, and a Thunderhorn that enrages and Stampedes twice a cycle.",
+    tips: ["Hard: Rally Hum is +40% now and lasts 3 turns. Each Beetle has to go early.", "Hard: Tattering Gale lowers DEF by 20% on whoever has dealt the most damage. Cover or Shield them.",
+      "Hard: below half HP the Thunderhorn enrages: Lower Horns and Stampede twice per cycle. Keep a Shield, DEF Up or DMG Res ready for each, or burst it while its horns are down."],
     enemies: {
       mossling: { hardNote: "Spore Shot slows; Drowsy Spores puts to sleep half the time.", moves: [
         { name: "Spore Shot", damageType: "magic", power: 80, element: "Earth", target: "enemy", effects: [{ type: "statMod", stat: "spd", value: -0.15, duration: 2 }] },
@@ -278,6 +355,23 @@ FG.HARD_FIGHTS = {
         { name: "Whirlwind", damageType: "magic", power: 45, element: "Wind", target: "allEnemies" },
         { name: "Tattering Gale", damageType: "magic", power: 75, element: "Wind", target: "enemy", effects: [{ type: "statMod", stat: "def", value: -0.2, duration: 2 }] },
       ] },
+      thunderhornMeadow: { hardNote: "Thunderclap can paralyze; below half HP it enrages and Stampedes twice a cycle.",
+        moves: [
+          { name: "Horn Charge", damageType: "physical", power: 95, element: "Thunder", target: "enemy" },
+          { name: "Rally Hum", target: "self", effects: [{ type: "damageDealt", value: 0.3, duration: 2, to: "allies" }] },
+          { name: "Thunderclap", damageType: "magic", power: 50, element: "Thunder", target: "allEnemies", effects: [{ type: "buff", id: "paralyzed", duration: 1, chance: 20 }] },
+          { name: "Lower Horns", target: "self", effects: [{ type: "damageTaken", value: 0.25, duration: 1, to: "self" }] },
+          { name: "Stampede", damageType: "physical", power: 180, element: "Thunder", target: "allEnemies", heavy: true },
+        ],
+        enrage: { at: 0.5, say: "Thunderhorn crackles with fury!", effects: [{ type: "statMod", stat: "spd", value: 0.15 }],
+          moves: [
+            { name: "Lower Horns", target: "self", effects: [{ type: "damageTaken", value: 0.25, duration: 1, to: "self" }] },
+            { name: "Stampede", damageType: "physical", power: 180, element: "Thunder", target: "allEnemies", heavy: true },
+            { name: "Horn Charge", damageType: "physical", power: 110, element: "Thunder", target: "enemy" },
+            { name: "Lower Horns", target: "self", effects: [{ type: "damageTaken", value: 0.25, duration: 1, to: "self" }] },
+            { name: "Stampede", damageType: "physical", power: 180, element: "Thunder", target: "allEnemies", heavy: true },
+            { name: "Thunderclap", damageType: "magic", power: 55, element: "Thunder", target: "allEnemies" },
+          ] } },
       boltBeetle: { hardNote: "Rally Hum is stronger and longer; Static Jolt can paralyze.", moves: [
         { name: "Shock Ram", damageType: "physical", power: 80, element: "Thunder", target: "enemy" },
         { name: "Rally Hum", target: "self", effects: [{ type: "damageDealt", value: 0.4, duration: 3, to: "allies" }] },
@@ -286,15 +380,15 @@ FG.HARD_FIGHTS = {
     },
   },
   alphaHard: {
-    scale: { hp: 1.33, atk: 2.38, def: 1.15, spd: 1.05 }, par: 90,
+    scale: { hp: 1.0, atk: 2.2, def: 1.1, spd: 1.05 }, par: 100,
     blurb: "The Titan wakes up properly: Siphons that weaken, a Ward that shields the Titan, and below 40% HP it enrages and fires Void Nova twice a cycle.",
     tips: ["Hard: below 40% HP the Titan enrages. Void Nova comes twice per cycle: keep a Brace, Unyielding or Shield ready for each.", "Hard: Void Ward also shields the Titan. Kill the right Void Spawn early."],
     enemies: {
       voidSpawn: { hardNote: "Siphon also lowers ATK and MATK.", moves: [
-        { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy", effects: [{ type: "statMod", stat: "atk", value: -0.1, duration: 2 }, { type: "statMod", stat: "matk", value: -0.1, duration: 2 }] },
+        { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy", effects: [{ type: "dispel", count: 1 }, { type: "statMod", stat: "atk", value: -0.1, duration: 2 }, { type: "statMod", stat: "matk", value: -0.1, duration: 2 }] },
       ] },
       voidSpawnTide: { hardNote: "Lulling Siphon puts to sleep more often.", moves: [
-        { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy", effects: [{ type: "statMod", stat: "atk", value: -0.1, duration: 2 }, { type: "statMod", stat: "matk", value: -0.1, duration: 2 }] },
+        { name: "Siphon", damageType: "magic", power: 85, element: "Dark", target: "enemy", effects: [{ type: "dispel", count: 1 }, { type: "statMod", stat: "atk", value: -0.1, duration: 2 }, { type: "statMod", stat: "matk", value: -0.1, duration: 2 }] },
         { name: "Lulling Siphon", damageType: "magic", power: 60, element: "Dark", target: "enemy", effects: [{ type: "buff", id: "asleep", duration: 1, chance: 50 }] },
       ] },
       voidSpawnGuard: { hardNote: "Void Ward also shields the Titan.", moves: [
@@ -313,7 +407,7 @@ FG.HARD_FIGHTS = {
     },
   },
   desert: {
-    scale: { hp: 1.22, atk: 1.83, def: 1.1, spd: 1.05 }, par: 82,
+    scale: { hp: 0.9, atk: 1.65, def: 1.1, spd: 1.05 }, par: 100,
     blurb: "The dunes at full heat: nastier Venom, a Scarab whose shield is thicker, a Cobra that bites harder out of its haze, and a Tyrant that enrages earlier.",
     tips: ["Hard: the Tyrant enrages at 60% HP, and its enraged Tail Sweep leaves Venom on everyone.", "Hard: Heat Haze also makes the Cobra hit 30% harder on its next move."],
     enemies: {
@@ -345,7 +439,7 @@ FG.HARD_FIGHTS = {
   },
 };
 FG.HARD_FIGHTS.frost = {
-  scale: { hp: 1.36, atk: 1.94, def: 1.1, spd: 1.05 }, par: 84,
+  scale: { hp: 0.95, atk: 1.75, def: 1.1, spd: 1.05 }, par: 100,
   blurb: "The hollow freezes over: Mites that bite deeper, Bats whose breath slows, and a Matron who calls the whiteout earlier and freezes harder.",
   tips: ["Hard: the Matron enrages at 60% HP, and her Deep Freeze also lowers MDEF. Provoke it onto Godking or Shield whoever it names.", "Hard: Frost Breath slows the whole party. Kill the Bats before they stack it."],
   enemies: {
@@ -363,12 +457,12 @@ FG.HARD_FIGHTS.frost = {
         moves: [
           { name: "Whiteout", damageType: "magic", power: 50, element: "Water", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.15, duration: 2 }] },
           { name: "Frost Lance", damageType: "magic", power: 100, element: "Water", target: "enemy" },
-          { name: "Deep Freeze", damageType: "magic", power: 280, element: "Water", target: "enemy", heavy: true, effects: [{ type: "statMod", stat: "mdef", value: -0.2, duration: 2 }] },
+          { name: "Deep Freeze", damageType: "magic", power: 280, element: "Water", target: "enemy", heavy: true, effects: [{ type: "buff", id: "asleep", duration: 1, unlessShielded: true }, { type: "statMod", stat: "mdef", value: -0.2, duration: 2 }] },
         ] } },
   },
 };
 FG.HARD_FIGHTS.briar = {
-  scale: { hp: 1.21, atk: 1.61, def: 1.1, spd: 1.05 }, par: 80,
+  scale: { hp: 0.9, atk: 1.25, def: 1.1, spd: 1.05 }, par: 100,
   blurb: "The whole gang turns out: Bandits that kick harder, Archers whose arrows slow, and a Captain who aims longer and draws his second pistol sooner.",
   tips: ["Hard: Take Aim is +60% now. Cut In or Cover whoever Deadeye Shot names, or save Bullet Ballet's Waltz for it.", "Hard: Arrow Rain slows the whole party. The Archers are fragile: take them out early."],
   enemies: {
@@ -402,30 +496,31 @@ FG.HARD_FIGHTS.briar = {
 // the Hard scale) and a Chaos Orb on the boss (`orb`, see the Chaos Orb in js/engine/battle.js): a countdown of actions to its
 // Cataclysm, which wipes a party that has not prepared for it (Shields, buffs, heals held back, Cover, dodges), and a crack bar
 // filled by hits on the carrier's weaknesses (shatter it to Stagger the carrier).
+//   multLastWave: true = `mult` only on the last wave (where the boss and its orb are); earlier waves play as on Hard
 //   orb: { carrier (enemy id; default: the boss), countdown (actions), crack (share of the carrier's Max HP), crackBy (what cracks it,
 //          see orbDamage in battle.js; default { weak: 1 }), crackText ("... on <carrier>", for the tooltip), cataclysm }
 //   cataclysm: { name, say, moves (enemy moves, played in order), purge, sleepUnshielded }: see `cataclysm` in battle.js
 // Tuned so the in-game Auto (FG.smartChoose) rarely wins on Chaos (Easy: Auto wins every time; Hard: about 60% of teams).
 FG.CHAOS_FIGHTS = {
-  alphaEasy: { tip: "Chaos: the orb rides the Bolt Beetle and only Burn, Venom and Rat explosions on it crack it (Saffra, Jello). Stampede Hum takes half of everyone's Max HP and doubles every enemy's damage for 2 turns: shatter it first, or have Shields and DMG Res up. If the Beetle falls, the orb jumps to another monster.", mult: { hp: 1.3, atk: 1.3, spd: 1.1 }, par: 66,
-    orb: { carrier: "boltBeetle", countdown: 14, crack: 0.12, crackBy: { dot: 1, rats: 1 }, crackText: "Burn, Venom and Rat explosions on",
-      cataclysm: { name: "Stampede Hum", say: "The meadow stampedes!",
-        moves: [{ name: "Stampede", damageType: "physical", maxHpShare: 0.5, element: "Earth", target: "allEnemies", heavy: true },
-          { name: "Stampede Hum", target: "self", effects: [{ type: "damageDealt", value: 1, duration: 2, to: "allies" }] }] } } },
-  alphaHard: { tip: "Chaos: only counters, follow-ups, Ripostes and Pyre Ward flares crack the Titan's orb (Knotanother, DRLa, Polar, Saffra). Event Horizon wipes every Shield and generic buff your party has, then takes 85% of everyone's Max HP: be at full HP, keep DMG Res up, and heal right after.", mult: { hp: 1.2, atk: 1.2, spd: 1.1 }, par: 108,
-    orb: { countdown: 16, crack: 0.09, crackBy: { reaction: 1 }, crackText: "counters, follow-ups, Ripostes and Pyre Ward flares on",
+  alphaEasy: { tip: "Chaos: the orb rides the Thunderhorn in the second wave. Afflictions (Burn, Venom, Rat explosions, Dread spent) and Teamwork (hits boosted by another ally's buff or debuff) crack it fully; every other hit chips it. Thundering Herd takes half of everyone's Max HP and doubles every enemy's damage for 2 turns: shatter it first, or have Shields and DMG Res up.", mult: { hp: 1.2, atk: 1.25, spd: 1.05 }, multLastWave: true, par: 90,
+    orb: { countdown: 16, crack: 0.15, crackBy: { families: ["afflictions", "teamwork"], fallback: 0.15 },
+      cataclysm: { name: "Thundering Herd", say: "The whole meadow stampedes!",
+        moves: [{ name: "Thundering Herd", damageType: "physical", maxHpShare: 0.5, element: "Thunder", target: "allEnemies", heavy: true },
+          { name: "War Hum", target: "self", effects: [{ type: "damageDealt", value: 1, duration: 2, to: "allies" }] }] } } },
+  alphaHard: { tip: "Chaos: the Titan's orb cracks fully from Exploits (hits on a weakness, natural or implanted) and Teamwork (hits boosted by another ally's buff or debuff); other hits only chip it. Event Horizon wipes every Shield and generic buff your party has, then takes 75% of everyone's Max HP: be at full HP, keep DMG Res up, and heal right after.", mult: { hp: 1.1, atk: 1.05, spd: 1.05 }, multLastWave: true, par: 100,
+    orb: { countdown: 20, crack: 0.15, crackBy: { families: ["exploits", "teamwork"], fallback: 0.15 },
       cataclysm: { name: "Event Horizon", say: "The Void swallows the light!", purge: true,
-        moves: [{ name: "Event Horizon", damageType: "magic", maxHpShare: 0.85, element: "Dark", target: "allEnemies", heavy: true }] } } },
-  desert: { tip: "Chaos: hits on the Tyrant's Water and Light weaknesses crack its orb (DRLa, Jello, Oarebt). Quicksand takes 80% of everyone's Max HP and leaves a huge Venom that bursts 2 turns later: a wipe unless you shatter the orb first. If it lands, Shield or heal before the burst, or kill the Tyrant (its Venom fades with it).", mult: { hp: 1.2, atk: 1.2, spd: 1.1 }, par: 98,
-    orb: { countdown: 16, crack: 0.2, crackBy: { weak: 1 }, crackText: "Water and Light hits on",
+        moves: [{ name: "Event Horizon", damageType: "magic", maxHpShare: 0.75, element: "Dark", target: "allEnemies", heavy: true }] } } },
+  desert: { tip: "Chaos: the Tyrant's orb cracks fully from Exploits (hits on a weakness: everything here is weak to Water and Light, and an implant adds one) and Defiance (enemy attacks dodged, Covered or soaked whole by a Shield); other hits only chip it. Quicksand takes 70% of everyone's Max HP and leaves a huge Venom that bursts 2 turns later: a wipe unless you shatter the orb first. If it lands, Shield or heal before the burst, or kill the Tyrant (its Venom fades with it).", mult: { hp: 1.05, atk: 1.15, spd: 1.05 }, multLastWave: true, par: 100,
+    orb: { countdown: 20, crack: 0.14, crackBy: { families: ["exploits", "defiance"], fallback: 0.15, deny: 0.1 },
       cataclysm: { name: "Quicksand", say: "The dunes swallow everything!",
-        moves: [{ name: "Quicksand", damageType: "physical", maxHpShare: 0.8, element: "Earth", target: "allEnemies", heavy: true, effects: [{ type: "venom", power: 380, duration: 2, replace: true }] }] } } },
-  frost: { tip: "Chaos: Fire and Dark hits crack the Matron's orb, and Burn ticks crack it twice as hard (Saffra, Godking). Absolute Zero takes 70% of everyone's Max HP, and anyone without a Shield up falls asleep: shatter it, or Shield the party before it lands.", mult: { hp: 1.45, atk: 1.5, spd: 1.1 }, par: 96,
-    orb: { countdown: 16, crack: 0.15, crackBy: { elements: ["Fire", "Dark"], dot: 2 }, crackText: "Fire and Dark hits (Burn counts double) on",
+        moves: [{ name: "Quicksand", damageType: "physical", maxHpShare: 0.7, element: "Earth", target: "allEnemies", heavy: true, effects: [{ type: "venom", power: 300, duration: 2, replace: true }] }] } } },
+  frost: { tip: "Chaos: the Matron's orb cracks fully from Afflictions (Burn, Venom, Rat explosions, Dread spent) and Reactions (counters, follow-ups, Ripostes, Pyre Ward flares); other hits only chip it. Absolute Zero takes 70% of everyone's Max HP, and anyone without a Shield up falls asleep: shatter it, or Shield the party before it lands.", mult: { hp: 1.1, atk: 1.1, spd: 1.05 }, multLastWave: true, par: 100,
+    orb: { countdown: 20, crack: 0.15, crackBy: { families: ["afflictions", "reactions"], fallback: 0.15 },
       cataclysm: { name: "Absolute Zero", say: "Everything freezes!", sleepUnshielded: true,
         moves: [{ name: "Absolute Zero", damageType: "magic", maxHpShare: 0.7, element: "Water", target: "allEnemies", heavy: true }] } } },
-  briar: { tip: "Chaos: the Captain's orb cracks a little each time his crew is denied: an attack dodged, taken by a Cover or Cut In, or soaked whole by a Shield (Polar, Soloko, Knotanother). Execution fires two shots of 130% Max HP at your two lowest-HP allies: shatter it, or have Cut In, Cover, Waltz or big Shields ready.", mult: { hp: 1.5, atk: 1.43, spd: 1.1 }, par: 96,
-    orb: { countdown: 16, crack: 1, crackBy: { deny: 0.06 }, crackText: "attacks dodged, Covered or fully Shielded against your party, from",
+  briar: { tip: "Chaos: the Captain's orb cracks fully from Defiance (an attack dodged, taken by a Cover or Cut In, or soaked whole by a Shield: a share of the bar each) and Reactions (counters, follow-ups, Ripostes, Pyre Ward flares); other hits only chip it. Execution fires two shots of 130% Max HP at your two lowest-HP allies: shatter it, or have Cut In, Cover, Waltz or big Shields ready.", mult: { hp: 1.05, atk: 1.05, spd: 1.05 }, multLastWave: true, par: 100,
+    orb: { countdown: 20, crack: 0.15, crackBy: { families: ["defiance", "reactions"], fallback: 0.15, deny: 0.08 },
       cataclysm: { name: "Execution", say: "Captain Thistle: \"Line them up!\"",
         moves: [{ name: "Execution", damageType: "physical", maxHpShare: 1.3, element: "Earth", target: "lowest", count: 2, heavy: true }] } } },
 };
@@ -442,9 +537,79 @@ FG.buildHardFights = () => {
     if (!c) continue;
     const hard = FG.encounters[`${id}Hard`], scale = { ...hard.scale };
     for (const [k, m] of Object.entries(c.mult)) scale[k] = Math.round((scale[k] || 1) * m * 100) / 100;
-    FG.encounters[`${id}Chaos`] = { ...hard, chaos: true, difficulty: "Chaos", par: c.par, scale, orb: c.orb, hardTips: [FG.CHAOS_TIP, ...(c.tip ? [c.tip] : []), ...hard.hardTips] };
+    // multLastWave: the stronger stats only on the last wave (the orb's), earlier waves as on Hard
+    const waveScale = c.multLastWave ? hard.waves.map((w, i) => (i === hard.waves.length - 1 ? scale : hard.scale)) : undefined;
+    FG.encounters[`${id}Chaos`] = { ...hard, chaos: true, difficulty: "Chaos", par: c.par, scale, ...(waveScale && { waveScale }), orb: c.orb, hardTips: [FG.CHAOS_TIP, ...(c.tip ? [c.tip] : []), ...hard.hardTips] };
   }
 };
+FG.HARD_FIGHTS.sakura = {
+  scale: { hp: 0.85, atk: 1.5, def: 1.1, spd: 1.05 }, par: 100,
+  blurb: "The grove turns on you: Wails that slow, Bewitch that strips more, and below half HP the Kitsune blazes twice a cycle.",
+  tips: ["Hard: below half HP the Kitsune enrages: Gathering Tails and Nine-Tail Blaze twice a cycle. Burst her while the tails gather, or Shield and heal through.",
+    "Hard: Bewitch strips three buffs. Spread your buffs over the party instead of stacking them on your carry."],
+  enemies: {
+    shadeWraithGrove: { hardNote: "Wail slows harder and lowers MDEF.", moves: [
+      { name: "Soul Drain", damageType: "magic", power: 100, element: "Dark", target: "enemy", effects: [{ type: "dispel", count: 1 }] },
+      { name: "Wail", damageType: "magic", power: 55, element: "Dark", target: "allEnemies", effects: [{ type: "statMod", stat: "spd", value: -0.15, duration: 2 }, { type: "statMod", stat: "mdef", value: -0.15, duration: 2 }] },
+      { name: "Soul Drain", damageType: "magic", power: 100, element: "Dark", target: "enemy", effects: [{ type: "dispel", count: 1 }] },
+    ] },
+    petalKitsuneGrove: { hardNote: "Bewitch strips three buffs; enrages below half HP and blazes twice a cycle.",
+      moves: [
+        { name: "Petal Storm", damageType: "magic", power: 50, element: "Wind", target: "allEnemies", effects: [{ type: "statMod", stat: "atk", value: -0.2, duration: 2 }, { type: "statMod", stat: "matk", value: -0.2, duration: 2 }] },
+        { name: "Bewitch", damageType: "magic", power: 75, element: "Fire", target: "enemy", effects: [{ type: "dispel", count: 3 }] },
+        { name: "Blossom Veil", target: "self", effects: [{ type: "shield", power: 120, scale: "matk" }] },
+        { name: "Gathering Tails", target: "self", effects: [{ type: "damageTaken", value: 0.25, duration: 1, to: "self" }] },
+        { name: "Nine-Tail Blaze", damageType: "magic", power: 160, element: "Fire", target: "allEnemies", heavy: true },
+      ],
+      enrage: { at: 0.5, say: "The Kitsune's tails blaze!", effects: [{ type: "statMod", stat: "spd", value: 0.15 }],
+        moves: [
+          { name: "Gathering Tails", target: "self", effects: [{ type: "damageTaken", value: 0.25, duration: 1, to: "self" }] },
+          { name: "Nine-Tail Blaze", damageType: "magic", power: 160, element: "Fire", target: "allEnemies", heavy: true },
+          { name: "Bewitch", damageType: "magic", power: 75, element: "Fire", target: "enemy", effects: [{ type: "dispel", count: 3 }] },
+          { name: "Gathering Tails", target: "self", effects: [{ type: "damageTaken", value: 0.25, duration: 1, to: "self" }] },
+          { name: "Nine-Tail Blaze", damageType: "magic", power: 160, element: "Fire", target: "allEnemies", heavy: true },
+          { name: "Petal Storm", damageType: "magic", power: 55, element: "Wind", target: "allEnemies", effects: [{ type: "statMod", stat: "atk", value: -0.2, duration: 2 }, { type: "statMod", stat: "matk", value: -0.2, duration: 2 }] },
+        ] } },
+  },
+};
+FG.HARD_FIGHTS.volcano = {
+  scale: { hp: 0.95, atk: 1.75, def: 1.1, spd: 1.05 }, par: 100,
+  blurb: "The caldera boils: Imps that burst harder, a Golem that hardens the whole line, and below half HP the Wyrm stokes and erupts twice a cycle.",
+  tips: ["Hard: below half HP the Wyrm enrages: Stoke and Eruption twice a cycle, and its Heat keeps rising. Bring burst, or the race is lost.",
+    "Hard: Bulwark raises every enemy's DEF. Magic, shred (Marked, Fired Up) or Water and Earth weaknesses cut through."],
+  enemies: {
+    magmaWyrmCaldera: { hardNote: "Enrages below half HP: stokes and erupts twice a cycle.",
+      moves: [
+        { name: "Lava Spit", damageType: "magic", power: 90, element: "Fire", target: "enemy" },
+        { name: "Molten Scales", target: "self", effects: [{ type: "statMod", stat: "def", value: 0.4, duration: 2, to: "self" }, { type: "statMod", stat: "mdef", value: 0.4, duration: 2, to: "self" }] },
+        { name: "Tail Lash", damageType: "physical", power: 100, element: "Earth", target: "enemy" },
+        { name: "Stoke the Caldera", target: "self", effects: [{ type: "stacks", id: "heat", count: 1 }, { type: "damageTaken", value: 0.25, duration: 1, to: "self" }] },
+        { name: "Eruption", damageType: "magic", power: 150, element: "Fire", target: "allEnemies", heavy: true },
+      ],
+      enrage: { at: 0.5, say: "The caldera roars!", effects: [{ type: "statMod", stat: "spd", value: 0.15 }],
+        moves: [
+          { name: "Stoke the Caldera", target: "self", effects: [{ type: "stacks", id: "heat", count: 1 }, { type: "damageTaken", value: 0.25, duration: 1, to: "self" }] },
+          { name: "Eruption", damageType: "magic", power: 150, element: "Fire", target: "allEnemies", heavy: true },
+          { name: "Tail Lash", damageType: "physical", power: 110, element: "Earth", target: "enemy" },
+          { name: "Stoke the Caldera", target: "self", effects: [{ type: "stacks", id: "heat", count: 1 }, { type: "damageTaken", value: 0.25, duration: 1, to: "self" }] },
+          { name: "Eruption", damageType: "magic", power: 150, element: "Fire", target: "allEnemies", heavy: true },
+          { name: "Lava Spit", damageType: "magic", power: 95, element: "Fire", target: "enemy" },
+        ] } },
+    emberImpCaldera: { hardNote: "Cinder Burst hits harder.", moves: [
+      { name: "Flame Dart", damageType: "magic", power: 105, element: "Fire", target: "enemy" },
+      { name: "Cinder Burst", damageType: "magic", power: 65, element: "Fire", target: "allEnemies" },
+    ] },
+  },
+};
+FG.CHAOS_FIGHTS.sakura = { tip: "Chaos: the Kitsune's orb cracks fully from Afflictions (Burn, Venom, Rat explosions, Dread spent) and Defiance (enemy attacks dodged, Covered or soaked whole by a Shield); other hits only chip it. Thousand Petals wipes every Shield and generic buff, takes 60% of everyone's Max HP and cuts ATK and MATK by 30%: shatter it, or be at full HP and cleanse right after.", mult: { hp: 1.15, atk: 1.25, spd: 1.05 }, multLastWave: true, par: 100,
+  orb: { countdown: 20, crack: 0.15, crackBy: { families: ["afflictions", "defiance"], fallback: 0.15, deny: 0.08 },
+    cataclysm: { name: "Thousand Petals", say: "The whole grove blooms at once!", purge: true,
+      moves: [{ name: "Thousand Petals", damageType: "magic", maxHpShare: 0.6, element: "Wind", target: "allEnemies", heavy: true, effects: [{ type: "statMod", stat: "atk", value: -0.3, duration: 2 }, { type: "statMod", stat: "matk", value: -0.3, duration: 2 }] }] } } };
+FG.CHAOS_FIGHTS.volcano = { tip: "Chaos: the Wyrm's orb cracks fully from Exploits (hits on a weakness: Water and Earth here, or an implant) and Reactions (counters, follow-ups, Ripostes, Pyre Ward flares); other hits only chip it. Caldera Burst takes 70% of everyone's Max HP and gives the Wyrm 2 Heat: shatter it, or have Shields and DMG Res up.", mult: { hp: 1.1, atk: 1.2, spd: 1.05 }, multLastWave: true, par: 100,
+  orb: { countdown: 20, crack: 0.15, crackBy: { families: ["exploits", "reactions"], fallback: 0.15 },
+    cataclysm: { name: "Caldera Burst", say: "The caldera bursts!",
+      moves: [{ name: "Caldera Burst", damageType: "magic", maxHpShare: 0.7, element: "Fire", target: "allEnemies", heavy: true },
+        { name: "Stoke the Caldera", target: "self", effects: [{ type: "stacks", id: "heat", count: 2 }] }] } } };
 FG.buildHardFights();
 
 // Briefing on the fight screen: tips (how to win) and a recommended team (names from FG.characters, with why).
@@ -453,14 +618,14 @@ FG.buildHardFights();
 FG.ENCOUNTER_GUIDE = {
   alphaEasy: {
     tips: [
-      "Bolt Beetle's Rally Hum powers up the other two: take it down first.",
-      "Mossling's Drowsy Spores can put an ally to sleep: they lose a turn and cannot dodge or counter. Any hit (not Burn or Venom) wakes them up.",
-      "The Bolt Beetle leads them from the middle and is weak to Light and Fire: Jello's Rats blast it and both its neighbours, Saffra burns it. Knotanother's Earth hits the Gale Wisp's weakness.",
+      "Watch who each monster aims at: the Mossling and the Bolt Beetle turn on whoever hit them last (a tank who hits them draws them), and the Gale Wisp hunts whoever has dealt the most damage. Kill the Wisp early, or Cover your damage dealer.",
+      "Bolt Beetle's Rally Hum powers up the others: take it down early. Mossling's Drowsy Spores can put its attacker to sleep; any hit (not Burn or Venom) wakes them up.",
+      "The Thunderhorn lowers its horns a turn before its Stampede hits everyone: it takes 25% more damage while they are down. Burst it then, or raise Shields, DEF Up or DMG Res for the Stampede.",
     ],
     team: [
-      { name: "Jello", why: "Rats on the Bolt Beetle in the middle: every explosion hits its Light weakness and splashes both neighbours." },
-      { name: "Mlem", why: "Zero-Day implants a Light weakness on the Mossling or the Wisp, so Jello's Rats hit all three weaknesses; Matrix Breach cracks their DEF and MDEF." },
-      { name: "Knotanother", why: "Earth hits the Gale Wisp's weakness; his counters punish their hits, and Cover keeps Jello or Mlem alive." },
+      { name: "Jello", why: "Rats in the middle hit every monster, and their Light hits the Beetles' and the Thunderhorn's weakness." },
+      { name: "Knotanother", why: "The Brawlers come to whoever hits them: his counters punish them, and Cover keeps the Wisp off your damage dealer." },
+      { name: "Erlyn", why: "Heals and DMG Res carry the party through two waves and the Stampede." },
     ],
   },
   alphaHard: {
@@ -507,16 +672,42 @@ FG.ENCOUNTER_GUIDE = {
   },
   briar: {
     tips: [
-      "The bandits are fast and attack all the time: every attack on Polar is a chance to dodge, build [Flourish] and Riposte.",
-      "Arrow Rain and Thorn Volley hit everyone, and Polar can dodge those too. Bullet Ballet's [Waltz] makes the next attack on each ally miss.",
-      "Captain Thistle takes aim, then fires Deadeye Shot at the ally its intent names (red). Cut In sends it to Polar, Cover or a Shield work too. While he aims he takes more damage: hit him then.",
+      "The Bandits stab your most wounded ally and the Archers shoot your best damage dealer: keep HP even, and Cover or Shield your carry. Every attack on Polar is a chance to dodge, build [Flourish] and Riposte.",
+      "Arrow Rain and Thorn Volley hit everyone (Polar dodges those at half his chance). Bullet Ballet's [Waltz] makes the next attack on each ally miss.",
+      "Captain Thistle takes aim at your best damage dealer, then fires Deadeye Shot (red). Nobody can dodge it, not even Polar: Cover, a Shield or [Waltz] answer it. While he aims he takes more damage: hit him then.",
       "Dirty Kick lowers DEF by 25%: tanks who rely on DEF feel it.",
       "Everything here is weak to Wind and Light, with low DEF and high MDEF: physical hits land much better than magic.",
     ],
     team: [
-      { name: "Polar", why: "This fight is made for him: endless attacks to dodge and Riposte, arrows he can dodge too, and a Deadeye Shot to Cut In for." },
+      { name: "Polar", why: "Endless small attacks to dodge and Riposte, and Waltz for the Deadeye Shot." },
       { name: "DRLa", why: "The physical damage the bandits' low DEF wants." },
-      { name: "Soloko", why: "Shields for whoever the arrows catch. (Jello or Erlyn work too.)" },
+      { name: "Knotanother", why: "Cover takes the Deadeye Shot, and every hit on him is a counter. (Soloko's Shields work too.)" },
+    ],
+  },
+  sakura: {
+    tips: [
+      "The Shade Wraiths and the Kitsune go after whoever carries the most buffs, and strip them. Spread buffs over the party, and re-apply them after a Bewitch.",
+      "Petal Storm lowers everyone's ATK and MATK: a cleanse (Erlyn's Gentle Breeze) gives your damage back.",
+      "Gathering Tails means Nine-Tail Blaze next: she takes 25% more damage until then. Burst her, or raise Shields, MDEF or DMG Res.",
+      "Blossom Veil shields her: Rats, Burn and multi-hits wear it down before your big hit lands.",
+    ],
+    team: [
+      { name: "Erlyn", why: "Cleanses Petal Storm and heals through Nine-Tail Blaze." },
+      { name: "Soloko", why: "Thunder hits the Wraiths' weakness, and Shields are not buffs a Bewitch can strip." },
+      { name: "Saffra", why: "Fire on the Kitsune's weakness, and Burn chips the Veil away." },
+    ],
+  },
+  volcano: {
+    tips: [
+      "The caldera heats up: every Stoke gives the Wyrm a stack of [Heat] (+15% damage each, for good). The longer the fight, the harder it hits: bring damage.",
+      "Stoke also leaves it exposed (+25% damage taken until its next turn): that is your burst window.",
+      "Ember Imps hunt your best damage dealer and die fast: kill them first, or Cover your carry. The Stone Golem's Bulwark hardens everyone's DEF: magic and shred go through.",
+      "Everything here is weak to Water and Earth: DRLa and Knotanother hit every weakness.",
+    ],
+    team: [
+      { name: "DRLa", why: "Water burst on every weakness, and Marked shreds the Golem and the Wyrm." },
+      { name: "Knotanother", why: "Earth on every weakness; the Brawlers come to him and his counters feed on it." },
+      { name: "Oarebt", why: "Baton Pass and Pep Talk turn the Stoke window into a kill." },
     ],
   },
 };

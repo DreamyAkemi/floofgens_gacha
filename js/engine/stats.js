@@ -33,19 +33,51 @@ FG.battleStats = state => {
     standing: state.allies.filter(a => a.alive).length, hpLeft: state.allies.reduce((s, a) => s + a.hp, 0), hpMax: state.allies.reduce((s, a) => s + a.maxHp, 0) };
 };
 
-// The final score (victories only). Three parts, never shown to the player in detail:
-//   speed     up to 6000: the fewer actions (everyone's, enemies included) compared with the fight's "par", the better
-//   survival  up to 3000: how much of the party's health is left
-//   damage    up to 2000: damage dealt compared with damage taken
-// `par` is set per encounter in data/enemies.js; otherwise it is the enemies' total health / 120.
+// The final score (victories only), out of 10,000, in three parts that do not favour a role or a playstyle
+// (docs/BATTLE_DESIGN.md, "Scoring"). Each team is judged against what that team can do, as measured with the lookahead
+// bot (tools/score-calibrate.js writes FG.SCORING in data/battle-config.js):
+//   tempo    up to 3500: actions taken against the team's par (the fight's par times its members' mean pace)
+//   safety   up to 3500: the lowest the party's HP fell, less 10 points per ally down, against what this team usually keeps
+//   mastery  up to 3000: reading the fight: telegraphed heavy hits survived, exposed windows focused, SP not wasted,
+//                        and on Chaos the orb shattered rather than suffered
+FG.SCORE_VERSION = 2;   // saved bests from another version are replaced by the next win (js/battle-board.js)
+FG.fightTier = enc => enc.chaos ? "Chaos" : enc.hardOf ? "Hard" : "Easy";
+FG.scoreInputs = state => {
+  const tr = state.track || { low: 0, falls: 0, threats: {}, windows: [], spGained: 0, spWasted: 0 };
+  const threats = Object.values(tr.threats), dead = id => { const u = state.enemies.find(e => e.id === id); return !u || !u.alive; };
+  const max = state.allies.reduce((n, a) => n + a.maxHp, 0);
+  return {
+    low: tr.low, falls: tr.falls, end: max ? state.allies.reduce((n, a) => n + (a.alive ? a.hp : 0), 0) / max : 0,
+    threats: threats.length, threatsOk: threats.filter(t => t !== "hit").length,
+    windows: tr.windows.filter(w => w.acts || (w.open && dead(w.id))).length,   // a window the party had no turn in does not count
+    windowsUsed: tr.windows.filter(w => w.open ? dead(w.id) || (w.acts && w.hits * 2 >= w.acts) : w.used).length,
+    spGained: tr.spGained, spWasted: tr.spWasted,
+    shatters: state.events.filter(e => e.type === "orb" && e.what === "shatter").length,
+    cataclysms: state.events.filter(e => e.type === "cataclysm").length,
+  };
+};
+const clamp01 = x => Math.max(0, Math.min(1, x));
 FG.battleScore = (state, st) => {
-  const enc = state.encounter || {};
-  const hp = (enc.waves || []).reduce((n, w) => n + w.reduce((m, id) => m + ((FG.enemies[id] && FG.enemies[id].stats.hp) || 0), 0), 0);
-  const par = enc.par || Math.max(8, Math.round(hp / 120));
-  const speed = Math.round(4000 * Math.min(1.5, par / Math.max(1, st.actions)));
-  const survival = Math.round(3000 * (st.hpMax ? st.hpLeft / st.hpMax : 0));
-  const damage = Math.round(2000 * st.totalDealt / Math.max(1, st.totalDealt + st.totalTaken));
-  const total = speed + survival + damage;
-  const grade = total >= 8500 ? "S" : total >= 6000 ? "A" : total >= 4500 ? "B" : total >= 3000 ? "C" : "D";
-  return { total, speed, survival, damage, grade, par };
+  const enc = state.encounter || {}, cfg = FG.SCORING, tier = FG.fightTier(enc);
+  const id = Object.keys(FG.encounters).find(k => FG.encounters[k] === enc);
+  const hp = (enc.waves || []).reduce((n, w) => n + w.reduce((m, e) => m + ((FG.enemies[e] && FG.enemies[e].stats.hp) || 0), 0), 0);
+  const fight = (id && cfg.fights[id]) || { par: enc.par || Math.max(8, Math.round(hp / 120)), low: cfg.defaultLow };
+  const names = state.allies.map(a => a.name);
+  const n = Math.max(1, names.length);   // the team: the mean of its members' pace (geometric) and guard
+  const par = Math.round(fight.par * Math.exp(names.reduce((t, x) => t + Math.log(cfg.pace[x] || 1), 0) / n));
+  const keep = Math.max(0.05, Math.min(0.9, fight.low + names.reduce((t, x) => t + (cfg.guard[x] || 0), 0) / n));   // what this team usually keeps at its lowest
+  const m = FG.scoreInputs(state);
+  const ratio = par / Math.max(1, st.actions);
+  const tempo = Math.round(cfg.parts.tempo * clamp01((ratio - cfg.tempoFloor) / (cfg.tempoFull - cfg.tempoFloor)));
+  const safety = Math.round(cfg.parts.safety * clamp01(cfg.safetyAt + (m.low - cfg.fallCost * m.falls - keep) / cfg.safetySpan));
+  const parts = [];
+  if (m.threats) parts.push(m.threatsOk / m.threats);
+  if (m.windows) parts.push(m.windowsUsed / m.windows);
+  if (m.spGained >= 3) parts.push(clamp01(1 - 2 * m.spWasted / m.spGained));
+  if (m.shatters + m.cataclysms) parts.push(m.shatters / (m.shatters + m.cataclysms));
+  const mastery = Math.round(cfg.parts.mastery * (parts.length ? parts.reduce((n, x) => n + x, 0) / parts.length : 1));
+  const total = tempo + safety + mastery;
+  const g = cfg.grades[tier];
+  const grade = total >= g[0] ? "S" : total >= g[1] ? "A" : total >= g[2] ? "B" : total >= g[3] ? "C" : "D";
+  return { total, tempo, safety, mastery, grade, par, keep, tier, inputs: m };
 };

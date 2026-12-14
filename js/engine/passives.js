@@ -313,14 +313,18 @@ FG.PASSIVES.kindling = {
 //   baseDodge / perFlourish / maxDodge  dodge chance: base + per stack (+ [Spotlight]'s dodgeBonus), never above maxDodge
 //   pity          after this many hits in a row, the next attack on him is dodged for sure
 //   hitLoss       [Flourish] lost per hit;   aoeTaken  damage multiplier for area attacks that land while [Flourish] is full
+//   aoeDodge / heavyDodge  multipliers on the chance against area attacks / telegraphed heavy hits (heavyDodge 0: no dodge, no pity)
 //   energy        energy per dodge;   riposte  { name, power, vfx }: % ATK Physical of his element (Wind) at the attacker after each of HIS dodges
 FG.PASSIVES.showoff = {
   dodgeChance(state, owner, ability, p) {
     const n = owner.stack ? owner.stack.count : 0;
     const cap = state && state.endless ? FG.Endless.tweak(state, owner, "maxDodge", p.maxDodge) : p.maxDodge;   // Gauntlet: Showstopper raises it to 80%
-    const chance = Math.min(cap, p.baseDodge + p.perFlourish * n + FG.effectSum(owner, "dodgeBonus"));
     const area = Boolean(ability.aoe) || ability.target === "allEnemies";
-    return { chance, sure: (owner.hitStreak || 0) >= p.pity, taken: area && owner.stack && n >= owner.stack.max ? p.aoeTaken : 1 };
+    let chance = Math.min(cap, p.baseDodge + p.perFlourish * n + FG.effectSum(owner, "dodgeBonus"));
+    if (area && p.aoeDodge != null) chance *= p.aoeDodge;            // area attacks are harder to slip
+    if (ability.heavy && p.heavyDodge != null) chance *= p.heavyDodge; // telegraphed heavy hits too
+    const undodgeable = ability.heavy && p.heavyDodge === 0;   // a telegraphed heavy hit lands whatever his streak
+    return { chance, sure: !undodgeable && (owner.hitStreak || 0) >= p.pity, taken: area && owner.stack && n >= owner.stack.max ? p.aoeTaken : 1 };
   },
   dodgeResult(state, owner, attacker, dodged, p) {
     if (!owner.stack) return;

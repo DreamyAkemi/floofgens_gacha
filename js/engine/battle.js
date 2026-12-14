@@ -75,6 +75,7 @@ FG.createEnemy = (id, slot, wave = 0, scale = null) => {
     stats, hp: stats.hp, maxHp: stats.hp,
     alive: true, energy: 0, effects: [], dist: B().turnDistance, moves: def.moves, moveIndex: 0, intent: null,
     ...(def.enrage ? { enrage: def.enrage } : {}),
+    ...(def.habit ? { habit: def.habit } : {}),   // targeting habit (see habitPick)
   };
 };
 
@@ -89,6 +90,8 @@ FG.startBattle = (characters, encounter, seed = 1, opts = {}) => {
     phase: "player", result: null, log: [],
     summons: [], summonSeq: 0,   // rats and other summoned helpers (see addSummon)
     events: [],   // structured events (damage, heal, ...) the UI replays; see emit()
+    track: { low: 1, falls: 0, threats: {}, windows: [], spGained: 0, spWasted: 0 },   // what the score reads (FG.battleScore): lowest party HP share, allies down, telegraphed heavy hits, enemy exposed windows, SP
+
   };
   for (const a of state.allies) a.squad = state.allies;   // so damage rules can see party-wide effects (Unyielding)
   if (opts.relic) FG.applyRelic(state, opts.relic);
@@ -101,7 +104,8 @@ FG.startBattle = (characters, encounter, seed = 1, opts = {}) => {
 };
 
 const spawnWave = state => {
-  state.enemies = state.encounter.waves[state.waveIndex].map((id, i) => FG.createEnemy(id, i, state.waveIndex, state.encounter.scale));
+  const enc = state.encounter, scale = (enc.waveScale && enc.waveScale[state.waveIndex]) || enc.scale;   // waveScale: per-wave scales (a Chaos boost on the orb's wave only)
+  state.enemies = enc.waves[state.waveIndex].map((id, i) => FG.createEnemy(id, i, state.waveIndex, scale));
   log(state, `Wave ${state.waveIndex + 1}: ${state.enemies.map(e => e.name).join(", ")}`);
   emit(state, { type: "wave", index: state.waveIndex });
   if (!state.encounter.ambush) holdEnemies(state);
@@ -168,6 +172,7 @@ FG.act = (state, key, targetId) => {
   const spRaw = state.sp - cost + (entry.ability.spGain || 0);
   if (state.endless && spRaw > FG.maxSp(state)) { const per = FG.Endless.tweak(state, unit, "spOverflow", 0);   // Gauntlet: Overflow (SP past the max becomes energy)
     if (per) { gainEnergy(unit, per * (spRaw - FG.maxSp(state))); FG.Endless.flash(state, "overflow", `+${per * (spRaw - FG.maxSp(state))} energy`); } }
+  if (state.track && entry.ability.spGain) { state.track.spGained += entry.ability.spGain; state.track.spWasted += Math.max(0, Math.min(entry.ability.spGain, spRaw - FG.maxSp(state))); }   // SP a basic attack could not bank
   state.sp = cap(spRaw, FG.maxSp(state));
   let ability = entry.ability;
   if (key === "ultimate" && ability.pyre) ability = FG.pyreAbility(unit, ability);   // Ashfall: stronger per [Pyre] spent, Full AoE at 100
@@ -182,6 +187,7 @@ FG.act = (state, key, targetId) => {
   if (ability.pyreSpent >= FG.ultCost(unit)) { const back = state.endless ? FG.Endless.tweak(state, unit, "pyreRefund", 0) : 0;   // Gauntlet: Undying Ember gives half back after a full-Pyre Ashfall
     if (back) gainPyre(state, unit, Math.round(ability.pyreSpent * back)); }
   const hits = [...new Set(state.actionHits)]; state.actionHits = null;
+  if (state.track) for (const w of state.track.windows) if (w.open) { w.acts += 1; if (hits.some(h => (h && h.id) === w.id || h === w.id)) w.hits += 1; }   // an exposed window: did this action go for it?
   runHooks(state, "allyActionEnd", unit, entry.ability, hits);
   if (entry.ability.costCycle) { unit.casts = unit.casts || {}; unit.casts[entry.ability.name] = (unit.casts[entry.ability.name] || 0) + 1; }
   else if (unit.casts) unit.casts = {};   // using anything else starts every cost cycle over
@@ -613,12 +619,19 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
   if (target.side === "ally" && !target.isSummon && hpBefore > target.hp) runHooks(state, "allyHpLost", target, hpBefore - target.hp);   // Saffra's [Pyre]
   if (caster.side === "ally") { runHooks(state, "damageDealt", caster, target, remaining); if (state.actionHits && target.side === "enemy" && !target.isSummon) state.actionHits.push(target); }
   if (state.endless && !target.isSummon) FG.Endless.itemHooks(state, "hit", [caster, target, remaining]);   // Endless items (lifesteal, kills...)
-  if (state.orb && caster.side === "ally" && target.id === state.orb.carrierId) orbDamage(state, ability, amount, weak, element, opts);   // Chaos Orb: the right hits crack it
+  if (caster.side === "ally" && target.side === "enemy" && !target.isSummon) {   // for enemy targeting habits: who hit it last, who dealt the most
+    const by = caster.isSummon ? caster.ownerId : caster.id;
+    target.lastHitBy = by;
+    const dealt = state.dealtBy || (state.dealtBy = {});
+    dealt[by] = (dealt[by] || 0) + remaining;
+  }
+  if (state.orb && caster.side === "ally" && target.id === state.orb.carrierId) orbDamage(state, ability, amount, weak, element, opts, boost);   // Chaos Orb: the right hits crack it
   if (state.orb && caster.side === "enemy" && target.side === "ally" && amount > 0 && remaining === 0 && !target.isSummon) orbDeny(state, target);   // Chaos Orb (Briar): a hit a Shield soaked whole
   if (target.hp === 0) {
     if (target.isSummon) { killSummon(state, target, "enemy"); return; }
     runHooks(state, "unitDown", target);
     target.alive = false;
+    if (target.side === "ally" && state.track) state.track.falls += 1;
     state.sp = Math.min(state.sp, FG.maxSp(state));
     target.effects = [];
     log(state, `  ${target.name} is down`);
@@ -863,6 +876,7 @@ const applyEffect = (state, caster, target, effect) => {
   if (state.endless && effect.duration && caster && caster.side === "enemy" && target.side === "ally" && effect.duration !== Infinity)   // Gauntlet: Iron Will (shorter debuffs on allies)
     effect = { ...effect, duration: Math.max(1, FG.Endless.tweak(state, target, "debuffTakenDuration", effect.duration)) };
   if (effect.othersOnly && target === caster) return;
+  if (effect.unlessShielded && target.effects.some(e => e.type === "shield" && e.value > 0)) return;   // a Shield that held stops it (Deep Freeze's sleep)
   if (effect.chance !== undefined && effect.type !== "stacks" && state.rng.next() * 100 >= effect.chance) return;   // (stacks roll their own chance)
   if (effect.type === "cover") {
     applyCover(state, caster, target, effect);
@@ -926,6 +940,15 @@ const applyEffect = (state, caster, target, effect) => {
       target.effects = target.effects.filter(e => !(e.buffKey === key && !e.good));
       log(state, `  ${target.name}: ${name} cleansed`);
       emit(state, { type: "effect", targetId: target.id, label: `${name} cleansed`, kind: "dispel", name, good: false });
+    }
+  } else if (effect.type === "dispel") {   // an enemy strips the newest GENERIC buffs, `count` of them (named [buffs] and Shields stay; Void Spawn's Siphon)
+    for (let i = 0; i < (effect.count || 1); i++) {
+      const good = target.effects.filter(e => e.good && !e.aura && !e.core && e.type !== "shield");
+      if (!good.length) break;
+      const key = good[good.length - 1].buffKey, name = good[good.length - 1].name;
+      target.effects = target.effects.filter(e => !(e.buffKey === key && e.good));
+      log(state, `  ${target.name}: ${name} stripped`);
+      emit(state, { type: "effect", targetId: target.id, label: `${name} stripped`, kind: "dispel", name, good: true });
     }
   } else if (effect.type === "energy") {   // energy toward the target's ultimate (Erlyn's Healing Wind; othersOnly: not the caster)
     if (!target.kit || !target.kit.ultimate) return;
@@ -1082,9 +1105,20 @@ const allyReaction = (state, unit, ability, fn) => {
   state.actionHits = [];
   try { fn(); } finally { const hits = [...new Set(state.actionHits)]; state.actionHits = null; runHooks(state, "allyActionEnd", unit, ability, hits); }
 };
+// Score tracking (FG.battleScore): the lowest the party's total HP share has been, after any action.
+const trackParty = state => {
+  if (!state.track) return;
+  const max = state.allies.reduce((n, a) => n + a.maxHp, 0);
+  if (max) state.track.low = Math.min(state.track.low, state.allies.reduce((n, a) => n + (a.alive ? a.hp : 0), 0) / max);
+};
+// A telegraphed heavy hit, keyed by enemy and cycle position: "open" once announced, then "ok" if it put nobody down or
+// under 25% HP when it landed, "hit" if it did. One its carrier never got to use (killed, Staggered past the end) stays answered.
+const threatKey = enemy => `${enemy.id}:${enemy.enraged ? 1 : 0}:${enemy.moveIndex}`;
 const afterAction = state => {
+  trackParty(state);
   orbTick(state);
   if (checkOutcome(state)) return;
+  refreshHabits(state);
   nextTurn(state);
 };
 
@@ -1113,20 +1147,57 @@ const moveOrb = state => {
   log(state, `The Chaos Orb moves to ${next.name}`);
   orbEvent(state, "move");
 };
-// What cracks it is the fight's `crackBy` (default: hits on the carrier's weaknesses). Each rule is a multiplier on the
-// damage it counts: weak (weakness hits), elements + elementMult (hits of those elements), dot (Burn and Venom ticks),
-// rats (Jello's Rat explosions), reaction (counters, follow-ups, Ripostes, Pyre Ward); deny (share of the crack bar for
-// each enemy attack on an ally that a dodge, Cover / Cut In or a Shield took whole).
-const orbRules = state => state.encounter.orb.crackBy || { weak: 1 };
-const orbDamage = (state, ability, amount, weak, element, opts) => {
+// What cracks it is the fight's `crackBy` (default: hits on the carrier's weaknesses).
+// Families (docs/BATTLE_DESIGN.md, section 4), each open to several characters: crackBy.families lists the fight's two:
+//   reactions   counters, follow-ups, Ripostes, Pyre Ward flares
+//   afflictions Burn and Venom ticks, Rat explosions, hits that feed on stacks (Soul Rend's Dread)
+//   exploits    hits on a weakness, natural or implanted
+//   teamwork    hits boosted by another ally's buff on the attacker or debuff on the carrier
+//   defiance    enemy attacks on an ally that a dodge, Cover / Cut In or a Shield took whole (`deny` share of the bar each)
+// `fallback` (default 0.25 with families): every other hit cracks at that share, so no team is ever locked out.
+// Older single rules still work: weak, elements + elementMult, dot, rats, reaction (multipliers on the damage), deny.
+FG.ORB_FAMILIES = {
+  reactions: { name: "Reactions", text: "counters, follow-ups, Ripostes and Pyre Ward flares" },
+  afflictions: { name: "Afflictions", text: "Burn and Venom ticks, Rat explosions and hits that feed on stacks" },
+  exploits: { name: "Exploits", text: "hits on a weakness, natural or implanted" },
+  teamwork: { name: "Teamwork", text: "hits boosted by another ally's buff or debuff" },
+  defiance: { name: "Defiance", text: "enemy attacks dodged, Covered or soaked whole by a Shield" },
+};
+// One sentence for the UI: what cracks this orb (families, or the older crackText).
+FG.orbCrackText = cfg => {
+  const r = (cfg && cfg.crackBy) || { weak: 1 };
+  if (!r.families) return null;
+  const parts = r.families.map(f => `<b>${FG.ORB_FAMILIES[f].name}</b> (${FG.ORB_FAMILIES[f].text})`);
+  return `${parts.join(" and ")} crack it fully; every other hit cracks it at ${Math.round((r.fallback ?? 0.25) * 100)}%.`;
+};
+const orbRules = state => {
+  const r = state.encounter.orb.crackBy || { weak: 1 };
+  if (!r.families) return r;
+  const f = new Set(r.families), out = { fallback: r.fallback ?? 0.25 };
+  if (f.has("reactions")) out.reaction = 1;
+  if (f.has("afflictions")) { out.dot = 1; out.rats = 1; out.stacks = 1; }
+  if (f.has("exploits")) out.weak = 1;
+  if (f.has("teamwork")) out.teamwork = 1;
+  if (f.has("defiance")) out.deny = r.deny ?? 0.06;
+  return out;
+};
+const orbDamage = (state, ability, amount, weak, element, opts, boost) => {
   const r = orbRules(state);
   let n = 0;
   if (r.weak && weak) n = Math.max(n, r.weak);
   if (r.elements && r.elements.includes(element)) n = Math.max(n, r.elementMult || 1);
   if (r.dot && opts.dot) n = Math.max(n, r.dot);
-  if (r.rats && ability.rats) n = Math.max(n, r.rats);
+  if (r.rats && (ability.rats || ability.perStack)) n = Math.max(n, r.rats);
+  if (r.stacks && ability.stackBonus) n = Math.max(n, r.stacks);
   if (r.reaction && ability.reaction) n = Math.max(n, r.reaction);
-  if (n > 0) crackOrb(state, amount * n);
+  if (r.teamwork && boost) n = Math.max(n, r.teamwork);
+  const kind = n ? "family" : "fallback";
+  if (!n && r.fallback) n = r.fallback;
+  if (n > 0) {
+    const credit = state.orbCredit || (state.orbCredit = {});   // for the balance tools: crack from the fight's families vs the fallback
+    credit[kind] = (credit[kind] || 0) + amount * n;
+    crackOrb(state, amount * n);
+  }
 };
 const orbDeny = (state, ally) => {
   const r = orbRules(state);
@@ -1217,10 +1288,16 @@ FG.stepEnemy = state => {
   burnTick(state, enemy);   // Burn: fire damage at the start of the holder's turn
   if (!enemy.alive) { afterAction(state); return; }   // knocked out before it could act
   const move = moveFor(state, enemy);
+  const tr = state.track, key = threatKey(enemy);
+  if (tr) for (const w of tr.windows) if (w.id === enemy.id && w.open) { w.open = false; w.used = w.acts > 0 && w.hits * 2 >= w.acts; }   // its exposed window closes: did most of the party's actions go for it?
+  const before = tr && move.heavy ? state.allies.map(a => a.alive && a.hp >= 0.25 * a.maxHp) : null;
   enemy.moveIndex += 1;
   const targets = chooseEnemyTargets(state, enemy, move);
   state.actionCount += 1;
   useAbility(state, enemy, move, targets);
+  if (before && move.damageType) tr.threats[key] = state.allies.some((a, i) => before[i] && (!a.alive || a.hp < 0.25 * a.maxHp)) ? "hit" : "ok";
+  if (tr && enemy.alive && (move.effects || []).some(e => e.type === "damageTaken" && e.value > 0 && (e.to === "self" || move.target === "self")))
+    tr.windows.push({ id: enemy.id, open: true, acts: 0, hits: 0 });   // Lower Horns, Gathering Tails, Stoke...: a window to burst it
   tickEffects(state, enemy);
   enemy.dist = B().turnDistance;
   planIntent(state, enemy);
@@ -1257,6 +1334,8 @@ const pickEnemyTargets = (state, enemy, move, redirect = true, consume = false) 
   if (move.target === "allEnemies") return pool;
   const taunter = enemyTaunter(state, enemy);
   if (taunter) return [taunter];
+  const habitual = habitPick(state, enemy);
+  if (habitual) return redirect ? FG.coverRedirect(state, [habitual], consume) : [habitual];
   const weights = pool.map(a => a.isSummon ? B().summonTargetWeight : a.weakness === move.element ? 1.5 : 1);
   let roll = state.rng.next() * weights.reduce((s, w) => s + w, 0);
   for (let i = 0; i < pool.length; i++) {
@@ -1264,6 +1343,44 @@ const pickEnemyTargets = (state, enemy, move, redirect = true, consume = false) 
     if (roll <= 0) return redirect ? FG.coverRedirect(state, [pool[i]], consume) : [pool[i]];
   }
   return redirect ? FG.coverRedirect(state, [pool[pool.length - 1]], consume) : [pool[pool.length - 1]];
+};
+
+// Targeting habits (docs/BATTLE_DESIGN.md, P6): an enemy with `habit` aims its single-target moves by a rule the player can read
+// on its card, instead of at random. Provoke and taunts still win, and Cover still redirects.
+//   brawler   the ally who hit it last
+//   hunter    the ally with the lowest share of HP
+//   marksman  the ally who has dealt the most damage this fight
+//   hexer     the ally carrying the most buffs (Shields count as one)
+// Before the rule has anyone to point at (nobody has hit it, nobody is buffed), it picks at random as usual. Ties keep the
+// target it already announced, else the first in party order. The habit is re-read after every action (refreshHabits), so the
+// intent always shows who it will hit now.
+FG.HABITS = {
+  brawler: { name: "Brawler", text: "Attacks whoever hit it last." },
+  hunter: { name: "Hunter", text: "Attacks the ally with the lowest share of HP." },
+  marksman: { name: "Marksman", text: "Attacks the ally who has dealt the most damage." },
+  hexer: { name: "Hexer", text: "Attacks the ally carrying the most buffs." },
+};
+const habitPick = (state, enemy) => {
+  const allies = living(state.allies);
+  if (!enemy.habit || !allies.length) return null;
+  let score;
+  if (enemy.habit === "brawler") return allies.find(a => a.id === enemy.lastHitBy) || null;
+  if (enemy.habit === "hunter") score = a => -a.hp / a.maxHp;
+  else if (enemy.habit === "marksman") score = a => (state.dealtBy || {})[a.id] || 0;
+  else if (enemy.habit === "hexer") score = a => FG.buffList(a).filter(b => b.good).length + (a.effects.some(e => e.type === "shield" && e.value > 0) ? 1 : 0);
+  else return null;
+  const scores = allies.map(score), top = Math.max(...scores);
+  if (enemy.habit !== "hunter" && top <= 0) return null;
+  const tied = allies.filter((a, i) => scores[i] === top);
+  const announced = enemy.intent && enemy.intent.targetIds.length === 1 && tied.find(a => a.id === enemy.intent.targetIds[0]);
+  return announced || tied[0];
+};
+const refreshHabits = state => {
+  for (const e of living(state.enemies)) {
+    if (!e.habit || !e.intent || e.intent.move.target !== "enemy" || enemyTaunter(state, e)) continue;
+    const t = habitPick(state, e);
+    if (t && !(e.intent.targetIds.length === 1 && e.intent.targetIds[0] === t.id)) e.intent = { ...e.intent, targetIds: [t.id] };
+  }
 };
 
 // The enemy's next move in its cycle. A move with `alone` (Burrow) is swapped for that move when no other enemy is standing,
@@ -1277,6 +1394,7 @@ const planIntent = (state, enemy) => {
   const move = moveFor(state, enemy);
   const targets = pickEnemyTargets(state, enemy, move, false);
   enemy.intent = { move, targetIds: targets.map(t => t.id) };
+  if (state.track && move.heavy && move.damageType && !state.track.threats[threatKey(enemy)]) state.track.threats[threatKey(enemy)] = "open";
 };
 const planIntents = state => { for (const enemy of living(state.enemies)) planIntent(state, enemy); };
 FG.planIntents = planIntents;

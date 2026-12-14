@@ -595,8 +595,9 @@ test("Chaos Orb: weakness hits crack it; shattered, the carrier is Staggered (lo
   const t = FG.startBattle(["Polar", "DRLa", "Soloko"].map(char), enc, 5);
   const boss = t.enemies.find(e => e.id === t.orb.carrierId), polar = t.allies[0];
   const hit = el => FG.engine.dealDamage(t, polar, { name: "x", damageType: "physical", element: el, power: 100, target: "enemy" }, boss, {});
-  hit("Fire"); assert.strictEqual(t.orb.crack, 0, "not a weakness: no crack");
-  hit("Water"); assert.ok(t.orb.crack > 0, "Water is a weakness: cracks");
+  const fb = FG.encounters.desertChaos.orb.crackBy.fallback;
+  let hp = boss.hp; hit("Fire"); assert.ok(Math.abs(t.orb.crack - fb * (hp - boss.hp)) < 1e-6, "not a weakness: only chips (fallback share)");
+  let was = t.orb.crack; hp = boss.hp; hit("Water"); assert.ok(Math.abs(t.orb.crack - was - (hp - boss.hp)) < 1e-6, "Water is a weakness: cracks in full (Exploits)");
   t.orb.count = 3;
   t.orb.crack = t.orb.crackMax - 1; hit("Water");
   assert.strictEqual(t.orb.crack, 0); assert.strictEqual(t.orb.count, t.orb.max, "count starts over");
@@ -613,24 +614,33 @@ test("Chaos Orb: weakness hits crack it; shattered, the carrier is Staggered (lo
 test("Chaos Orb: each fight's orb cracks its own way (DoT and Rats; reactions; Fire / Dark with Burn double; denied attacks)", () => {
   const wave2 = id => ({ ...FG.encounters[id], waves: [FG.encounters[id].waves[FG.encounters[id].waves.length - 1]] });
   const hitOn = (t, by, carrier, extra = {}, opts = {}) => FG.engine.dealDamage(t, by, { name: "x", damageType: "magic", element: "Light", power: 100, target: "enemy", ...extra }, carrier, opts);
-  // Meadow: a plain hit does nothing; Burn ticks and Rat explosions crack
-  let t = FG.startBattle(["Jello", "Saffra", "Erlyn"].map(char), FG.encounters.alphaEasyChaos, 3);
-  let c = t.enemies.find(e => e.id === t.orb.carrierId);
-  for (const el of ["Fire", "Light", "Wind", "Earth", "Water", "Dark", "Thunder"]) hitOn(t, t.allies[0], c, { element: el });
-  assert.strictEqual(t.orb.crack, 0, "Meadow: plain hits do not crack");
-  hitOn(t, t.allies[1], c, { element: "Fire" }, { dot: true }); const afterBurn = t.orb.crack; assert.ok(afterBurn > 0, "Burn tick cracks");
-  hitOn(t, t.allies[0], c, { rats: true }); assert.ok(t.orb.crack > afterBurn, "Rats crack");
-  // Titan: only reactions
+  // Meadow (families: afflictions + teamwork): a plain hit only chips (15%); Burn ticks, Rat explosions and boosted hits crack in full
+  let t = FG.startBattle(["Jello", "Saffra", "Erlyn"].map(char), wave2("alphaEasyChaos"), 3);
+  let c = t.enemies.find(e => e.id === t.orb.carrierId), hp;
+  assert.ok(c.boss, "the orb rides the Thunderhorn");
+  hp = c.hp; hitOn(t, t.allies[0], c, { element: "Wind" });
+  assert.ok(Math.abs(t.orb.crack - FG.encounters.alphaEasyChaos.orb.crackBy.fallback * (hp - c.hp)) < 1e-6, "Meadow: a plain hit only chips (fallback share)");
+  t.orb.crack = 0; c.hp = c.maxHp;
+  let was = t.orb.crack; hp = c.hp; hitOn(t, t.allies[1], c, { element: "Fire" }, { dot: true });
+  assert.ok(Math.abs(t.orb.crack - was - (hp - c.hp)) < 1e-6, "a Burn tick cracks in full");
+  t.orb.crack = 0; c.hp = c.maxHp;
+  was = t.orb.crack; hp = c.hp; hitOn(t, t.allies[0], c, { rats: true }); assert.ok(Math.abs(t.orb.crack - was - (hp - c.hp)) < 1e-6, "Rats crack in full");
+  FG.engine.applyEffect(t, t.allies[2], t.allies[0], { type: "damageDealt", value: 0.2, duration: 2 });
+  t.orb.crack = 0; c.hp = c.maxHp;
+  was = t.orb.crack; hp = c.hp; hitOn(t, t.allies[0], c, { element: "Wind" }); assert.ok(Math.abs(t.orb.crack - was - (hp - c.hp)) < 1e-6, "a hit boosted by another ally's buff cracks in full (Teamwork)");
+  // Titan (exploits + teamwork): Light only chips; Fire, its weakness, cracks in full
   t = FG.startBattle(["Knotanother", "DRLa", "Polar"].map(char), wave2("alphaHardChaos"), 3);
   c = t.enemies.find(e => e.id === t.orb.carrierId);
-  hitOn(t, t.allies[0], c, { element: "Light" }); assert.strictEqual(t.orb.crack, 0, "Titan: a normal hit does not crack");
-  hitOn(t, t.allies[0], c, { reaction: true }); assert.ok(t.orb.crack > 0, "a counter cracks");
-  // Frost: Fire / Dark hits; a Burn tick counts double
+  hp = c.hp; hitOn(t, t.allies[0], c, { element: "Light" }); const chip = t.orb.crack;
+  assert.ok(Math.abs(chip - FG.encounters.alphaHardChaos.orb.crackBy.fallback * (hp - c.hp)) < 1e-6, "Titan: a plain hit only chips");
+  hp = c.hp; hitOn(t, t.allies[0], c, { element: "Fire" }); assert.ok(Math.abs(t.orb.crack - chip - (hp - c.hp)) < 1e-6, "a weakness hit cracks in full");
+  // Frost (afflictions + reactions): a Burn tick and a counter crack in full, a plain Fire hit only chips
   t = FG.startBattle(["Saffra", "Godking", "Oarebt"].map(char), wave2("frostChaos"), 3);
   c = t.enemies.find(e => e.id === t.orb.carrierId);
-  hitOn(t, t.allies[2], c, { element: "Light" }); assert.strictEqual(t.orb.crack, 0, "Frost: Light does not crack");
-  const before = c.hp; hitOn(t, t.allies[0], c, { element: "Fire" }); const fire = t.orb.crack; assert.ok(fire > 0 && fire === before - c.hp, "Fire cracks 1:1");
-  const b2 = c.hp; hitOn(t, t.allies[0], c, { element: "Fire" }, { dot: true }); assert.strictEqual(t.orb.crack - fire, 2 * (b2 - c.hp), "Burn counts double");
+  const ffb = FG.encounters.frostChaos.orb.crackBy.fallback;
+  hp = c.hp; hitOn(t, t.allies[0], c, { element: "Fire" }); assert.ok(Math.abs(t.orb.crack - ffb * (hp - c.hp)) < 1e-6, "Frost: a plain Fire hit only chips");
+  t.orb.crack = 0; hp = c.hp; hitOn(t, t.allies[0], c, { element: "Fire" }, { dot: true }); assert.ok(Math.abs(t.orb.crack - (hp - c.hp)) < 1e-6, "a Burn tick cracks in full");
+  t.orb.crack = 0; hp = c.hp; hitOn(t, t.allies[1], c, { reaction: true }); assert.ok(Math.abs(t.orb.crack - (hp - c.hp)) < 1e-6, "a reaction cracks in full");
   // Briar: dodges, Covers and fully shielded hits; each is a share of the bar
   t = FG.startBattle(["Polar", "Soloko", "Knotanother"].map(char), wave2("briarChaos"), 3);
   const enemy = t.enemies.find(e => !e.boss);
@@ -666,8 +676,9 @@ test("Chaos Orb: Event Horizon wipes Shields and generic buffs (named ones stay)
   assert.ok(asleep(e2), "no shield: asleep");
 });
 
-test("Chaos Orb: Quicksand takes 80% of each ally's Max HP whatever their DEF, and its Venom replaces a smaller one", () => {
+test("Chaos Orb: Quicksand takes its share of each ally's Max HP whatever their DEF, and its Venom replaces a smaller one", () => {
   const dunes = { ...FG.encounters.desertChaos, waves: [FG.encounters.desertChaos.waves[1]] };
+  const qs = FG.encounters.desertChaos.orb.cataclysm.moves[0], share = qs.maxHpShare, big = qs.effects[0].power;
   const t = FG.startBattle(["Soloko", "DRLa", "Oarebt"].map(char), dunes, 2);
   const tyrant = t.enemies.find(e => e.boss);
   FG.engine.applyEffect(t, tyrant, t.allies[0], { type: "venom", power: 10, duration: 5 });
@@ -678,19 +689,20 @@ test("Chaos Orb: Quicksand takes 80% of each ally's Max HP whatever their DEF, a
   for (const u of t.allies) {
     const hit = t.events.slice(cat).find(ev => ev.type === "damage" && ev.targetId === u.id);
     assert.ok(hit, `${u.name} is hit`);
-    assert.ok(Math.abs(hit.amount + (hit.shielded ? Object.values(hit.shielded).reduce((n, x) => n + x, 0) : 0) - Math.round(0.8 * u.maxHp)) <= 1 || hit.amount === Math.round(0.8 * u.maxHp), `${u.name}: 80% of Max HP`);
+    assert.ok(Math.abs(hit.amount + (hit.shielded ? Object.values(hit.shielded).reduce((n, x) => n + x, 0) : 0) - Math.round(share * u.maxHp)) <= 1 || hit.amount === Math.round(share * u.maxHp), `${u.name}: share of Max HP`);
   }
   const v = t.allies[0].effects.filter(e => e.type === "venom");
-  assert.ok(!t.allies[0].alive || (v.length === 1 && v[0].power === 380), "the big Venom replaced the small one");
+  assert.ok(!t.allies[0].alive || (v.length === 1 && v[0].power === big), "the big Venom replaced the small one");
 });
 
 test("alpha: the playable characters and both fights exist and are laid out as designed", () => {
   for (const n of FG.ALPHA.characters) assert.ok(char(n), n);
   const alpha = Object.entries(FG.encounters).filter(([, e]) => e.alpha && !e.hardOf).map(([id]) => id);
-  assert.strictEqual(alpha.join(), "alphaEasy,alphaHard,desert,frost,briar");
+  assert.strictEqual(alpha.join(), "alphaEasy,alphaHard,desert,frost,briar,sakura,volcano");
+  for (const id of alpha) assert.ok(FG.encounters[id].waves.at(-1).some(e => FG.enemies[e].boss), `${id}: one boss each`);
   const easy = FG.encounters.alphaEasy, hard = FG.encounters.alphaHard, desert = FG.encounters.desert;
-  assert.strictEqual(easy.waves.length, 1);
-  assert.strictEqual(easy.waves[0].length, 3);
+  assert.strictEqual(easy.waves.map(w => w.length).join(), "3,2");
+  assert.ok(FG.enemies[easy.waves[1][1]].boss, "the Thunderhorn closes the Meadow");
   assert.strictEqual(hard.waves.length, 2);
   assert.strictEqual(hard.waves[0].length, 2);
   assert.strictEqual(hard.waves[1].indexOf("voidTitan"), 1, "boss in the middle");
@@ -1031,13 +1043,41 @@ test("battle stats add up: party damage dealt equals what the enemies lost", () 
   assert.ok(st.totalDealt > 0 && st.actions === s.actionCount);
 });
 
-test("score: faster and healthier is better, and it is bounded", () => {
+test("score: faster, safer and sharper is better, it is bounded, and each team is judged against its own par", () => {
   const s = start([char("Jello"), char("Knotanother"), char("Mlem")], FG.encounters.alphaEasy, 7);
   const st = FG.battleStats(s);
-  const base = { ...st, actions: 24, hpLeft: st.hpMax, totalDealt: 3000, totalTaken: 0 };
-  const a = FG.battleScore(s, base).total, b = FG.battleScore(s, { ...base, actions: 48 }).total, c = FG.battleScore(s, { ...base, hpLeft: 0 }).total;
-  assert.ok(a > b && a > c);
-  assert.ok(FG.battleScore(s, { ...base, actions: 1 }).total <= 11000);
+  s.track.low = 0.5;   // near what an unmeasured fight expects (defaultLow), so safety is not already full
+  const score = (patch = {}, stPatch = {}) => { const keep = { ...s.track }; Object.assign(s.track, patch); const r = FG.battleScore(s, { ...st, actions: 30, ...stPatch }); s.track = keep; return r; };
+  const a = score();
+  assert.ok(a.total > score({}, { actions: 90 }).total, "slower scores less");
+  assert.ok(a.total > score({ low: 0.1 }).total, "a close call scores less");
+  assert.ok(a.total > score({ falls: 1 }).total, "an ally down scores less");
+  assert.ok(a.total > score({ threats: { x: "hit", y: "hit" } }).total, "heavy hits that landed hard score less");
+  assert.ok(a.total > score({ spGained: 10, spWasted: 5 }).total, "wasted SP scores less");
+  assert.ok(score({}, { actions: 1 }).total <= 10000);
+  assert.strictEqual(a.tier, "Easy"); assert.strictEqual(FG.fightTier(FG.encounters.alphaEasyHard), "Hard"); assert.strictEqual(FG.fightTier(FG.encounters.alphaEasyChaos), "Chaos");
+  // pace: a team whose members are slower gets a longer par
+  const slow = FG.SCORING.pace, keepPace = { ...slow };
+  slow.Jello = slow.Knotanother = slow.Mlem = 1.5; const longer = FG.battleScore(s, { ...st, actions: 30 }).par;
+  Object.keys(slow).forEach(k => delete slow[k]); Object.assign(slow, keepPace);
+  assert.ok(longer > FG.battleScore(s, { ...st, actions: 30 }).par);
+});
+
+test("score tracking: lowest party HP, allies down, telegraphed heavy hits, exposed windows, wasted SP", () => {
+  const s = start(["Knotanother", "DRLa", "Erlyn"].map(char), FG.encounters.alphaEasyHard, 4);
+  let guard = 0;
+  while (!s.result && guard++ < 800) { if (s.phase === "player") { const c = FG.autoChoose(s); FG.act(s, c.key, c.targetId); } else FG.stepEnemy(s); }
+  const m = FG.scoreInputs(s);
+  assert.ok(m.low > 0 && m.low < 1, "the party was hurt at some point");
+  assert.ok(m.threats > 0, "Stampede and Thunderclap are telegraphed heavy hits");
+  assert.ok(m.windows > 0, "Lower Horns opens a window");
+  assert.ok(m.threatsOk <= m.threats && m.windowsUsed <= m.windows && m.spWasted <= m.spGained);
+  assert.strictEqual(m.falls, s.events.filter(e => e.type === "down" && s.allies.some(a => a.id === e.targetId)).length);
+  // SP: a basic attack at the cap banks nothing
+  const t = start(["Knotanother", "DRLa", "Erlyn"].map(char), FG.encounters.alphaEasy, 1);
+  t.sp = FG.maxSp(t); const was = t.track.spWasted;
+  FG.act(t, "basic", FG.targetableEnemies(t)[0].id);
+  assert.ok(t.track.spWasted > was, "SP past the cap is wasted");
 });
 
 test("Mlem: ult 150% MATK, Monsterized is Cosmic DMG +30%, Littering extends every debuff on the target", () => {
@@ -1699,7 +1739,7 @@ test("DEF shred is one additive pool (DEF Down + ignore), DEF Up multiplies on i
   foe.effects.push({ type: "statMod", stat: "def", value: 0.5 });
   assert.strictEqual(FG.effectiveDefence(caster, foe, "def"), 150, "DEF Up scales the base: 200 x 1.5 x 0.5");
   foe.effects.push({ type: "statMod", stat: "def", value: -2 });
-  assert.strictEqual(FG.effectiveDefence(caster, foe, "def"), 0, "shred past 100% strips it all, no further");
+  assert.strictEqual(FG.effectiveDefence(caster, foe, "def"), Math.round(300 * (1 - FG.BATTLE.shredCap)), "shred stops at the cap (60%): 300 x 0.4");
   caster.effects = []; foe.effects = [{ type: "dmgReduction", value: 0.3 }, { type: "damageTaken", value: 0.2 }];
   assert.ok(Math.abs(FG.damageReduction(foe) - 0.3) < 1e-9);
   const hit = { name: "Hit", damageType: "magic", element: "Fire", power: 100, target: "enemy" };
@@ -1927,7 +1967,7 @@ test("Polar: each hit costs 2 [Flourish]; after 2 hits in a row the next attack 
   assert.strictEqual(po.hitStreak, 0);
 });
 
-test("Polar: dodges area attacks; at 5 [Flourish] the area hits that land deal 25% less; [Spotlight] adds 20% (70% max) and doubles the gain", () => {
+test("Polar: dodges area attacks at half chance, never heavy hits; at 5 [Flourish] the area hits that land deal 25% less; [Spotlight] adds 20% (70% max) and doubles the gain", () => {
   const ref = polarSetup(0), full = polarSetup(5);
   ref.s.rng = rng(0.99); full.s.rng = rng(0.99);
   const a = ref.po.hp, b = full.po.hp;
@@ -1939,8 +1979,13 @@ test("Polar: dodges area attacks; at 5 [Flourish] the area hits that land deal 2
   assert.strictEqual(FG.PASSIVES.showoff.dodgeChance(s, po, {}, po.char.passive).chance, 40);
   po.stack.count = 5;
   assert.strictEqual(FG.PASSIVES.showoff.dodgeChance(s, po, {}, po.char.passive).chance, 70, "capped");
-  po.stack.count = 1; s.rng = rng(0.3);
-  enemyAttack(s, e, null);   // area attack: 30 < 40, dodged
+  assert.strictEqual(FG.PASSIVES.showoff.dodgeChance(s, po, { target: "allEnemies" }, po.char.passive).chance, 35, "area attacks: half the chance");
+  po.hitStreak = 5;
+  const heavy = FG.PASSIVES.showoff.dodgeChance(s, po, { target: "enemy", heavy: true }, po.char.passive);
+  assert.ok(heavy.chance === 0 && !heavy.sure, "a telegraphed heavy hit cannot be dodged, not even by the pity rule");
+  po.hitStreak = 0;
+  po.stack.count = 1; s.rng = rng(0.15);
+  enemyAttack(s, e, null);   // area attack: 15 < 40 / 2, dodged
   assert.strictEqual(po.stack.count, 3, "Spotlight: +2 per dodge");
 });
 
