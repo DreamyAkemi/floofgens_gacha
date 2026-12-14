@@ -4,7 +4,8 @@ Shared state between Claude Code and OpenAI Codex (Astra). Both agents work loca
 `godot-dev` branch, taking turns. Read `AGENTS.md` first, then this file. Update this file at the end of every substantial
 session: what changed, what is unfinished, and what to do next. Newest notes go at the top of the log at the bottom.
 
-Last updated: 2026-12-13 by Claude Code (browser-parity pass: bottom bar, results, menus; uncommitted). Checkpoint: `a56da8b`.
+Last updated: 2026-12-14 by Claude Code. All work is committed on the local `godot-dev` (latest: see `git log -1`).
+Not pushed: GitHub `origin/godot-dev` is still at `a56da8b`; push only when the creator asks.
 
 ## Start here (for whoever picks up next)
 
@@ -16,6 +17,9 @@ The creator, Claude Code and Astra work in tandem on the same branch. Before sta
 4. Pick the first open task that nobody is working on and write a line about it in the log. Note in your log entry
    anything you changed in code the other agent wrote, so it doesn't come as a surprise.
 
+The conversation history may sometimes be visible to both agents (it was carried from Claude Code into Codex once,
+2026-12-14), but do not rely on it: `AGENTS.md`, this file and `docs/PARITY.md` stay the source of truth.
+
 ## Where things stand
 
 FloofQuest is moving from the browser (`index.html`, `js/`, `data/`, ~330 browser tests in `tests/`) to Godot 4.7 for 1.0.
@@ -24,11 +28,13 @@ The browser game stays the functional reference until the Godot version catches 
 | Area | State |
 |------|-------|
 | Engine port (`godot/engine/`) | Done, with parity against browser golden records: RNG, battle, passives, relics, Auto, Smart Auto, texts (417), Gauntlet + perks, Ascension. |
-| Headless tests | Pass on Godot 4.7.2 (`all passed (7 passed)`). Smoke tests: battle screen 6/6, menus 4/4. |
+| Headless tests | Pass on Godot 4.7.2 (`all passed (7 passed)`). Smoke tests: battle screen 6/6, menus 5/5. Every fight on every tier: `all_fights_run.gd`, 30/30. |
 | Battle screen (`godot/scenes/`, `godot/ui/`, `godot/scripts/`) | Playable in landscape (1600x900) and portrait (720x1280). Brown & Parchment. Browser-style bottom bar restored (separate ability cards, SP drawer, ten-turn timeline). |
-| Character profile | Tabbed (Abilities / Effects / Stats) with expandable status details. Concept structure, missing polish and element colours. Left as it is for now (creator). |
-| Results screen | Browser flow ported (`ui/result_card.gd`, `ui/stat_table.gd`): ribbon, stage and tier, stats table with awards, score, grade, best (saved with its team), Play again, Change party, Export log. Gauntlet and Ascension versions not yet. |
-| Speech bubbles, Chaos Orb, perk bar | Basic versions present (plain label bubble, text-only Orb bar, perk badges). Not final. |
+| Characters and skins | Characters screen (roster, filters, sort, profile with skin picker), worn skins remembered (`user://skins.cfg`), Chaos skin unlocks. |
+| In-battle character profile | Tabbed (Abilities / Effects / Stats) with expandable status details. Concept structure, missing polish and element colours. Left as it is for now (creator). |
+| Results screen | Browser flow ported (`ui/result_card.gd`, `ui/stat_table.gd`): ribbon, stage and tier, stats table with awards, score, grade, best (saved with its team), Play again, Change party, Export log, and the Chaos skin unlock pop-up after a Chaos clear. Gauntlet and Ascension versions not yet. |
+| Battle moments | Every engine event is shown as in the browser: the painted Chaos Orb on its carrier (cracks, shatter), Cataclysm, enrage, burrow, sleep / paralysis / stagger, HP costs, resource pops, summons. |
+| Speech bubbles, perk bar | Basic versions (plain label bubble, perk badges). Bubbles cover fewer lines than the browser's `js/voice.js`. Not final. |
 | VFX | **Style approved: Luminous Fantasy** (`docs/VFX_STYLE.md`, top). Prototype: `godot/vfx/slash_demo.tscn` (DRLa's Monsoon Reap). The shared module and the kits are not built yet. |
 | Menus | Main scene is now `scenes/game.tscn`: Home, Casual Battle (stage list and briefing), Choose your team, battle, back. Characters works; Ascension and Gauntlet are listed but disabled (not ported); Tutorials is disabled on purpose (needs full rework, redone from scratch last). |
 | Modes UI, audio, release | Not started (phases 5 to 8). |
@@ -79,8 +85,8 @@ New `class_name` scripts need a class rescan first: `"$G" --headless --path godo
 ## Known issues and regressions (found 2026-12-13)
 
 1. Fixed: the bottom battle bar is back to the browser's free-standing cards.
-2. Fixed: the full results flow. Left out: the Chaos skin unlock pop-up after a Chaos clear, and the exported log has
-   the seed, team, events and log lines but not the browser's per-turn board snapshots.
+2. Fixed: the full results flow, including the Chaos skin unlock pop-up. Left out: the exported log has the seed, team,
+   events and log lines but not the browser's per-turn board snapshots.
 3. Landscape battle log: the top entry is clipped under the "Battle log" header rule.
 4. Long intent names truncate on the plaques ("Tattering G..."); check whether the browser shows them in full.
 5. Profile header runs role and weakness together ("Fighter Weak to") without a separator.
@@ -110,13 +116,13 @@ New `class_name` scripts need a class rescan first: `"$G" --headless --path godo
 ## Recommended next tasks
 
 **What is ported and what is missing: [docs/PARITY.md](PARITY.md)** (checked 2026-12-13; its suggested order is the plan).
-Matching the browser game first, polishing after (creator, 2026-12-13). Still open with the creator: who commits at
-hand-off, and which profile parts take the element colour (the profile itself waits).
+Matching the browser game first, polishing after (creator, 2026-12-13). Still open with the creator: which profile parts
+take the element colour (the in-battle profile itself waits).
 
 1. The rest of the menus: Gauntlet, then Ascension (Characters is done; Tutorials needs full rework and comes last, from scratch)
    (their engines are ported; the screens are not). Reuse `FQMenu` and `FQStatTable`.
-2. Battle-screen parity left over: the browser's Chaos Orb (Godot has a text bar), speech bubbles, the perk bar, the
-   Chaos skin unlock pop-up, options sheet contents.
+2. Battle-screen parity left over: speech bubbles (fewer lines than the browser), the perk bar, options sheet contents
+   (the browser only has volume sliders, so it waits for audio).
 3. Smaller fixes: issues 3 to 5.
 4. Then the art-direction study (see "Long-term direction") before polishing screens.
 5. VFX: turn the prototype into a shared Godot VFX module, then rebuild every character's kit in Luminous Fantasy
@@ -126,6 +132,11 @@ Reference: the deployed browser game (v0.5.1, older than the repository: no Asce
 https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshots. The repository's `index.html` is newer.
 
 ## Session log
+
+### 2026-12-14 - Claude Code: handover tidy
+
+- Brought the top of this file up to date (status table, issues, next tasks) after Astra noticed stale lines.
+- Noted that the local commits are not pushed yet (GitHub still at `a56da8b`).
 
 ### 2026-12-13 (night, end) - Claude Code: Characters screen and skins; Tutorials scrapped for now
 
