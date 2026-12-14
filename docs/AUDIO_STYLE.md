@@ -108,6 +108,108 @@ Approved mix (whole-piece levels): lead -3.2 dB, bass -7.3, drums -7.6, harp -9.
 3.6 dB clear of everything else in 400 Hz-4 kHz in every bar it plays; peak -1.5 dBFS, peak-to-average 18 dB, no
 compression. Tempo 140 bpm, A dorian, two 8-bar sections with different accompaniment patterns.
 
+### Boss battle (in progress)
+
+Brief (2026-12-14): "faster in tempo, more stakes and epicness, you're fighting for your life, not the local slime
+anymore". Use what we learned, keep the Celtic palette, but write a different theme, not a remix of the regular one.
+
+`battle_boss` ("Last Stand", `battle_sampled.boss_mix`), first draft:
+- **A new theme:** D minor at 172 bpm, where the regular battle is A dorian at 140. Its own harmony: the falling
+  Dm C Bb A, then a heroic Bb C Dm / Gm Bb A in B. A syncopated hook in A, a broad long-note theme in B, and a horn
+  call in the intro that announces the hook's head.
+- **The Celtic palette plus reinforcements:**
+  - The oboe leads, doubled by the violin section for weight. In B the horns carry the theme with the violins an
+    octave above, at full weight (the lesson from Skirmish).
+  - The recorder answers high on the lead's long notes; the folk harp rolls in A and runs at B's phrase ends.
+  - Spiccato violas and cellos drive over a pedal note; plucked double bass; frame drum plus timpani, bass drum,
+    rope snare rolls and cymbals.
+- **Learnings applied from the start:**
+  - small phrase dynamics (about 2 dB);
+  - measured timing;
+  - `melody(monophonic=True)` on every lead line, so no note rings into a following detached note;
+  - the lead checked bar by bar.
+- **The mix fix was in the arrangement, not just the levels:**
+  - The first draft buried the hook (-4 to -1 dB in every A bar), because the violas and the harp were written in
+    the melody's octave. Moving them under the melody (harp at or below A4, violas at or below D4) did most of it.
+  - Per-section balance did the rest (the hook +3.5 dB, the B theme -2 dB, the ostinato -1.5 to -2 dB). In B's
+    first two bars the violas rest and the cellos keep only the accents, so the heroic theme enters in the open.
+- **Measured:**
+  - Lead clearance per bar: +2.6 to +10.5 dB, except +1.9 and +1.1 at the two section downbeats, where a cymbal crash
+    lands.
+  - Whole-mix levels: lead -3.5, bass -7.1, drums -7.2, harp -12.1, horns -13.2, ostinato -13.2, recorder -20.6.
+  - Peak-to-average 16.6 dB, no compression.
+- Rule: write accompaniment under the melody's register from the start; fixing it with levels alone fails.
+
+Verdict on the draft: "very very very nice first try, I'm extremely hopeful now for the soundtrack". Notes, and what
+was done:
+- **"At 0:17 some kind of oboe or flute… a bit at random, not well mixed in."** It was a single violin spiccato note
+  (G5): `melody` played every short note with the staccato recording, so one crisp note popped out of the horns'
+  broad, legato theme. In B the violins now play everything sustained, like the horns. Rule: inside a broad legato
+  theme, do not switch articulation for a lone short note; the doubling instruments must articulate alike.
+- **A mixing pass**, by measurement, not by ear alone:
+  - The mix was boxy: the 500 Hz octave was strongest, mostly the lead's own body. It was also dull at 2-4 kHz and
+    light in the lows. The muted frame drum and the cymbals competed in the lead's range.
+  - Changes: the lead's tone gets +2.5 dB presence at 2.5-6 kHz and -1.5 dB at 400-700 Hz (`BOSS_EQ`, applied per
+    note by `_shape`), and the lead +1.5 dB. Muted frame drum -3, cymbals -4, snare -1.5; bass drum, timpani and
+    double bass +1.5 (`BOSS_KEYS`).
+  - Result: the lead at least 4 dB clear in every bar except the two section downbeats (+3.0, +2.5).
+  - `boss_mix(mix=False)` still renders the draft's balance.
+- **Two more boss options**, each with its own key, tempo, melody, lead and arrangement:
+  - `battle_boss_cairn` ("Cairn Breaker", E minor with the phrygian F, 180 bpm), darker and heavier. A: a grim theme
+    low in the horns with the cellos an octave below, over a gallop (eighth and two sixteenths) in cellos and low
+    violas, toms, timpani and bass drum; the recorder cries out high in the rests. B: oboe and violins soar over the
+    folk harp and held horn chords.
+  - `battle_boss_hunt` ("The Wild Hunt", A minor, 168 bpm), the most Celtic. Oboe and recorder in unison like
+    pipes, a driving folk harp, plucked bass, frame drum and tambourine throughout, soft violin chords under A; in B
+    the violins join the tune, the horns punch the accents and the bass walks.
+- Lessons from balancing them:
+  - **Low leads need their own check.** Measure a lead around E4 in 150 Hz-2 kHz, not 400 Hz-4 kHz, or the
+    numbers mislead.
+  - **Section-only parts get section-only levels.** A part that plays in only one section, like Cairn's horn
+    chords in B, has to be levelled for that section. A whole-piece level target piles its weight onto the bars
+    where it does play.
+  - **Lead clearance per bar:**
+    - "Last Stand" and "The Wild Hunt": 2.5 dB or more in every bar; at least 4 dB everywhere except the section
+      downbeats in "Last Stand" and two bars in "The Wild Hunt" (+3.3 and +3.7).
+    - "Cairn Breaker": its first bar +0.9 dB (the cymbal swell lands on the theme's lowest phrase) and bar 5 +2.2;
+      at least 3.2 dB everywhere else.
+
+**Verdict on the three options (2026-12-14):**
+- **Last Stand:** the creator loved its second half, where it gets "slower, like you stopped attacking… a moment of
+  tense idleness/analysis. Good battle themes all have that."
+- **Cairn Breaker:** preferred, for its two leads, "one more quiet at the start and then the other one on the latter
+  half".
+- **The Wild Hunt:** preferred for its band groove, "the instruments' beat in the background", but not its lead.
+- **Length:** a boss loop should be about 45 s, not 28: "boss fights can take several minutes."
+
+`battle_boss_siege` ("Breaking the Cairn", `siege_mix`, E minor, 172 bpm) puts those together, built to loop:
+- **The loop, about 47 s:**
+  - intro, 2 bars: the gallop and the drums;
+  - A: Cairn's grim theme, low and quiet, in the horns and cellos over the gallop;
+  - B: Cairn's soaring oboe and violins over the Hunt groove (driving harp, plucked reel bass, frame drum and
+    tambourine, horn stabs);
+  - C, "analysis": half-time. A heartbeat in the drums (bass drum, then frame drum half a beat later), the oboe alone
+    in long notes against a cello pedal, the phrygian F rubbing against E. The held strings join from the second
+    bar. In the last two bars the cello gallop, a timpani roll and a snare crescendo pull back into the fight.
+  - D: the climax. The grim theme an octave higher in oboe and violins, the horns below it, the whole band.
+  - The loop returns to A: from the climax back to the quiet grim theme.
+- **The audition file** plays A's first bars again after the loop (`preview=True`), so the loop point can be heard.
+- **Balanced per section** (`SIEGE_TRIM`):
+  - A's theme +3 dB and its violas -2.5; C's oboe +5.5 and its strings -3; D's theme +2 and its horns -6.
+  - Lead clearance per bar: at least 2.1 dB everywhere except A's first bar (+0.6, cymbal swell) and C's last bar
+    (the drum build, meant to take over).
+  - Most bars 4-14 dB.
+- **Approved (2026-12-14): "yes, I like this! We can use this."** Open note from the creator: at 0:23.7 the lead
+  plays F#5 twice (beat 67, then held from 68 to close B), which is "anti-climactic". The creator chose the lower
+  note: `battle_boss_siege_final` = F#5 then D#5, the leading tone pulling into C's E minor (`SIEGE_SOAR_FINAL`). It
+  is made with `splice()`: the approved render's own samples everywhere except 23.69-26.48 s (the new note and its
+  echo), bit-identical elsewhere. This is the approved boss track.
+- **Rules:**
+  - Never repeat the same note into a cadence: the last note of a section should move.
+  - Every battle theme needs a moment where the attack stops: half-time, held notes, a heartbeat, then a build back.
+  - Boss loops about 45 s or more.
+  - A section that strips down should let its lead begin alone and add the support after.
+
 ### How we got to the approved battle (what each round taught)
 
 1. Synthesised melodies at 104-116 bpm with a flute-like lead: "far from a JRPG battle theme". Battles are rhythm
@@ -410,16 +512,31 @@ never a way to mix: rule 3), `stage_natural`.
 - **Analyse references the creator supplies** (tone, balance, space, tempo), never their melodies. Keep them out of the repo.
 - **Listen to the creator's words literally.** "Loud" meant harsh, not too high a level. "Vibrating" meant a throb. "Early" meant no pulse to measure the gap against.
 
+### Editing music by hand (an idea for later)
+
+The creator would like to edit notes themselves ("a studio or something where I can actually edit these things"),
+maybe built with Astra later. Godot can't do it: it plays, loops, fades and mixes audio, but doesn't edit notes.
+Possible routes:
+- **A free studio app with our instruments:** Waveform Free or Reaper, with the free sfizz plugin loading the
+  Versilian libraries' own SFZ instruments. Our scripts would export each part as a MIDI track; the creator edits
+  notes there, and the edited MIDI comes back to `audio-src` for rendering with our tuning, timing and mix checks.
+- **Stems:** each part as its own audio file, for level and mix changes in Audacity. No note changes.
+- **A small FloofQuest editor of our own,** for example a piano roll over the scripts' note lists. That is a project
+  for Astra and Opus together.
+Until then, the creator describes an edit (time, instrument, what is wrong) and it is applied with `splice()`.
+
 ### Next
 
 1. Grow `home_flow` into the full menu theme: about 60-90 s, an A part and a gentle B part, a seamless loop.
 2. Wire it into Godot on the existing "Music" bus: keep playing across menu screens without restarting, fade out into
    battles. Decide the file format (a looping WAV is simplest; check the size).
-3. Regular battle: loop `battle_fiddle_oboe_final` seamlessly (or extend it to about 60 s with the same material) and
+3. Boss battle: `battle_boss_siege_final` (approved) is built to loop at 47.4 s (beat 136); render the loop-only
+   version (`siege_mix(preview=False)`) with a seamless join and wire it in.
+4. Regular battle: loop `battle_fiddle_oboe_final` seamlessly (or extend it to about 60 s with the same material) and
    wire it in. Its samples must not be needed at runtime: ship the rendered audio only.
-4. For new Celtic pieces, start from the Celtic palette, and build the "one note at a time" rule into `melody` for
+5. For new Celtic pieces, start from the Celtic palette, and build the "one note at a time" rule into `melody` for
    monophonic leads.
-5. Boss battle, Ascension and scene music later, each one through sketches with the creator.
+6. Ascension and scene music later, each one through sketches with the creator.
 
 ## Elements follow the VFX
 

@@ -128,6 +128,14 @@ https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshot
 
 ## Session log
 
+### 2026-12-14 - Opus, boss battle music approved
+
+- The creator approved `battle_boss_siege_final` ("Breaking the Cairn", audio-src/battle_sampled.py): E minor,
+  172 bpm, a 47 s loop with a quiet grim lead, a soaring lead, a half-time "analysis" section and a climax.
+  It still needs a seamless loop render and the Godot wiring.
+- Idea for Astra and Opus later: a way for the creator to edit notes themselves (a "studio"). Options are listed in
+  docs/AUDIO_STYLE.md, "Editing music by hand".
+
 ### 2026-12-14 - Opus, regular battle music approved
 
 - The creator approved `battle_fiddle_oboe_final` (audio-src/battle_sampled.py): the first regular battle theme, a
