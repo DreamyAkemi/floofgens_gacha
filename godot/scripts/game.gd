@@ -35,6 +35,7 @@ func _ready() -> void:
 	if opts.has("shot") or opts.has("nosave"):
 		FQSkins.nosave = true
 		FQEndless.nosave = true
+		FQAscension.nosave = true
 	setup.encounter = opts.get("enc", FQData.encounters.keys().filter(func(id): return FQData.encounters[id].get("alpha"))[0])
 	if opts.has("team"):
 		setup.team = Array(opts.team.split(","))
@@ -91,6 +92,16 @@ func show_screen(name: String) -> void:
 	if get_tree().root.content_scale_size != base:
 		get_tree().root.content_scale_size = base
 	var view := get_viewport_rect().size
+	if name == "ascension":   # full screen, on its own art; it keeps its climb across rebuilds
+		var keep = host if is_instance_valid(host) and host is FQAscensionScreen and not host.is_queued_for_deletion() else null
+		if keep != null:
+			keep.phone = phone
+			keep.render()
+			return
+		if is_instance_valid(host):
+			host.queue_free()
+		_ascension_screen()
+		return
 	if is_instance_valid(host):
 		host.queue_free()
 	var scroll := ScrollContainer.new()
@@ -136,7 +147,7 @@ func _home(page: MarginContainer, view: Vector2) -> void:
 	var w := minf(420.0, view.x * 0.88)
 	var modes := [
 		["Casual Battle", "Pick a fight, build a team", true, func(): setup.mode = ""; show_screen("stages")],
-		["Ascension", "Climb the mountain (coming to this version)", false, null],
+		["Ascension", "Continue your climb" if FQAscension.load_run() != null else "Climb the mountain (new!)", true, func(): show_screen("ascension")],
 		["Gauntlet", "How far can you go?", true, func(): show_screen("gauntlet")],
 		["Characters", "Kits, stats and stories", true, func(): show_screen("characters")],
 		# Tutorials: this needs full rework. Scrapped for now (the browser's js/tutorial.js is out of date);
@@ -1143,11 +1154,17 @@ func _start_battle() -> void:
 func _open_board(preset: Dictionary) -> void:
 	if is_instance_valid(host):
 		host.queue_free()
+	host = null
 	board = BATTLE.instantiate()
 	board.preset = preset
 	add_child(board)
 	board.change_party.connect(_leave_battle)
-	if preset.has("endless"):   # a Gauntlet round: leaving goes back to the Gauntlet menu (the run is saved)
+	if preset.has("endless") and preset.endless.get("mode") == "ascension":   # an Ascension fight: back to the climb
+		board.leave.connect(func(): _leave_battle("ascension"))
+		board.ascension_over.connect(func(run: Dictionary):
+			asc_run = run
+			_leave_battle("ascension"))
+	elif preset.has("endless"):   # a Gauntlet round: leaving goes back to the Gauntlet menu (the run is saved)
 		board.leave.connect(func(): _leave_battle("gauntlet"))
 		board.new_run.connect(func(team: Array):
 			setup.mode = "endless"
@@ -1163,6 +1180,89 @@ func _leave_battle(to := "team") -> void:
 		board.queue_free()
 	board = null
 	show_screen(to)
+
+
+# ---------------------------------------------------------------- Ascension (js/ascension-ui.js)
+
+var asc_run = null   # the climb to show when the Ascension screen opens (back from a fight)
+
+
+func _ascension_screen() -> FQAscensionScreen:
+	var a := FQAscensionScreen.new()
+	a.phone = phone
+	a.save_ok = not (opts.has("shot") or opts.has("nosave"))
+	a.run = asc_run
+	asc_run = null
+	if opts.has("asc"):   # screenshots: a climb set up by tests/asc_shots (never saved)
+		_asc_shot(a)
+	a.home.connect(func(): show_screen("home"))
+	a.fight.connect(func(run: Dictionary): _open_board({ "team": run.team.duplicate(), "endless": run, "resume": run.get("roundStart") != null }))
+	host = a   # (a fight that starts right away replaces it with the board)
+	add_child(a)
+	return a
+
+
+## The screenshot climbs (--asc=<view>): DRLa leads (seed 7) with the first companion offered; a few views go on.
+func _asc_shot(a: FQAscensionScreen) -> void:
+	var v: String = opts.asc
+	if v == "menu":
+		return
+	if v == "leader":
+		a.picking = true
+		return
+	var run := FQAscension.new_run("DRLa", 7)
+	a.run = run
+	if v == "recruit":
+		return
+	FQAscension.recruit(run, run.recruitOffer[0])
+	if v == "intro":
+		return
+	run.introSeen = true
+	if v == "act":
+		return
+	if v == "fight":   # straight onto the board: the first battle of the act
+		for n in run.map.nodes:
+			if n.type == "battle" and FQAscension.choices(run).has(n.id):
+				FQAscension.enter(run, n.id)
+				a.launch = true
+				break
+		return
+	run.gold = 150 if v == "shop" else 80
+	var to := { "event": "mystery", "shrine": "shrine", "shop": "merchant", "camp": "campfire", "treasure": "treasure" }
+	if to.has(v):   # put the party on a node next to one of that type, and go in
+		for n in run.map.nodes:
+			if n.type == to[v]:
+				for m in run.map.nodes:
+					if m.next.has(n.id):
+						run.pos = m.id
+						run.visited = [m.id]
+						break
+				FQAscension.enter(run, n.id)
+				break
+		return
+	if v == "pick":
+		run.offer = FQAscension.roll_offer(run, "battle")
+		run.status = "picking"
+		run.found = 18
+		return
+	if v == "perks":
+		run.items = ["luckyPebble", "snackStash", "welcomeMat"].filter(func(id): return FQData.ENDLESS_ITEMS.has(id))
+		a.card_fn = a._perks_card
+		return
+	if v == "fork":
+		run.status = "world"
+		return
+	if v == "won" or v == "lost":
+		run.status = v
+		run.history = [{}, {}, {}]
+		if v == "lost":
+			run.act = 1
+			run.biome = "forest"
+			run.path = ["meadow", "forest"]
+		else:
+			run.act = 4
+			run.biome = "peak"
+			run.path = ["meadow", "forest", "sakura", "volcano", "peak"]
 
 
 # ---------------------------------------------------------------- the Gauntlet menu (js/endless-ui.js renderMenu)

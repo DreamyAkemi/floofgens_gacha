@@ -4,7 +4,7 @@ Shared state between Claude Code and OpenAI Codex (Astra). Both agents work loca
 `godot-dev` branch, taking turns. Read `AGENTS.md` first, then this file. Update this file at the end of every substantial
 session: what changed, what is unfinished, and what to do next. Newest notes go at the top of the log at the bottom.
 
-Last updated 2026-12-14 by Astra. Pushed through `983e836`. The water study and docs are local.
+Last updated 2026-12-14 by Opus (Ascension screens, uncommitted). Pushed through `983e836`. The water study and docs are local.
 Check `git status` for concurrent changes. Push only when the creator asks.
 
 ## Start here (for whoever picks up next)
@@ -28,15 +28,15 @@ The browser game stays the functional reference until the Godot version catches 
 | Area | State |
 |------|-------|
 | Engine port (`godot/engine/`) | Done, with parity against browser golden records: RNG, battle, passives, relics, Auto, Smart Auto, texts (417), Gauntlet + perks, Ascension. |
-| Headless tests | Pass on Godot 4.7.2 (`all passed (7 passed)`). Smoke tests: battle screen 6/6, menus 5/5. Every fight on every tier: `all_fights_run.gd`, 30/30. |
+| Headless tests | Pass on Godot 4.7.2 (`all passed (7 passed)`). Smoke tests: battle screen 6/6, menus 5/5, Gauntlet 4/4, Ascension 6/6. Every fight on every tier: `all_fights_run.gd`, 30/30. |
 | Battle screen (`godot/scenes/`, `godot/ui/`, `godot/scripts/`) | Playable in landscape (1600x900) and portrait (720x1280). Brown & Parchment. Browser-style bottom bar restored (separate ability cards, SP drawer, ten-turn timeline). |
 | Characters and skins | Characters screen (roster, filters, sort, profile with skin picker), worn skins remembered (`user://skins.cfg`), Chaos skin unlocks. |
 | In-battle character profile | Tabbed (Abilities / Effects / Stats) with expandable status details. Concept structure, missing polish and element colours. Left as it is for now (creator). |
-| Results screen | Browser flow ported (`ui/result_card.gd`, `ui/stat_table.gd`): ribbon, stage and tier, stats table with awards, score, grade, best (saved with its team), Play again, Change party, Export log, and the Chaos skin unlock pop-up after a Chaos clear. The Gauntlet has its own perk pick and run end (`ui/perk_pick.gd`, `ui/run_end.gd`); the Ascension version not yet. |
+| Results screen | Browser flow ported (`ui/result_card.gd`, `ui/stat_table.gd`): ribbon, stage and tier, stats table with awards, score, grade, best (saved with its team), Play again, Change party, Export log, and the Chaos skin unlock pop-up after a Chaos clear. The Gauntlet has its own perk pick and run end (`ui/perk_pick.gd`, `ui/run_end.gd`); Ascension uses its own painted cards. |
 | Battle moments | Every engine event is shown as in the browser: the painted Chaos Orb on its carrier (cracks, shatter), Cataclysm, enrage, burrow, sleep / paralysis / stagger, HP costs, resource pops, summons. |
 | Speech bubbles, perk bar | Basic versions (plain label bubble, perk badges). Bubbles cover fewer lines than the browser's `js/voice.js`. Not final. |
 | VFX | **Luminous Fantasy**. Keep the original M demo for the peak. Follow [Astra's water study](VFX_STYLE.md#water-motion) for splash, droplets and breakup. Shared module and kits still pending. |
-| Menus | Main scene is now `scenes/game.tscn`: Home, Casual Battle (stage list and briefing), Choose your team, battle, back. Characters and Gauntlet work; Ascension is listed but disabled (not ported); Tutorials is disabled on purpose (needs full rework, redone from scratch last). |
+| Menus | Main scene is now `scenes/game.tscn`: Home, Casual Battle (stage list and briefing), Choose your team, battle, back. Characters, Gauntlet and Ascension work; Tutorials is disabled on purpose (needs full rework, redone from scratch last). |
 | Modes UI, audio, release | Not started (phases 5 to 8). |
 
 ## Art direction
@@ -78,7 +78,7 @@ Extra options: `--hover=intent|ability|status`, `--profile=N`, `--log`, `--team=
 `--skins=DRLa:ascended`. Put screenshots outside the repo (or in an ignored folder), not in the repository root.
 
 Tests: `"$G" --headless --path godot -s res://tests/run_tests.gd`, `-s res://tests/battle_screen_smoke.gd` and
-`-s res://tests/menu_smoke.gd`; every fight on every tier: `-s res://tests/all_fights_run.gd` (about 3 minutes). Menus: `"$G" --path godot res://scenes/game.tscn -- --menu=stages --shot=out/m.png`.
+`-s res://tests/menu_smoke.gd`, `gauntlet_smoke.gd`, `ascension_smoke.gd` (pass `-- --nosave`); every fight on every tier: `-s res://tests/all_fights_run.gd` (about 3 minutes). Menus: `"$G" --path godot res://scenes/game.tscn -- --menu=stages --shot=out/m.png`.
 New `class_name` scripts need a class rescan first: `"$G" --headless --path godot --import` (it also rewrites the
 `.import` files' line endings, see issue 7).
 
@@ -119,8 +119,7 @@ New `class_name` scripts need a class rescan first: `"$G" --headless --path godo
 Matching the browser game first, polishing after (creator, 2026-12-13). Still open with the creator: who commits at
 hand-off, and which profile parts take the element colour (the in-battle profile itself waits).
 
-1. The rest of the menus: Ascension (Characters and Gauntlet are done; Tutorials needs full rework and comes last, from scratch)
-   (their engines are ported; the screens are not). Reuse `FQMenu` and `FQStatTable`.
+1. Every mode is now ported (Tutorials waits on purpose: full rework, last). Play-test Ascension with the creator.
 2. Battle-screen parity left over: speech bubbles (fewer lines than the browser), the perk bar, options sheet contents
    (the browser only has volume sliders, so it waits for audio).
 3. Smaller fixes: issues 3 to 5.
@@ -132,6 +131,30 @@ Reference: the deployed browser game (v0.5.1, older than the repository: no Asce
 https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshots. The repository's `index.html` is newer.
 
 ## Session log
+
+### 2026-12-14 - Opus (Claude Code): Ascension screens
+
+- Home > Ascension works end to end, as js/ascension-ui.js: the world map under a camera (drag, wheel, pinch, + / -,
+  flies to the party), the act map (nodes by floor and lane with the browser's seeded jitter, so they land on the same
+  spots; dotted, walked and marching "next" paths; the walker; the boss with its art; the legend), the story view for
+  events, shrines and the merchant (speaker portrait behind the card's corner, or a sign), and every card: menu, leader,
+  companions, intro, fork, campfire (revive, swaps, Rest / Forage), perk pick, event choices and results, shop,
+  perks list, questions, and the end (summit skin choice unlocks it in `skins.cfg`).
+- Fights are played on the normal board (ribbon "Sunlit Meadow · Floor 1 · 4 left", shrinks to fit on phones) and
+  hand the climb straight back, as the browser does. `FQEndless.save` sends an Ascension run to `FQAscension.save`,
+  so a fight resumes from its save; `FQAscension.nosave` (new) keeps tests and shots off it. Best climb: `records.cfg`
+  [ascension].
+- The browser's painted shapes (SVG displacement filters) are one shader, `ui/asc_paint.gdshader`, behind `FQPainted`
+  (`ui/painted.gd`); `FQAsc` (`ui/asc_kit.gd`) has the card, buttons, choices, glyphs (the browser's SVG paths), faces,
+  party strip and gold chip. The phone rules (max-width 760px) are followed: 3-column picks, smaller nodes, party row
+  under the banner, wares as rows, stacked perk cards.
+- Shots: `-- --menu=ascension --asc=menu|leader|recruit|intro|act|event|shrine|shop|camp|pick|perks|fork|won|lost|fight`
+  (a seed-7 climb, never saved). Compared with browser shots in both layouts; differences left: the browser's body sans
+  font (Godot keeps Alegreya), and the end card has no browser shot (a finished climb does not load there).
+- Fixed in passing: leaving a board in the same frame it opened reused the menu screen being freed (`game.gd` now clears
+  `host` when the board opens).
+- New test `tests/ascension_smoke.gd` (6 PASS). For Astra to review: `asc_paint.gdshader`'s rough edge (fbm noise on a
+  rounded-box distance) as the stand-in for the browser's SVG filters; it could become the base for other painted UI.
 
 ### 2026-12-14 - Opus (Claude Code): Gauntlet screens
 

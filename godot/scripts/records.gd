@@ -51,3 +51,20 @@ static func save_gauntlet_best(run: Dictionary) -> void:
 	f.set_value("gauntlet", "best", { "round": reached, "won": won, "team": run.team, "items": run.items.size(),
 		"at": Time.get_datetime_string_from_system(true) })
 	f.save(PATH)
+
+
+## The best Ascension climb (the browser's "floofquest-ascension-best"): { won, act, biome, leader, team, at }, or {}.
+static func ascension_best() -> Dictionary:
+	return _file().get_value("ascension", "best", {})
+
+
+## Keeps a finished climb as the best if it went further (the summit beats any act).
+static func save_ascension_best(run: Dictionary) -> void:
+	var b := ascension_best()
+	var score: float = 99.0 if run.status == "won" else float(run.act)
+	if not b.is_empty() and (99.0 if b.won else float(b.act)) >= score:
+		return
+	var f := _file()
+	f.set_value("ascension", "best", { "won": run.status == "won", "act": run.act, "biome": run.biome, "leader": run.leader,
+		"team": run.team, "at": Time.get_datetime_string_from_system(true) })
+	f.save(PATH)

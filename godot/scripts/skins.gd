@@ -94,6 +94,17 @@ static func wear(c: Dictionary, id: String) -> void:
 	sync(c.name)
 
 
+## The summit of an Ascension climb unlocks one of the leader's Ascension skins (FG.unlockAscensionSkin).
+static func unlock_ascension(name: String, skin_id: String) -> bool:
+	for sk in FQData.SKINS.get(name, []):
+		if sk.id == skin_id and sk.get("unlock"):
+			if not _file().has_section_key("ascension", sk.unlock):
+				_file().set_value("ascension", sk.unlock, Time.get_datetime_string_from_system(true))
+				_store()
+			return true
+	return false
+
+
 ## Board skins follow what is worn (FQUi.skins: name -> skin id; the command line's --skins still wins for a run).
 static func sync(name := "") -> void:
 	for c in FQData.characters:

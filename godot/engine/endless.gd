@@ -762,6 +762,9 @@ static var nosave := false   # tests and screenshots: never touch the player's s
 
 
 static func save(run: Dictionary) -> void:
+	if run.get("mode") == "ascension":   # an Ascension fight: the climb's own save
+		FQAscension.save(run)
+		return
 	if nosave:
 		return
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)

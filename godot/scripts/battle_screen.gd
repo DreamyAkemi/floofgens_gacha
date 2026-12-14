@@ -17,7 +17,8 @@ const ABILITY := preload("res://ui/ability_button.tscn")
 
 signal change_party   # the result screen's "Change party" (the menus take over)
 signal leave          # "Leave battle" when the menus host this board (a Gauntlet run: back to its menu)
-signal new_run(team: Array)   # the end of a Gauntlet run: "New run" (the team screen, this party preselected)
+signal new_run(team: Array)
+signal ascension_over(run: Dictionary)   # an Ascension fight is over: back to the climb (its pick, or its end)   # the end of a Gauntlet run: "New run" (the team screen, this party preselected)
 
 var preset := {}      # set by FQGame before adding the board: { team: [names], enc: id }
 
@@ -62,6 +63,7 @@ func _ready() -> void:
 	fight.enc_id = preset.get("enc", opts.get("enc", "alphaEasy"))
 	if opts.has("shot") or opts.has("nosave"):
 		FQEndless.nosave = true
+		FQAscension.nosave = true
 	if preset.has("endless"):   # a Gauntlet round (the run saves itself after every action)
 		fight.endless_run = preset.endless
 		fight.resume = preset.get("resume", false)
@@ -402,10 +404,14 @@ func redraw() -> void:
 	var ribbon: Label = L.get_node("%RibbonText")
 	if st.get("endless") != null:   # Gauntlet: the round, and how many enemies are still to beat
 		var left: int = st.endless.queue.size() + st.enemies.filter(func(e): return e.alive).size()
-		ribbon.text = "Round %s of %s · %d left" % [FQU.n(fight.endless_run.round), FQU.n(FQData.ENDLESS.rounds), left]
+		if fight.endless_run.get("mode") == "ascension":   # the fight's name (Battle, Elite, the boss's)
+			ribbon.text = "%s · %d left" % [st.encounter.get("name", ""), left]
+		else:
+			ribbon.text = "Round %s of %s · %d left" % [FQU.n(fight.endless_run.round), FQU.n(FQData.ENDLESS.rounds), left]
 	else:
 		var wave_n: int = st.encounter.waves.size() if st.encounter.has("waves") else 1
 		ribbon.text = "Wave %d of %d · %s" % [st.waveIndex + 1, wave_n, st.encounter.get("difficulty", "")]
+	_fit_ribbon(ribbon)
 	if btn.has("auto") and btn.auto.button_pressed != fight.auto:
 		btn.auto.set_pressed_no_signal(fight.auto)
 	if btn.has("fast") and btn.fast.button_pressed != fight.fast:
@@ -947,6 +953,18 @@ func _leave() -> void:
 		fight.start(randi() % 1000000)
 
 
+## A long ribbon line (an Ascension fight's name) gets a smaller font rather than an ellipsis.
+func _fit_ribbon(ribbon: Label) -> void:
+	if not ribbon.has_meta("px"):
+		ribbon.set_meta("px", ribbon.get_theme_font_size("font_size"))
+	var px: int = ribbon.get_meta("px")
+	var font := ribbon.get_theme_font("font")
+	var room := ribbon.size.x - 4
+	while room > 0 and px > 12 and font.get_string_size(ribbon.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
+		px -= 1
+	ribbon.add_theme_font_size_override("font_size", px)
+
+
 func show_result(phase: String) -> void:
 	print("Fight over: %s after %s actions" % [phase, FQU.n(fight.state.actionCount)])
 	if opts.has("exit") and not opts.has("shot"):
@@ -1026,6 +1044,18 @@ func _flash_perk(id: String) -> void:
 func _round_over() -> void:
 	var r: Dictionary = fight.endless_run
 	var st := fight.state
+	if r.get("mode") == "ascension":   # the climb takes it from here (its pick, or its end card)
+		if not st.has("endlessHandled"):
+			st.endlessHandled = true
+			FQAscension.end_fight(r, st)
+			if r.status == "won" or r.status == "lost":
+				FQAscension.clear()
+				if not (opts.has("shot") or opts.has("nosave")):
+					FQRecords.save_ascension_best(r)
+			else:
+				FQAscension.save(r)
+		ascension_over.emit(r)
+		return
 	if not st.has("endlessHandled"):
 		st.endlessHandled = true
 		FQEndless.end_round(r, st)

@@ -873,9 +873,12 @@ static func end_fight(run: Dictionary, state: Dictionary) -> Dictionary:
 
 
 const SAVE_PATH := "user://ascension-run.json"
+static var nosave := false   # tests and screenshots: never touch the player's saved climb
 
 
 static func save(run: Dictionary) -> void:
+	if nosave:
+		return
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(FQEndless._mark_inf(run, null)))
@@ -891,5 +894,5 @@ static func load_run():
 
 
 static func clear() -> void:
-	if FileAccess.file_exists(SAVE_PATH):
+	if not nosave and FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(SAVE_PATH)

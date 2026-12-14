@@ -27,14 +27,14 @@ Legend: **Done**, **Partial** (works, pieces missing), **Missing**, **Later** (V
 | Battle rules, passives, statuses, Auto, Smart Auto, texts | Done | Line-for-line port, golden records. |
 | All 5 open fights on Easy / Hard / Chaos, waves, enrage, burrow, Chaos Orb rules | Done | All 30 runs end cleanly. |
 | Gauntlet (Endless) rules and perks | Done | Engine and screens. |
-| Ascension rules | Done (engine) | No screens yet, see below. |
+| Ascension rules | Done | Engine and screens. |
 | Relics | n/a | Disabled in the browser too. |
 
 ### Screens
 
 | Screen | Status | Notes |
 |--------|--------|-------|
-| Home | Done | Ascension is greyed out until its screens exist; Tutorials is greyed out on purpose (see below). |
+| Home | Done | Tutorials is greyed out on purpose (see below). |
 | Casual Battle: stage list and briefing | Done | Tiers, best score with its team, how to win, recommended team, foes and moves. |
 | Choose your team | Done | |
 | Battle board, desktop and phone | Done | Browser-style bottom bar, ten turns, intents, hover / long-press info, keys. |
@@ -45,7 +45,7 @@ Legend: **Done**, **Partial** (works, pieces missing), **Missing**, **Later** (V
 | **Chaos skin unlock** after a Chaos clear | Done | `ui/skin_pop.gd` on the result screen (Wear it now / Later). |
 | **Tutorials** | Scrapped for now | This needs full rework: the creator will redo them from scratch, last. Do not port `js/tutorial.js`. |
 | **Gauntlet** screens: menu (new / continue / abandon, best run), team select in Gauntlet mode, perk pick (between rounds and mid-round mini-boss drops, reroll, Save & quit), run end, reinforcements, perk bar | Done | `game.gd _gauntlet`, `ui/perk_pick.gd`, `ui/run_end.gd`, `ui/ask_card.gd`, `ui/tier_box.gd`; the run saves to `user://endless-run.json` after every action and resumes by replaying its choices; the best run is kept in `records.cfg` [gauntlet]. Not ported: the in-battle chat lines (the Godot board has no chat). |
-| **Ascension** screens: world map, nodes, events, climb | Missing | `js/ascension-ui.js` (524 lines). |
+| **Ascension** screens: world map (camera, drag / wheel / pinch / buttons, trail, forks), act map (nodes, paths, walker, boss, legend), story view (events, shrines, merchant), menu, leader, companions, intro, fork, campfire, perk pick, shop, perks, end with the Ascension skin, fights on the board | Done | `scripts/ascension_screen.gd` (FQAscensionScreen), painted pieces in `ui/asc_kit.gd` (FQAsc), `ui/painted.gd` (FQPainted) and `ui/asc_paint.gdshader` (the browser's rough-edged SVG shapes). The climb saves to `user://ascension-run.json` (the browser's format, also during fights) and the best climb goes to `records.cfg` [ascension]. Checked against browser shots in landscape and phone portrait. Not ported: the in-battle chat line naming the fight (as for the Gauntlet), the Ascended halo and particles on the summit skins (VFX pass). Body text uses Alegreya like the other Godot menus; the browser's cards use the system sans. |
 | Options panel | Later | In the browser it only holds music and sound volume. |
 
 ### Battle feedback (events the board replays)
@@ -75,5 +75,5 @@ The state is always right (the board redraws from it); these are about showing t
 2. ~~Characters screen, skin picker, Chaos skin unlock~~ (done 2026-12-13).
 3. ~~Tutorials~~: scrapped for now, needs full rework; redone from scratch at the very end.
 4. ~~Gauntlet screens~~ done.
-5. Ascension screens (the biggest).
+5. ~~Ascension screens~~ done.
 6. Then polish, VFX (Luminous Fantasy, every kit) and audio.
