@@ -116,8 +116,8 @@ New `class_name` scripts need a class rescan first: `"$G" --headless --path godo
 ## Recommended next tasks
 
 **What is ported and what is missing: [docs/PARITY.md](PARITY.md)** (checked 2026-12-13; its suggested order is the plan).
-Matching the browser game first, polishing after (creator, 2026-12-13). Still open with the creator: which profile parts
-take the element colour (the in-battle profile itself waits).
+Matching the browser game first, polishing after (creator, 2026-12-13). Still open with the creator: who commits at
+hand-off, and which profile parts take the element colour (the in-battle profile itself waits).
 
 1. The rest of the menus: Gauntlet, then Ascension (Characters is done; Tutorials needs full rework and comes last, from scratch)
    (their engines are ported; the screens are not). Reuse `FQMenu` and `FQStatTable`.
