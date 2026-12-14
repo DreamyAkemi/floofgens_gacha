@@ -113,7 +113,7 @@ compression. Tempo 140 bpm, A dorian, two 8-bar sections with different accompan
 Brief (2026-12-14): "faster in tempo, more stakes and epicness, you're fighting for your life, not the local slime
 anymore". Use what we learned, keep the Celtic palette, but write a different theme, not a remix of the regular one.
 
-`battle_boss` ("Last Stand", `battle_sampled.boss_mix`), first draft:
+`battle_boss_laststand` (was `battle_boss`; "Last Stand", `battle_sampled.boss_mix`), first draft:
 - **A new theme:** D minor at 172 bpm, where the regular battle is A dorian at 140. Its own harmony: the falling
   Dm C Bb A, then a heroic Bb C Dm / Gm Bb A in B. A syncopated hook in A, a broad long-note theme in B, and a horn
   call in the intro that announces the hook's head.
@@ -512,6 +512,74 @@ never a way to mix: rule 3), `stage_natural`.
 - **Analyse references the creator supplies** (tone, balance, space, tempo), never their melodies. Keep them out of the repo.
 - **Listen to the creator's words literally.** "Loud" meant harsh, not too high a level. "Vibrating" meant a throb. "Early" meant no pulse to measure the gap against.
 
+### Menu music, second round (in progress, 2026-12-14)
+
+The creator asked to redo the menu music from scratch with the recorded instruments, without reusing `home_flow`,
+and for three options. `audio-src/menu_sampled.py`, each piece with its own key, metre, lead and texture, all
+following the menu brief (slow, three or four parts, no percussion, parts entering and leaving):
+- `menu_hearth` "Hearthside": a 3/4 waltz in G, 76 bpm, about 72 s. Alto recorder over a folk harp waltz (one note
+  per beat) and a soft dry cello; soft strings join for the second eight bars; the oboe sings the middle section.
+- `menu_lantern` "Lantern Road": a slow 4/4 in D, 70 bpm, about 73 s. Ocarina over concert harp arpeggios and the
+  cello; a high whisper of strings, then a slow clarinet line under the second half.
+- `menu_willow` "Willow Green": a lilting 4/4 in F, 88 bpm, about 59 s. Flute over folk harp and plucked cello; the
+  clarinet sings the middle section with soft strings under it, the flute answers once and closes.
+
+Levels hit the `home_flow` targets (lead about -2.5, harp about -7, bass about -8, strings -13 to -18). The lead is
+at least 4 dB clear in every bar of all three (300 Hz-3 kHz), except one bar in each of the last two where a second
+voice answers on purpose.
+
+Lessons:
+- **Some recordings are uneven from note to note.** The alto recorder's D5 was recorded 12 dB quieter than its E5,
+  and the bowed psaltery is as uneven, so melodies dipped under the harp on particular notes. `Inst(even=0.8)`
+  levels each recording 80 % of the way to its layer's median. The menu pieces use levelled copies (`m_recorder`,
+  `m_oboe`, `m_ocarina`, `m_flute`, `m_clarinet`, `m_folk_harp`, `m_harp`). `even` is off by default, so the
+  approved battle tracks render bit-identically (checked).
+- **The bowed psaltery stays too uneven** even levelled; it was replaced by the oboe in "Hearthside".
+- **Keep the harp under the melody's register** (here its notes stop at G4-B4) so the accompaniment never sits in
+  the lead's octave.
+
+Verdict on round two, and what was done:
+- "Willow is great but it badly needs mixing, at 0:40 and some other times there's some spikes of the leading
+  instrument that really pierce my ears." Measured: the clarinet's upper notes (E5-G5, 0:30 and 0:39-0:44) were
+  5-7 dB brighter at 2-6 kHz than the rest of the melody, the flute's C6/D6 about 4 dB. Fix (`soft=True`): softer
+  copies of the leads (`*_soft`: levelled 90 %, a gentle lowpass, 10 dB dynamic range instead of 18), phrase
+  peaks capped lower (`high` 0.68), the clarinet 1.5 dB down, the flute's answer 2 dB down. The loudest 2-6 kHz
+  moments fell from -3.7 to -6.6 dB against the whole mix. "Hearthside"'s oboe had the same peaks and got the same
+  treatment (-3.4 to -5.6).
+- "A bit faster… not too sleepy, and give me lullaby vibes while I'm browsing": Willow 88 -> 94 bpm, Hearthside
+  76 -> 82, Lantern Road 70 -> 76.
+- "Willow with the leading instrument of Hearth": `menu_willow_recorder`, the alto recorder in place of the flute.
+- Rule: **check every lead for bright spikes** (`harsh.py`-style: the loudest 50 ms moments at 2-6 kHz against the
+  whole mix). A wind's upper register is much brighter than its middle; give menu leads the soft copies.
+
+**Chosen (2026-12-14): `menu_willow_recorder`**, "my favorite by far". "Willow Green" at 94 bpm with the alto
+recorder lead (`willow_mix("m_recorder_soft", 94, soft=True)`); the clarinet keeps the middle section. The creator
+on the others: Hearthside and Lantern Road, even sped up, are "too slow, it's kinda depressing"; the flute is not to
+their taste. Menu music should be gently moving (about 94 bpm here), never sleepy; the recorder is the menu's voice.
+
+### The final tracks: seamless loops with generic names (2026-12-14)
+
+The creator asked for the three approved pieces as seamless loops, renamed to generic names the game can keep
+using. Godot was left alone (Astra was working in it). `python audio-src/loops.py <out_dir>` renders them; copies are
+kept in `D:/Projects/FloofQuest/music/`, outside the repo.
+
+| File | Approved piece | Loop |
+|------|----------------|------|
+| `battle_regular.wav` | `battle_fiddle_oboe_final` (Celtic oboe battle) | 29.14 s, 68 beats at 140 bpm |
+| `battle_boss.wav` | `battle_boss_siege_final` ("Breaking the Cairn") | 47.44 s, 136 beats at 172 bpm |
+| `home_screen.wav` | `menu_willow_recorder` ("Willow Green", recorder) | 45.96 s, 72 beats at 94 bpm |
+
+- Each file loops as a whole, intro included: the intro becomes a short breath between rounds. The ending is left
+  out; whatever rings past the loop point (releases, echo) is folded back onto the start, exactly as if the piece
+  went on. The join measured smaller than the piece's ordinary sample-to-sample movement, and the music matches the
+  approved render (correlation 1.000).
+- Each WAV has a `smpl` chunk marking the whole file as a forward loop, so Godot's import can detect it
+  (`edit/loop_mode` "Detect from WAV"), or set the loop by hand: begin 0, end the last sample.
+- Level as every approved track: peak -1.5 dBFS, no compression, no fade.
+- The mix functions take `loop=True` (`loop_render=True` for the boss) for this; the default renders are unchanged
+  and the three approved study files still render bit-identically (checked).
+- The draft boss sketch `battle_boss` ("Last Stand") is now `battle_boss_laststand`.
+
 ### Editing music by hand (an idea for later)
 
 The creator would like to edit notes themselves ("a studio or something where I can actually edit these things"),
@@ -527,16 +595,13 @@ Until then, the creator describes an edit (time, instrument, what is wrong) and 
 
 ### Next
 
-1. Grow `home_flow` into the full menu theme: about 60-90 s, an A part and a gentle B part, a seamless loop.
-2. Wire it into Godot on the existing "Music" bus: keep playing across menu screens without restarting, fade out into
-   battles. Decide the file format (a looping WAV is simplest; check the size).
-3. Boss battle: `battle_boss_siege_final` (approved) is built to loop at 47.4 s (beat 136); render the loop-only
-   version (`siege_mix(preview=False)`) with a seamless join and wire it in.
-4. Regular battle: loop `battle_fiddle_oboe_final` seamlessly (or extend it to about 60 s with the same material) and
-   wire it in. Its samples must not be needed at runtime: ship the rendered audio only.
-5. For new Celtic pieces, start from the Celtic palette, and build the "one note at a time" rule into `melody` for
+1. Wire `home_screen`, `battle_regular` and `battle_boss` into Godot once Astra is done there and the creator says
+   go: the existing "Music" bus; the menu music keeps playing across menu screens without restarting and fades out
+   into battles. Ship the rendered audio only (no samples at runtime). The WAVs are 5-8 MB each; decide whether to
+   convert to Ogg Vorbis (Godot keeps the loop with `loop` and `loop_offset` 0).
+2. For new Celtic pieces, start from the Celtic palette, and build the "one note at a time" rule into `melody` for
    monophonic leads.
-6. Ascension and scene music later, each one through sketches with the creator.
+3. Ascension and scene music later, each one through sketches with the creator.
 
 ## Elements follow the VFX
 

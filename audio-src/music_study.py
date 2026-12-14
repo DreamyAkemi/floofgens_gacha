@@ -1711,6 +1711,12 @@ try:  # the sampled studies (battle_sampled.py) need the sample libraries; witho
 except (ImportError, AttributeError):  # AttributeError: imported while battle_sampled itself is loading
     pass
 
+try:  # the sampled menu themes (menu_sampled.py)
+    import menu_sampled  # noqa: E402
+    SKETCHES.update(menu_sampled.SKETCHES)
+except (ImportError, AttributeError):
+    pass
+
 if __name__ == "__main__":
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)

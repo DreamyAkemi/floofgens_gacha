@@ -151,12 +151,15 @@ class Inst:
 
     def __init__(self, folders, match="", exclude=(), kind="sustain", release=0.25, attack_skip=0.06,
                  anticipate=0.0, pitched=True, level=1.0, max_len=None, octave_fix=0,
-                 dyn_range=18.0, tone=None, join=0.03):
+                 dyn_range=18.0, tone=None, join=0.03, even=0.0):
         if isinstance(folders, str):
             folders = [folders]
         self.kind, self.release, self.attack_skip = kind, release, attack_skip
         self.anticipate, self.pitched, self.level, self.max_len = anticipate, pitched, level, max_len
         self.dyn_range, self.tone, self.join = dyn_range, tone, join
+        # even (0..1): how far to level each recording to its layer's median. Some libraries recorded neighbouring
+        # notes up to 12 dB apart; 0 keeps the recordings' own levels (all approved pieces)
+        self.even = even
         self.files = []
         for folder in folders:
             for dirpath, _, names in os.walk(folder):
@@ -272,6 +275,8 @@ class Inst:
             x = np.stack([fq.filt(ch, "lowpass", self.tone, order=1) for ch in x])
         # velocity sets the loudness (dyn_range dB from vel 0 to 1), the layer only sets the tone
         amp = 10 ** (-self.dyn_range * (1 - vel) / 20) / self.layer_ref[f["layer"]] * 0.1 * self.level
+        if self.even:
+            amp *= (self.layer_ref[f["layer"]] / f["rms"]) ** self.even
         return x * amp
 
 

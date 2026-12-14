@@ -39,6 +39,11 @@ CATALOG = {
                              attack_skip=0.08, octave_fix=-12, join=0.05, dyn_range=10),
     "psaltery_spic": lambda: Inst(VCSL + "/Chordophones/Zithers/Psaltery, Bowed and Plucked", "Spiccato",
                                   kind="short", max_len=0.6),
+    # menu leads (2026-12-14)
+    "ocarina": lambda: Inst(_AIR + "/Ocarina, Typical", "/Sustains/Sus/", release=0.25, attack_skip=0.04,
+                            anticipate=0.015, join=0.05),
+    "rec_sop": lambda: Inst(_AIR + "/Baroque Soprano Recorder", "_Sus_", release=0.15, attack_skip=0.04,
+                            anticipate=0.015),
     "horn_stab": lambda: Inst(_BR + "/F Horn", "stac", kind="short", max_len=0.5),
     "rec_alto_stac": lambda: Inst(_AIR + "/Baroque Alto Recorder", "/Staccato/", kind="short", max_len=0.4),
     "cb_pizz": lambda: Inst(_STR + "/Solo Contrabass", "Pizz", kind="short", max_len=1.2),
@@ -169,7 +174,7 @@ def hold(song, key, m, beat, beats, vel, gain, pan=0.0, send=0.3, part=None, leg
 
 
 def melody(song, notes, start, sus, gain, pan=0.0, send=0.3, part="lead", stac=None, short=0.75, low=0.55,
-           high=0.85, overlap=0.06, mono=(), monophonic=False):
+           high=0.85, overlap=0.06, mono=(), monophonic=False, bpb=4):
     """A phrased melodic line (sampler.phrase decides dynamics and which notes connect). Notes shorter than `short`
     beats are played by the staccato articulation when there is one, the rest by the sustained one, so the
     articulation follows the rhythm: short notes are crisp, long notes sing.
@@ -177,7 +182,7 @@ def melody(song, notes, start, sus, gain, pan=0.0, send=0.3, part="lead", stac=N
     where a note's tail sounds under the next one (a wind instrument plays one note at a time).
     monophonic: apply that rule to the whole line: every note ends where the next one starts unless the next one is a
     connected sustained note (which enters over the previous one's short overlap). Use it for every new lead."""
-    events = sm.phrase(notes, start, low=low, high=high)
+    events = sm.phrase(notes, start, beats_per_bar=bpb, low=low, high=high)
     for n, (m, b, beats, vel, legato) in enumerate(events):
         if stac and beats < short:
             i, gain_n = inst(stac), gain * 0.9
@@ -374,7 +379,7 @@ FIDDLE_LEADS = {
 }
 
 
-def fiddle_mix(lead="rough", mix=None, mono=()):
+def fiddle_mix(lead="rough", mix=None, mono=(), loop=False):
     """mix: extra level changes (dB) per part on top of the piece's trims, for mix-only refinements. "recorder_b" is
     the recorder's quiet line under the lead in B (its answers in A are "recorder")."""
     _fresh(dict(lead=0.6, harp=-2.4, bass=-0.4, drums=1.5, recorder=4.7))
@@ -382,7 +387,7 @@ def fiddle_mix(lead="rough", mix=None, mono=()):
         _TRIM.update(FIDDLE_LEAD_TRIM.get(lead, {}))
     for k, v in (mix or {}).items():
         _TRIM[k] = _TRIM.get(k, 0.0) + v
-    s = ms.Song(beats=4 * 18, bpm=140)
+    s = ms.Song(beats=68 + 12 if loop else 4 * 18, bpm=140)  # loop: no ending, room for the tails (see loops.py)
     m = sm._name_midi
     a0, b0, end = 4, 36, 68
 
@@ -446,6 +451,8 @@ def fiddle_mix(lead="rough", mix=None, mono=()):
         if bar >= 8:
             for beat in (1, 3):
                 hit(s, "tamb", bb + beat, 0.6, 0.18, 0.4, 0.3, "drums")
+    if loop:
+        return s.render(reverb=1.6, verb_mix=0.35, verb_hp=250)
     # the end: A, everyone together
     for key, _, gain, pan in FIDDLE_LEADS[lead]["lead"]:
         hold(s, key, m("A4"), end, 3, 0.8, gain * 0.9, pan, 0.35, "lead")
@@ -997,13 +1004,15 @@ SIEGE_KEYS = dict(tom=-4.5, timp=-3.0)
 SIEGE_SOAR_FINAL = CAIRN_SOAR[:-2] + [("D#5", 2), (None, 2)]  # creator, 0:23.7: F#5 twice into the cadence fell flat
 
 
-def siege_mix(preview=True, soar=None):
+def siege_mix(preview=True, soar=None, loop_render=False):
     """preview: after the loop's end, play the first two bars of A again, so the loop point can be heard.
     soar: B's soaring theme (default CAIRN_SOAR, the approved render; SIEGE_SOAR_FINAL for the corrected cadence)."""
     soar = soar or CAIRN_SOAR
     _fresh(SIEGE_TRIM, SIEGE_EQ, SIEGE_KEYS)
     i0, a0, b0, c0, d0, loop = 0, 8, 40, 72, 104, 136
-    s = ms.Song(beats=loop + (8 if preview else 4), bpm=172)
+    if loop_render:  # the loop render (loops.py): no preview, room for the tails
+        preview = False
+    s = ms.Song(beats=loop + (16 if loop_render else 8 if preview else 4), bpm=172)
     m = sm._name_midi
     sec = lambda name: 10 ** (_TRIM.get(name, 0.0) / 20)  # noqa: E731  per-section level
 
@@ -1201,7 +1210,7 @@ SKETCHES = {
     "battle_fiddle_recorder": lambda: ms._final(ms.stage_natural(fiddle_mix("recorder")), fade=1.5),
     "battle_fiddle_oboe": lambda: ms._final(ms.stage_natural(fiddle_mix("oboe")), fade=1.5),  # approved: keep as is
     "battle_fiddle_oboe_mix2": lambda: ms._final(ms.stage_natural(fiddle_mix("oboe", FIDDLE_OBOE_MIX2)), fade=1.5),
-    "battle_boss": lambda: ms._final(ms.stage_natural(boss_mix()), fade=1.5),
+    "battle_boss_laststand": lambda: ms._final(ms.stage_natural(boss_mix()), fade=1.5),  # renamed: "battle_boss" is the final loop (loops.py)
     "battle_boss_cairn": lambda: ms._final(ms.stage_natural(cairn_mix()), fade=1.5),
     "battle_boss_hunt": lambda: ms._final(ms.stage_natural(hunt_mix()), fade=1.5),
     "battle_boss_siege": lambda: ms._final(ms.stage_natural(siege_mix()), fade=2.5),  # approved: keep as is

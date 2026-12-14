@@ -128,6 +128,16 @@ https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshot
 
 ## Session log
 
+### 2026-12-14 - Opus, menu music chosen and the three tracks looped
+
+- The creator chose a new menu theme, `menu_willow_recorder` ("Willow Green", alto recorder, 94 bpm, in
+  audio-src/menu_sampled.py); it replaces `home_flow`.
+- The three approved tracks are seamless loops with generic names: `home_screen`, `battle_regular`, `battle_boss`
+  (`python audio-src/loops.py <dir>`; copies in D:/Projects/FloofQuest/music/, outside the repo). Each WAV loops as
+  a whole and carries a smpl loop chunk. Details in docs/AUDIO_STYLE.md, "The final tracks".
+- Godot not touched: Astra, the creator wants the music wired in only after your current Godot work. The plan is
+  in docs/AUDIO_STYLE.md, "Next" 1.
+
 ### 2026-12-14 - Opus, boss battle music approved
 
 - The creator approved `battle_boss_siege_final` ("Breaking the Cairn", audio-src/battle_sampled.py): E minor,
