@@ -128,6 +128,19 @@ https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshot
 
 ## Session log
 
+### 2026-12-14 - Opus, menu music studies
+
+Music direction with the creator, five rounds of sketches. **Read the Music section of `docs/AUDIO_STYLE.md` before
+any music work**: 15 rules, each from a real mistake, the mixing targets, the instrument toolkit and how we work.
+- Identity: Crystal Chronicles' early-music palette (recorder as FloofQuest's main voice, harp, bowed strings,
+  crumhorn, psaltery...). Menus get one calm piece; no jigs, no busy percussion, no output filter on music.
+- Menu candidate: `home_flow` (~34 s sketch, "usable"). Still to do: full length with a seamless loop, then wiring into
+  Godot on the "Music" bus. Nothing is in Godot yet; no `.wav` music is in the repo.
+- New: `audio-src/music_study.py` (all sketches and instruments, seeded), `audio-src/music_measure.py` (part levels,
+  octave balance and peak-to-average against the targets).
+- Kept for later scenes: `hearthside`, `caravan_rest`, `starlit_camp`, `tavern_jig`, `caravan_road`, `road_ahead`.
+- I did not touch any UI or Godot files this session.
+
 ### 2026-12-14 - Opus, audio direction studies (while Astra was paused)
 
 The creator is rebuilding the whole soundscape from scratch, procedurally. None of the browser sounds carry over.

@@ -72,6 +72,122 @@ options sliders, music.
   turns soft ticks into a "woodpecker" hit (study 7). Dialogue should pop like a bubble (a few ms swell, slight rise in pitch), not strike.
 - A very small, dark room (close reflections, a short tail, `room()` at mix ~0.06) is welcome on dialogue. Ordinary reverb or echo is not.
 
+## Music
+
+Everything learned on music so far (Opus and the creator, 2026-12-14, studies 1-5). Read it all before writing a piece:
+most of it was learned by getting it wrong first.
+
+### Where it stands
+
+- **Menu theme: `home_flow` is the first version the creator called usable** (study 5, 2026-12-14). It is a ~34 s
+  sketch, not the final piece: it still needs its full length, a seamless loop and the Godot wiring (see "Next").
+- **Kept for later** (the creator likes them, maybe for Ascension scenes): `hearthside`, `caravan_rest`, `starlit_camp`
+  (study 3), `tavern_jig`, `caravan_road`, `road_ahead` (study 1). Not for menus.
+- Everything is in `audio-src/music_study.py`. `python audio-src/music_study.py <out_dir> [names]` renders sketches by
+  their name in `SKETCHES`. Every sketch is seeded, so it renders identically every time.
+
+### Direction
+
+- **Identity: the early-music palette of Final Fantasy Crystal Chronicles**, the creator's favourite soundtrack:
+  recorder, crumhorn, lute, harp, psaltery, hurdy-gurdy, bowed viol. Its composer built it on medieval and Renaissance
+  instruments. It is a reference for colour and feel only: never copy its melodies or audio. The recorder is
+  FloofQuest's main voice. Other warm instruments are allowed when a piece needs them.
+- **Menus are a resting place.** One piece for all menus. Slow (84 bpm), few parts, nothing busy. It must be pleasant
+  for an hour: if anything makes the creator want to turn it off, that is the bug.
+- **Scenes** (Ascension, story) can be mood pieces, like the study 3 sketches.
+
+### Rules (each one was a real mistake)
+
+1. **No output filter on music.** The DS filter (approved for sound effects) is far too harsh on music, and even a
+   gentle "warm" stage (saturation plus bus compression) flattened it. Music keeps its dynamics: no compression, no
+   saturation, peak normalized to -1.5 dBFS (`stage_natural`). Sound effects keep DS.
+2. **No jigs or busy pieces behind menus.** The tavern jig "got on my nerves", even slowed down.
+3. **Never mix by matching loudness.** Study 4 levelled every instrument and kept them all playing at one strength and
+   one distance. It sounded machine-made: "they're all fighting for the spotlight". A real band takes turns.
+4. **Few parts.** Three or four. A melody, something gentle under it, a bass. Each new part has to earn its place.
+5. **No busy percussion in calm music.** A shaker on every half-beat and small tapping drums grated, and the beat
+   "gave me anxiety". Calm pieces have none. A piece that needs a pulse gets it from the bass or the harp.
+6. **The lead is a little in front, not alone on top.** A near-pure tone (recorder, ocarina) sitting on a thin mix,
+   in the octave where the ear is most sensitive, reads as piercing and "loud" at a normal level (study 5). Give the
+   mix body underneath.
+7. **Check the octave balance against references.** Crystal Chronicles spreads its energy fairly evenly from 63 Hz to
+   1 kHz. Study 5 had two-thirds of everything in one octave (500-1000 Hz) and sounded harsh.
+8. **The bass supports, never leads, and never lingers.** The plucked bass lute (`theorbo`) rang and boomed over
+   everything: "vibrating in my brain". It measured almost as loud as the whole mix. Bass sits well under the mix,
+   stays dry (no echo), and lets go before the next chord. The bass the creator chose is `pluck_bow_bass`: a soft muted pluck
+   that flows into a bowed tone (the creator's idea). Avoid long-ringing low plucks.
+9. **One part per register.** In study 5b three instruments shared one low note. They drifted against each other and
+   throbbed. One instrument owns the bottom. Low strings get almost no detune or vibrato (`string_pad(spread=, vib=)`).
+10. **Keep the echo off the lows.** `Song.render(verb_hp=300)`: below 300 Hz stays dry and tight.
+11. **Give the beat something to hang on.** A harp that rolled four quick notes and then went quiet for most of the
+    bar made the next roll sound early. Nothing marked the beat in the opening. One note per beat fixed it (`even_harp`).
+12. **Phrases breathe.** Every note at one strength sounds machine-made. `phrased()` swells each phrase towards its
+    middle and relaxes at its end.
+13. **Depth.** Lead in front. Accompaniment a few steps back: duller (`distant(inst, cutoff)`) and with more echo.
+    The bass dry and further back.
+14. **Parts enter and leave.** Start small, let something join for the second half (the faint high strings in
+    `home_flow`), leave room.
+15. **Plucked instruments are simulated strings** (`string()`, Karplus-Strong). Stacked sine harmonics (`pluck()`, the
+    first lute) sounded like a piano.
+
+### Mixing targets (from `home_flow`, the first mix the creator called usable)
+
+Measure every piece before the creator hears it: `python audio-src/music_measure.py <sketch> [reference.wav ...]`.
+Tag each part in the piece (`part="lead"` on `Song.put` / `Song.line`) so the tool can report it. Levels are dry,
+against the whole dry mix:
+
+| Part | `home_flow` | Aim |
+|------|-------------|-----|
+| Lead (recorder) | -2.6 dB | the loudest part, by a little |
+| Harp (one note per beat) | -6.9 dB | 4-6 dB under the lead |
+| Bass (`pluck_bow_bass`, dry) | -7.5 dB | never above the harp |
+| Strings (held chord, middle register) | -11.1 dB | felt more than heard |
+| High strings (second half only) | -18.3 dB | a whisper |
+
+Octave balance of `home_flow` (dB of total, 63/125/250/500/1k/2k Hz): -10.1 / -11.2 / -8.4 / -2.6 / -9.5 / -18.4.
+Crystal Chronicles' Departure: -6.5 / -7.9 / -7.1 / -4.2 / -15.7 / -22.9. No octave should hold most of the energy.
+Peak-to-average: about 15 dB (`home_flow` 14.7; the references 14-17). Less means it is squashed.
+
+### Toolkit (`audio-src/music_study.py`)
+
+| Instrument | Character | Use |
+|------------|-----------|-----|
+| `recorder` | round, breathy, little vibrato; measured close to the references' lead | **the main voice** |
+| `harp` | one gut string plucked mid-length, rings a while | gentle accompaniment, one note per beat |
+| `pluck_bow_bass` | muted pluck flowing into a bowed tone, lets go before the next chord | **the bass** |
+| `bowed_bass`, `muted_bass` | its two halves on their own | alternatives |
+| `string_pad` | three bowed voices, slow swell; `spread`, `vib` scale detune and vibrato | held chords, low with little spread |
+| `crumhorn` | buzzy capped reed, odd harmonics, no vibrato | the Crystal Chronicles colour; harmony lines |
+| `lute` | two strings per note, hollow body | was "too prominent" in study 3; use sparingly |
+| `psaltery` | bright metal strings, long ring | an occasional chime only |
+| `hurdy_gurdy`, `drone` | drone with a buzz / soft reed drone | scenes, not menus |
+| `whistle`, `fiddle`, `ocarina` | tin whistle, bowed fiddle, vessel flute | other leads |
+| `organ`, `marimba`, `pizz` | portative organ, wooden marimba, plucked double bass | tried in study 4, not judged on their own |
+| `theorbo` | plucked bass lute, long low ring | **avoid in calm music** (rule 8) |
+| `bodhran`, `tapan`, `hand_drum`, `tambourine`, `shaker` | percussion | scenes and lively pieces only (rule 5) |
+| `pluck` | stacked sines | **do not use**: sounds like a piano |
+
+Helpers: `Song` (`put`, `line`, `render(reverb, verb_mix, verb_hp)`, tagged `parts`), `chord`, `phrased`, `distant`,
+`third_below`, `matched` (levels one instrument against another so gains are comparable; a tool for building parts,
+never a way to mix: rule 3), `stage_natural`.
+
+### How we work on music
+
+- **Small sketches**, about 30 s, a few at a time. The creator listens to WAV files sent directly. A page with the
+  audio embedded is too big for the browser pane.
+- **Change one thing at a time** and say what changed, so the creator can compare.
+- **When the creator can't name what bothers them, test by removal**: render the piece once without each part. That
+  found the bass lute in one round after two rounds of guessing.
+- **Analyse references the creator supplies** (tone, balance, space, tempo), never their melodies. Keep them out of the repo.
+- **Listen to the creator's words literally.** "Loud" meant harsh, not too high a level. "Vibrating" meant a throb. "Early" meant no pulse to measure the gap against.
+
+### Next
+
+1. Grow `home_flow` into the full menu theme: about 60-90 s, an A part and a gentle B part, a seamless loop.
+2. Wire it into Godot on the existing "Music" bus: keep playing across menu screens without restarting, fade out into
+   battles. Decide the file format (a looping WAV is simplest; check the size).
+3. Battle, Ascension and scene music later, each one through sketches with the creator.
+
 ## Elements follow the VFX
 
 Element sounds (water, fire, earth, air, thunder, light, dark, cosmic) are **recipes**, not fixed files. Each one is a set
