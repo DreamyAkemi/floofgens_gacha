@@ -128,6 +128,17 @@ https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshot
 
 ## Session log
 
+### 2026-12-14 - Opus, regular battle music approved
+
+- The creator approved `battle_fiddle_oboe_final` (audio-src/battle_sampled.py): the first regular battle theme, a
+  small Celtic band (oboe lead, alto recorder answers, folk harp, plucked cello and double bass, frame drum,
+  tambourine), 140 bpm. Its instruments are the baseline for later Celtic tracks.
+- Music now uses recorded instruments, both CC0: VS Chamber Orchestra CE and VCSL by Versilian Studios (credit them in
+  the game credits). The samples are outside the repo in `D:/Projects/FloofQuest/samples` (setup in AUDIO_STYLE.md).
+  `audio-src/sampler.py` plays them with measured tuning, onsets and swells. Sound effects stay procedural.
+- `audio-src/perform.py` (synth performance engine) was rejected by the creator; kept only as a record.
+- Everything about how we got there is in docs/AUDIO_STYLE.md under Music. Committed; not looped or in Godot yet.
+
 ### 2026-12-14 - Opus, menu music studies
 
 Music direction with the creator, five rounds of sketches. **Read the Music section of `docs/AUDIO_STYLE.md` before

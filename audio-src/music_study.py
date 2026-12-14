@@ -15,6 +15,7 @@ from scipy.signal import fftconvolve, resample_poly
 
 sys.path.insert(0, os.path.dirname(__file__))
 import fqsound as fq  # noqa: E402
+import perform as pf  # noqa: E402
 
 SR = fq.SR
 
@@ -158,17 +159,22 @@ class Song:
         self.wet = np.zeros((2, fq.n_of(self.dur)))
         self.parts = {}  # part name -> its own dry stereo signal (see music_measure.py)
 
-    def put(self, sig, beat, gain=1.0, pan=0.0, send=0.25, jitter=0.006, part=None):
-        """part: tag the note with the part it belongs to ("lead", "bass", ...) so its level can be measured."""
+    def put(self, sig, beat, gain=1.0, pan=0.0, send=0.25, jitter=0.006, part=None, wet_only=False):
+        """part: tag the note with the part it belongs to ("lead", "bass", ...) so its level can be measured.
+        wet_only: send the signal to the room only (used for phrase-end echo automation)."""
         at = max(0.0, beat * self.spb + fq.rng.uniform(-jitter, jitter))
         lg, rg = np.cos((pan + 1) * np.pi / 4), np.sin((pan + 1) * np.pi / 4)
         if part and part not in self.parts:
             self.parts[part] = np.zeros_like(self.mix)
         for ch, g in ((0, lg), (1, rg)):
-            fq.place(self.mix[ch], sig, at, gain * g * 1.41)
-            fq.place(self.wet[ch], sig, at, gain * g * 1.41 * send)
+            src = sig[ch] if sig.ndim == 2 else sig  # stereo recordings keep their own image, pan sets the balance
+            if wet_only:
+                fq.place(self.wet[ch], src, at, gain * g * 1.41 * send)
+                continue
+            fq.place(self.mix[ch], src, at, gain * g * 1.41)
+            fq.place(self.wet[ch], src, at, gain * g * 1.41 * send)
             if part:
-                fq.place(self.parts[part][ch], sig, at, gain * g * 1.41)
+                fq.place(self.parts[part][ch], src, at, gain * g * 1.41)
 
     def line(self, inst, notes, start, gain=1.0, pan=0.0, send=0.25, octave=0, legato=1.0, lilt=0.0, part=None,
              **kw):
@@ -1163,6 +1169,509 @@ def clear_home_mix(bass_kind="lute", bass_gain=0.9, even_harp=False):
     return s.render(reverb=1.5, verb_mix=0.8, verb_hp=300)
 
 
+# =====================================================================================================
+# Battle music, stage 1 (melody and chords only, for the creator's sign-off before anything is arranged).
+# Brief: a regular battle against trash mobs (slimes): purposeful and light, not epic, not fast. Composed fresh.
+# Each idea is 8 bars, played twice to hear the loop seam, over a plain held chord. The instruments here are only
+# a neutral voice; they are chosen at stage 3.
+# =====================================================================================================
+
+BATTLE_IDEAS = {
+    # A: D dorian, 116 bpm. Determined but light: a short-short-long motif that climbs, answered by a falling line.
+    "battle_a_skirmish": dict(bpm=116, chords=["Dm", "C", "Bb", "A", "Dm", "C", "Bb C", "Dm"], tune=[
+        ("D5", .5), ("E5", .5), ("F5", 1), ("A5", 1.5), ("G5", .5),
+        ("G5", 1), ("E5", .5), ("C5", .5), ("D5", .5), ("E5", 1.5),
+        ("D5", .5), ("F5", .5), ("Bb5", 1), ("A5", .5), ("G5", .5), ("F5", 1),
+        ("E5", 1.5), ("C#5", .5), ("A4", 2),
+        ("D5", .5), ("E5", .5), ("F5", 1), ("A5", 1.5), ("D6", .5),
+        ("C6", 1), ("G5", .5), ("E5", .5), ("G5", .5), ("A5", .5), ("Bb5", 1),
+        ("A5", 1), ("F5", 1), ("G5", 1), ("E5", 1),
+        ("D5", 2), (None, 1), ("A4", .5), ("C5", .5),
+    ]),
+    # B: G mixolydian, 108 bpm. Bouncy and a bit cheeky (slimes): short notes with little gaps, the flat seventh.
+    "battle_b_scuffle": dict(bpm=108, chords=["G", "F", "G", "D", "Em", "C", "Am D", "G"], tune=[
+        ("G4", .5), ("B4", .5), ("D5", .5), (None, .5), ("G5", .5), ("F5", .5), ("D5", 1),
+        ("C5", .5), ("F5", .5), ("A5", 1), ("G5", .5), ("F5", .5), ("D5", 1),
+        ("G4", .5), ("B4", .5), ("D5", .5), (None, .5), ("G5", .5), ("A5", .5), ("B5", 1),
+        ("A5", 1.5), ("F#5", .5), ("D5", 2),
+        ("E5", .5), ("G5", .5), ("B5", 1), ("A5", .5), ("G5", .5), ("E5", 1),
+        ("G5", .5), ("E5", .5), ("C5", 1), ("E5", .5), ("G5", .5), ("C6", 1),
+        ("B5", .5), ("A5", .5), ("G5", .5), ("E5", .5), ("F#5", 1), ("A5", 1),
+        ("G5", 2), (None, 1.5), ("D5", .5),
+    ]),
+    # C: A minor, 104 bpm. A light march: dotted rhythms, a motif repeated a step lower, then lifted.
+    "battle_c_stand": dict(bpm=104, chords=["Am", "Em", "F", "G", "C", "Dm", "E", "Am"], tune=[
+        ("A4", .75), ("C5", .25), ("E5", 1), ("D5", .75), ("C5", .25), ("B4", 1),
+        ("B4", .75), ("E5", .25), ("G5", 1), ("E5", .75), ("D5", .25), ("B4", 1),
+        ("A4", .75), ("C5", .25), ("F5", 1), ("E5", .75), ("D5", .25), ("C5", 1),
+        ("D5", 1.5), ("B4", .5), ("G4", 2),
+        ("E5", .75), ("G5", .25), ("C6", 1), ("B5", .75), ("A5", .25), ("G5", 1),
+        ("F5", .75), ("A5", .25), ("D6", 1), ("C6", .75), ("A5", .25), ("F5", 1),
+        ("E5", .75), ("G#5", .25), ("B5", 1), ("A5", .5), ("G#5", .5), ("B5", 1),
+        ("A5", 2), (None, 1.5), ("E5", .5),
+    ]),
+}
+
+
+def melody_sketch_mix(name):
+    """Stage 1 render: the tune on a plain recorder over a soft held chord, played twice, then the home chord."""
+    idea = BATTLE_IDEAS[name]
+    fq.seed(name)
+    bars = len(idea["chords"])
+    s = Song(beats=4 * (2 * bars + 1), bpm=idea["bpm"])
+    lead = matched(recorder, "A5")
+    pad = distant(matched(lambda f, d, vel=1.0: string_pad(f, d, vel, spread=0.3, vib=0.4), "A4"), 1500)
+    for rep in range(2):
+        for i, cs in enumerate(idea["chords"]):
+            syms = cs.split()
+            per = 4 / len(syms)
+            for h, sym in enumerate(syms):
+                r, fifth, octv, third = chord(sym, 3)
+                for m in (r, fifth, third):
+                    s.put(pad(hz(m), per * s.spb, 0.8), (rep * bars + i) * 4 + h * per, 0.06, -0.1, 0.4,
+                          part="chords")
+        s.line(lead, phrased(idea["tune"]), rep * bars * 4, gain=0.4, pan=0.05, send=0.3, legato=0.92,
+               part="melody")
+    r, fifth, octv, third = chord(idea["chords"][0], 3)
+    for m in (r, fifth, third):
+        s.put(pad(hz(m), 2.5, 0.8), 2 * bars * 4, 0.06, -0.1, 0.4, part="chords")
+    s.line(lead, [(idea["tune"][0][0], 3)], 2 * bars * 4, gain=0.4,
+           pan=0.05, send=0.3, part="melody")
+    return s.render(reverb=1.2, verb_mix=0.6, verb_hp=300)
+
+
+# =====================================================================================================
+# Battle music, stage 1, second attempt. The first (recorder melodies over a pad, 104-116 bpm) was rejected: a battle
+# theme is carried by its groove. The creator's five references share: a pulse of ~150-180 bpm, minor keys, the full
+# band in within seconds, a bass pumping steady eighth notes locked to the drums, bright and full. Each sketch here is
+# groove + chords + melody together: a one-bar pickup, then 8 bars played twice to hear the loop.
+# =====================================================================================================
+
+def kick(vel=1.0):
+    """Kick drum: a fast pitch drop (110 -> 45 Hz) with a short click on top."""
+    d = 0.3
+    x = fq.osc(fq.glide(110, 45, d)) * fq.env_ad(d, 0.001, 0.08)
+    x += fq.filt(fq.noise(d), "lowpass", 3000) * fq.env_ad(d, 0, 0.004) * 0.4
+    return x * vel
+
+
+def snare(vel=1.0):
+    """Snare drum: a short tone (the drum head) and a burst of bright noise (the wires)."""
+    d = 0.25
+    x = fq.osc(fq.glide(220, 180, d)) * fq.env_ad(d, 0.001, 0.04) * 0.6
+    x += fq.filt(fq.noise(d), "bandpass", [1500, 7000]) * fq.env_ad(d, 0.001, 0.07)
+    return x * vel
+
+
+def hat(vel=1.0, open_=False):
+    """Hi-hat: high, thin noise; closed is a tick, open rings a little."""
+    d = 0.25 if open_ else 0.08
+    x = fq.filt(fq.filt(fq.noise(d), "highpass", 6000), "lowpass", 12000)
+    return x * fq.env_ad(d, 0.0005, 0.12 if open_ else 0.022) * vel
+
+
+def crash(vel=1.0):
+    """Crash cymbal: a wash of high noise with a few metallic partials, fading over a second."""
+    d = 1.6
+    t = fq.tt(d)
+    x = fq.filt(fq.noise(d), "highpass", 3500)
+    for fm in (3150, 4270, 5610, 6920):
+        x += 0.08 * np.sin(2 * np.pi * fm * t + fq.rng.uniform(0, 6))
+    return fq.filt(x, "lowpass", 11000) * fq.env_ad(d, 0.002, 0.45) * vel
+
+
+def brass(f, d, vel=1.0, grace=None):
+    """Brass-like lead: two slightly detuned sawtooth voices, the tone opening up as the note speaks (a fast
+    swell from dark to bright, settling a little), delayed vibrato on long notes."""
+    d = d + 0.06
+    n = fq.n_of(d)
+    out = np.zeros(n)
+    for det in (-0.004, 0.004):
+        ph = 2 * np.pi * np.cumsum(f * (1 + det) * _vibrato(d, 5.5, 0.004, 0.3)) / SR
+        k = 1
+        while f * k < 8000:
+            out += np.sin(k * ph + det * 300 * k) / k
+            k += 1
+    dark = fq.filt(out, "lowpass", 700)
+    bright = fq.filt(out, "lowpass", 3200)
+    t = fq.tt(d)
+    opening = np.clip(t / 0.06, 0, 1) * (1 - 0.35 * np.clip((t - 0.06) / 0.3, 0, 1))  # 0 -> 1 -> 0.65
+    x = dark * (1 - opening) + bright * opening
+    return x * _env(d, 0.03, 0.08) * vel
+
+
+def strings_staccato(f, d, vel=1.0):
+    """A string section playing short, bitten notes (the battle ostinato)."""
+    d = min(d, 0.2) + 0.06
+    out = np.zeros(fq.n_of(d))
+    for det in (-0.003, 0.0, 0.003):
+        ph = 2 * np.pi * np.cumsum(np.full(fq.n_of(d), f * (1 + det))) / SR + fq.rng.uniform(0, 6)
+        k = 1
+        while f * k < 6000:
+            out += np.sin(k * ph) / k
+            k += 1
+    x = fq.filt(out, "lowpass", 3800) + 0.4 * fq.filt(out, "bandpass", [600, 1400])
+    return x * _env(d, 0.008, 0.06) * vel
+
+
+def synth_bass(f, d, vel=1.0):
+    """Driving bass for the classic battle: a short sawtooth growl, rounded off, with a sine underneath."""
+    d = min(d, 0.25) + 0.04
+    t = fq.tt(d)
+    saw = np.zeros_like(t)
+    k = 1
+    while f * k < 3000:
+        saw += np.sin(2 * np.pi * f * k * t) / k
+        k += 1
+    x = fq.filt(saw, "lowpass", 700) + 0.8 * np.sin(2 * np.pi * f * t)
+    return x * _env(d, 0.004, 0.05) * vel
+
+
+def pick_bass(f, d, vel=1.0):
+    """Driving bass for the Celtic battle: a short picked string, damped quickly (never ringing), with body."""
+    x = string(f, 0.4, decay=0.16, tone=1000, position=0.25)
+    sub = np.sin(2 * np.pi * f * fq.tt(0.4)) * fq.env_ad(0.4, 0.003, 0.12) * 0.25
+    return (fq.filt(x, "lowpass", 900) + sub) * _env(0.4, 0.002, 0.15) * vel
+
+
+def fiddle_fast(f, d, vel=1.0, grace=None):
+    """The fiddle with a quicker bow (25 ms start) and a little more bite, for fast reel-like lines."""
+    d = d + 0.06
+    fr = f * _vibrato(d, 6.0, 0.005, 0.18)
+    if grace:
+        fr[: fq.n_of(0.03)] = grace
+    phase = 2 * np.pi * np.cumsum(fr) / SR
+    tone = np.zeros(fq.n_of(d))
+    k = 1
+    while f * k < 6000:
+        tone += np.sin(k * phase) / k
+        k += 1
+    tone = fq.filt(tone, "lowpass", 3400) + 0.35 * fq.filt(tone, "bandpass", [500, 1200])
+    bow = fq.filt(fq.noise(d), "bandpass", [f, min(f * 4, 8000)]) * 0.05
+    return (tone + bow) * _env(d, 0.025, 0.07) * vel
+
+
+def chop(song, sym, beat, gain, pan=0.35, part="strum"):
+    """A bouzouki chop: the chord strummed and damped at once (a rhythmic 'chk', not a ringing strum)."""
+    for i, m in enumerate(chord(sym, 3)):
+        x = string(hz(m), 0.3, decay=0.09, tone=2600, position=0.2)
+        song.put(fq.filt(x, "lowpass", 4500), beat + i * 0.008 / song.spb, gain, pan, 0.2, part=part)
+
+
+def _bars(chords):
+    """Expands 'X Y' chords into (start beat, length, symbol) per half bar."""
+    out = []
+    for i, cs in enumerate(chords):
+        syms = cs.split()
+        per = 4 / len(syms)
+        out += [(i * 4 + h * per, per, sym) for h, sym in enumerate(syms)]
+    return out
+
+
+CELTIC_BATTLE = dict(bpm=150, chords=["Em", "D", "C", "D", "Em", "D", "C B7", "Em"], tune=[
+    ("E5", .5), ("B4", .5), ("E5", .5), ("G5", .5), ("B5", 1), ("A5", .5), ("G5", .5),
+    ("F#5", .5), ("D5", .5), ("A4", .5), ("D5", .5), ("F#5", 1), ("E5", .5), ("D5", .5),
+    ("E5", .5), ("G5", .5), ("C6", 1), ("B5", .5), ("A5", .5), ("G5", 1),
+    ("A5", 1.5), ("F#5", .5), ("D5", 1), ("F#5", .5), ("A5", .5),
+    ("B5", .5), ("E6", .5), ("B5", .5), ("G5", .5), ("E5", 1), ("G5", .5), ("B5", .5),
+    ("A5", .5), ("D6", .5), ("A5", .5), ("F#5", .5), ("D5", 1), ("F#5", .5), ("A5", .5),
+    ("G5", .5), ("C6", .5), ("B5", .5), ("A5", .5), ("F#5", .5), ("A5", .5), ("D#5", .5), ("F#5", .5),
+    ("E5", 2), (None, 1), ("B4", .5), ("D5", .5),
+])
+
+
+def battle_celtic_mix():
+    """Celtic battle (E minor, 150 bpm): fiddle lead, a picked bass pumping eighths, bouzouki chops on the
+    off-beats, frame drum on 1 and 3 and bodhran driving eighths with the backbeat; the crumhorn joins in harmony on
+    the repeat. Starts with a one-bar bodhran roll."""
+    idea = CELTIC_BATTLE
+    fq.seed("battle_celtic")
+    bars = len(idea["chords"])
+    s = Song(beats=4 * (1 + 2 * bars + 1), bpm=idea["bpm"])
+    lead = matched(fiddle_fast, "A5")
+    harm = matched(crumhorn, "A4")
+    bass = matched(pick_bass, "E2")
+    td, bd, bt = matched_hit(tapan), matched_hit(bodhran), matched_hit(bodhran, tip=True)
+    # pickup: a bodhran roll that grows, the bass and a chop on the last beat
+    for k in range(16):
+        s.put(bt(0.3 + 0.7 * k / 15), k * 0.25, 0.22, 0.0, 0.15, part="drums")
+    for rep in range(2):
+        b0 = 4 + rep * bars * 4
+        for start, per, sym in _bars(idea["chords"]):
+            root = chord(sym, 2)[0] - 12
+            for k in range(int(per * 2)):
+                m = root + (12 if k % 4 == 2 else 0)
+                s.put(bass(hz(m), 0.2, 0.95 if k % 2 == 0 else 0.75), b0 + start + k * 0.5, 0.35, 0.0, 0.05,
+                      part="bass")
+            for k in range(int(per)):
+                chop(s, sym, b0 + start + k + 0.5, 0.11 if k % 2 else 0.08)
+        for bar in range(bars):
+            bb = b0 + bar * 4
+            for beat in (0, 2):
+                s.put(td(1.0), bb + beat, 0.55, 0.0, 0.1, part="drums")
+            for k in range(8):
+                back = k in (2, 6)
+                s.put((bd if back else bt)(1.0 if back else 0.55), bb + k * 0.5, 0.42 if back else 0.16, 0.05, 0.12,
+                      part="drums")
+        s.line(lead, phrased(idea["tune"], 8, 0.75, 1.0), b0, gain=0.66, pan=0.1, send=0.25, legato=0.9,
+               part="lead")
+        if rep == 1:
+            s.line(harm, third_below(idea["tune"], "E_dorian"), b0, gain=0.32, pan=-0.25, send=0.3, legato=0.85,
+                   part="harmony")
+    end = 4 + 2 * bars * 4
+    s.put(td(1.0), end, 0.5, 0.0, 0.2, part="drums")
+    s.put(bass(hz(chord("Em", 2)[0] - 12), 0.2, 1.0), end, 0.5, 0.0, 0.05, part="bass")
+    chop(s, "Em", end, 0.12)
+    s.line(lead, [("E5", 2)], end, gain=0.66, pan=0.1, send=0.3, part="lead")
+    return s.render(reverb=1.0, verb_mix=0.45, verb_hp=300)
+
+
+CLASSIC_BATTLE = dict(bpm=160, chords=["Dm", "Bb", "C", "A", "Dm", "Bb", "Gm", "A"], tune=[
+    ("D5", 1.5), ("A4", .5), ("D5", 1), ("F5", 1),
+    ("F5", .5), ("E5", .5), ("D5", 1), ("Bb4", 1), ("D5", 1),
+    ("E5", 1.5), ("C5", .5), ("G5", 1), ("E5", 1),
+    ("A5", 2), ("G5", .5), ("F5", .5), ("E5", 1),
+    ("D5", 1.5), ("A4", .5), ("D5", 1), ("F5", .5), ("A5", .5),
+    ("Bb5", 1.5), ("A5", .5), ("F5", 1), ("D5", 1),
+    ("G5", 1), ("Bb5", 1), ("D6", 1), ("C6", .5), ("Bb5", .5),
+    ("A5", 2), ("E5", 1), ("C#5", 1),
+])
+
+
+def violin_section(f, d, vel=1.0, grace=None):
+    """Violins: a section of four slightly detuned bowed voices, a smooth bow (40 ms start), singing vibrato that
+    blooms on long notes. The classic JRPG lead."""
+    d = d + 0.08
+    n = fq.n_of(d)
+    out = np.zeros(n)
+    for det, rate in ((-0.004, 5.6), (-0.0013, 6.1), (0.0015, 5.8), (0.0042, 6.3)):
+        fr = f * (1 + det) * _vibrato(d, rate, 0.006, 0.12)
+        ph = 2 * np.pi * np.cumsum(fr) / SR + fq.rng.uniform(0, 6)
+        k = 1
+        while f * k < 7000:
+            out += np.sin(k * ph) / k
+            k += 1
+    body = fq.filt(out, "lowpass", 4200) + 0.35 * fq.filt(out, "bandpass", [2200, 3200]) \
+        + 0.3 * fq.filt(out, "bandpass", [400, 700])
+    bow = fq.filt(fq.noise(d), "bandpass", [f * 2, min(f * 6, 9000)]) * 0.03
+    return (body + bow) * _env(d, 0.04, 0.09) * vel
+
+
+def rock_lead(f, d, vel=1.0, grace=None):
+    """Overdriven guitar-like lead: two saws driven into soft clipping, a cabinet-like rolloff, the note bent up
+    into pitch at the start and a wide vibrato on long notes (Star Ocean / FF9-era rock battle colour)."""
+    d = d + 0.06
+    t = fq.tt(d)
+    bend = 1 - 0.012 * np.exp(-t / 0.04)  # starts ~20 cents flat and slides up
+    out = np.zeros(len(t))
+    for det in (-0.003, 0.003):
+        ph = 2 * np.pi * np.cumsum(f * (1 + det) * bend * _vibrato(d, 5.0, 0.009, 0.25)) / SR
+        k = 1
+        while f * k < 5000:
+            out += np.sin(k * ph) / k
+            k += 1
+    x = fq.filt(out, "lowpass", 2800)
+    x = np.tanh(3.5 * x / (np.max(np.abs(x)) + 1e-9))
+    x = fq.filt(x, "lowpass", 4500) + 0.4 * fq.filt(x, "bandpass", [1200, 2400])
+    return x * _env(d, 0.006, 0.08) * vel
+
+
+def pulse_lead(f, d, vel=1.0, grace=None):
+    """Handheld synth lead: a 25% pulse wave (the GBA / DS square-wave voice), a quick start, delayed vibrato."""
+    d = d + 0.05
+    fr = f * _vibrato(d, 5.8, 0.007, 0.15)
+    ph = 2 * np.pi * np.cumsum(fr) / SR
+    out = np.zeros(fq.n_of(d))
+    k = 1
+    while f * k < 9000:
+        out += np.sin(np.pi * k * 0.25) / k * np.cos(k * ph)
+        k += 1
+    return fq.filt(out, "lowpass", 6000) * _env(d, 0.005, 0.07) * vel
+
+
+def battle_classic_mix(lead_inst=None):
+    """Classic JRPG battle (D minor, 160 bpm): brass-like lead, a staccato string ostinato in eighths, a synth bass
+    pumping eighths with octave kicks, a drum kit (kick, snare on 2 and 4, closed hi-hat eighths, a crash at the top
+    of each loop). Starts with a one-bar snare fill under a held chord."""
+    idea = CLASSIC_BATTLE
+    fq.seed("battle_classic")
+    bars = len(idea["chords"])
+    s = Song(beats=4 * (1 + 2 * bars + 1), bpm=idea["bpm"])
+    lead = matched(lead_inst or brass, "A4")
+    ost = matched(strings_staccato, "A4")
+    bass = matched(synth_bass, "D2")
+    k_, sn, hh, cr = matched_hit(kick), matched_hit(snare), matched_hit(hat), matched_hit(crash)
+    # pickup: snare fill growing over the last two beats, a held brass chord
+    for k in range(8):
+        s.put(sn(0.35 + 0.65 * k / 7), 2 + k * 0.25, 0.3, 0.05, 0.15, part="drums")
+    for m in chord("A", 3)[:3]:
+        s.put(lead(hz(m), 3.6 * s.spb, 0.6), 0, 0.18, -0.1, 0.3, part="lead")
+    for rep in range(2):
+        b0 = 4 + rep * bars * 4
+        s.put(cr(1.0), b0, 0.16, 0.3, 0.3, part="drums")
+        for start, per, sym in _bars(idea["chords"]):
+            r, fifth, octv, third = chord(sym, 3)
+            pattern = [r, fifth, octv, fifth]
+            for k in range(int(per * 2)):
+                s.put(ost(hz(pattern[k % 4]), 0.15, 0.95 if k % 2 == 0 else 0.7), b0 + start + k * 0.5, 0.19,
+                      -0.4, 0.25, part="ostinato")
+            root = chord(sym, 2)[0] - 12
+            for k in range(int(per * 2)):
+                m = root + (12 if k % 8 in (3, 6) else 0)
+                s.put(bass(hz(m), 0.2, 0.95 if k % 2 == 0 else 0.8), b0 + start + k * 0.5, 0.32, 0.0, 0.05,
+                      part="bass")
+        for bar in range(bars):
+            bb = b0 + bar * 4
+            for beat in (0, 1.5, 2):
+                s.put(k_(1.0), bb + beat, 0.5, 0.0, 0.05, part="drums")
+            for beat in (1, 3):
+                s.put(sn(1.0), bb + beat, 0.32, 0.05, 0.2, part="drums")
+            for k in range(8):
+                s.put(hh(1.0 if k % 2 == 0 else 0.6), bb + k * 0.5, 0.07, 0.35, 0.1, part="drums")
+        s.line(lead, phrased(idea["tune"], 8, 0.8, 1.0), b0, gain=0.5, pan=0.05, send=0.3, legato=0.92,
+               part="lead")
+    end = 4 + 2 * bars * 4
+    s.put(cr(1.0), end, 0.18, 0.3, 0.3, part="drums")
+    s.put(k_(1.0), end, 0.55, 0.0, 0.05, part="drums")
+    s.put(bass(hz(chord("Dm", 2)[0] - 12), 0.2, 1.0), end, 0.45, 0.0, 0.05, part="bass")
+    for m in chord("Dm", 3)[:3]:
+        s.put(lead(hz(m), 2.0, 0.8), end, 0.2, -0.1, 0.3, part="lead")
+    return s.render(reverb=1.1, verb_mix=0.5, verb_hp=300)
+
+
+# =====================================================================================================
+# Battle, expressive performance (the creator's brief: phrasing, legato, intentional dynamics, ornaments,
+# instruments that respond to each other, varied accompaniment, phrase-connecting echo; the battle's rhythmic
+# precision kept). Same tune and chords as battle_classic; the violins are played by perform.py.
+# =====================================================================================================
+
+def _performed(s, notes, start, voice, gain, pan, send, part, seed, base=0.8, turns=True, length=None):
+    """Plans and renders a line with perform.py and places it in the song, with the phrase-end echo automation."""
+    events = pf.plan(notes, start=start, base=base, turns=turns)
+    dry, send_curve = pf.render(events, voice, s.spb, length or (s.dur / s.spb), seed=seed)
+    s.put(dry, 0, gain, pan, send, jitter=0, part=part)
+    s.put(dry * (send_curve - 1).clip(0), 0, gain, pan, send, jitter=0, wet_only=True)
+    return events
+
+
+def _lead_activity(events, spb):
+    """For each eighth-note slot: +1 when the lead is holding a long note (room to fill), -1 when it is busy."""
+    def at(beat):
+        for e in events:
+            if e["start"] <= beat < e["start"] + e["dur"]:
+                if e["dur"] >= 1.5 and beat >= e["start"] + 0.5:
+                    return 1
+                if e["dur"] <= 0.5:
+                    return -1
+                return 0
+        return 1
+    return at
+
+
+def battle_expressive_mix(colours=False):
+    """battle_classic re-performed. The violins phrase (perform.py). The string ostinato swells over each 4-bar
+    phrase, accents chord changes, varies its pattern at phrase ends, and fills in when the lead holds a note. The
+    bass adds walk-ups into each new phrase. The drums accent the beat, open the hi-hat now and then and play small
+    fills at phrase ends. colours=True adds Celtic / fantasy colours: a tin whistle answering the violins on the
+    repeat, harp flourishes at the phrase joins, the bodhran doubling the backbeat."""
+    idea = CLASSIC_BATTLE
+    seed = "battle_expressive" + ("_colours" if colours else "")
+    fq.seed(seed)
+    bars = len(idea["chords"])
+    s = Song(beats=4 * (1 + 2 * bars + 1), bpm=idea["bpm"])
+    ost = matched(strings_staccato, "A4")
+    bass = matched(synth_bass, "D2")
+    k_, sn, hh, cr = matched_hit(kick), matched_hit(snare), matched_hit(hat), matched_hit(crash)
+    ho = matched_hit(hat, open_=True)
+    tune = list(idea["tune"]) * 2 + [("D5", 2)]
+    events = _performed(s, [(None, 0)] + tune, 4, pf.VIOLINS, 0.6, 0.05, 0.3, "lead", seed + "_violins")
+    activity = _lead_activity(events, s.spb)
+    fq.seed(seed)
+    # pickup: a snare fill growing into the first bar, a held violin chord
+    for k in range(8):
+        s.put(sn(0.35 + 0.65 * k / 7), 2 + k * 0.25, 0.3, 0.05, 0.15, part="drums")
+    pick = pf.plan([("A4", 3.8)], start=0, base=0.6)
+    for m in chord("A", 3)[:3]:
+        pick[0]["m"] = m
+        dry, _ = pf.render(pick, pf.VIOLINS, s.spb, 5, seed=f"{seed}_pick{m}")
+        s.put(dry, 0, 0.27, -0.1, 0.3, jitter=0, part="lead")
+    for rep in range(2):
+        b0 = 4 + rep * bars * 4
+        s.put(cr(1.0), b0, 0.16, 0.3, 0.3, part="drums")
+        s.put(cr(0.6), b0 + 16, 0.09, -0.3, 0.3, part="drums")  # a lighter crash at the second phrase
+        chords = _bars(idea["chords"])
+        for ci, (start, per, sym) in enumerate(chords):
+            bar = int(start // 4)
+            r, fifth, octv, third = chord(sym, 3)
+            tones = {"r": r, "5": fifth, "8": octv, "10": third + 12, "12": fifth + 12}
+            if bar % 4 == 3:
+                pattern = ["r", "5", "8", "10", "12", "10", "8", "5"]  # the turnaround climbs
+            elif rep == 1 and bar % 2 == 1:
+                pattern = ["r", "8", "5", "8"] * 2  # the repeat answers with a different shape
+            else:
+                pattern = ["r", "5", "8", "5"] * 2
+            for k in range(int(per * 2)):
+                beat = b0 + start + k * 0.5
+                phrase_pos = ((beat - b0) % 16) / 16
+                vel = 0.72 + 0.22 * phrase_pos                       # swell across the 4-bar phrase
+                vel *= 1.15 if k == 0 else (0.82 if k % 2 else 1.0)  # chord changes accented, off-beats lighter
+                vel *= {1: 1.25, -1: 0.85, 0: 1.0}[activity(beat)]  # fill when the lead holds, back off when busy
+                s.put(ost(hz(tones[pattern[k % len(pattern)]]), 0.15, min(vel, 1.2)), beat, 0.2, -0.4, 0.25,
+                      part="ostinato")
+            root = chord(sym, 2)[0] - 12
+            nxt = chords[(ci + 1) % len(chords)][2]
+            nroot = chord(nxt, 2)[0] - 12
+            for k in range(int(per * 2)):
+                beat = b0 + start + k * 0.5
+                m = root + (12 if k % 8 in (3, 6) else 0)
+                vel = 1.0 if k % 2 == 0 else 0.7
+                if bar % 4 == 3 and per == 4 and k >= 6:  # walk up into the next phrase
+                    m = nroot - (2 if k == 6 else 1)
+                    vel = 0.9
+                s.put(bass(hz(m), 0.2, vel), beat, 0.34, 0.0, 0.05, part="bass")
+        for bar in range(bars):
+            bb = b0 + bar * 4
+            kicks = (0, 1.5, 2) if bar % 2 == 0 else (0, 1.5, 2, 3.5)
+            for beat in kicks:
+                s.put(k_(1.0 if beat in (0, 2) else 0.8), bb + beat, 0.5, 0.0, 0.05, part="drums")
+            for beat in (1, 3):
+                s.put(sn(1.0), bb + beat, 0.32, 0.05, 0.2, part="drums")
+                if colours:
+                    s.put(matched_hit(bodhran)(1.0), bb + beat, 0.25, -0.05, 0.15, part="drums")
+            accents = [1.0, 0.45, 0.75, 0.45, 0.9, 0.45, 0.75, 0.5]
+            for k in range(8):
+                if k == 7 and bar % 4 == 1:
+                    s.put(ho(0.8), bb + 3.5, 0.06, 0.35, 0.15, part="drums")  # an open hi-hat lifts bar 2 of each phrase
+                    continue
+                if bar % 4 == 3 and k >= 6:
+                    continue
+                s.put(hh(accents[k]), bb + k * 0.5, 0.075, 0.35, 0.1, part="drums")
+            if bar % 4 == 3:  # phrase-end fill: snare sixteenths, bigger at the end of the 8 bars
+                n_fill = 4 if bar < bars - 1 else 8
+                for j in range(n_fill):
+                    s.put(sn(0.4 + 0.6 * j / max(n_fill - 1, 1)), bb + 4 - n_fill * 0.25 + j * 0.25, 0.26, 0.05,
+                          0.2, part="drums")
+            if colours and bar % 4 == 3:  # harp flourish into the next phrase: the next chord, two octaves, rising
+                nxt = idea["chords"][(bar + 1) % bars].split()[0]
+                r, fifth, octv, third = chord(nxt, 3)
+                run = [r, third, fifth, octv, third + 12, fifth + 12, octv + 12, third + 24]
+                hp = distant(matched(harp, "A4"), 4000)
+                for j, m in enumerate(run):
+                    s.put(hp(hz(m), 1.5, 0.5 + 0.5 * j / 7), bb + 3 + j * 0.125, 0.1, 0.3, 0.5, part="harp")
+    if colours:
+        # the tin whistle answers the violins on the repeat, in the bars where they hold a long note
+        b0 = 4 + bars * 4
+        answers = [(None, 12.5), ("E6", .25), ("D6", .25), ("C#6", .5), ("E6", .5), (None, 14.5),
+                   ("E6", .25), ("F6", .25), ("E6", .25), ("D6", .25), ("C#6", .5)]
+        _performed(s, answers, b0, pf.WHISTLE, 0.22, 0.3, 0.35, "whistle", seed + "_whistle", base=0.7,
+                   turns=False)
+    end = 4 + 2 * bars * 4
+    s.put(cr(1.0), end, 0.18, 0.3, 0.3, part="drums")
+    s.put(k_(1.0), end, 0.55, 0.0, 0.05, part="drums")
+    s.put(bass(hz(chord("Dm", 2)[0] - 12), 0.2, 1.0), end, 0.45, 0.0, 0.05, part="bass")
+    return s.render(reverb=1.4, verb_mix=0.55, verb_hp=300)
+
+
 SKETCHES = {"tavern_jig": tavern_jig, "caravan_road": caravan_road, "road_ahead": road_ahead,
             "hearth_jig_clean": _hearth(stage_clean), "hearth_jig_warm": _hearth(stage_warm),
             "hearth_jig_retro": _hearth(stage_retro),
@@ -1175,6 +1684,13 @@ SKETCHES = {"tavern_jig": tavern_jig, "caravan_road": caravan_road, "road_ahead"
             "home_clear_bowed": _natural(lambda: clear_home_mix("bowed", 0.17)),
             "home_clear_muted": _natural(lambda: clear_home_mix("muted", 0.27)),
             "home_flow": _natural(lambda: clear_home_mix("pluck_bow", 0.14, even_harp=True)),
+            **{name: _natural(lambda n=name: melody_sketch_mix(n)) for name in BATTLE_IDEAS},
+            "battle_celtic": _natural(battle_celtic_mix), "battle_classic": _natural(battle_classic_mix),
+            "battle_expressive": _natural(battle_expressive_mix),
+            "battle_expressive_colours": _natural(lambda: battle_expressive_mix(colours=True)),
+            "battle_classic_violins": _natural(lambda: battle_classic_mix(violin_section)),
+            "battle_classic_rock": _natural(lambda: battle_classic_mix(rock_lead)),
+            "battle_classic_handheld": _natural(lambda: battle_classic_mix(pulse_lead)),
             "lute_solo": lambda: _final(stage_warm(lute_solo_mix()), fade=0.5)}
 
 
@@ -1188,6 +1704,12 @@ def write_wav(path, x):
         w.setframerate(SR)
         w.writeframes(pcm.tobytes())
 
+
+try:  # the sampled studies (battle_sampled.py) need the sample libraries; without them the rest still works
+    import battle_sampled  # noqa: E402
+    SKETCHES.update(battle_sampled.SKETCHES)
+except (ImportError, AttributeError):  # AttributeError: imported while battle_sampled itself is loading
+    pass
 
 if __name__ == "__main__":
     out = sys.argv[1]
