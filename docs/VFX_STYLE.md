@@ -6,7 +6,9 @@
 > Do not invent another look, and do not drift back to the flat browser look or to heavy glow. If you think something
 > should change, show the creator first.
 >
-> Reference: `godot/vfx/slash_demo.tscn` run with `-- --looks=M,M --bgs=,desert` (DRLa's Monsoon Reap, look `"M"`).
+> **Preferred water motion, 2026-12-14** — use Astra's Water Study on the **right** of the
+> [animated desert comparison](vfx/monsoon-water-study.webp). See [Water motion](#water-motion) below.
+> Original style benchmark: `godot/vfx/slash_demo.tscn` run with `-- --looks=M,M --bgs=,desert` (DRLa's Monsoon Reap, look `"M"`).
 > Frames: [the peak, on night and desert](vfx/approved-style-monsoon.webp) and
 > [the beats from landing to gone](vfx/approved-style-monsoon-beats.webp).
 
@@ -36,6 +38,31 @@ element's colour on any background, shedding particles that behave like the mate
 | **Mist / dust puff** | A few big faint puffs where it lands (alpha about 0.14). | `slash_demo.gd` `mist` |
 | **A few twinkles** | Sparse (about 9 on a big move), short-lived. Seasoning, never confetti. | `slash_demo.gd` `stars` |
 | **Ground contact** | A faint shadow pool under effects that touch the ground, there only while the effect is. | `slash_demo.gd` `_Ground` |
+
+### Water motion
+
+The creator preferred the right-hand study for DRLa's Monsoon Reap. Keep Opus's M silhouette at peak,
+five water tones, opacity, glow and timing. The study refines how the water lands and disperses.
+Run the standalone comparison from the repository root with Godot 4.7 on your PATH.
+
+```sh
+godot --path godot --resolution 1600x900 --fixed-fps 60 res://vfx/compare.tscn -- --bgs=desert,desert
+```
+
+`godot/vfx/compare.gd` extends the original demo. The left panel uses M. The right panel adds
+directional spray, the `Stream` droplet trails and `current.gdshader` for breakup. The stage argument
+matches the desert crop on both sides. Without it the left panel uses night. Space replays the slash.
+
+- **Impact** — concentrate the splash at the point of contact. Throw a narrow fan up and along the
+  sweep. Keep mist faint so the first few frames read as spray rather than round puffs.
+- **Travel** — use smaller droplets of varied sizes. Stretch the fast ones along their trajectories,
+  shorten their trails as drag slows them, then let gravity pull the beads down.
+- **Breakup** — after the peak, move two scales of noise along the stroke to vary its width and erosion.
+  Let the sheet split into uneven flowing ribbons with pale foam along the breaks. Keep enough connected
+  paint to avoid a speckled dissolve. Shed droplets from the separating currents.
+- **Production check** — the creator spotted lingering blue arc fragments at the end of the study.
+  Leave the prototype alone. In battle, check the last frames before reset on both desert and night.
+  At the end of the move the body, glow, ground shadow and particles must all be gone, even on repeat casts.
 
 ### The beats (every effect)
 
