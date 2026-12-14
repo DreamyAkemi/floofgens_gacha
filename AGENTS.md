@@ -9,7 +9,13 @@ Show changes to the creator for validation and get explicit approval before merg
 
 ## Working together
 
-Claude Code and OpenAI Codex (Astra) take turns in this folder on the `godot-dev` branch.
+Claude Code (**Opus**) and OpenAI Codex / ChatGPT (**Astra**) take turns in this folder on the `godot-dev` branch.
+The creator calls them by those names.
+
+- Review each other's work: when you pick up, look critically at what the other agent did last and say what you would
+  change, with reasons. Disagree openly, but do not undo the other's work without the creator's approval.
+- If one of you gets stuck, write down in the handover what was tried and where it fails, so the other can come at it
+  from a different angle.
 
 - Read [the handover](docs/HANDOVER.md) at the start of a session and update it after any substantial session: state,
   completed work, open issues, decisions and next tasks.
