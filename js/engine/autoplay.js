@@ -241,8 +241,30 @@ const worth = (before, after) => {
   // allies left low are one hit from falling: a threat-aware player counts that risk, not just the deaths inside the lookahead
   const low = list => list.filter(a => a.alive && a.hp < a.maxHp * 0.25).length;
   const atRisk = low(after.allies) - before.low;
-  return dealt - 0.7 * taken - 350 * deaths - 120 * atRisk + 25 * energy + 12 * (after.sp - before.sp) + (after.result === "won" ? 2500 : 0) - (after.result === "lost" ? 2500 : 0);
+  return dealt + (lingering(after) - before.linger) - 0.7 * taken - 350 * deaths - 120 * atRisk + 25 * energy + 12 * (after.sp - before.sp) + (after.result === "won" ? 2500 : 0) - (after.result === "lost" ? 2500 : 0);
 };
+// What the party's own buffs and debuffs still in place are worth: the damage they add per round of ally actions and the
+// damage they prevent per round of enemy actions, for the turns they have left (at most 3). Without it the short lookahead
+// counted a 4-turn Pep Talk or Mlem's 3-turn debuffs only for the turn or two it saw, so supports looked weaker than they are.
+const LINGER = new Set(["statMod", "damageDealt", "damageTaken", "weaknessMod", "dmgReduction"]);
+const lingering = s => {
+  const allyIds = new Set(s.allies.map(a => a.id));
+  const ours = e => LINGER.has(e.type) && e.sourceId && allyIds.has(e.sourceId) && Number.isFinite(e.turns) && e.turns > 0;
+  const allies = s.allies.filter(a => a.alive && !a.isSummon), foes = s.enemies.filter(e => e.alive && !e.isSummon);
+  if (!allies.length || !foes.length) return 0;
+  const units = allies.concat(foes), turns = [];
+  for (const u of units) for (const e of u.effects) if (ours(e)) turns.push(e.turns);
+  if (!turns.length) return 0;
+  const measure = () => { let out = 0, inn = 0;
+    for (const a of allies) for (const f of foes) { out += FG.calcDamage(a, probeOf(a), f).amount; inn += FG.calcDamage(f, probeOf(f), a).amount; }
+    return { out, inn }; };
+  const now = measure(), saved = units.map(u => u.effects);
+  let raw;
+  try { units.forEach(u => { u.effects = u.effects.filter(e => !ours(e)); }); raw = measure(); } finally { units.forEach((u, i) => { u.effects = saved[i]; }); }
+  const left = Math.min(3, turns.reduce((n, x) => n + x, 0) / turns.length);
+  return left * ((now.out - raw.out) / foes.length + 0.7 * (raw.inn - now.inn) / allies.length);
+};
+FG.lingering = lingering;
 // How dangerous each enemy is for its HP (its stronger attack stat x speed / HP left), as a weight around 1 (0.6 to 1.8).
 const dangerWeights = s => {
   const foes = s.enemies.filter(e => e.alive && !e.isSummon);
@@ -252,7 +274,7 @@ const dangerWeights = s => {
 };
 const snapshot = s => ({ enemyHp: s.enemies.reduce((n, e) => n + (e.alive ? e.hp : 0), 0), ids: new Set(s.enemies.filter(e => e.alive).map(e => e.id)),
   hp: new Map(s.enemies.map(e => [e.id, e.alive ? e.hp : 0])), danger: dangerWeights(s), allyHp: s.allies.reduce((n, a) => n + a.hp, 0),
-  deaths: s.allies.filter(a => !a.alive).length, low: s.allies.filter(a => a.alive && a.hp < a.maxHp * 0.25).length, energy: s.allies.reduce((n, a) => n + a.energy / FG.ultCost(a), 0), sp: s.sp, waveIndex: s.waveIndex });
+  deaths: s.allies.filter(a => !a.alive).length, low: s.allies.filter(a => a.alive && a.hp < a.maxHp * 0.25).length, energy: s.allies.reduce((n, a) => n + a.energy / FG.ultCost(a), 0), sp: s.sp, waveIndex: s.waveIndex, linger: lingering(s) });
 
 // Lookahead player: for each legal move, copy the battle, play the move, let the simple player (autoChoose) carry on for
 // a stretch of battle time (free turns cost no time, so they are rewarded), and keep the move with the best outcome.

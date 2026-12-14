@@ -4,7 +4,7 @@
 
 // ---- placeholder bosses for the biomes that have none yet (their real designs come later) ----
 FG.enemies.thunderhorn = {
-  name: "Thunderhorn", boss: true, weaknesses: ["Light", "Fire"],
+  name: "Kragga", title: "the Grudge-Bull", species: "Thunderhorn", boss: true, weaknesses: ["Light", "Fire"],
   stats: { hp: 1900, atk: 150, matk: 120, def: 190, mdef: 100, spd: 96 },
   // the Meadow's old king beetle: rallies the meadow, charges, and claps thunder over everyone
   moves: [
@@ -12,7 +12,7 @@ FG.enemies.thunderhorn = {
     { name: "Rally Hum", target: "self", effects: [{ type: "damageDealt", value: 0.3, duration: 2, to: "allies" }] },
     { name: "Thunderclap", damageType: "magic", power: 55, element: "Thunder", target: "allEnemies" },
   ],
-  enrage: { at: 0.5, say: "Thunderhorn crackles with fury!",
+  enrage: { at: 0.5, say: "Kragga crackles with fury!",
     effects: [{ type: "statMod", stat: "spd", value: 0.15 }, { type: "damageDealt", value: 0.15 }],
     moves: [
       { name: "Thunderclap", damageType: "magic", power: 60, element: "Thunder", target: "allEnemies" },
@@ -21,7 +21,7 @@ FG.enemies.thunderhorn = {
     ] },
 };
 FG.enemies.petalKitsune = {
-  name: "Petal Kitsune", boss: true, weaknesses: ["Fire", "Dark"],
+  name: "Kohana", title: "Mirage of Nine Tails", species: "Petal Kitsune", boss: true, weaknesses: ["Fire", "Dark"],
   stats: { hp: 1750, atk: 110, matk: 175, def: 130, mdef: 170, spd: 112 },
   // the Grove's guardian: a storm of petals that weakens, foxfire, and a veil of blossoms that shields it
   moves: [
@@ -29,7 +29,7 @@ FG.enemies.petalKitsune = {
     { name: "Foxfire", damageType: "magic", power: 110, element: "Fire", target: "enemy" },
     { name: "Blossom Veil", target: "self", effects: [{ type: "shield", power: 120, scale: "matk" }] },
   ],
-  enrage: { at: 0.5, say: "The Kitsune's tails blaze!",
+  enrage: { at: 0.5, say: "Kohana's tails blaze!",
     effects: [{ type: "statMod", stat: "spd", value: 0.2 }],
     moves: [
       { name: "Foxfire", damageType: "magic", power: 120, element: "Fire", target: "enemy" },
@@ -38,7 +38,7 @@ FG.enemies.petalKitsune = {
     ] },
 };
 FG.enemies.magmaWyrm = {
-  name: "Magma Wyrm", boss: true, weaknesses: ["Water", "Earth"],
+  name: "Cindrax", title: "Heart of the Caldera", species: "Magma Wyrm", boss: true, weaknesses: ["Water", "Earth"],
   stats: { hp: 2100, atk: 170, matk: 160, def: 220, mdef: 140, spd: 92 },
   // the Caldera's wyrm: spits lava that burns, hardens its scales, and erupts
   moves: [
@@ -47,7 +47,7 @@ FG.enemies.magmaWyrm = {
     { name: "Tail Lash", damageType: "physical", power: 100, element: "Fire", target: "enemy" },
     { name: "Eruption", damageType: "magic", power: 70, element: "Fire", target: "allEnemies", heavy: true },
   ],
-  enrage: { at: 0.5, say: "The Magma Wyrm boils over!",
+  enrage: { at: 0.5, say: "Cindrax boils over!",
     effects: [{ type: "statMod", stat: "spd", value: 0.15 }, { type: "damageDealt", value: 0.15 }],
     moves: [
       { name: "Eruption", damageType: "magic", power: 75, element: "Fire", target: "allEnemies", heavy: true },
@@ -74,7 +74,7 @@ FG.ASCENSION = {
     volcano: { name: "Cinderfall Caldera", bg: "assets/ascension/bg-volcano.webp", stage: "volcano", enemies: ["emberImp", "stoneGolem", "mirageCobra"], boss: "magmaWyrm",
       intro: "The ground is warm and getting warmer." },
     peak:    { name: "Frostfang Peak",     bg: "assets/ascension/bg-peak.webp", stage: "snow",    enemies: ["frostMite", "icicleBat", "frostMite", "icicleBat"], boss: "rimeMatron", mult: { hp: 1.4, atk: 1.25 },   // small enemies: they need the push
-      intro: "Above the clouds, the wind bites. The Matron waits at the summit." },
+      intro: "Above the clouds, the wind bites. Ysolde waits at the summit." },
   },
   // each act: the biomes it can be (two = a fork, chosen on the world map)
   route: [["meadow"], ["forest", "canyon"], ["sakura"], ["volcano", "desert"], ["peak"]],

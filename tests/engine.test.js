@@ -353,7 +353,7 @@ test("Sugar Crash is a Blast: the main target and its neighbours all get the one
   assert.ok(Math.abs(FG.currentStat(s.enemies[0], "def") / def[0] - 0.8) < 0.001);
   assert.ok(Math.abs(FG.currentStat(s.enemies[1], "def") / def[1] - 0.8) < 0.001);
   assert.strictEqual(FG.currentStat(s.enemies[2], "def"), def[2]);
-  assert.strictEqual(FG.buffList(s.enemies[1]).filter(b => !b.good).length, 1);
+  assert.strictEqual(FG.buffList(s.enemies[1]).filter(b => !b.good && b.parts.some(p => p.stat === "def" || p.stat === "mdef")).length, 1, "DEF and MDEF Down share one slot (Monsterized's ATK / MATK sap aside)");
   s.active = 0; s.phase = "player"; s.allies[0].energy = FG.ultCost(s.allies[0]);
   FG.act(s, "ultimate", "enemy1");                    // the middle enemy hits all three
   assert.ok(s.enemies.every((e, i) => FG.currentStat(e, "def") < def[i]));
@@ -653,7 +653,7 @@ test("Chaos Orb: each fight's orb cracks its own way (DoT and Rats; reactions; F
   assert.ok(Math.abs(t.orb.crack - FG.encounters.briarChaos.orb.crackBy.deny * t.orb.crackMax) < 1, "a hit that lands does not");
 });
 
-test("Chaos Orb: Event Horizon wipes Shields and generic buffs (named ones stay); Absolute Zero puts the unshielded to sleep", () => {
+test("Chaos Orb: Event Horizon wipes Shields and generic buffs (named ones stay); Absolute Zero freezes the unshielded", () => {
   const titan = { ...FG.encounters.alphaHardChaos, waves: [FG.encounters.alphaHardChaos.waves[1]] };
   const t = FG.startBattle(["Soloko", "Jello", "Erlyn"].map(char), titan, 2);
   const [so, je] = t.allies;
@@ -670,10 +670,10 @@ test("Chaos Orb: Event Horizon wipes Shields and generic buffs (named ones stay)
   FG.engine.applyEffect(f, s2, g2, { type: "shield", power: 100000, fixed: 100000, scale: "def" });
   g2.effects.find(e => e.type === "shield").value = 100000;
   f.orb.count = 1; const b = FG.autoChoose(f); FG.act(f, b.key, b.targetId);
-  const asleep = u => u.effects.some(e => e.type === "sleep") || f.events.some(ev => ev.type === "effect" && ev.name === "Asleep" && ev.targetId === u.id && ev.kind === "gain");
+  const asleep = u => u.effects.some(e => e.type === "freeze") || f.events.some(ev => ev.type === "effect" && ev.name === "Frozen" && ev.targetId === u.id && ev.kind === "gain");
   assert.ok(f.events.some(ev => ev.type === "cataclysm" && ev.name === "Absolute Zero"));
-  assert.ok(!asleep(g2), "shielded: stays awake");
-  assert.ok(asleep(e2), "no shield: asleep");
+  assert.ok(!asleep(g2), "shielded: not frozen");
+  assert.ok(asleep(e2), "no shield: frozen");
 });
 
 test("Chaos Orb: Quicksand takes its share of each ally's Max HP whatever their DEF, and its Venom replaces a smaller one", () => {
@@ -778,7 +778,7 @@ test("[Venom]: no hit when stung; it bursts from the stinger when it runs out, a
 
 test("Dune Tyrant: Burrow hides it until its next turn (no targeting, no area hits), then it erupts on the named ally", () => {
   const s = desertBattle(1); const tyrant = s.enemies[1], a = s.allies[0];
-  assert.ok(tyrant.boss && tyrant.name === "Dune Tyrant");
+  assert.ok(tyrant.boss && tyrant.name === "Sahrak" && tyrant.title);
   const burrow = FG.enemies.duneTyrant.moves.find(m => m.name === "Burrow"), eruption = FG.enemies.duneTyrant.moves.find(m => m.name === "Eruption");
   tyrant.moves = [burrow, eruption]; tyrant.moveIndex = 0;
   tyrant.intent = { move: burrow, targetIds: [tyrant.id] };
@@ -959,7 +959,7 @@ test("Venom is a unique debuff; Provoke, Paralyzed and Asleep are generic and wr
   enemyAct(s, s.enemies[0], sting(), a);
   const v = a.effects.find(e => e.type === "venom");
   assert.ok(v && v.core, "Venom takes a unique slot");
-  assert.strictEqual(JSON.stringify(FG.genericNames().sort()), JSON.stringify(["Asleep", "Burn", "Paralyzed", "Provoke", "Staggered"]));
+  assert.strictEqual(JSON.stringify(FG.genericNames().sort()), JSON.stringify(["Asleep", "Burn", "Frozen", "Mirage Veil", "Paralyzed", "Provoke", "Staggered"]));
   assert.ok(FG.provokeLine(2).startsWith("Provoke : "));
   assert.ok(FG.buffLine("paralyzed", 1).startsWith("Paralyzed : "));
   assert.ok(FG.lintAbility({ name: "x", description: "Inflicts [Provoke] on every enemy for 2T.", effects: [{ type: "provoke", duration: 2 }] }).some(m => m.includes("without brackets")));
@@ -1063,6 +1063,104 @@ test("score: faster, safer and sharper is better, it is bounded, and each team i
   assert.ok(longer > FG.battleScore(s, { ...st, actions: 30 }).par);
 });
 
+test("Pierce: Deadeye Shot and the Dune Tyrant's Eruption go straight through Shields; other hits are soaked", () => {
+  const t = start(["Soloko", "DRLa", "Erlyn"].map(char), { ...FG.encounters.briar, waves: [FG.encounters.briar.waves[1]] }, 2);
+  const cap = t.enemies.find(e => e.boss), ally = t.allies[1];
+  const shot = cap.moves.find(m => m.name === "Deadeye Shot");
+  assert.ok(shot.pierce && FG.describeAbility(shot, "enemy").includes("Pierces Shields"));
+  for (const id of ["desert", "desertHard"]) assert.ok(FG.enemies[FG.encounters[id].waves[1].find(e => FG.enemies[e].boss)].moves.find(m => m.name === "Eruption").pierce, `${id}: Eruption pierces`);
+  const shieldUp = () => { ally.effects = ally.effects.filter(e => e.type !== "shield"); ally.effects.push({ type: "shield", value: 5000, turns: Infinity, buffKey: "shield", name: "Shield", good: true, sourceId: t.allies[0].id }); ally.hp = ally.maxHp; };
+  shieldUp(); FG.engine.dealDamage(t, cap, shot, ally, {});
+  assert.ok(ally.hp < ally.maxHp && FG.shieldTotal(ally) === 5000, "the Shield is untouched and the hit lands");
+  shieldUp(); FG.engine.dealDamage(t, cap, { ...shot, pierce: false }, ally, {});
+  assert.ok(ally.hp === ally.maxHp && FG.shieldTotal(ally) < 5000, "without Pierce the Shield soaks it");
+});
+
+test("Thunderhorn: Grudge goes for whoever has dealt it the most; the Stampede leaves it Winded", () => {
+  const t = start(["Knotanother", "DRLa", "Erlyn"].map(char), { ...FG.encounters.alphaEasy, waves: [FG.encounters.alphaEasy.waves[1]] }, 2);
+  const bull = t.enemies.find(e => e.boss), [knot, drla] = t.allies;
+  assert.strictEqual(bull.habit, "grudge");
+  const hit = (u, n) => FG.engine.dealDamage(t, u, { name: "x", damageType: "physical", element: "Water", power: n, target: "enemy" }, bull, {});
+  bull.grudge = {}; hit(drla, 100); hit(knot, 20);
+  bull.moveIndex = bull.moves.findIndex(m => m.name === "Horn Charge"); FG.planIntents(t);
+  assert.strictEqual(bull.intent.targetIds.join(), drla.id, "DRLa hurt it most");
+  hit(knot, 400); FG.planIntents(t);
+  assert.strictEqual(bull.intent.targetIds.join(), knot.id, "the tank took the grudge over");
+  const stampede = bull.moves.find(m => m.name === "Stampede");
+  assert.ok(stampede.heavy && stampede.target === "enemy" && stampede.effects.some(e => e.type === "damageTaken" && e.value > 0 && e.to === "self"), "a heavy charge on one ally, then Winded");
+});
+
+test("Rime Matron: Deep Freeze freezes the unshielded (no turns, a hit does not thaw); Rime Shatter doubles on the Frozen and breaks the ice", () => {
+  const t = start(["Saffra", "Godking", "Erlyn"].map(char), { ...FG.encounters.frost, waves: [FG.encounters.frost.waves[1]] }, 2);
+  const matron = t.enemies.find(e => e.boss), [saffra, godking] = t.allies;
+  const freeze = matron.moves.find(m => m.name === "Deep Freeze"), shatter = matron.moves.find(m => m.name === "Rime Shatter");
+  for (const e of freeze.effects) FG.engine.applyEffect(t, matron, saffra, e);
+  assert.ok(FG.isFrozen(saffra), "frozen");
+  godking.effects.push({ type: "shield", value: 50, turns: Infinity, buffKey: "shield", name: "Shield", good: true, sourceId: godking.id });
+  for (const e of freeze.effects) FG.engine.applyEffect(t, matron, godking, e);
+  assert.ok(!FG.isFrozen(godking), "a Shield holds: not frozen");
+  FG.engine.dealDamage(t, matron, { name: "x", damageType: "magic", element: "Water", power: 10, target: "enemy" }, saffra, {});
+  assert.ok(FG.isFrozen(saffra), "an ordinary hit does not thaw it");
+  saffra.hp = saffra.maxHp; const plain = FG.calcDamage(matron, shatter, saffra).amount;
+  FG.engine.dealDamage(t, matron, shatter, saffra, {});
+  assert.ok(Math.abs(saffra.maxHp - saffra.hp - 2 * plain) <= 2, "double damage on the Frozen");
+  assert.ok(!FG.isFrozen(saffra), "and the ice breaks");
+  assert.ok(FG.describeAbility(shatter, "enemy").includes("Frozen"));
+  // frozen units lose their turns
+  for (const e of freeze.effects) FG.engine.applyEffect(t, matron, saffra, e);
+  for (const u of FG.engine.living(t.allies.concat(t.enemies))) u.dist = 100000;
+  saffra.dist = 0; const from = t.events.length; FG.engine.nextTurn(t);
+  assert.ok(t.events.slice(from).some(e => e.type === "skip" && e.targetId === saffra.id && e.reason === "frozen"), "skips the turn");
+});
+
+test("Petal Kitsune: Mirage Veil reflects single-target hits (never lethal), an area hit breaks it; Nine-Tail Blaze feeds on buffs", () => {
+  const t = start(["DRLa", "Saffra", "Erlyn"].map(char), { ...FG.encounters.sakura, waves: [FG.encounters.sakura.waves[1]] }, 2);
+  const fox = t.enemies.find(e => e.boss), [drla, saffra] = t.allies;
+  FG.engine.applyEffect(t, fox, fox, { type: "buff", id: "mirageVeil", duration: 2 });
+  const hp = drla.hp, foxHp = fox.hp;
+  FG.engine.dealDamage(t, drla, { name: "x", damageType: "physical", element: "Water", power: 100, target: "enemy" }, fox, {});
+  assert.ok(Math.abs((hp - drla.hp) - Math.round((foxHp - fox.hp) * 0.5)) <= 1, "half comes back");
+  drla.hp = 1; FG.engine.dealDamage(t, drla, { name: "x", damageType: "physical", element: "Water", power: 100, target: "enemy" }, fox, {});
+  assert.ok(drla.alive && drla.hp === 1, "never lethal");
+  FG.engine.dealDamage(t, saffra, { name: "Flare", damageType: "magic", element: "Fire", power: 50, target: "allEnemies" }, fox, {});
+  assert.ok(!fox.effects.some(e => e.type === "reflect"), "an area hit breaks the Veil");
+  const blaze = fox.moves.find(m => m.name === "Nine-Tail Blaze"), ally = t.allies[2];
+  ally.hp = ally.maxHp; ally.effects = []; const before = ally.hp;
+  FG.engine.dealDamage(t, fox, blaze, ally, {}); const bare = before - ally.hp;
+  ally.hp = ally.maxHp;
+  for (const stat of ["atk", "def"]) FG.engine.applyEffect(t, t.allies[0], ally, { type: "statMod", stat, value: 0.1, duration: 3 });
+  const buffed = FG.calcDamage(fox, blaze, ally).amount;   // the def buff lowers the base; the feed must outweigh it
+  FG.engine.dealDamage(t, fox, blaze, ally, {});
+  assert.ok(Math.abs((ally.maxHp - ally.hp) - Math.round(buffed * (1 + 2 * blaze.feedsOnBuffs))) <= 2, "two buffs: +50%");
+});
+
+test("Magma Wyrm: Water and Earth hits quench one Heat stack, once per action", () => {
+  const t = start(["DRLa", "Knotanother", "Erlyn"].map(char), { ...FG.encounters.volcano, waves: [FG.encounters.volcano.waves[1]] }, 2);
+  const wyrm = t.enemies.find(e => e.boss), drla = t.allies[0];
+  FG.engine.applyEffect(t, wyrm, wyrm, { type: "stacks", id: "heat", count: 3 });
+  const hit = el => FG.engine.dealDamage(t, drla, { name: "x", damageType: "physical", element: el, power: 10, target: "enemy" }, wyrm, {});
+  hit("Fire"); assert.strictEqual(FG.stacksOf(wyrm, "heat"), 3, "Fire does not quench");
+  hit("Water"); assert.strictEqual(FG.stacksOf(wyrm, "heat"), 2, "Water quenches one");
+  hit("Earth"); assert.strictEqual(FG.stacksOf(wyrm, "heat"), 2, "once per action");
+  t.actionCount += 1; hit("Earth"); assert.strictEqual(FG.stacksOf(wyrm, "heat"), 1, "next action, again");
+});
+
+test("lookahead bot: the party's lasting buffs and debuffs are worth something past its horizon", () => {
+  const s = start(["Oarebt", "DRLa", "Knotanother"].map(char), FG.encounters.alphaHardHard, 3);
+  const was = FG.lingering(s);
+  FG.engine.applyEffect(s, s.allies[0], s.allies[1], { type: "statMod", stat: "atk", value: 0.35, duration: 4 });
+  const buffed = FG.lingering(s);
+  assert.ok(buffed > was, "an ATK buff on the damage dealer adds value");
+  for (const stat of ["atk", "matk"]) FG.engine.applyEffect(s, s.allies[0], s.enemies[0], { type: "statMod", stat, value: -0.3, duration: 3 });
+  assert.ok(FG.lingering(s) > buffed, "an ATK debuff on an enemy adds value (damage prevented)");
+  const ids = new Set(s.allies.map(x => x.id));
+  for (const u of s.allies.concat(s.enemies)) u.effects = u.effects.filter(e => !ids.has(e.sourceId));
+  assert.strictEqual(FG.lingering(s), 0, "nothing of the party's in place: no value");
+  const foe = s.enemies[0]; FG.engine.applyEffect(s, foe, foe, { type: "statMod", stat: "atk", value: 0.5, duration: 3 });
+  FG.engine.applyEffect(s, foe, s.allies[2], { type: "statMod", stat: "def", value: -0.3, duration: 3 });
+  assert.strictEqual(FG.lingering(s), 0, "enemy-applied effects are not the party's");
+});
+
 test("score tracking: lowest party HP, allies down, telegraphed heavy hits, exposed windows, wasted SP", () => {
   const s = start(["Knotanother", "DRLa", "Erlyn"].map(char), FG.encounters.alphaEasyHard, 4);
   let guard = 0;
@@ -1118,7 +1216,7 @@ test("Mlem: Monsterized is gained once per action (not per enemy) and still has 
   assert.strictEqual(mlem.effects.find(e => e.buffKey === "monsterized").turns, 2, "2T right after gaining it");
 });
 
-test("Mlem: while [Monsterized] is up, each enemy he damages may get a random ATK / MATK / SPD -10% for 3T", () => {
+test("Mlem: while [Monsterized] is up, each enemy he damages may lose 10% of its stronger attack stat for 3T", () => {
   const s = manual([char("Mlem"), char("DRLa"), char("Oarebt")], FG.encounters.cavern, 1), mlem = s.allies[0];
   s.enemies.forEach(e => { e.hp = e.maxHp = 100000; e.effects = []; });
   mlem.effects = mlem.effects.filter(e => e.buffKey !== "monsterized");
@@ -1128,7 +1226,11 @@ test("Mlem: while [Monsterized] is up, each enemy he damages may get a random AT
   FG.engine.applyEffect(s, mlem, mlem, { type: "buff", id: "monsterized", duration: 2 });
   FG.engine.dealDamage(s, mlem, { damageType: "physical", power: 10, target: "enemy" }, s.enemies[1]);
   const d = s.enemies[1].effects.find(e => e.type === "statMod");
-  assert.ok(d && ["atk", "matk", "spd"].includes(d.stat) && d.value === -0.1 && d.turns === 3, "a random -10% for 3T");
+  const stronger = FG.currentStat(s.enemies[1], "matk") > FG.currentStat(s.enemies[1], "atk") ? "matk" : "atk";
+  assert.ok(d && d.stat === stronger && d.value === -0.1 && d.turns === 3, "its stronger attack stat -10% for 3T");
+  const mage = s.enemies[3] || s.enemies[0]; mage.effects = []; mage.stats = { ...mage.stats, atk: 10, matk: 500 }; mage.base = mage.base && { ...mage.base, atk: 10, matk: 500 };
+  if (FG.currentStat(mage, "matk") > FG.currentStat(mage, "atk")) { s.rng = rng(0.01); FG.engine.dealDamage(s, mlem, { damageType: "physical", power: 10, target: "enemy" }, mage);
+    assert.ok(mage.effects.some(e => e.type === "statMod" && e.stat === "matk"), "a caster loses MATK"); }
   s.rng = rng(0.99);   // the 70% roll fails
   FG.engine.dealDamage(s, mlem, { damageType: "physical", power: 10, target: "enemy" }, s.enemies[2]);
   assert.ok(!s.enemies[2].effects.some(e => e.type === "statMod"));

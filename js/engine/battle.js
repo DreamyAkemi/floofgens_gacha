@@ -70,7 +70,7 @@ FG.createEnemy = (id, slot, wave = 0, scale = null) => {
     }
   }
   return {
-    id: wave === 0 ? `enemy${slot}` : `enemy${slot}w${wave}`, side: "enemy", name: def.name, slot, defId: id,
+    id: wave === 0 ? `enemy${slot}` : `enemy${slot}w${wave}`, side: "enemy", name: def.name, ...(def.title ? { title: def.title } : {}), slot, defId: id,
     weaknesses: def.weaknesses.slice(), role: "Enemy", boss: !!def.boss,
     stats, hp: stats.hp, maxHp: stats.hp,
     alive: true, energy: 0, effects: [], dist: B().turnDistance, moves: def.moves, moveIndex: 0, intent: null,
@@ -374,7 +374,7 @@ FG.coverRedirect = (state, targets, consume = false) => {
 // Reactions to a dodge (Polar's Riposte) wait until the enemy's action is over, like counters: the unitDodge hook.
 // Returns null (no roll: this unit cannot dodge) or { dodged, taken, done() }.
 const dodgeRoll = (state, caster, ability, target) => {
-  if (caster.side !== "enemy" || target.side !== "ally" || target.isSummon || !target.alive || isAsleep(target)) return null;   // asleep: no dodging (and [Waltz] is kept)
+  if (caster.side !== "enemy" || target.side !== "ally" || target.isSummon || !target.alive || isDisabled(target)) return null;   // asleep or frozen: no dodging (and [Waltz] is kept)
   const p = passiveOf(target), own = p && p.hook && FG.PASSIVES[p.hook];
   let chance = Math.max(0, ...target.effects.filter(e => e.type === "dodge").map(e => e.value || 0)), sure = false, taken = 1;
   if (own && own.dodgeChance) { const r = own.dodgeChance(state, target, ability, p); chance = Math.max(chance, r.chance || 0); sure = Boolean(r.sure); taken = r.taken ?? 1; }
@@ -442,7 +442,7 @@ const runHooks = (state, name, ...args) => {
   for (const owner of living(state.allies)) {
     const p = passiveOf(owner), handler = p && p.hook && FG.PASSIVES[p.hook];
     if (!handler || !handler[name]) continue;
-    if (REACTIONS.includes(name) && isAsleep(owner) && !(name === "allyActionEnd" && args[0] === owner) && !(handler.sleepless || []).includes(name)) continue;
+    if (REACTIONS.includes(name) && isDisabled(owner) && !(name === "allyActionEnd" && args[0] === owner) && !(handler.sleepless || []).includes(name)) continue;
     handler[name](state, owner, ...args, p);
   }
   if (state.endless) FG.Endless.itemHooks(state, name, args);   // Endless items react at the same moments (normal fights: no state.endless)
@@ -585,22 +585,51 @@ const supportBoost = (state, caster, ability, target, base, mult) => {
   return Object.keys(out).length ? out : null;
 };
 
+// Boss signatures that react to the party's hits (docs/BATTLE_DESIGN.md, "Boss identities"):
+//   Mirage Veil (the Petal Kitsune, `reflect` part): a single-target hit sends a share back at the attacker (never lethal,
+//     no reactions); an area hit breaks the Veil.
+//   Quench (the Magma Wyrm, def.quench { elements, stack }): a hit of those elements takes one stack off it, once per action.
+const bossSignatures = (state, caster, ability, target, remaining, element, opts) => {
+  if (opts.reflected || opts.dot) return;
+  const area = ability.target === "allEnemies" || ability.aoe;
+  const veil = FG.effectSum(target, "reflect");
+  if (veil > 0 && area) {
+    const name = (target.effects.find(e => e.type === "reflect") || {}).name || "Mirage Veil";
+    target.effects = target.effects.filter(e => e.type !== "reflect");
+    log(state, `  ${target.name}'s ${name} breaks`);
+    emit(state, { type: "effect", targetId: target.id, label: `${name} breaks`, kind: "dispel", name, good: true });
+  } else if (veil > 0 && remaining > 0 && caster.alive && !caster.isSummon) {
+    dealDamage(state, target, { name: "Mirage", damageType: "magic", element: "None", target: "enemy" }, caster, { fixed: Math.round(remaining * veil), reflected: true, nonLethal: true });
+  }
+  const q = (FG.enemies[target.defId] || {}).quench;
+  if (q && q.elements.includes(element) && target._quenchedAt !== state.actionCount && FG.stacksOf(target, q.stack) > 0) {
+    target._quenchedAt = state.actionCount;
+    const e = target.effects.find(x => x.type === "stacks" && x.id === q.stack);
+    if (e.count <= 1) takeStacks(target, q.stack); else e.count -= 1;
+    log(state, `  ${target.name} is quenched: ${FG.STACK_TYPES[q.stack].name} x${FG.stacksOf(target, q.stack)}`);
+    emit(state, { type: "stacks", targetId: target.id, stackId: q.stack, stackCount: FG.stacksOf(target, q.stack), consumed: 1 });
+  }
+};
 const dealDamage = (state, caster, ability, target, opts = {}) => {
   let { amount, weak, element } = opts.fixed != null ? { amount: opts.fixed, weak: false, element: ability.element || "None" } : FG.calcDamage(caster, ability, target);   // fixed: a set amount (Gauntlet: Thorny Mittens)
   let mult = opts.mult ?? 1;
   if (target.isSummon && caster.side === "enemy" && ability.target === "allEnemies") mult *= B().summonAoeTaken;
+  const shatters = ability.shatter && isFrozen(target);   // Rime Shatter: more damage to a Frozen target, and the ice breaks
+  if (shatters) mult *= 1 + ability.shatter;
+  if (ability.feedsOnBuffs && target.side === "ally")      // Nine-Tail Blaze: more damage per generic buff the target carries
+    mult *= 1 + ability.feedsOnBuffs * FG.buffList(target).filter(b => b.good && !b.core && !b.aura).length;
   const boost = caster.side === "ally" && target.side === "enemy" ? supportBoost(state, caster, ability, target, amount, mult) : null;
   if (mult !== 1) amount = Math.max(1, Math.round(amount * mult));
   let remaining = amount, shielded = null;
   const hadShield = target.effects.some(e => e.type === "shield" && e.value > 0);   // Soloko's [Lucky Seven]: hits on shielded allies
-  for (const e of target.effects.filter(e => e.type === "shield")) {
+  for (const e of ability.pierce ? [] : target.effects.filter(e => e.type === "shield")) {   // pierce: goes straight through Shields (Deadeye Shot, the Dune Tyrant's Eruption)
     const soaked = Math.min(e.value, remaining);
     if (soaked > 0 && e.sourceId) (shielded = shielded || {})[e.sourceId] = (shielded[e.sourceId] || 0) + soaked;
     e.value -= soaked;
     remaining -= soaked;
   }
   target.effects = target.effects.filter(e => e.type !== "shield" || e.value > 0);
-  if (target.side === "ally" && !target.isSummon && caster.side === "enemy") runHooks(state, "allyHit", target, caster, remaining, hadShield);   // remaining: what got past the shield; hadShield: it had one up when hit (Soloko's [Lucky Seven])
+  if (target.side === "ally" && !target.isSummon && caster.side === "enemy" && !opts.reflected) runHooks(state, "allyHit", target, caster, remaining, hadShield);   // remaining: what got past the shield; hadShield: it had one up when hit (Soloko's [Lucky Seven])
   if (opts.nonLethal) remaining = Math.min(remaining, Math.max(0, target.hp - 1));
   const hpBefore = target.hp;
   target.hp = Math.max(0, target.hp - remaining);
@@ -624,6 +653,14 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
     target.lastHitBy = by;
     const dealt = state.dealtBy || (state.dealtBy = {});
     dealt[by] = (dealt[by] || 0) + remaining;
+    const grudge = target.grudge || (target.grudge = {});   // the Grudge habit (Thunderhorn): who has hurt THIS enemy most
+    grudge[by] = (grudge[by] || 0) + remaining;
+    bossSignatures(state, caster, ability, target, remaining, element, opts);
+  }
+  if (shatters && target.alive) {
+    target.effects = target.effects.filter(e => e.type !== "freeze");
+    log(state, `  ${target.name}'s ice shatters`);
+    emit(state, { type: "effect", targetId: target.id, label: "Shattered", kind: "dispel", name: "Frozen", good: false });
   }
   if (state.orb && caster.side === "ally" && target.id === state.orb.carrierId) orbDamage(state, ability, amount, weak, element, opts, boost);   // Chaos Orb: the right hits crack it
   if (state.orb && caster.side === "enemy" && target.side === "ally" && amount > 0 && remaining === 0 && !target.isSummon) orbDeny(state, target);   // Chaos Orb (Briar): a hit a Shield soaked whole
@@ -653,7 +690,7 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
     if (target.side === "enemy" && state.endless) FG.Endless.itemHooks(state, "kill", [caster, target]);
   } else if (target.side === "enemy" && target.enrage && !target.enraged && target.hp <= target.maxHp * target.enrage.at) {
     enrage(state, target);
-  } else if (target.side === "ally" && !target.isSummon && caster.side === "enemy") {
+  } else if (target.side === "ally" && !target.isSummon && caster.side === "enemy" && !opts.reflected) {   // a reflected hit draws no reaction
     if (state.queuedHits) state.queuedHits.push([target, caster, remaining]);   // an enemy action finishes before any reaction (Knot's counter) happens
     else runHooks(state, "unitHit", target, caster, remaining);
   }
@@ -1033,6 +1070,9 @@ const eta = u => u.dist / SPD(u);
 
 // Run the clock up to the next unit to act and make it the current one.
 const isAsleep = u => u.effects.some(e => e.type === "sleep");
+const isFrozen = u => u.effects.some(e => e.type === "freeze");   // [Frozen] (the Rime Matron): loses its turns like sleep, but a hit does not wake it
+const isDisabled = u => isAsleep(u) || isFrozen(u);
+FG.isFrozen = isFrozen;
 const nextTurn = state => {
   for (;;) {
     let actor = null, best = Infinity;
@@ -1048,9 +1088,9 @@ const nextTurn = state => {
     state.time += best;
     if (!state.started) { state.started = true; state.time = 0; }   // the first turn happens at time 0
     const stunned = actor.effects.some(e => e.type === "stun");   // [Staggered] (a shattered Chaos Orb): loses the turn, no roll
-    const para = !stunned && !isAsleep(actor) && actor.effects.find(e => e.type === "paralyze");
-    if (stunned || isAsleep(actor) || (para && state.rng.next() * 100 < para.chance)) {   // a sleeping unit loses its turn; a paralyzed one may (Paralyzed)
-      const reason = stunned ? "staggered" : para ? "paralyzed" : "sleep";
+    const para = !stunned && !isDisabled(actor) && actor.effects.find(e => e.type === "paralyze");
+    if (stunned || isDisabled(actor) || (para && state.rng.next() * 100 < para.chance)) {   // a sleeping or frozen unit loses its turn; a paralyzed one may (Paralyzed)
+      const reason = stunned ? "staggered" : isFrozen(actor) ? "frozen" : para ? "paralyzed" : "sleep";
       log(state, `${actor.name} is ${reason === "sleep" ? "asleep" : reason}`);
       emit(state, { type: "skip", targetId: actor.id, reason });
       actor.onMovedTurn = false;
@@ -1252,7 +1292,7 @@ const cataclysm = (state, carrier) => {
     }
     useAbility(state, carrier, move, pickEnemyTargets(state, carrier, move, true, true));
   }
-  for (const a of bare) if (a.alive) applyEffect(state, carrier, a, { type: "buff", id: "asleep", duration: 1 });
+  for (const a of bare) if (a.alive) applyEffect(state, carrier, a, { type: "buff", id: "frozen", duration: 1 });   // Absolute Zero: the unshielded freeze
 };
 
 // Returns true if the battle just ended. A cleared wave that is not the last brings in the next one.
@@ -1357,6 +1397,7 @@ const pickEnemyTargets = (state, enemy, move, redirect = true, consume = false) 
 FG.HABITS = {
   brawler: { name: "Brawler", text: "Attacks whoever hit it last." },
   hunter: { name: "Hunter", text: "Attacks the ally with the lowest share of HP." },
+  grudge: { name: "Grudge", text: "Attacks the ally who has dealt it the most damage." },
   marksman: { name: "Marksman", text: "Attacks the ally who has dealt the most damage." },
   hexer: { name: "Hexer", text: "Attacks the ally carrying the most buffs." },
 };
@@ -1367,6 +1408,7 @@ const habitPick = (state, enemy) => {
   if (enemy.habit === "brawler") return allies.find(a => a.id === enemy.lastHitBy) || null;
   if (enemy.habit === "hunter") score = a => -a.hp / a.maxHp;
   else if (enemy.habit === "marksman") score = a => (state.dealtBy || {})[a.id] || 0;
+  else if (enemy.habit === "grudge") score = a => (enemy.grudge || {})[a.id] || 0;
   else if (enemy.habit === "hexer") score = a => FG.buffList(a).filter(b => b.good).length + (a.effects.some(e => e.type === "shield" && e.value > 0) ? 1 : 0);
   else return null;
   const scores = allies.map(score), top = Math.max(...scores);

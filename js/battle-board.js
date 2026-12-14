@@ -1118,7 +1118,7 @@
         FG.updateCard(fc, fresh, view);
         fitNames();
         chatSay({ system: `${ev.boss ? "Boss! " : ev.mini ? "Mini-boss! " : ""}${ev.name} drops in${ev.mini ? ", carrying a perk" : ""}${ev.left ? ` (${ev.left} more to come)` : ev.boss ? "" : " (the last one before the boss)"}` });
-        if (ev.boss) { FG.vfx.banner(ev.name, "Boss"); FG.audio.music("boss"); }
+        if (ev.boss) { FG.vfx.banner(ev.name, ev.title || "Boss"); FG.audio.music("boss"); }
         else if (ev.mini) FG.vfx.banner(ev.name, "Mini-boss");
         setTimeout(() => slot.classList.remove("dropping"), 700);
         await sleep(520);
@@ -1149,7 +1149,7 @@
       } else if (ev.type === "wave") {
         if (ev.index > 0) {
           setBanner(`Wave ${ev.index + 1}`);
-          FG.vfx.banner(`Wave ${ev.index + 1}`, S.enemies.filter(e => FG.isBossUnit(e)).map(e => e.name).join(" · "));
+          FG.vfx.banner(`Wave ${ev.index + 1}`, S.enemies.filter(e => FG.isBossUnit(e)).map(e => e.title ? `${e.name}, ${e.title}` : e.name).join(" · "));
           chatSay({ system: `Wave ${ev.index + 1}: ${S.enemies.map(e => e.name).join(", ")}` });
           await sleep(700);
           shownEnemies = S.enemies;

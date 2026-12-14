@@ -166,10 +166,21 @@ https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshot
   shows the three parts under the grade (approved; checked at 1920x1080 and on a phone). Godot needs the same.
 - **Roles and subroles** (creator's draft plus Opus's Challenger tank, approved): docs/CHARACTER_IDENTITY.md. Jello is
   an Arcanist, Saffra an Invoker, Knotanother and Polar Challengers.
-- **Waiting:** the creator plays the fights; Mlem's Monsterized change and the Pierce keyword are approved but not built. Idea noted for later: JRPG-sized
+- **Built after the commit:** Mlem's Monsterized (stronger attack stat), Pierce on Deadeye Shot and the Dune Tyrant's
+  Eruption, and `FG.lingering` in the lookahead bot; scoring recalibrated. Oarebt and Mlem are still the weakest
+  (docs/CHARACTER_IDENTITY.md, "Built"): kit options come next, for the creator's approval.
+- **Boss identity pass (uncommitted):** the Thunderhorn holds a Grudge (charges whoever hurt it most, Winded after the
+  Stampede), the Rime Matron Freezes and Shatters (new `frozen` status, no more sleep), the Petal Kitsune has a Mirage
+  Veil (reflects single-target hits, broken by area hits) and a Blaze that feeds on buffs, and the Magma Wyrm is
+  quenched by Water and Earth hits. Tips, blurbs and tests updated; four fights retuned; scoring recalibrated.
+  docs/BATTLE_DESIGN.md, "Boss identities". Godot needs the same engine pieces when the battle work is ported.
+- **Boss names (creator approved):** Kragga, the Grudge-Bull; Nul, the Hollow Colossus; Sahrak, Tyrant Beneath the
+  Sands; Ysolde, Who Shatters the Still; Captain Thistle, the Deadeye of Briar Pass; Kohana, Mirage of Nine Tails;
+  Cindrax, Heart of the Caldera. Definitions carry `title` and `species`. **Godot finds enemy portraits by name**:
+  when porting, look bosses up by `art` or `species`, not `name`, or the seven bosses lose their portraits.
+- **Waiting:** the creator plays the fights. Idea noted for later: JRPG-sized
   numbers (enemy HP and ally damage x10), with the kit rewrite and Astra.
 - tests/voice.test.js fails on the uncommitted docs/VOICE_LINES.md edits (not from this work); all other suites pass.
-
 
 ### 2026-12-14 - Opus, menu music chosen and the three tracks looped
 

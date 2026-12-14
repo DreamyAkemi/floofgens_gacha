@@ -503,7 +503,7 @@ FG.characters = [
     },
     "passive": {
       "name": "Fueled by Taurine",
-      "description": "At the start of each wave, implants a random [Weakness] on the boss if there is one (and it can take one), otherwise on a random enemy. Whenever Mlem debuffs an enemy, he gains [Monsterized]. While [Monsterized] is active, every enemy Mlem damages has a 70% chance to be inflicted with ATK -10%, MATK -10% or SPD -10% for 3T, at random.",
+      "description": "At the start of each wave, implants a random [Weakness] on the boss if there is one (and it can take one), otherwise on a random enemy. Whenever Mlem debuffs an enemy, he gains [Monsterized]. While [Monsterized] is active, every enemy Mlem damages has a 70% chance to have its stronger attack stat (ATK or MATK) lowered by 10% for 3T.",
       "hook": "whiteEnergyDrink",
       "aura": "monsterized",
       "definitions": [{ "implant": 3 }, { "buff": "monsterized", "duration": 2 }]

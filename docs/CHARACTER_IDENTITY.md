@@ -224,3 +224,10 @@ Knotanother and Polar would share Challenger: one takes the hit and returns it, 
 That is a fair exception if the rule becomes "two characters share a subrole only by opposite means". The alternative
 is Polar as Vanguard, which fits him worse (he has no self-sustain).
 
+### Built (2026-12-14)
+
+- **Mlem:** Monsterized lowers the enemy's stronger attack stat (ATK or MATK) instead of a random ATK / MATK / SPD.
+- **Pierce:** Deadeye Shot and the Dune Tyrant's Eruption ignore Shields (docs/BATTLE_DESIGN.md).
+- **Bot check:** the lookahead bot now values lasting buffs and debuffs. Oarebt and Mlem stay last on Hard (-22, -27
+  points of win rate) and low on Chaos (-18, -13), and Oarebt's winning teams are slower than average, not faster. The
+  gap is in their kits: next is the SP angle for supports, measured before anything is applied.

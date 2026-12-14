@@ -116,7 +116,7 @@ FG.TUTORIALS = [
         <li>Enemies have far more health than your characters, so a fight is a marathon of good turns, not one big hit.</li>
         <li>Effects of the same kind <b>add up</b> (two +20% DMG Up = +40%), and the different kinds <b>multiply</b> with each other.</li>
         <li>Enemies carry a lot of DEF / MDEF, so <b>shred</b> is the strongest damage boost: DEF Down on the target and "ignores DEF" on the attacker add up into one pool (40% shred on a 200 DEF enemy: ×${shredGain.toFixed(2)} damage).</li>
-        <li>Some fights are built for one damage type: the Void Titan's side has thick DEF but thin MDEF, so magic hits it much harder.</li>
+        <li>Some fights are built for one damage type: Nul the Void Titan's side has thick DEF but thin MDEF, so magic hits it much harder.</li>
       </ul>`;
     } },
 
@@ -184,7 +184,7 @@ FG.TUTORIALS = [
         <li><b>Single-target</b> moves hit one of your characters: someone weak to that element is more likely to be picked.</li>
         <li><b>Area</b> moves hit several or all of you.</li>
         <li><b>Heavy hits</b> are telegraphed: the move turns <b>red and burning</b>, shows how much HP it could take ("up to −54% HP"), the allies it targets glow red, and the battle log warns you. Shield, Brace, Cover or heal before it lands.</li>
-        <li>Bosses have patterns, and some moves are warnings: when the Void Titan <b>Gathers Void</b> it takes extra damage until its next turn (spend your burst) and Void Nova comes right after.</li>
+        <li>Bosses have patterns, and some moves are warnings: when Nul, the Void Titan, <b>Gathers Void</b> it takes extra damage until its next turn (spend your burst) and Void Nova comes right after.</li>
         <li><b>Reactions</b> happen outside the turn order: Knotanother <b>counters</b> when he is hit, and DRLa <b>follows up</b> when an ally hits his [Marked] enemy.</li>
       </ul>
       ${T.box("Tip", "The intent above an enemy updates when you cover someone or an enemy dies. Check it again before you commit.")}` },

@@ -268,7 +268,7 @@
       state.enemies[slot] = fresh;
       if (fresh.boss) en.bossesIn += 1;
       FG.engine.log(state, `${fresh.name} drops in`);
-      FG.engine.emit(state, { type: "reinforce", slot, id: fresh.id, name: fresh.name, boss: fresh.boss, mini: !!fresh.mini, left: en.queue.length });
+      FG.engine.emit(state, { type: "reinforce", slot, id: fresh.id, name: fresh.name, ...(fresh.title ? { title: fresh.title } : {}), boss: fresh.boss, mini: !!fresh.mini, left: en.queue.length });
       FG.engine.planIntent(state, fresh);
       itemHooks(state, "enemyArrives", [fresh]);
       if (en.dropsPending > 0) (en.lateArrivals = en.lateArrivals || []).push(fresh.id);   // it came in while a drop waits: a perk picked from it still greets it (Ambush)

@@ -130,7 +130,7 @@ const partText = p => ({
   sureDodge: () => "The next enemy attack that would hit this ally misses, area attacks included (then it ends)",
   cutIn: () => "The next single-target attack aimed at this ally hits Polar instead, who can dodge it (then it ends)",
   venom: () => `When it runs out, bursts for (${p.power}% MATK) ${p.element || "Earth"} Magic damage from the one who stung (a Shield absorbs it; it fades if they are defeated). Cannot be refreshed: a new [Venom] does nothing while one is on`,
-  sapOnHit: () => `${p.chance}% chance per enemy damaged to inflict ${p.stats.map(s => `${STAT_LABEL[s]} ${signed(p.value)}`).join(", ").replace(/, ([^,]*)$/, " or $1")} for ${p.duration}T (random)`,
+  sapOnHit: () => `${p.chance}% chance per enemy damaged to lower its stronger attack stat (${p.stats.map(s => STAT_LABEL[s]).join(" or ")}) by ${Math.round(-p.value * 100)}% for ${p.duration}T`,
 }[p.type]());
 
 FG.partText = partText;   // also used for relic texts
@@ -202,7 +202,7 @@ FG.describeAbility = (a, side = "ally", element = null) => {
     const amount = a.perStack ? `${a.perStack.power}% ${stat} per [${FG.STACK_TYPES[a.perStack.id].name}] stack` : `${a.power}% ${stat}`;
     const el = element || a.element;
     const kind = a.damageType === "magic" ? "Magic" : "Physical";
-    parts.push(`Deals (${amount}, ${shape}) ${el ? (el === "None" ? "Neutral" : el) + " " : ""}${kind} damage to ${who}`);
+    parts.push(`Deals (${amount}, ${shape}) ${el ? (el === "None" ? "Neutral" : el) + " " : ""}${kind} damage to ${who}${a.pierce ? ". Pierces Shields" : ""}${a.shatter ? `. Deals ${Math.round(a.shatter * 100)}% more to Frozen targets and breaks the ice` : ""}${a.feedsOnBuffs ? `. ${Math.round(a.feedsOnBuffs * 100)}% more per buff each target carries` : ""}`);
   }
   // buffs on allies / self read "Gains" or "Grants ... to", debuffs read "Inflicts ... on"
   const apply = (e, text, good) => {

@@ -71,12 +71,13 @@ FG.PASSIVES.whiteEnergyDrink = {
     const rest = foes.filter(u => u !== boss);
     if (rest.length) FG.engine.implantWeakness(state, owner, rest[Math.floor(state.rng.next() * rest.length)], duration);
   },
-  // [Monsterized]'s sapOnHit: every enemy he damages may get a random generic stat debuff
+  // [Monsterized]'s sapOnHit: every enemy he damages may get a generic debuff on its stronger attack stat (ATK or MATK, as it
+  // stands now; a tie picks ATK). `stats` lists the candidates.
   damageDealt(state, owner, caster, target) {
     if (caster !== owner || target.side !== "enemy" || !target.alive || target.hp <= 0) return;
     const sap = owner.effects.find(e => e.type === "sapOnHit");
     if (!sap || state.rng.next() * 100 >= sap.chance) return;
-    const stat = sap.stats[Math.floor(state.rng.next() * sap.stats.length)];
+    const stat = sap.stats.reduce((best, s) => FG.currentStat(target, s) > FG.currentStat(target, best) ? s : best);
     FG.engine.applyEffect(state, owner, target, { type: "statMod", stat, value: sap.value, duration: sap.duration });
   },
   debuffApplied(state, owner, caster, target, p) {
@@ -156,7 +157,7 @@ FG.PASSIVES.counter = {
   unitHit(state, owner, target, attacker, amount, p) {
     const tw = (key, v) => state.endless ? FG.Endless.tweak(state, owner, key, v) : v;   // Spiked Collar (Gauntlet): any ally's hit, double damage
     if (!attacker.alive || (target !== owner && !(target.side === "ally" && attacker.side === "enemy" && tw("counterAnyAlly", false)))) return;
-    if (owner.effects.some(e => e.type === "sleep")) return;   // a sleeping Knot cannot counter
+    if (owner.effects.some(e => e.type === "sleep" || e.type === "freeze")) return;   // a sleeping or frozen Knot cannot counter
     const power = Math.round(tw("counterPower", p.counterPower) * Math.max(0, 1 + FG.effectSum(owner, "counterBoost")));
     const times = owner.effects.some(e => e.type === "doubleCounter") ? 2 : 1;   // [Unyielding]: twice per hit
     for (let i = 0; i < times && attacker.alive; i++) {

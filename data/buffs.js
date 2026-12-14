@@ -113,6 +113,20 @@ FG.NAMED_BUFFS = {
     effects: [{ type: "statMod", stat: "spd", value: -0.1 }, { type: "paralyze", chance: 40 }],
   },
   // Asleep: skips its next turn; cannot dodge or react (counters, Riposte, follow-ups...); any hit (not Burn or Venom) wakes it
+  // The Rime Matron's Deep Freeze (unless a Shield holds). Like sleep it costs the holder its turns, but a hit does not end it:
+  // Rime Shatter (`shatter` on a move) deals extra damage to a Frozen target and breaks the ice. A cleanse thaws it.
+  frozen: {
+    name: "Frozen", good: false, icon: "sleep", generic: true,
+    description: "Loses its turns until it thaws. Rime Shatter deals double damage to it and breaks the ice",
+    effects: [{ type: "freeze" }],
+  },
+  // The Petal Kitsune's Mirage Veil: single-target hits on her send half their damage back at the attacker (it cannot
+  // drop them below 1 HP); an area hit breaks the Veil.
+  mirageVeil: {
+    name: "Mirage Veil", good: true, icon: "guard", generic: true,
+    description: "Sends 50% of single-target damage back at the attacker (never lethal). An area attack breaks it",
+    effects: [{ type: "reflect", value: 0.5 }],
+  },
   asleep: {
     name: "Asleep", good: false, icon: "sleep", generic: true,
     effects: [{ type: "sleep" }],
@@ -162,12 +176,13 @@ FG.NAMED_BUFFS = {
       { type: "statMod", stat: "mdef", value: -0.2 },
     ],
   },
-  // Mlem's UNIQUE EFFECT (aura: no buff slot, shown as his unique icon). sapOnHit: per enemy he damages, `chance`% to inflict one
-  // of `stats` (random) at `value` for `duration` turns (a generic debuff), see FG.PASSIVES.whiteEnergyDrink.damageDealt
+  // Mlem's UNIQUE EFFECT (aura: no buff slot, shown as his unique icon). sapOnHit: per enemy he damages, `chance`% to inflict
+  // the higher of `stats` (its stronger attack stat) at `value` for `duration` turns (a generic debuff), see
+  // FG.PASSIVES.whiteEnergyDrink.damageDealt
   monsterized: {
     name: "Monsterized", good: true, icon: "spd", aura: true, uniqueIcon: "assets/unique/monsterized.webp",
     effects: [{ type: "statMod", stat: "spd", value: 0.2 }, { type: "damageDealt", element: "Cosmic", value: 0.3 },
-      { type: "sapOnHit", chance: 70, stats: ["atk", "matk", "spd"], value: -0.1, duration: 3 }],
+      { type: "sapOnHit", chance: 70, stats: ["atk", "matk"], value: -0.1, duration: 3 }],
   },
   // Knot's ultimate: a buff on Knot only. While it is up every ally takes 50% less damage and Knot counters twice per hit.
   // It lasts until Knot's next turn (it counts the SOURCE's turns, like Cover), so the timing matters.

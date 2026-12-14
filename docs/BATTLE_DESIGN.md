@@ -419,7 +419,7 @@ cataclysms were softened where they wiped every team.
 | Meadow Scuffle (Thunderhorn) | Read the board | Brawlers, a Marksman | Afflictions, Teamwork | even |
 | The Void Titan | Weather the siege, strike the window | Hexer Spawn (Siphon strips a buff), Marksman Titan | Exploits, Teamwork | Saffra, Mlem, Oarebt; Polar weak |
 | Sunscorched Dunes (Dune Tyrant) | Tempo and delayed damage | Hunter Scorpions, Marksman Cobra, Brawler Tyrant and Scarab | Exploits, Defiance | Jello, DRLa, Oarebt; Mlem weak (all Earth) |
-| Frostbite Hollow (Rime Matron) | Many small hits, one great freeze | Brawler Mites, Hunter Bats, Hexer Matron (Deep Freeze sleeps the unshielded) | Afflictions, Reactions | Godking, Saffra |
+| Frostbite Hollow (Rime Matron) | Many small hits, one great freeze | Brawler Mites, Hunter Bats, Hexer Matron (Deep Freeze freezes the unshielded, Rime Shatter follows) | Afflictions, Reactions | Godking, Saffra |
 | Briar Pass Ambush (Captain Thistle) | The duel | Hunter Bandits, Marksman Archers and Captain | Defiance, Reactions | Knotanother, Polar |
 | **Sakura Grove (Petal Kitsune), new** | The debuff war | Hexer Wraiths and Kitsune; Soul Drain and Bewitch strip buffs | Afflictions, Defiance | Godking, Soloko, Erlyn |
 | **Cinderfall Caldera (Magma Wyrm), new** | A race against the heat | Marksman Imps, Brawler Golem and Wyrm; [Heat] (+15% damage a stack, for good) | Exploits, Reactions | DRLa, Knotanother |
@@ -489,12 +489,11 @@ Result (2026-12-14):
 
 | | Easy | Hard | Chaos |
 |---|---|---|---|
-| S / A / B / C lines | 6,950 / 5,450 / 4,000 / 2,300 | 7,950 / 6,500 / 4,850 / 3,850 | 8,900 / 7,550 / 5,750 / 3,850 |
-| Lookahead bot: S share of wins | 50% | 24% | 7% |
-| Naive bot: S share of wins | 24% | 7% | 10% (of only 30 wins) |
+| S / A / B / C lines | 6,850 / 5,500 / 4,150 / 3,100 | 7,900 / 6,450 / 5,000 / 3,500 | 8,900 / 7,600 / 5,650 / 4,100 |
 
-Fairness on Hard and Chaos (lookahead bot, share of wins graded S): every character between 14% (Mlem, Polar) and 22%
-(DRLa); two or more tanks 15%, no tank 22%, two or more damage dealers 16%, with Erlyn 18%. Under the old formula a
+Recalibrated after Mlem's change, Pierce and the bot's lingering value (same day). Fairness on Hard and Chaos
+(lookahead bot, share of wins graded S): every character between 14% (Polar) and 24% (DRLa); two or more tanks 18%,
+no tank 25%, two or more damage dealers 18%, with Erlyn 17%. Under the old formula a
 three-tank team averaged 64% of a no-tank team's score on Chaos.
 
 **Saved bests:** a best from the old formula does not block the new one: the first win under the new formula replaces
@@ -503,4 +502,62 @@ it (`FG.SCORE_VERSION` in the saved record).
 **The victory screen** (browser, approved by the creator) shows the three parts under the grade: name, points out of
 the maximum and a bar, with what each part measures in a tooltip (`FG.scoreParts`, `.score-parts` in battle.css).
 Godot gets the new formula and this display with the rest of the battle-design port, after Astra.
+
+## Pierce and the bot's lingering value (2026-12-14, creator approved Pierce)
+
+- **Pierce** (`pierce: true` on an enemy move): the hit goes straight through Shields. On the Captain's Deadeye Shot and
+  the Dune Tyrant's Eruption, every tier: single big hits whose answers are Cover, Waltz, DMG Res, DEF or killing first.
+  Soloko's Shields stay the answer to everything else. Ability text reads "Pierces Shields".
+- **Lookahead bot:** `FG.lingering` values the party's own buffs and debuffs still in place at the end of a lookahead
+  (damage they add and prevent, for up to 3 turns left). Before, a 4-turn Pep Talk counted only for the turn or two the
+  bot looked ahead.
+
+Effect, lookahead bot, win rate with the character minus without (before -> after these changes and Mlem's):
+
+| | Oarebt | Mlem | Erlyn | Godking | DRLa |
+|---|---|---|---|---|---|
+| Hard | -25 -> -22 | -28 -> -27 | +18 -> +15 | +18 -> +17 | -1 -> -7 |
+| Chaos | -22 -> -18 | -9 -> -13 | -9 -> -4 | +11 -> +3 | +14 -> +15 |
+
+The bot now uses supports better, but Oarebt and Mlem barely moved: their weakness is in the kits, not the bot.
+
+## Boss identities (2026-12-14, Opus; the creator asked for memorable bosses with their own mechanics)
+
+Each boss now has one signature mechanic, a tell the player can read on the intent bar, and more than one answer.
+Three already had one (Titan, Tyrant, Captain); the other four were reworked. Sleep is gone from the bosses: the
+Matron freezes instead (the creator's idea).
+
+| Boss | Signature | Tell | Answers |
+|---|---|---|---|
+| **Kragga, the Grudge-Bull** (Thunderhorn, Meadow) | **Grudge** (new habit): it charges whoever has dealt it the most damage. Stampede is now one huge heavy charge on that ally, and leaves it **Winded** (+30% damage taken until its next turn) | Paw the Ground (it also gains +30% damage for its next move) | Let a tank deal the most damage and hold the grudge; Cover, Shield or brace the named ally; burst while Winded |
+| **Nul, the Hollow Colossus** (Void Titan) | Gather Void: exposed for a turn, then Void Nova | Gather Void | Strike the window, or Shield and heal through |
+| **Sahrak, Tyrant Beneath the Sands** (Dune Tyrant) | Burrows out of reach; Eruption names whoever hit it last and **pierces Shields** | Burrow | Let a tank hit it last; Cover (not Shields) |
+| **Ysolde, Who Shatters the Still** (Rime Matron, Frost) | **Freeze and Shatter**: Deep Freeze **Freezes** the ally carrying the most buffs unless a Shield holds (Frozen: no turns, ordinary hits do not thaw). **Rime Shatter** follows: an area hit that deals double damage to the Frozen and breaks the ice | Deep Freeze is red; Rime Shatter always comes right after it | Shield first; cleanse the Frozen ally before Rime Shatter; heal them up; or Provoke Deep Freeze onto a high-MDEF tank |
+| **Captain Thistle, the Deadeye of Briar Pass** (Briar) | Take Aim, then a Deadeye Shot that **pierces Shields** | Take Aim | Cover, dodge, or burst him while he aims |
+| **Kohana, Mirage of Nine Tails** (Petal Kitsune, Sakura) | **The trickster**: **Mirage Veil** sends 50% of each single-target hit back at the attacker (never lethal); any area hit breaks it. **Nine-Tail Blaze** feeds on vanity: +25% (Hard +30%) to an ally for every buff they carry | Mirage Veil on her; the Blaze is red | Break the Veil with an area attack (Burn and Venom pass through); spread buffs thin and lean on Shields (not buffs) |
+| **Cindrax, Heart of the Caldera** (Magma Wyrm, Caldera) | **The race against the heat**: Stoke gives a [Heat] stack for good (+15% damage each). **Quench**: each Water or Earth hit takes one stack off (once per action) | Stoke the Caldera | Burst it down, or keep hitting its weakness to cool it. Stoke no longer exposes it |
+
+Names and titles (creator approved): each boss definition has `name`, `title` and `species` (the old name). Battle
+text, tips and Ascension use the name; each fight's blurb introduces it once with its species. The wave banner shows
+"Name, title", and so does Endless's boss arrival banner. The Ascension copies (data/ascension.js) carry the same names.
+
+Engine pieces (js/engine/battle.js): `FG.HABITS.grudge` (`target.grudge[allyId]` sums damage dealt to it), the
+`frozen` buff (`freeze` effect: turn skip reason "frozen", no dodging or reactions, not woken by hits), `shatter` on
+an ability (multiplier on Frozen targets, then the ice breaks), the `mirageVeil` buff (`reflect`, skipped for area
+hits, which break it; reflected damage is never lethal and triggers no reactions), `feedsOnBuffs` on an ability (per
+generic good buff on the target), and `quench: { elements, stack }` on an enemy definition. The Chaos Absolute Zero now
+Freezes the unshielded too. Tests cover each one.
+
+Measured after the rework (lookahead: 40 fights, a few points either way are noise):
+
+| Fight | Easy, naive | Hard, naive | Hard, lookahead (with tank or healer) | Chaos, naive | Chaos, lookahead (with tank or healer) |
+|---|---|---|---|---|---|
+| Meadow | 92% | 52% | 78% (86%) | 12% | 53% (56%) |
+| Frost | 93% | 42% | 85% (92%) | 9% | 48% (53%) |
+| Sakura | 90% | 47% | 83% (92%) | 7% | 50% (56%) |
+| Caldera | 93% | 48% | 90% (92%) | 11% | 68% (67%) |
+
+Chaos tuning: Meadow's boss wave has more HP (hp 1.4, atk 1.25) and its cataclysm takes 60% Max HP; Sakura's countdown
+is 17 actions. Raising attack alone changed nothing, because these fights are decided by the cataclysm. Meadow Hard
+naive is two points over its band; Meadow and Caldera Chaos naive one or two over. Left as they are: noise at this size.
 
