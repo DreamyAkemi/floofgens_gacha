@@ -112,7 +112,9 @@ Keywords carry the meaning. Never explain a keyword inside an ability; its defin
 - **[Square brackets]** only for effects unique to one character. Shared effects (Burn, Taunt, Provoke, Paralyzed) are
   plain coloured words.
 - **Names:** the character's name, never he or she. In a kit, "Gains" always means the character using it.
-- A meter and the buff it gives need different names ([Tailwind] is both today).
+- A meter and the buff it gives need different names. Erlyn (approved): **[Tailwind]** is the meter, **[Updraft]** the
+  extra turn it grants. Both are called [Tailwind] in the game until the rewrite.
+- **Check that a new name is free** (data/, docs/, Gauntlet perks) before proposing it.
 - **Stat changes** are signed, after the stat: ATK +35%, DEF -20%.
 - **No flavour in rules.** Flavour may sit in a separate italic line.
 - Words not used: gives, spends, cashes in, regenerates (SP), worth.

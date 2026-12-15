@@ -183,6 +183,10 @@ Checked desktop and portrait renders. Sigil texture and mapping tests, mix, filt
   there before using it. The live kits, both text generators and the wording test still need the rewrite.
 - **For Astra:** the short style only works if players can open every keyword's definition from the ability card, desktop
   and phone. Plan for it in the ability cards and profiles; propose the look to the creator first.
+- **Opus's next steps, in order (creator approved):** (1) the shared keyword list in code and its test; (2) the other six
+  kits in the new format, shown to the creator; (3) the new text into the game once approved; (4) a kit pass on the
+  allies: free rein to **propose** remakes and rebalancing (numbers and mechanics), as was done for the enemies. Nothing
+  in (4) is built before the creator approves it. Start from docs/CHARACTER_IDENTITY.md and tools/balance-audit.js.
 - **Next (creator):** visuals first; balance and mechanics get a final pass at the end.
 
 ### Opus, battle design: philosophy, foundations and the Meadow pilot (2026-12-14)
