@@ -175,9 +175,10 @@ Checked desktop and portrait renders. Sigil texture and mapping tests, mix, filt
   are plain bars. Both are yours to restyle.
 - **Found, not fixed:** (1) `home_study_smoke.gd` fails at the shortcut / focus-effect checks; it fails the same way on a
   clean copy of `aed6cde`. (2) `tests/voice.test.js`: data/voice-lines.js is behind docs/VOICE_LINES.md, run
-  `node tools/voice-lines.js`. (3) The lookahead bot (`worth`, both engines) gives no damage credit for the blow that
-  clears a wave, because the next wave's enemies have new ids. Fixing it changes the bot, so it needs a score
-  recalibration (`tools/score-calibrate.js --write`) and new records.
+  `node tools/voice-lines.js`.
+- **Auto fixed (same day, both engines):** the lookahead bot now credits the blow that clears a wave. It wins in about
+  10% fewer actions, win rates within a few points of before. Scoring recalibrated, data and records regenerated.
+- **Next (creator):** visuals first; balance and mechanics get a final pass at the end.
 
 ### Opus, battle design: philosophy, foundations and the Meadow pilot (2026-12-14)
 (Notes below that say "Godot needs" or "Not in Godot" are done: see the entry above.)

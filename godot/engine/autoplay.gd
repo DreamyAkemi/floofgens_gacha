@@ -446,11 +446,11 @@ static func snapshot(s: Dictionary) -> Dictionary:
 static func worth(before: Dictionary, after: Dictionary) -> float:
 	# damage counts more on the enemies that hurt most for their HP (focus fire), and a kill ends its threat for good
 	var dealt := 0.0
-	for e in after.enemies:
-		if not before.ids.has(e.id):
-			continue
-		var w: float = before.danger.get(e.id, 1.0)
-		dealt += (before.hp[e.id] - (e.hp if e.alive else 0.0)) * w + (0.0 if e.alive else 120.0 * w)
+	for id in before.ids:
+		var e = FQB.find_unit(after.enemies, id)
+		var alive: bool = e != null and e.alive   # no longer on the field (its wave was cleared, a fresh enemy took its spot): it fell too
+		var w: float = before.danger.get(id, 1.0)
+		dealt += (before.hp[id] - (e.hp if alive else 0.0)) * w + (0.0 if alive else 120.0 * w)
 	var hp := 0.0
 	for a in after.allies:
 		hp += a.hp

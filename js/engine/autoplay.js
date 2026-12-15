@@ -228,12 +228,11 @@ const worth = (before, after) => {
   const hp = list => list.reduce((n, u) => n + u.hp, 0);
   // only the enemies that were there at the start: in the Gauntlet a kill brings a fresh enemy in, and its HP is no loss
   // damage counts more on the enemies that hurt most for their HP (focus fire: a fragile hard hitter goes first), and a kill
-  // ends its threat for good
+  // ends its threat for good. One that is no longer on the field (its wave was cleared, a fresh enemy took its spot) fell too
   let dealt = 0;
-  for (const e of after.enemies) {
-    if (!before.ids.has(e.id)) continue;
-    const w = before.danger.get(e.id) || 1;
-    dealt += (before.hp.get(e.id) - (e.alive ? e.hp : 0)) * w + (e.alive ? 0 : 120 * w);
+  for (const id of before.ids) {
+    const e = after.enemies.find(x => x.id === id), alive = Boolean(e && e.alive), w = before.danger.get(id) || 1;
+    dealt += (before.hp.get(id) - (alive ? e.hp : 0)) * w + (alive ? 0 : 120 * w);
   }
   const taken = before.allyHp - hp(after.allies);
   const deaths = after.allies.filter(a => !a.alive).length - before.deaths;
@@ -265,6 +264,7 @@ const lingering = s => {
   return left * ((now.out - raw.out) / foes.length + 0.7 * (raw.inn - now.inn) / allies.length);
 };
 FG.lingering = lingering;
+FG.lookaheadWorth = (before, after) => worth(snapshot(before), after);   // for tests and tools
 // How dangerous each enemy is for its HP (its stronger attack stat x speed / HP left), as a weight around 1 (0.6 to 1.8).
 const dangerWeights = s => {
   const foes = s.enemies.filter(e => e.alive && !e.isSummon);

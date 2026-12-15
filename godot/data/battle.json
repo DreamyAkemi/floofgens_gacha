@@ -367,132 +367,132 @@
   "defaultLow": 0.45,
   "fights": {
    "alphaEasy": {
-    "par": 62,
-    "low": 0.73
-   },
-   "alphaEasyHard": {
-    "par": 77,
-    "low": 0.55
-   },
-   "alphaEasyChaos": {
-    "par": 71,
-    "low": 0.41
-   },
-   "alphaHard": {
-    "par": 65,
+    "par": 54,
     "low": 0.74
    },
+   "alphaEasyHard": {
+    "par": 68,
+    "low": 0.57
+   },
+   "alphaEasyChaos": {
+    "par": 66,
+    "low": 0.42
+   },
+   "alphaHard": {
+    "par": 60,
+    "low": 0.75
+   },
    "alphaHardHard": {
-    "par": 85,
-    "low": 0.54
+    "par": 77,
+    "low": 0.48
    },
    "alphaHardChaos": {
-    "par": 73,
+    "par": 68,
     "low": 0.47
    },
    "desert": {
-    "par": 66,
-    "low": 0.78
+    "par": 61,
+    "low": 0.79
    },
    "desertHard": {
-    "par": 90,
-    "low": 0.51
+    "par": 81,
+    "low": 0.49
    },
    "desertChaos": {
-    "par": 74,
-    "low": 0.48
+    "par": 64,
+    "low": 0.57
    },
    "frost": {
-    "par": 60,
-    "low": 0.8
+    "par": 55,
+    "low": 0.79
    },
    "frostHard": {
-    "par": 83,
-    "low": 0.55
-   },
-   "frostChaos": {
     "par": 72,
-    "low": 0.46
-   },
-   "briar": {
-    "par": 65,
-    "low": 0.76
-   },
-   "briarHard": {
-    "par": 83,
-    "low": 0.66
-   },
-   "briarChaos": {
-    "par": 78,
-    "low": 0.65
-   },
-   "sakura": {
-    "par": 60,
-    "low": 0.77
-   },
-   "sakuraHard": {
-    "par": 77,
     "low": 0.5
    },
+   "frostChaos": {
+    "par": 66,
+    "low": 0.44
+   },
+   "briar": {
+    "par": 59,
+    "low": 0.75
+   },
+   "briarHard": {
+    "par": 76,
+    "low": 0.6
+   },
+   "briarChaos": {
+    "par": 69,
+    "low": 0.6
+   },
+   "sakura": {
+    "par": 55,
+    "low": 0.74
+   },
+   "sakuraHard": {
+    "par": 69,
+    "low": 0.53
+   },
    "sakuraChaos": {
-    "par": 80,
-    "low": 0.4
+    "par": 72,
+    "low": 0.35
    },
    "volcano": {
-    "par": 67,
+    "par": 61,
     "low": 0.72
    },
    "volcanoHard": {
-    "par": 86,
+    "par": 80,
     "low": 0.52
    },
    "volcanoChaos": {
-    "par": 78,
-    "low": 0.41
+    "par": 67,
+    "low": 0.45
    }
   },
   "pace": {
-   "Knotanother": 1.13,
-   "Jello": 0.65,
-   "Mlem": 0.81,
-   "Oarebt": 1.26,
-   "DRLa": 0.61,
-   "Soloko": 0.95,
-   "Erlyn": 1.58,
-   "Godking": 1.16,
-   "Saffra": 0.57,
-   "Polar": 1.57
+   "Knotanother": 1.11,
+   "Jello": 0.7,
+   "Mlem": 1,
+   "Oarebt": 1.11,
+   "DRLa": 0.63,
+   "Soloko": 1.01,
+   "Erlyn": 1.7,
+   "Godking": 1.06,
+   "Saffra": 0.69,
+   "Polar": 1.47
   },
   "guard": {
-   "Knotanother": 0.034,
-   "Jello": -0.145,
-   "Mlem": -0.211,
-   "Oarebt": -0.11,
-   "DRLa": -0.062,
-   "Soloko": 0.236,
-   "Erlyn": 0.231,
-   "Godking": -0.005,
-   "Saffra": -0.111,
-   "Polar": 0.014
+   "Knotanother": 0.065,
+   "Jello": -0.138,
+   "Mlem": -0.168,
+   "Oarebt": -0.086,
+   "DRLa": -0.064,
+   "Soloko": 0.201,
+   "Erlyn": 0.226,
+   "Godking": 0.025,
+   "Saffra": -0.124,
+   "Polar": 0.012
   },
   "grades": {
    "Easy": [
     6900,
     5500,
-    4300,
-    3150
+    4200,
+    3000
    ],
    "Hard": [
-    7850,
-    6500,
-    5000,
-    3700
+    7900,
+    6450,
+    4800,
+    3950
    ],
    "Chaos": [
-    8950,
+    9100,
     7700,
     5500,
-    3850
+    3800
    ]
   }
  },

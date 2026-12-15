@@ -1229,6 +1229,20 @@ test("Ember Imp: its fall gives Cindrax a Heat stack", () => {
   assert.strictEqual(FG.stacksOf(wyrm, "heat"), before + 1);
 });
 
+test("lookahead bot: clearing a wave is worth more than leaving its last enemy at 1 HP", () => {
+  const s = FG.startBattle(["DRLa", "Jello", "Erlyn"].map(n => FG.characters.find(c => c.name === n)), FG.encounters.alphaEasy, 5);
+  s.enemies.slice(1).forEach(e => { e.alive = false; e.hp = 0; });
+  s.enemies[0].hp = 10;
+  const cleared = FG.cloneState(s), left = FG.cloneState(s);
+  left.enemies[0].hp = 1;
+  FG.act(cleared, "basic", s.enemies[0].id);
+  assert.equal(cleared.waveIndex, 1);
+  cleared.allies.forEach((a, i) => { a.hp = left.allies[i].hp; a.energy = left.allies[i].energy; a.effects = []; });   // only the enemies differ
+  cleared.sp = left.sp;
+  left.allies.forEach(a => { a.effects = []; });
+  assert.ok(FG.lookaheadWorth(s, cleared) > FG.lookaheadWorth(s, left) + 100);
+});
+
 test("lookahead bot: the party's lasting buffs and debuffs are worth something past its horizon", () => {
   const s = start(["Oarebt", "DRLa", "Knotanother"].map(char), FG.encounters.alphaHardHard, 3);
   const was = FG.lingering(s);
