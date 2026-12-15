@@ -136,7 +136,7 @@ offset_right = 19.0
 offset_bottom = 21.0
 mouse_filter = 2
 
-[node name="Role" type="TextureRect" parent="."]
+[node name="Role" type="Panel" parent="."]
 visible = false
 layout_mode = 1
 anchor_top = 1.0
@@ -146,6 +146,17 @@ offset_top = -22.0
 offset_right = 22.0
 offset_bottom = 14.0
 mouse_filter = 1
+
+[node name="Sigil" type="TextureRect" parent="Role"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = -4.0
+mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 

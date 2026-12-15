@@ -49,36 +49,64 @@ func run():
 	await click(p.buttons.def0)
 	assert(p.expanded == 0)
 	await capture("details")
-	await click(p.buttons.skin)
-	assert(is_instance_valid(p.wardrobe))
-	await capture("wardrobe")
-	var skins := p.wardrobe.find_children("*","Button",true,false)
-	assert(skins.size() >= 3)
-	await click(skins[1])
-	assert(FQSkins.wearing(p.c)=="christmas")
-	assert(not is_instance_valid(p.wardrobe))
-	print("PASS: second skill, status detail and wardrobe")
-	for i in 3:
-		await click(p.buttons.join)
-		assert(game.setup.team.size()==i+1)
-		await click(p.buttons.next)
-	assert(p.buttons.join.disabled)
-	for i in p.roster.size():
-		if game.setup.team.has(p.c.name):
-			await click(p.buttons.join)
-			break
-		await click(p.buttons.next)
-	assert(game.setup.team.size()==2)
-	print("PASS: party limit and removal")
+	var party_before:Array=game.setup.team.duplicate()
+	assert(not p.buttons.has("join"))
+	var skins:=FQSkins.skins_of(p.c)
+	var start:=p.skin_index
+	var center:float=p.board.get_node("Portrait").get_rect().get_center().x
+	var original:Texture2D=p.board.get_node("Portrait").texture
+	await click(p.buttons.skin_next)
+	await create_timer(0.3).timeout
+	var left:=p.board.get_node("LeftPreview") as TextureRect
+	assert(left.texture==original and left.get_rect().get_center().x<center)
+	assert(is_equal_approx(p.board.get_node("Portrait").get_rect().get_center().x,center))
+	assert(p.skin_index==(start+1)%skins.size())
+	assert(FQSkins.wearing(p.c)==skins[p.skin_index].id)
+	await capture("carousel")
+	var alternate:Texture2D=p.board.get_node("Portrait").texture
+	await click(p.buttons.skin_prev)
+	await create_timer(0.3).timeout
+	var right:=p.board.get_node("RightPreview") as TextureRect
+	assert(right.texture==alternate and right.get_rect().get_center().x>center)
+	assert(p.board.get_node("Portrait").texture==original)
+	assert(p.skin_index==start and FQSkins.wearing(p.c)==skins[start].id)
+	await click(p.buttons.prev)
+	assert(p.c.name!="DRLa")
+	await click(p.buttons.next)
+	assert(p.c.name=="DRLa")
+	print("PASS: second skill, status detail, skin auto-equip and Floof navigation")
+	var checked_lock:=false
 	var heroes := {}
 	for i in p.roster.size():
 		heroes[p.c.name]=true
+		var available:=FQSkins.skins_of(p.c)
+		if available.size()>2:
+			assert(p.board.has_node("LeftPreview") and p.board.has_node("RightPreview"))
+			await click(p.buttons.skin_prev)
+			await create_timer(0.3).timeout
+			assert(p.board.get_node("RightPreview").texture==FQUi.tex(available[(p.skin_index+1)%available.size()].image))
+			await click(p.buttons.skin_next)
+			await create_timer(0.3).timeout
+			assert(p.board.get_node("LeftPreview").texture==FQUi.tex(available[posmod(p.skin_index-1,available.size())].image))
+		if not checked_lock and available.any(FQSkins.locked):
+			for step in available.size():
+				var worn:=FQSkins.wearing(p.c)
+				await click(p.buttons.skin_next)
+				if FQSkins.locked(available[p.skin_index]):
+					assert(FQSkins.wearing(p.c)==worn)
+					await create_timer(0.3).timeout
+					await capture("locked")
+					checked_lock=true
+					break
+			assert(checked_lock)
+			print("PASS: locked preview keeps the equipped skin")
 		for j in 5:
 			await click(p.buttons["tab"+str(j)])
 			assert(p.move==j)
 			var clip := p.board.find_children("*","ScrollContainer",false,false)[0] as ScrollContainer
 			assert(clip.get_h_scroll_bar().max_value <= clip.size.x+1)
 		await click(p.buttons.next)
+	assert(game.setup.team==party_before)
 	assert(heroes.size()==FQData.characters.filter(FQData.is_playable).size())
 	await click(p.buttons.back)
 	await create_timer(0.25).timeout

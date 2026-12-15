@@ -40,7 +40,8 @@ static func make(params: Dictionary, margins: Vector4, p_pad := 24.0) -> FQPaint
 	p.add_theme_stylebox_override("panel", sb)
 	p.mat = ShaderMaterial.new()
 	p.mat.shader = SHADER
-	p.mat.set_shader_parameter("seed", float(randi() % 97))
+	# Rebuilds must preserve the painted silhouette. The shader has a fixed
+	# default. Callers can pass a stable seed in params for a different cut.
 	p.normal_params = params
 	p._apply(params)
 	p.paint = _Paint.new()

@@ -1,7 +1,21 @@
 # VFX art direction
 
-> **APPROVED BY THE CREATOR, 2026-12-13. MANDATORY FOR EVERY CHARACTER, ENEMY AND GENERIC EFFECT IN GODOT.**
-> The Godot style is **Luminous Fantasy**: painted water that moves, with a soft glow. It is the reason the game moved
+## Choose by purpose
+
+- **Ambient VFX** bring a location to life in battle backgrounds, Ascension scenes and relevant menus. They can loop, occur occasionally or respond to a click or game action. Match the specific painting and local motion. A click scattering petals on the path is ambient.
+- **Menu VFX** communicate interaction with controls, including hover, focus, selection, confirmation and transitions. A button responding to the same click belongs here. Keep this feedback legible with ambient effects disabled.
+- **Battle VFX** communicate character abilities, enemy actions and shared combat events. Luminous Fantasy remains the approved standard. A meadow gust behind a battle still belongs to ambient VFX.
+
+Ideas can cross between these categories. Choose motion and materials for the subject. Keep their implementation and review independent.
+
+### Approved ambient artwork
+
+[Nature 01](../godot/ambient/nature-01.png) sets the painted ambient sprite style. Its 7×3 sheet contains seven leaves, five petals, two blossoms, four flecks and three twinkles. The creator prefers the N study in `workshop/home.tscn`, especially the wind currents. Soften the flowers beside the bag. Supply location-specific wind paths and masks for new scenes.
+
+## Combat art direction
+
+> **APPROVED BY THE CREATOR, 2026-12-13. MANDATORY FOR CHARACTER, ENEMY AND SHARED COMBAT EFFECTS IN GODOT.**
+> The Godot combat style is **Luminous Fantasy**: painted water that moves, with a soft glow. It is the reason the game moved
 > to Godot. Every effect in the Godot version uses it, and every existing kit (all characters) gets rebuilt in it.
 > Do not invent another look, and do not drift back to the flat browser look or to heavy glow. If you think something
 > should change, show the creator first.

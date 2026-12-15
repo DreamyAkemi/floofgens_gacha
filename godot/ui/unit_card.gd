@@ -26,7 +26,8 @@ const BOSS_W := 240.0
 @onready var debuffs: Control = $Debuffs
 @onready var weak: PanelContainer = $Weak
 @onready var letter: Control = $Letter
-@onready var role: TextureRect = $Role
+@onready var role: Panel = $Role
+@onready var sigil: TextureRect = $Role/Sigil
 @onready var ult: FQUltGauge = $Ult
 @onready var unique: Control = $Unique
 @onready var beads: HBoxContainer = $Beads
@@ -55,6 +56,11 @@ var _rage: Panel
 var _rage_tween: Tween
 var _zzz_tween: Tween
 var orb: FQChaosOrb             # the Chaos Orb, when this card carries it
+
+
+func _ready() -> void:
+	# Keep the original hit area while the sigil sits on light paper over any stage.
+	role.add_theme_stylebox_override("panel", FQMenu.box(Color("fff1d2"), FQUi.BROWN, 2, 20))
 
 
 func show_unit(u: Dictionary, st: Dictionary) -> void:
@@ -98,8 +104,9 @@ func show_unit(u: Dictionary, st: Dictionary) -> void:
 	letter.visible = not ally
 	weak.visible = not ally
 	if ally:
-		role.texture = FQUi.tex("ui/role-%s" % str(u.role).to_lower())
-		FQInfoPopup.attach(role, func(): return "[b]%s[/b]" % u.role)
+		sigil.texture = FQUi.role_sigil(u)
+		sigil.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		FQInfoPopup.attach(role, func(): return "[b]%s[/b]" % FQUi.role_caption(u))
 		ult.set_pyre(FQU.truthy(FQUi.dig(u, ["kit", "ultimate", "pyre"])))
 		FQInfoPopup.attach(ult, _ult_info)
 		FQInfoPopup.attach(unique, _unique_info)

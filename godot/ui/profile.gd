@@ -114,7 +114,7 @@ func _summary(parent: Container, effects: Array) -> void:
 	if unit.side == "ally":
 		meta.add_child(FQUi.icon_rect(FQUi.element_icon(unit.element), 25))
 		meta.add_child(_label(unit.element, 21, FQUi.INK))
-		meta.add_child(FQUi.icon_rect(FQUi.tex("ui/role-%s" % str(unit.role).to_lower()), 25))
+		meta.add_child(FQUi.sigil_rect(unit, 25))
 		meta.add_child(_label(unit.role, 21, FQUi.INK))
 		if unit.char.get("weakness"):
 			meta.add_child(_label("  ·  Weak to", 20, FQUi.INK))

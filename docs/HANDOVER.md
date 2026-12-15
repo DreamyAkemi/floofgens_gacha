@@ -4,8 +4,8 @@ Shared state between Claude Code and OpenAI Codex (Astra). Both agents work loca
 `godot-dev` branch, taking turns. Read `AGENTS.md` first, then this file. Update this file at the end of every substantial
 session: what changed, what is unfinished, and what to do next. Newest notes go at the top of the log at the bottom.
 
-Last updated 2026-12-14 by Astra. The local branch includes Opus's Ascension work at `09ebd64`.
-UI rollout pending review and commit. Last known push through `983e836`.
+Last updated 2026-12-15 by Astra. Characters design and motion approved. Next up is Opus's battle port to Godot, followed by Astra's Casual Battle UI pass. Naming is undecided.
+Keep Godot data and golden records frozen until the corresponding engine rules are ported. See Opus's warning below.
 Check `git status` for concurrent changes. Push only when the creator asks.
 
 ## Start here (for whoever picks up next)
@@ -128,6 +128,36 @@ https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshot
 
 ## Session log
 
+### Astra, 2026-12-15 — Approved UI checkpoint for Opus
+
+The creator approved Characters including the interaction pass. The top-right Back label now omits its static arrow. The hover pointer remains. Characters study, filter and profile tests passed on 1920×1080 and 450×800.
+
+The approved roster and Home presentation are still in the workshop. Run `workshop/filters.tscn` and use Back to see both. The production game uses the shared profile and sigils but still has its older menu layouts. Preserve the UI changes in `scripts/game.gd`, `scripts/ui.gd`, `ui/unit_card.gd` and its scene when porting. No battle rules, generated data or goldens were changed by this UI checkpoint. Keep the approved art and motion intact. Defer the battle UI redesign and Casual Battle rename.
+
+### Astra, 2026-12-15 — Characters menu motion for review
+
+Living Library approved. F6 on `workshop/filters.tscn` to review the interaction pass. The workshop uses `roster_motion.gd` for the staggered entrance, hover and keyboard portrait lift, selection crossfade, separator highlight and filter transitions. The crop shader keeps the lower edge anchored. Filter motion is capped to avoid crossing neighboring labels. The shared Characters profile scales and fades on open/close, with a sliding underline and directional ability content. The battle profile is unchanged. Still captures using --shot skip entrance effects. Test via filters_smoke and mix_smoke in landscape and portrait. Await feedback before extracting shared menu behavior. No commit.
+
+### Astra, 2026-12-15 — Living Library ambient study
+
+Characters layout approved. Review the ambient pass in `workshop/filters.tscn` with F6. L outside search toggles the effects, and `--still` starts with them off. The 24-second loop uses the guild painting's UVs for light, lantern and localized foliage movement. Two Nature 01 layers draw room dust, occasional leaves and quieter foreground flecks around the edges. No new art or interaction changes. Tested desktop and portrait captures, seam, toggle, Home round trip and filters_smoke. Await creator feedback before the separate menu animation pass. Workshop only, uncommitted.
+
+### Astra, 2026-12-15 — Characters alignment and carousel
+
+Centered the Field Guide classification pairs and removed the stray ultimate caption. The profile now centers the active portrait, arrows and name on the same axis. Next moves the previous skin left over 250 ms, Previous reverses that. Two skins show the alternate once. Larger sets show both neighbors. The profile prioritizes subclass over role. Verified Polar, Oarebt and Jello including locked previews. Profile and filter smoke tests passed on desktop and portrait. Review with F6 on `workshop/filters.tscn`. Uncommitted.
+
+### Astra, 2026-12-15 — Approved subclass sigils in Godot
+
+The creator approved the Characters profile and all five sigil families. FQUi.SUBCLASSES maps ten playable Floofs using Opus's revised assignments. The remaining roster uses parent sigils. See UI_STYLE.md. Replaced role textures across Godot, including the workshop, with the original files preserved. Review via F6 on `workshop/filters.tscn`, Roles and View profile. The profile now emphasizes the subclass above its parent role. Production and workshop filters use parents.
+
+Checked desktop and portrait renders. Sigil texture and mapping tests, mix, filters, menu and battle assertions passed. Battle smoke reports a retained ui_click.wav on exit. Battle cards already have the sigil swap with a light backing for contrast. The creator is deferring further battle UI work to a full redesign. Focus on Godot going forward. No browser edits or battle data regeneration. Uncommitted.
+
+### Astra, 2026-12-15 — Characters profile ready for creator review
+
+- Production Characters and the filters workshop share FQCharProfile. F6 on `workshop/filters.tscn`, then View profile. Previous/Next Floof follow the filtered playable list. One match hides both buttons. Party controls are gone from this profile. Skin arrows equip unlocked skins immediately. Locked silhouettes explain the unlock and preserve equipment.
+- Trailhead paper, elemental tabs, identity badges and approved shared `ui/stats/*.res` textures. The in-battle profile remains separate. Artwork and combat data unchanged.
+- Checked 2560×1440, 1920×1080 and 450×800 renders. Normal mix_smoke and filters_smoke passed on phone and desktop, menu_smoke passed. Optional mix_smoke --review also creates an unrelated Endless run and reports retained rng/items/endless resources on exit. Physical phone review pending. No commit.
+
 ### Opus, battle design: philosophy, foundations and the Meadow pilot (2026-12-14)
 - **Direction approved by the creator** ("let's give it a shot"): docs/BATTLE_DESIGN.md. Fights are strategy (read the
   board, plan ahead), lean but never lock, buffs sized to change outcomes, tiers defined with bot targets.
@@ -181,6 +211,44 @@ https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshot
 - **Waiting:** the creator plays the fights. Idea noted for later: JRPG-sized
   numbers (enemy HP and ally damage x10), with the kit rewrite and Astra.
 - tests/voice.test.js fails on the uncommitted docs/VOICE_LINES.md edits (not from this work); all other suites pass.
+
+### Astra, shared Trailhead kit and stable outlines
+
+The creator approved filters. Reuse `ui/trailhead/kit.gd` as described in UI_STYLE.md. Both workshops now share the kit and eight transparent textures baked by `tools/bake_trailhead.gd`. The old runtime PNG dependency is gone. FQPainted no longer randomizes its default outline on rebuild. Explicit seeds still work. This affects shared game panels, including profile tab switches, without redesigning the profile.
+
+Compared 1440p roster and profile border regions before and after interaction. Checked phone and desktop renders. Filters, parchment, Characters study and menu smoke tests passed. Characters study now waits for close and transition signals instead of fixed frame counts. Physical phone review and production screen rollout remain pending. Nothing committed.
+
+### Astra, interactive filters in the Characters workshop
+
+F6 on `workshop/filters.tscn`. The Field Guide panel and Expressive cards use the existing roster data. Desktop has live search, element, multiple roles (any selected), sorting and Show all. Ctrl+F focuses search. Escape dismisses the role list or releases search. On portrait phones, Filters opens a draft. Reset clears filter choices, Apply commits, and closing cancels. Search stays independent. The button counts individual roles and other non-default choices. Use `--filters --shot=...` to capture the open menu.
+
+Desktop and portrait `tests/filters_smoke.gd` passed. Checked 1440p, 1080p and 450x800 renders. Desktop uses 12 px of the bottom margin to show the ten playable characters without scrolling. Physical phone input and the on-screen keyboard still need device review. No production rollout or changes to Opus's audio work.
+
+### Astra, Trailhead Parchment workshop
+
+Follow-up: keep ornamented parchment stationary during interaction. Workshop buttons tint on press without shifting or shrinking. Fixed a residual Overview highlight and switched to imported reference texture. Shared FQPainted still randomizes the seed for callers without an explicit seed. Use stable seeds on rollout.
+
+The workshop surface shader trims the upper paper beneath the leaves and clips the lowered sprig to the paper. **F3 is the creator-approved default** with tight brown button shadows and a subtle inset contact shadow. F1 original diffuse, F2 hard brown buttons and flat inset, F4 both flat. S cycles. The outer window shadow stays fixed. Desktop and phone renders and smoke tests passed. Production rollout pending.
+
+The creator approved the concept in `workshop/parchment/approved.png`. Run `workshop/parchment.tscn` with F6 to review the implementation. 1–3 switch DRLa sample tabs. View profile opens the existing profile. Back or Escape collapses the sample. Tested 1080p, 1440p and portrait, including `tests/parchment_smoke.gd` in both orientations. Opus's Ascension shader scales the paper well. Separate native controls and masks sample only the painted accents from the concept. Paper grain, font metrics and perimeter differ slightly. For production, pack the isolated accents into a smaller imported texture instead of loading the reference PNG at runtime. Await approval first. No production changes.
+
+### Astra, Characters ornaments
+
+Creator approved the earlier Trailhead logo. See UI_STYLE.md. F6 on `workshop/ornaments.tscn` compares 1 Trailhead, 2 Journal, 3 Filigree, 4 Woodland, 5 plain. Heading, detail corner and name divider only. Field Guide and Expressive cards retained. Checked all five in landscape and portrait. Await feedback before reuse. No production changes.
+
+### Astra, Trailhead logo refinements
+
+Creator prefers Trailhead's outlined lettering and quieter painted ornaments. Avoid heavy wood plaques and cartoon flowers. F6 on `workshop/trailhead_logos.tscn`, 1 Windswept, 2 Storybook, 3 Adventure, 4 earlier Trailhead, 5 original. All three checked in landscape and portrait. Await selection before final art and paw glint alignment. No production changes.
+
+### Astra, logo comparison
+
+F6 on `workshop/logos.tscn`. Keys 1 Heritage, 2 Trailhead, 3 Guild, 4 Wildflower, 5 current logo. The local study reads a transparent sheet at runtime. Checked the designs in Godot across landscape and phone. Await creator choice before finalizing resolution, aligning the paw glint or deriving UI ornaments. Original logo unchanged.
+
+### Astra, Field Guide portrait overflow study
+
+**Decision** — Creator approved 2 Expressive for the roster. See UI_STYLE.md. Production rollout remains pending.
+
+F6 on `workshop/popout.tscn`, 1 Subtle, 2 Expressive (default), 3 Bold. Names, rules and classification pairs share a center. Small portraits break the top edge and follow the lower parchment contour on desktop or stop above the phone name strip. Large portrait unchanged. Checked 1080p, 1440p and portrait. Workshop only.
 
 ### 2026-12-14 - Opus, menu music chosen and the three tracks looped
 
@@ -243,6 +311,100 @@ or UI files. Committed on its own: only the audio files, `project.godot`'s autol
 (AGENTS.md, UI_STYLE.md, this file's other notes, the workshop study) were left out and are still in the working tree.
 For Astra: the reimport created `.uid` files next to `tests/mix_smoke.gd`, `ui/hero_sheet.gd`, `ui/mix_materials.gd` and
 `workshop/workshop.gd`. They are yours to commit. Buttons in your workshop scenes now click too. Set meta `fq_silent` to opt out.
+
+### Astra, roster study
+
+Creator chose Field Guide (2) for the detail panel. F6 on `workshop/roster.tscn` keeps that panel fixed. Compare cards with 1 Original, 2 Field Guide, 3 Nameplate. Reviewed desktop and portrait captures. Await card choice before rollout. Start future comparisons at 1.
+
+### Astra, Compendium detail study
+
+F6 on `workshop/compendium.tscn`. Keys 0 Original, 1 Refined, 2 Field Guide (opens first), 3 Elemental. All use typography pairing 4, Grenze headings and numbers with Cormorant Garamond text. Checked landscape and portrait renders. Keep ornaments purposeful and preserve readability. Await creator feedback before rollout. Production unchanged.
+
+### Astra, Nature review and menu feedback
+
+The creator prefers N and likes the wind. Preserve the lighting and gusts. The lavender and flowers left of the bag move too aggressively. Reduce displacement locally on both paintings in the next approved pass. Next priority is menu hover and tap feedback. Preserve the integrated button design at rest and compare against N.
+
+### Astra, typography comparison
+
+Additional Compendium combinations on 4–6 use Grenze headings. 4 uses Grenze values and Cormorant Garamond Semibold/Bold for UI text. 5 uses Nunito Sans values with Lora text. 6 uses Grenze values with Lora text. Phone tabs sample the numeral style as the compact phone layout omits stats. Compare 4/6 for body text and 5/6 for numbers.
+
+F6 on `workshop/typography.tscn`. Compendium B only. Click the tabs or use 0 Alegreya baseline, 1 Cinzel / Source Sans 3, 2 Cormorant Garamond / Lora, 3 Grenze / Nunito Sans. Press Escape to leave search. Candidate headings and names use display faces, with companion fonts for controls and stat values. Fonts and individual OFL notices are local in `workshop/typefaces`. Latin subsets with Alegreya fallback. Existing profile and production fonts unchanged. Checked desktop and portrait renders. `tests/typography_smoke.gd` covers switching, selection, scroll and roster label widths. Await creator choice before ornament studies.
+
+### Astra, Compendium review
+
+Creator chose B and approved the guild background, controls, usability and colours. Keep the existing layout. Next compare typography in isolation, then refine the focus panel with restrained ornament and stat grouping. No replacement typeface or ornament treatment approved yet. Godot loaded Alegreya SC ExtraBold for names and stat values and Alegreya for supporting text.
+
+### Astra, Characters concepts
+
+F6 on `workshop/characters.tscn`. A Gallery, B Compendium, C Archive. Click the tabs or press the letters outside search. This workshop uses a new guild library painting (`workshop/guild.png`, prompt in `guild.md`) and original unmodified portraits, skins, element and role assets. Starts with playable characters. Show all restores the full roster. A/C open the existing profile directly, B previews before View profile. Existing profile and production remain unchanged. No concept selected yet. Tested 1080p, 1440p and portrait renders. `tests/characters_study_smoke.gd` covers controls, profiles, filters, locked roster and Home navigation.
+
+### Astra, Home and Characters transitions
+
+Creator prefers 3, the layered crossfade, for Home ↔ Characters. Set aside the current paint wipe (2). The concept remains interesting but the execution was too rough. Next, discuss the roster layout before creating visuals.
+
+Open `workshop/transitions.tscn` with F6. It starts on Golden Selection Home with Nature and style 3. Keys 0 instant, 1 espresso fade, 2 directional paint wipe, 3 layered crossfade immediately change screens and set the next Characters/Back transition. Search retains numeric input. Production and the roster layout are unchanged. Reviewed both directions at 1080p, 1440p and portrait. `tests/transition_smoke.gd` passed in desktop and phone layouts. Awaiting live review, then assess Characters UX before redesign.
+
+### Astra, Golden Selection approved
+
+F6 then 7 in `workshop/home.tscn`. The creator chose Golden Selection as the shared menu interaction standard. Casual Battle now uses the same resting gradient as its peers in 7. Earlier comparison modes remain available. Production rollout is separate.
+
+### Astra, native button studies
+
+The creator disliked the B/V brush overlays. F6 on `workshop/home.tscn`, then 7 Golden selection, 8 Living parchment or 9 Enchanted ink. N is the prior baseline. These share the Nature background and a reusable `ui/feedback/parchment_response.gd` for FQMenu buttons. Only the visual layer moves. Assemble the layer before entering the scene tree to avoid duplicate audio connections. No new artwork or production changes. Checked 1080p, 1440p and portrait renders, keyboard focus, pointer hover, press, stable hit rectangles and navigation. Awaiting live review.
+
+### Astra, reusable menu paint study
+
+F6 on `workshop/home.tscn`, then N (baseline), B (compact), V (extended paint and press flecks). Earlier meadow shortcut moved to D. Both use the same `ui/feedback/paint_response.gd` for standard Button controls, optional icon, warm brown fallback accent and text-only underline. The sheet, shader and prompt live beside it. N/B/V also reduce local flower sway by up to 60%. No production menu rollout until review. Verify other control types separately, especially custom Ascension panels. Tested desktop and phone layouts in Godot and keyboard, pointer, disabled and text-only behavior. Physical touch untested.
+
+### Astra, Nature 01 workshop integration
+
+The creator approved the ambient art style. F6 on `workshop/home.tscn`, then N. Compare G. N uses `ambient/nature.gd` with the imported Nature sheet, two fixed paths with progressive reveal and erasure, and foliage masks in `workshop/trail_masks.gd`. Sun rays and rising motes retained. Checked 1080p, 1440p and portrait renders, road samples and navigation. Motion awaits live review.
+
+Menu VFX follow-up only, pending a separate text proposal and approval. Explore a tapered painted stroke behind the icon on hover, inspired by the creator's leopard portrait, and a short pigment dab on tap. The existing hover study remains unapproved and unchanged.
+
+### Astra, ambient Nature art study
+
+Creator separated ambient, menu and battle effects in [VFX_STYLE.md](VFX_STYLE.md). Review `output/imagegen/nature/nature-01.png` before animation. This 7×3 draft is outside Godot. After art review, build a small swirling wind path with progressive reveal and trailing erasure independent of Monsoon, then restore local movement with vegetation masks. Preserve sunlight and rising motes. Revisit hover feedback separately. Keep 30/60 as future options.
+
+### 2026-12-14 - Astra, gouache and cadence study
+
+F6 on `workshop/home.tscn`, then G. Compare M. G replaces the parallel gusts with Monsoon brush coverage, uses five procedural leaf/petal studies, removes backdrop displacement and keeps M hover behavior for later review. F1/J 30, F2/K 60, F3/U display, F4/H toggle stepped motion (15 poses/s for wind and particles, 30 for lighting and logo in G). Rate applies to this running workshop session, no saved settings. Verified 30/60/120 rendering at 1440p and roughly 15 stepped poses/s, desktop and portrait smoke tests and screenshots. Awaiting live review. No ImageGen assets yet.
+
+### 2026-12-14 - Astra, Festival of Light experiment
+
+F6 on `workshop/home.tscn` still starts in L. F adds painted gusts, particles, animated sunlight, canopy motion and logo/clasp glints. M adds button entrances and distinct hover/focus effects for each icon. S returns to still. These alternatives await creator review in Godot. No production, audio or source art changes. Checked F/M renders and all four focus reactions at 1080p, 1440p and portrait. Native phone performance and touch interactions remain unverified.
+
+### 2026-12-14 - Astra, Living Trailhead workshop
+
+F6 on `workshop/home.tscn` now opens approved 3 with a proposed 12-second ambient loop. S still, W wind, L wind and light, F11 toggle fullscreen on the workshop home. Keys 1/2/3 compare static materials. The motion awaits feedback. No changes to the production title or audio.
+
+Anchored the footer to the viewport and weighted the cover crop toward the backpack. Checked 1920×1080, 1920×1200, 2560×1080, 3840×2160, 1024×768, 450×800 and 1080×2400. Verified standalone F11 round trip and navigation + key tests in landscape and portrait. Ultrawide moves the village close to the logo. Real mobile performance remains untested.
+
+Both icon sheets now import at 512² with mipmaps. Load imported textures directly. Original PNGs preserved. The approved sheet is 368,598 bytes (previously 1,186,000). Together with both lossless paintings this totals 3.95 MB. Check unused workshop art exclusions before release. Verified 1080p, 1440p and 450×800 portrait. Prefer creator review in Godot via F6 and shortcuts to sending galleries.
+
+### 2026-12-14 - Astra, Trailhead cohesion comparison
+
+**Decision** — Creator approved 3 (Integrated). Workshop still defaults to P. No production rollout yet. Review fullscreen crops and footer anchoring, then propose ambient motion in text before building.
+
+F6 in `workshop/home.tscn`, then use number keys 1 (current P), 2 (study A, paper gradient, contour and contact shadow), 3 (study B, adds local shade, icon wash and divider). Letter keys A/B still select the earlier layout experiments. Use `--layout=p`, `--layout=2` or `--layout=3` for screenshots. Verified desktop and phone renders and navigation. Workshop only, pending creator review.
+
+### 2026-12-14 - Astra, painted menu icons
+
+F6 now opens P (painted icons). T retains the original Trailhead set for comparison. Same layout and backgrounds. See `godot/workshop/trail/modes-painted.png` and `prompts.md`. Both orientations inspected and navigation passed for P/T/A/B. Creator approved P as the reference for future icons. Menu cohesion is still under discussion. Wait for approval before visual studies.
+
+### 2026-12-14 - Astra, Trailhead title study
+
+The creator preferred A's layout and wanted fresh scenery and mode icons in place of the desk and portrait fan. Run `godot/workshop/home.tscn` with F6. T opens Trailhead (default), A/B show earlier studies and O shows the live menu. Awaiting feedback before production integration.
+
+ImageGen supplied two original landscape and portrait paintings and a four-icon atlas in `godot/workshop/trail/`. See `prompts.md` there for the prompts. Godot draws the buttons and text and uses the existing logo. Inspected both renders and verified navigation for all four choices in T/A/B with `home_study_smoke.gd` at 1600×900 and 450×800.
+
+### 2026-12-14 - Astra, second pass 01, main menu study
+
+Open `godot/workshop/home.tscn` with F6. On Home press A (desk), B (meadow) or O (original).
+Both proposals hide the disabled tutorial until its rework. The real game menu is unchanged.
+The workshop sets nosave and uses the game's destinations. Tested all four options in both
+layouts and the meadow portrait shortcuts via `tests/home_study_smoke.gd` in rendered windows
+at 450x800 and 1600x900. Await the creator's choice before applying a layout.
 
 ### 2026-12-14 - Astra, Mix applied to the game
 

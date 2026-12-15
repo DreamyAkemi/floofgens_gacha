@@ -856,6 +856,11 @@ func _characters(page: MarginContainer) -> void:
 	var el := _select(["All elements"] + FQData.ELEMENTS.keys(), f.element)
 	el.item_selected.connect(func(i): f.element = "" if i == 0 else el.get_item_text(i); _draw_grid())
 	var role := _select(["All roles"] + FQData.ROLES.keys(), f.role)
+	role.add_theme_constant_override("icon_max_width", 20)
+	for i in range(1, role.item_count):
+		var title := role.get_item_text(i)
+		role.set_item_icon(i, FQUi.SIGILS[title])
+		role.get_popup().set_item_icon_max_width(i, 20)
 	role.item_selected.connect(func(i): f.role = "" if i == 0 else role.get_item_text(i); _draw_grid())
 	var sort := _select(SORTS.values(), "")
 	sort.select(SORTS.keys().find(f.sort))
@@ -1058,10 +1063,9 @@ func _ccard(c: Dictionary, w: float) -> Control:
 	role_bg.position = rc - role_bg.size / 2
 	role_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_child(role_bg)
-	var ri := FQUi.icon_rect(FQUi.tex("ui/role-%s" % str(c.role).to_lower()), rd * 1.12)
-	ri.size = Vector2(rd, rd) * 1.12
+	var ri := FQUi.sigil_rect(c, rd * 0.77)
+	ri.size = ri.custom_minimum_size
 	ri.position = rc - ri.size / 2
-	ri.tooltip_text = c.role
 	body.add_child(ri)
 	var ed := w * 0.25   # element badge: top right, overhanging the corner
 	var eb := PanelContainer.new()
@@ -1093,7 +1097,8 @@ func _ccard(c: Dictionary, w: float) -> Control:
 		lim.add_theme_stylebox_override("normal", FQMenu.box(Color("8a2a22"), Color(0, 0, 0, 0), 0, 0, 2))
 		lim.position = Vector2(w - 52, h * 0.81 - 16)
 		body.add_child(lim)
-	b.tooltip_text = "%s, %s, %s" % [c.name, c.element, c.role]
+	b.tooltip_text = "%s, %s, %s" % [c.name, c.element, FQUi.role_caption(c)]
+	b.accessibility_name = b.tooltip_text
 	if not playable:
 		b.disabled = true
 		body.modulate = Color(1, 1, 1, 0.5)
@@ -1133,7 +1138,7 @@ func _open_profile(c) -> void:
 	if is_instance_valid(_profile):
 		_profile.queue_free()
 	host.hide()
-	_profile = FQCharProfile.open(self, c, phone, setup.team, _visible_characters())
+	_profile = FQCharProfile.open(self, c, phone, _visible_characters())
 	_profile.closed.connect(func(): host.show())
 	_profile.skin_changed.connect(func(_n): if screen == "characters": _draw_grid())
 

@@ -37,6 +37,47 @@ static var _good := {}
 static var _unique := {}
 static var _rich_re: RegEx
 
+# Presentation only. See docs/CHARACTER_IDENTITY.md, including the revised roster.
+const SUBCLASSES := {
+	"DRLa":"Duelist", "Knotanother":"Challenger", "Polar":"Challenger",
+	"Soloko":"Guardian", "Godking":"Vanguard", "Jello":"Arcanist",
+	"Saffra":"Invoker", "Erlyn":"Healer", "Oarebt":"Tactician", "Mlem":"Hexer"
+}
+const SIGILS := {
+	"Tank": preload("res://ui/sigils/tank.res"),
+	"Vanguard": preload("res://ui/sigils/vanguard.res"),
+	"Guardian": preload("res://ui/sigils/guardian.res"),
+	"Challenger": preload("res://ui/sigils/challenger.res"),
+	"Fighter": preload("res://ui/sigils/fighter.res"),
+	"Duelist": preload("res://ui/sigils/duelist.res"),
+	"Slayer": preload("res://ui/sigils/slayer.res"),
+	"Reaver": preload("res://ui/sigils/reaver.res"),
+	"Mage": preload("res://ui/sigils/mage.res"),
+	"Sorcerer": preload("res://ui/sigils/sorcerer.res"),
+	"Arcanist": preload("res://ui/sigils/arcanist.res"),
+	"Invoker": preload("res://ui/sigils/invoker.res"),
+	"Support": preload("res://ui/sigils/support.res"),
+	"Healer": preload("res://ui/sigils/healer.res"),
+	"Warden": preload("res://ui/sigils/warden.res"),
+	"Tactician": preload("res://ui/sigils/tactician.res"),
+	"Saboteur": preload("res://ui/sigils/saboteur.res"),
+	"Hexer": preload("res://ui/sigils/hexer.res"),
+	"Disruptor": preload("res://ui/sigils/disruptor.res"),
+	"Afflictor": preload("res://ui/sigils/afflictor.res"),
+}
+
+static func role_sigil(c: Dictionary) -> Texture2D:
+	return SIGILS[SUBCLASSES.get(c.name, c.role)]
+
+static func role_caption(c: Dictionary) -> String:
+	return c.role + (" · " + SUBCLASSES[c.name] if SUBCLASSES.has(c.name) else "")
+
+static func sigil_rect(c: Dictionary, px: float) -> TextureRect:
+	var icon := icon_rect(role_sigil(c), px)
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	icon.accessibility_name = role_caption(c)
+	return icon
+
 
 ## A texture by its path without extension under res://assets/ ("ui/card-frame"), or a data path ("assets/...").
 static func tex(path: String) -> Texture2D:

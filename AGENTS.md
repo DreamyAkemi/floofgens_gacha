@@ -1,9 +1,12 @@
 # FloofQuest
 
+Before creating visuals, propose the idea in text and wait for the creator's explicit go-ahead. Agree on the scope before generating artwork or building visual previews.
+
+Prioritize 16:9 desktop (2560×1440 and 1920×1080) and portrait phones. Keep verification lightweight. Give the creator the Godot scene and shortcuts for review. Avoid extra preview galleries or videos unless requested or needed to explain a finding. Check unusual aspect ratios when layout changes warrant it.
+
 Read [the permanent UI art direction](docs/UI_STYLE.md) before designing or changing any interface or UI asset. Preserve the protected artwork listed there. Use the browser game as the functional reference.
 
-**VFX:** the approved Godot effects style is **Luminous Fantasy**, at the top of [the VFX art direction](docs/VFX_STYLE.md).
-It is mandatory for every character, enemy and generic effect. Read it before making or changing any effect.
+**VFX** — Read [the VFX art direction](docs/VFX_STYLE.md) before making or changing effects. Luminous Fantasy is mandatory for character, enemy and shared combat effects. Ambient scene effects and menu interaction feedback have separate briefs.
 
 Show changes to the creator for validation and get explicit approval before merging. Do not change the game version without permission.
 
