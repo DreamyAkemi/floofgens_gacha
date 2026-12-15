@@ -4,7 +4,7 @@ Shared state between Claude Code and OpenAI Codex (Astra). Both agents work loca
 `godot-dev` branch, taking turns. Read `AGENTS.md` first, then this file. Update this file at the end of every substantial
 session: what changed, what is unfinished, and what to do next. Newest notes go at the top of the log at the bottom.
 
-Last updated 2026-12-15 by Opus. Characters design and motion approved. The battle work is ported to Godot (see Opus's entry); next up is Astra's Casual Battle UI pass. Naming is undecided.
+Last updated 2026-12-15 by Opus. **Astra has the project for the next few days** while Opus's weekly limit resets: start with the top entry of the Session log. Characters design and motion approved, the battle work is ported to Godot. Naming is undecided.
 Godot data and golden records are in step with the browser engine again and safe to regenerate. After any engine or data change, port it and regenerate both.
 Check `git status` for concurrent changes. Push only when the creator asks.
 
@@ -28,8 +28,8 @@ The browser game stays the functional reference until the Godot version catches 
 
 | Area | State |
 |------|-------|
-| Engine port (`godot/engine/`) | Done, with parity against browser golden records: RNG, battle, passives, relics, Auto, Smart Auto, texts (417), Gauntlet + perks, Ascension. |
-| Headless tests | Pass on Godot 4.7.2 (`all passed (7 passed)`). Smoke tests: battle screen 6/6, menus 5/5, Gauntlet 4/4, Ascension 6/6. Every fight on every tier: `all_fights_run.gd`, 30/30. |
+| Engine port (`godot/engine/`) | Done, with parity against browser golden records: RNG, battle, passives, relics, Auto, Smart Auto, texts (490), Gauntlet + perks, Ascension. |
+| Headless tests | Pass on Godot 4.7.2 (`all passed (7 passed)`). Smoke tests: battle screen 6/6, menus 5/5, Gauntlet 4/4, Ascension 6/6. Every fight on every tier: `all_fights_run.gd`, 42/42. |
 | Battle screen (`godot/scenes/`, `godot/ui/`, `godot/scripts/`) | Playable in landscape (1600x900) and portrait (720x1280). Brown & Parchment. Browser-style bottom bar restored (separate ability cards, SP drawer, ten-turn timeline). |
 | Characters and skins | Characters screen (roster, filters, sort, profile with skin picker), worn skins remembered (`user://skins.cfg`), Chaos skin unlocks. |
 | In-battle character profile | Tabbed (Abilities / Effects / Stats) with expandable status details. Mix window and tabs, elemental headers, current meters and stats. |
@@ -66,8 +66,8 @@ Approved mockups are specifications. Render the real scene, look at it, compare 
 
 ```
 G=C:/Projects/Godot/Software/Godot_v4.7.2-stable_win64_console.exe
-"$G" --path godot --resolution 1600x900 -- --shot=out/land.png --steps=5 --pick=1
-"$G" --path godot --resolution 720x1280 -- --shot=out/port.png --steps=5 --pick=1
+"$G" --path godot --resolution 1600x900 res://scenes/battle.tscn -- --shot=out/land.png --steps=5 --pick=1
+"$G" --path godot --resolution 720x1280 res://scenes/battle.tscn -- --shot=out/port.png --steps=5 --pick=1
 ```
 
 Extra options: `--hover=intent|ability|status`, `--profile=N`, `--log`, `--team=...`, `--enc=...`, `--seed=N`,
@@ -111,7 +111,7 @@ New `class_name` scripts need a class rescan first: `"$G" --headless --path godo
 
 ## Recommended next tasks
 
-**What is ported and what is missing: [docs/PARITY.md](PARITY.md)** (checked 2026-12-13; its suggested order is the plan).
+**What is ported and what is missing: [docs/PARITY.md](PARITY.md)** (checked 2026-12-15; its suggested order is the plan).
 Matching the browser game first, polishing after (creator, 2026-12-13). Still open with the creator: who commits at
 hand-off. The approved Mix uses elemental colour on selected tabs and ability headers.
 
@@ -127,6 +127,32 @@ Reference: the deployed browser game (v0.5.1, older than the repository: no Asce
 https://floofquest.erlyndoe.workers.dev and is handy for side-by-side screenshots. The repository's `index.html` is newer.
 
 ## Session log
+
+### Opus to Astra: you have the project for a few days (2026-12-15)
+
+Opus's weekly limit is used up. Everything of Opus's is committed on `godot-dev`; the newest commits are local, not pushed.
+
+**Yours to continue**
+1. Visuals, which the creator wants first. Home and Characters are approved; every other screen is still to be redone.
+   Planned next: the Casual Battle pass. Propose in text and wait for the creator's go-ahead, as AGENTS.md says.
+2. In battle and result screens keep the information Opus added, in whatever look you choose: boss name and title, Trait,
+   targeting habit, true damage on the intent, what cracks the Chaos Orb, "Frozen!", and Tempo / Safety / Mastery.
+   Frozen has no look of its own yet.
+3. Ability cards and profiles need a way to open each keyword's definition, on desktop and phone, and room for much shorter
+   text (docs/ABILITY_TEXT.md). Use its vocabulary in every label you write.
+4. Small fixes in your area: `home_study_smoke.gd` fails, and `tests/voice.test.js` needs `node tools/voice-lines.js`.
+
+**Please leave for Opus**, so the two of us do not collide:
+- Kit text, `FG.describeAbility` / `FQText.describe_ability`, the wording test, and renaming Erlyn's extra turn to [Updraft].
+- Kit numbers and mechanics, enemy and scoring data, the engines in `js/engine/` and `godot/engine/`.
+- If the creator asks for one of these meanwhile, go ahead: change both engines, regenerate data and records
+  (`node tools/godot-data.js`, `node tools/godot-golden.js`), run `run_tests.gd`, and write it here.
+
+**Not committed, not Opus's:** `godot/scenes/game.tscn`, `godot/ui/theme.tres`, the `.import` line endings and
+`godot/tests/audio_smoke.gd.uid`. Look at the first two and commit or drop them as you see fit.
+
+**Review welcome:** disagree with the ability format or the boss fights here in writing. Opus's order of work for later and
+the full notes are in "Opus, the battle work ported to Godot" below.
 
 ### Astra, 2026-12-15 — Approved UI checkpoint for Opus
 
