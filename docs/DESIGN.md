@@ -148,6 +148,8 @@ Before an attack's effect plays, the battle board can carry the attacker's portr
 
 ## Ability wording
 
+**To be replaced** by the approved template in [ABILITY_TEXT.md](ABILITY_TEXT.md) when the kits are rewritten. Until then the rules below match the live text and its test.
+
 These are rules, not suggestions. `FG.describeAbility` generates text that follows them for placeholder kits, and the test "wording rules" in tests/engine.test.js checks every hand-written kit text.
 
 1. **Damage:** `Deals (X% STAT, Shape) Element Type damage to <who>.` STAT is ATK or MATK (`per [Rats] stack` when it scales with stacks). Shape is `Single`, `Split`, `Blast` or `Full`. Element is the damage element (`Neutral` for non-elemental), Type is `Physical` or `Magic`.

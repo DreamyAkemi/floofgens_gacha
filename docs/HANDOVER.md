@@ -178,6 +178,11 @@ Checked desktop and portrait renders. Sigil texture and mapping tests, mix, filt
   `node tools/voice-lines.js`.
 - **Auto fixed (same day, both engines):** the lookahead bot now credits the blow that clears a wave. It wins in about
   10% fewer actions, win rates within a few points of before. Scoring recalibrated, data and records regenerated.
+- **Ability text and vocabulary approved (2026-12-15), not applied:** docs/ABILITY_TEXT.md. JRPG style: fixed keywords,
+  short lines, DRLa, Jello, Saffra and Soloko as reference kits. Use its words everywhere, and add a new mechanic's word
+  there before using it. The live kits, both text generators and the wording test still need the rewrite.
+- **For Astra:** the short style only works if players can open every keyword's definition from the ability card, desktop
+  and phone. Plan for it in the ability cards and profiles; propose the look to the creator first.
 - **Next (creator):** visuals first; balance and mechanics get a final pass at the end.
 
 ### Opus, battle design: philosophy, foundations and the Meadow pilot (2026-12-14)
