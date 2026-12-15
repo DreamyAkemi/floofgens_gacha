@@ -71,7 +71,7 @@ func refresh() -> void:
 	if move.get("heavy") and move.get("damageType") != null:
 		heavy_hit = FQB.cover_redirect(state, targets) if targets != null else state.allies.filter(func(a): return a.alive)
 		for t in heavy_hit:
-			share = max(share, FQB.calc_damage(enemy, move, t).amount / t.maxHp)
+			share = max(share, FQB.expected_hit(state, enemy, move, t).amount / t.maxHp)
 	var red := danger or share >= 0
 	patch.recolor(Color("f4aa79") if red else FQMenu.PAPER)
 	var fs := 17 if compact else 15
@@ -147,11 +147,16 @@ func info() -> String:
 		var list: Array = targets if targets != null else state.allies.filter(func(a): return a.alive)
 		for t in list:
 			var real = t if move.get("target") == "allEnemies" else FQB.cover_redirect(state, [t])[0]
-			var d := FQB.calc_damage(enemy, move, real)
+			var d := FQB.expected_hit(state, enemy, move, real)
 			var who: String = t.name if FQU.same(real, t) else "%s (covered: %s takes it)" % [t.name, real.name]
 			out += "\n  %s  [b]%s[/b]%s" % [FQUi._esc(who), FQU.n(d.amount), " [color=#ffb36a]weakness![/color]" if d.get("weak") else ""]
 		if targets != null and FQB.provoker(state, enemy) != null:
 			out += "\n[i]Provoked: it must target %s.[/i]" % FQB.provoker(state, enemy).name
 		elif targets != null and FQB.find_taunter(state, enemy) != null:
 			out += "\n[i]A taunt is forcing this target.[/i]"
+		elif move.get("target") == "enemy" and FQData.HABITS.has(enemy.get("habit")):   # how it picks its target
+			out += "\n[i]%s: %s[/i]" % [FQData.HABITS[enemy.habit].name, FQData.HABITS[enemy.habit].text]
+	var trait_text = FQB.enemy_def(enemy).get("trait")
+	if trait_text:
+		out += "\n[i]%s[/i]" % FQUi._esc(trait_text)
 	return out

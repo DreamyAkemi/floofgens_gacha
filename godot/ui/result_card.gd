@@ -40,7 +40,7 @@ func _build(state: Dictionary, phone: bool, fast: bool, log_data: Dictionary, sa
 	var best := 0.0
 	var new_best := false
 	if won:
-		best = FQRecords.best(enc)
+		best = FQRecords.best_to_beat(enc)
 		if sc.total > best:   # a new best: its score, and the team that set it (shown on the stage screen)
 			new_best = best > 0
 			best = sc.total
@@ -218,6 +218,7 @@ func _score(sc: Dictionary, best: float, new_best: bool, fast: bool) -> Control:
 	grade.resized.connect(func(): grade.pivot_offset = grade.size / 2)
 	grade.rotation_degrees = -4
 	v.add_child(gholder)
+	v.add_child(_score_parts(sc))
 	if best > 0:
 		var b := _text("New best!" if new_best else "Best: %s" % FQStatTable.thousands(best), 16, Color("6b5233"), "Body")
 		b.add_theme_constant_override("outline_size", 1)
@@ -225,6 +226,43 @@ func _score(sc: Dictionary, best: float, new_best: bool, fast: bool) -> Control:
 		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(b)
 	return pad
+
+
+## The score's three parts under the grade, each with a bar; its tooltip says what it measures.
+func _score_parts(sc: Dictionary) -> Control:
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 18)
+	var cfg: Dictionary = FQData.SCORING.parts
+	for p in [["Tempo", sc.tempo, cfg.tempo, "Actions taken against your team's par"],
+			["Safety", sc.safety, cfg.safety, "How low your party's HP fell (allies down count too), against what this team usually keeps"],
+			["Mastery", sc.mastery, cfg.mastery, "Heavy hits survived, exposed enemies focused, SP not wasted, Chaos orbs shattered"]]:
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 2)
+		col.custom_minimum_size.x = 96
+		col.tooltip_text = p[3]
+		for l in [_text(p[0], 14, Color("6b5233"), "CardName"), _text("%s / %s" % [FQStatTable.thousands(p[1]), FQStatTable.thousands(p[2])], 15, Color("8a4b12"), "CardName")]:
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			col.add_child(l)
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.max_value = p[2]
+		bar.value = p[1]
+		bar.custom_minimum_size.y = 6
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for st in [["background", Color("d9c39a")], ["fill", Color("a8602a")]]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = st[1]
+			sb.set_corner_radius_all(3)
+			bar.add_theme_stylebox_override(st[0], sb)
+		col.add_child(bar)
+		h.add_child(col)
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_top", 8)
+	m.add_theme_constant_override("margin_bottom", 6)
+	m.add_child(h)
+	return m
 
 
 func _text(t: String, px: int, color: Color, variation: String) -> Label:

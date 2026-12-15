@@ -34,6 +34,10 @@ static func part_text(p: Dictionary) -> String:
 		"allyGuard": return "Allies DMG Res %s" % signed(p.value)
 		"dmgReduction": return "DMG Res %s" % signed(p.value)
 		"sleep": return "Skips its next turn, cannot dodge or react; a hit wakes it up"
+		"stun": return "Loses its next turn"
+		"freeze": return "Loses its turns until it thaws (a cleanse or Rime Shatter breaks the ice)"
+		"reflect": return "Sends %s%% of single-target damage back at the attacker (never lethal). An area attack breaks it" % pct(p.value)
+		"spotted": return "Captain Thistle's single-target attacks aim at this ally"
 		"counterBoost": return "Counter DMG %s" % signed(p.value)
 		"weaknessMod": return "Weakness DMG x%s" % n(p.value)
 		"ignoreDef": return "Ignores %s%% of the target's DEF and MDEF" % pct(p.value)
@@ -52,10 +56,8 @@ static func part_text(p: Dictionary) -> String:
 		"cutIn": return "The next single-target attack aimed at this ally hits Polar instead, who can dodge it (then it ends)"
 		"venom": return "When it runs out, bursts for (%s%% MATK) %s Magic damage from the one who stung (a Shield absorbs it; it fades if they are defeated). Cannot be refreshed: a new [Venom] does nothing while one is on" % [n(p.power), g(p, "element", "Earth")]
 		"sapOnHit":
-			var list := ", ".join(p.stats.map(func(s): return "%s %s" % [STAT_LABEL[s], signed(p.value)]))
-			var re := RegEx.create_from_string(", ([^,]*)$")
-			list = re.sub(list, " or $1")
-			return "%s%% chance per enemy damaged to inflict %s for %sT (random)" % [n(p.chance), list, n(p.duration)]
+			return "%s%% chance per enemy damaged to lower its stronger attack stat (%s) by %s%% for %sT" % [n(p.chance),
+				" or ".join(p.stats.map(func(s): return STAT_LABEL[s])), pct(-p.value), n(p.duration)]
 	assert(false, "no text for %s" % p.type)
 	return ""
 
@@ -147,7 +149,12 @@ static func describe_ability(a: Dictionary, side := "ally", element = null) -> S
 		var amount: String = "%s%% %s per [%s] stack" % [n(a.perStack.power), stat, FQData.STACK_TYPES[a.perStack.id].name] if g(a, "perStack") else "%s%% %s" % [n(a.power), stat]
 		var el = element if FQU.truthy(element) else a.get("element")
 		var kind := "Magic" if a.damageType == "magic" else "Physical"
-		parts.append("Deals (%s, %s) %s%s damage to %s" % [amount, shape, ("%s " % ("Neutral" if el == "None" else el)) if FQU.truthy(el) else "", kind, who])
+		parts.append("Deals (%s, %s) %s%s damage to %s" % [amount, shape, ("%s " % ("Neutral" if el == "None" else el)) if FQU.truthy(el) else "", kind, who]
+			+ (". Pierces Shields" if g(a, "pierce") else "")
+			+ (". Deals %s%% more to Frozen targets and breaks the ice" % pct(a.shatter) if g(a, "shatter") else "")
+			+ (". %s%% more per buff each target carries" % pct(a.feedsOnBuffs) if g(a, "feedsOnBuffs") else "")
+			+ (". Deals %s%% more to %s targets" % [pct(a.exploits.value), FQData.NAMED_BUFFS[a.exploits.buff].name] if g(a, "exploits") else "")
+			+ (". Deals %s%% more for each other enemy standing" % pct(a.choir) if g(a, "choir") else ""))
 	var apply0 := func(e: Dictionary, text: String, good: bool) -> String:
 		if e.get("to") == "allies": return "Grants %s to all ally targets" % text
 		if e.get("to") == "boss": return "Grants %s to its boss (or itself)" % text
@@ -158,7 +165,7 @@ static func describe_ability(a: Dictionary, side := "ally", element = null) -> S
 		var out: String = apply0.call(e, text, good)
 		if e.get("chance") != null and e.type != "stacks" and out.begins_with("Inflicts"):
 			out = "%s%% chance to inflict" % n(e.chance) + out.substr(8)
-		return out
+		return out + " unless a Shield holds" if g(e, "unlessShielded") else out
 	var generic_keys := []
 	var generic := []
 	for e in a.get("effects", []) if a.get("effects") != null else []:
@@ -166,6 +173,9 @@ static func describe_ability(a: Dictionary, side := "ally", element = null) -> S
 			"heal":
 				parts.append("Heals %s for (%s%% %s)" % ["the ally with the lowest HP" if e.get("to") == "lowestAlly" else who, n(e.power),
 					"Max HP" if e.get("scale") == "maxhp" else str(g(e, "scale", "matk")).to_upper()])
+			"dispel":
+				var strips: float = g(e, "count", 1.0)
+				parts.append("Strips %s generic buff%s from %s" % [n(strips), "s" if strips > 1 else "", who])
 			"cleanse":
 				var c: float = g(e, "count", 1.0)
 				parts.append("Removes %s generic debuff%s from %s" % [n(c), "s" if c > 1 else "", who])
@@ -195,6 +205,8 @@ static func describe_ability(a: Dictionary, side := "ally", element = null) -> S
 				parts.append(apply.call(e, "[%s]" % FQData.COVER.name, true))
 			"venom":
 				parts.append(apply.call(e, "[Venom] for %sT" % n(e.get("duration")), false) + " ([Venom] : %s)" % part_text(e) + (" It replaces any [Venom] already there." if g(e, "replace") else ""))
+			"detonateVenom":
+				parts.append("Any [Venom] on the target bursts at once")
 			"burrow":
 				parts.append("Burrows underground: it cannot be targeted or hit until its next turn")
 			"setCharge":

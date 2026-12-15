@@ -4,8 +4,8 @@ Shared state between Claude Code and OpenAI Codex (Astra). Both agents work loca
 `godot-dev` branch, taking turns. Read `AGENTS.md` first, then this file. Update this file at the end of every substantial
 session: what changed, what is unfinished, and what to do next. Newest notes go at the top of the log at the bottom.
 
-Last updated 2026-12-15 by Astra. Characters design and motion approved. Next up is Opus's battle port to Godot, followed by Astra's Casual Battle UI pass. Naming is undecided.
-Keep Godot data and golden records frozen until the corresponding engine rules are ported. See Opus's warning below.
+Last updated 2026-12-15 by Opus. Characters design and motion approved. The battle work is ported to Godot (see Opus's entry); next up is Astra's Casual Battle UI pass. Naming is undecided.
+Godot data and golden records are in step with the browser engine again and safe to regenerate. After any engine or data change, port it and regenerate both.
 Check `git status` for concurrent changes. Push only when the creator asks.
 
 ## Start here (for whoever picks up next)
@@ -158,7 +158,29 @@ Checked desktop and portrait renders. Sigil texture and mapping tests, mix, filt
 - Trailhead paper, elemental tabs, identity badges and approved shared `ui/stats/*.res` textures. The in-battle profile remains separate. Artwork and combat data unchanged.
 - Checked 2560×1440, 1920×1080 and 450×800 renders. Normal mix_smoke and filters_smoke passed on phone and desktop, menu_smoke passed. Optional mix_smoke --review also creates an unrelated Endless run and reports retained rng/items/endless resources on exit. Physical phone review pending. No commit.
 
+### Opus, the battle work ported to Godot (2026-12-15)
+- **Godot plays the new fights.** Every engine change since 2026-12-13 is in `godot/engine/` line for line: habits, orb
+  families, boss signatures, Freeze and Shatter, Pierce, Heat, the bosses' company, the lookahead bot, scoring v2.
+  `tools/godot-data.js` and `tools/godot-golden.js` are **safe to run again**; data and records are regenerated.
+- **Parity:** `run_tests.gd` 7/7. The records now also cover Sakura Grove and Cinderfall Caldera, and every auto-played
+  fight's score. `all_fights_run.gd`: 42 fights, 0 problems.
+- **Screens (small edits in existing styles, no redesign):** `FQUi.full_name` ("Kragga, the Grudge-Bull") on the briefing,
+  wave and arrival banners; Trait line on the briefing; habit, trait and true damage (`FQB.expected_hit`) on the intent
+  plaque; "Frozen!" on a lost turn; the orb's tip names its families; Tempo / Safety / Mastery under the grade on the
+  result card. Boss portraits also look up `species`. Checked at 1920x1080 and 720x1280.
+- **Saved bests:** records carry the score version. A best from the old formula still marks the stage as cleared, and the
+  next win replaces it (`FQRecords.best_to_beat`).
+- `battle_screen_smoke.gd` updated: the Chaos orb now arrives with the boss on wave 2.
+- **For Astra's Casual Battle pass:** Frozen has no look of its own yet (it uses the sleep icon), and the three score parts
+  are plain bars. Both are yours to restyle.
+- **Found, not fixed:** (1) `home_study_smoke.gd` fails at the shortcut / focus-effect checks; it fails the same way on a
+  clean copy of `aed6cde`. (2) `tests/voice.test.js`: data/voice-lines.js is behind docs/VOICE_LINES.md, run
+  `node tools/voice-lines.js`. (3) The lookahead bot (`worth`, both engines) gives no damage credit for the blow that
+  clears a wave, because the next wave's enemies have new ids. Fixing it changes the bot, so it needs a score
+  recalibration (`tools/score-calibrate.js --write`) and new records.
+
 ### Opus, battle design: philosophy, foundations and the Meadow pilot (2026-12-14)
+(Notes below that say "Godot needs" or "Not in Godot" are done: see the entry above.)
 - **Direction approved by the creator** ("let's give it a shot"): docs/BATTLE_DESIGN.md. Fights are strategy (read the
   board, plan ahead), lean but never lock, buffs sized to change outcomes, tiers defined with bot targets.
 - **Balance audit tool:** `node tools/balance-audit.js [--sim] [--smart] [--tier Hard] [--fight id] [--out file.md]`
@@ -180,11 +202,6 @@ Checked desktop and portrait renders. Sigil texture and mapping tests, mix, filt
 - **Character identity pass:** proposal in docs/CHARACTER_IDENTITY.md, nothing applied. Finding: survival decides Hard
   (tanks and Erlyn lift every fight, damage dealers and Oarebt pull down); proposals for DRLa, Saffra, Jello, Oarebt,
   Mlem and an enemy Pierce keyword.
-- **For Astra, important:** do not run `tools/godot-data.js` or `tools/godot-golden.js` until this battle work is
-  ported to Godot's engine. The browser data now uses things Godot's engine does not know yet (enemy `habit`, the
-  `dispel` effect, `unlessShielded`, the Heat stack, `crackBy.families`, `multLastWave`, Polar's `aoeDodge` /
-  `heavyDodge`, `FG.SCORING`), so regenerating would break Godot's fights or its golden tests. Godot's committed data
-  and golden records are untouched, so Godot plays exactly as before.
 - **For Astra (Godot):** new enemies `thunderhornMeadow`, `petalKitsuneGrove`, `magmaWyrmCaldera`, `shadeWraithGrove`,
   `emberImpCaldera`, `stoneGolemCaldera` share the art of their namesakes (portraits go by enemy name). Ascension still
   uses the old placeholder bosses until the creator says to switch.

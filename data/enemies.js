@@ -537,7 +537,7 @@ FG.CHAOS_FIGHTS = {
       cataclysm: { name: "Execution", say: "Captain Thistle: \"Line them up!\"",
         moves: [{ name: "Execution", damageType: "physical", maxHpShare: 1.3, element: "Earth", target: "lowest", count: 2, heavy: true }] } } },
 };
-FG.CHAOS_TIP = "Chaos: stronger enemies, and a Chaos Orb on the boss. Every action counts it down; at 0 the boss unleashes its Cataclysm, which all but wipes your party. Each orb cracks only one way (see below), so bring the right characters: shatter it and the carrier is Staggered (loses its turn, takes 30% more damage) and the count starts over.";
+FG.CHAOS_TIP = "Chaos: stronger enemies, and a Chaos Orb on the boss. Every action counts it down; at 0 the boss unleashes its Cataclysm, which all but wipes your party. Each orb cracks fully from two kinds of hits (see below) and only a little from the rest, so bring characters who land them: shatter it and the carrier is Staggered (loses its turn, takes 30% more damage) and the count starts over.";
 FG.buildHardFights = () => {
   for (const [id, h] of Object.entries(FG.HARD_FIGHTS)) {
     const base = FG.encounters[id];

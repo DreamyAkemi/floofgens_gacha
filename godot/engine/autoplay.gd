@@ -78,7 +78,7 @@ static func est_dpa(state: Dictionary, u: Dictionary, foes: Array) -> float:
 
 
 static func probe_of(u: Dictionary) -> Dictionary:
-	return { "damageType": "magic" if FQB.current_stat(u, "matk") > FQB.current_stat(u, "atk") else "physical", "power": 100.0, "element": u.element, "target": "enemy" }
+	return { "damageType": "magic" if FQB.current_stat(u, "matk") > FQB.current_stat(u, "atk") else "physical", "power": 100.0, "element": u.get("element"), "target": "enemy" }
 
 
 ## How much more damage `attacker` deals to `foe` with `effect` on `who`, as a ratio.
@@ -424,35 +424,108 @@ static func _energy_share(s: Dictionary) -> float:
 	return n
 
 
+static func _low_count(s: Dictionary) -> int:
+	return s.allies.filter(func(a): return a.alive and a.hp < a.maxHp * 0.25).size()
+
+
 static func snapshot(s: Dictionary) -> Dictionary:
-	var enemy_hp := 0.0
 	var ids := []
+	var hps := {}
 	for e in s.enemies:
+		hps[e.id] = e.hp if e.alive else 0.0
 		if e.alive:
-			enemy_hp += e.hp
 			ids.append(e.id)
 	var ally_hp := 0.0
 	for a in s.allies:
 		ally_hp += a.hp
-	return { "enemyHp": enemy_hp, "ids": ids, "allyHp": ally_hp, "deaths": s.allies.filter(func(a): return not a.alive).size(),
-		"energy": _energy_share(s), "sp": s.sp, "waveIndex": s.waveIndex }
+	return { "ids": ids, "hp": hps, "danger": danger_weights(s), "allyHp": ally_hp, "deaths": s.allies.filter(func(a): return not a.alive).size(),
+		"low": _low_count(s), "energy": _energy_share(s), "sp": s.sp, "waveIndex": s.waveIndex, "linger": lingering(s) }
 
 
 ## How good a battle position is for the party, compared with the start of a lookahead.
 static func worth(before: Dictionary, after: Dictionary) -> float:
-	var left := 0.0
+	# damage counts more on the enemies that hurt most for their HP (focus fire), and a kill ends its threat for good
+	var dealt := 0.0
 	for e in after.enemies:
-		if e.alive and before.ids.has(e.id):
-			left += e.hp
-	var dealt: float = before.enemyHp - left
+		if not before.ids.has(e.id):
+			continue
+		var w: float = before.danger.get(e.id, 1.0)
+		dealt += (before.hp[e.id] - (e.hp if e.alive else 0.0)) * w + (0.0 if e.alive else 120.0 * w)
 	var hp := 0.0
 	for a in after.allies:
 		hp += a.hp
 	var taken: float = before.allyHp - hp
 	var deaths: float = after.allies.filter(func(a): return not a.alive).size() - before.deaths
 	var energy: float = _energy_share(after) - before.energy
-	return dealt - 0.7 * taken - 350.0 * deaths + 25.0 * energy + 12.0 * (after.sp - before.sp) \
+	# allies left low are one hit from falling: count that risk, not just the deaths inside the lookahead
+	var at_risk: float = _low_count(after) - before.low
+	return dealt + (lingering(after) - before.linger) - 0.7 * taken - 350.0 * deaths - 120.0 * at_risk + 25.0 * energy + 12.0 * (after.sp - before.sp) \
 		+ (2500.0 if after.result == "won" else 0.0) - (2500.0 if after.result == "lost" else 0.0)
+
+
+const LINGER := ["statMod", "damageDealt", "damageTaken", "weaknessMod", "dmgReduction"]
+
+
+## What the party's own buffs and debuffs still in place are worth: the damage they add per round of ally actions and the
+## damage they prevent per round of enemy actions, for the turns they have left (at most 3).
+static func lingering(s: Dictionary) -> float:
+	var ally_ids: Array = s.allies.map(func(a): return a.id)
+	var ours := func(e): return LINGER.has(e.type) and e.get("sourceId") != null and ally_ids.has(e.sourceId) and is_finite(e.turns) and e.turns > 0
+	var allies: Array = s.allies.filter(func(a): return a.alive and not a.get("isSummon"))
+	var foes: Array = s.enemies.filter(func(e): return e.alive and not e.get("isSummon"))
+	if allies.is_empty() or foes.is_empty():
+		return 0.0
+	var units := allies + foes
+	var turns := 0.0
+	var count := 0
+	for u in units:
+		for e in u.effects:
+			if ours.call(e):
+				turns += e.turns
+				count += 1
+	if count == 0:
+		return 0.0
+	var measure := func() -> Array:
+		var out := 0.0
+		var inn := 0.0
+		for a in allies:
+			for f in foes:
+				out += FQB.calc_damage(a, probe_of(a), f).amount
+				inn += FQB.calc_damage(f, probe_of(f), a).amount
+		return [out, inn]
+	var now: Array = measure.call()
+	var saved: Array = units.map(func(u): return u.effects)
+	for u in units:
+		u.effects = u.effects.filter(func(e): return not ours.call(e))
+	var raw: Array = measure.call()
+	for i in units.size():
+		units[i].effects = saved[i]
+	var left := minf(3.0, turns / count)
+	return left * ((now[0] - raw[0]) / foes.size() + 0.7 * (raw[1] - now[1]) / allies.size())
+
+
+## How dangerous each enemy is for its HP (its stronger attack stat x speed / HP left), as a weight around 1 (0.6 to 1.8).
+static func danger_weights(s: Dictionary) -> Dictionary:
+	var foes: Array = s.enemies.filter(func(e): return e.alive and not e.get("isSummon"))
+	var raw: Array = foes.map(func(e): return maxf(FQB.current_stat(e, "atk"), FQB.current_stat(e, "matk")) * FQB.current_stat(e, "spd") * (1.0 + FQB.effect_sum(e, "damageDealt")) / maxf(1.0, e.hp))
+	var sum := 0.0
+	for x in raw:
+		sum += x
+	var mean := sum / maxf(1.0, raw.size())
+	var out := {}
+	for i in foes.size():
+		out[foes[i].id] = maxf(0.6, minf(1.8, 0.5 + 0.5 * raw[i] / mean))
+	return out
+
+
+## Threat-aware: the lookahead stretches until every telegraphed heavy hit and a Cataclysm due soon have landed, so a move
+## that prepares for them is scored by what it prevents.
+static func threat_reach(state: Dictionary) -> Dictionary:
+	var time := 0.0
+	for e in state.enemies:
+		if e.alive and e.intent != null and FQB.g(e.intent.move, "heavy"):
+			time = maxf(time, e.dist / maxf(1.0, FQB.current_stat(e, "spd")) + 15.0)
+	return { "time": minf(time, 600.0), "actions": state.orb.count + 1 if state.orb and state.orb.count <= 6 else 0.0 }
 
 
 ## Lookahead player: for each legal move, copy the battle, play the move, let the simple player carry on for a stretch of
@@ -462,6 +535,8 @@ static func smart_choose(state: Dictionary, horizon := 230.0, samples := 2) -> D
 	if moves.size() <= 1:
 		return { "key": moves[0].key, "targetId": moves[0].targetId } if moves.size() == 1 else auto_choose(state)
 	var before := snapshot(state)
+	var reach := threat_reach(state)
+	horizon = maxf(horizon, reach.time)
 	var best = null
 	for m in moves:
 		var total := 0.0
@@ -469,9 +544,10 @@ static func smart_choose(state: Dictionary, horizon := 230.0, samples := 2) -> D
 			var sim := clone_state(state)
 			sim.rng = FQRng.new(state.rng.state() + 7919 * (k + 1))
 			var t0: float = sim.time
+			var a0: float = sim.actionCount
 			FQB.act(sim, m.key, m.targetId)
 			var guard := 0
-			while sim.phase == "player" and sim.time - t0 < horizon and guard < 12:
+			while sim.phase == "player" and (sim.time - t0 < horizon or sim.actionCount - a0 < reach.actions) and guard < 20:
 				guard += 1
 				var a := auto_choose(sim)
 				FQB.act(sim, a.key, a.targetId)
@@ -554,19 +630,81 @@ static func battle_stats(state: Dictionary) -> Dictionary:
 		"standing": state.allies.filter(func(a): return a.alive).size(), "hpLeft": hp_left, "hpMax": hp_max }
 
 
-## The final score (victories only), as stats.js: speed up to 6000 (actions against the fight's par), survival up to
-## 3000 (health left), damage up to 2000 (dealt against taken). `par` is the encounter's, else the enemies' HP / 120.
+static func fight_tier(enc: Dictionary) -> String:
+	return "Chaos" if enc.get("chaos") else "Hard" if enc.get("hardOf") else "Easy"
+
+
+## What the score reads from a finished fight (state.track and the orb's events).
+static func score_inputs(state: Dictionary) -> Dictionary:
+	var tr: Dictionary = state.track
+	var dead := func(id) -> bool:
+		var u = FQB.find_unit(state.enemies, id)
+		return u == null or not u.alive
+	var mx := 0.0
+	var now := 0.0
+	for a in state.allies:
+		mx += a.maxHp
+		now += a.hp if a.alive else 0.0
+	var threats: Array = tr.threats.values()
+	return {
+		"low": tr.low, "falls": tr.falls, "end": now / mx if mx else 0.0,
+		"threats": threats.size(), "threatsOk": threats.filter(func(t): return t != "hit").size(),
+		# a window the party had no turn in does not count
+		"windows": tr.windows.filter(func(w): return w.acts > 0 or (w.open and dead.call(w.id))).size(),
+		"windowsUsed": tr.windows.filter(func(w): return (dead.call(w.id) or (w.acts > 0 and w.hits * 2 >= w.acts)) if w.open else w.used).size(),
+		"spGained": tr.spGained, "spWasted": tr.spWasted,
+		"shatters": state.events.filter(func(e): return e.type == "orb" and e.what == "shatter").size(),
+		"cataclysms": state.events.filter(func(e): return e.type == "cataclysm").size(),
+	}
+
+
+## The final score (victories only), out of 10,000, as stats.js (docs/BATTLE_DESIGN.md, "Scoring"). Each team is judged
+## against what that team can do (FQData.SCORING, from tools/score-calibrate.js):
+##   tempo    up to 3500: actions taken against the team's par
+##   safety   up to 3500: the lowest the party's HP fell, less 10 points per ally down
+##   mastery  up to 3000: heavy hits survived, exposed windows focused, SP not wasted, the orb shattered
 static func battle_score(state: Dictionary, st: Dictionary) -> Dictionary:
 	var enc: Dictionary = state.get("encounter", {})
-	var hp := 0.0
-	for w in enc.get("waves", []):
-		for id in w:
-			var def = FQData.enemies.get(id)
-			hp += float(def.stats.hp) if def != null else 0.0
-	var par := float(enc.par) if enc.get("par") else maxf(8.0, FQU.round_js(hp / 120.0))
-	var speed := FQU.round_js(4000.0 * minf(1.5, par / maxf(1.0, float(st.actions))))
-	var survival := FQU.round_js(3000.0 * (float(st.hpLeft) / float(st.hpMax) if st.hpMax else 0.0))
-	var damage := FQU.round_js(2000.0 * float(st.totalDealt) / maxf(1.0, float(st.totalDealt) + float(st.totalTaken)))
-	var total := speed + survival + damage
-	var grade := "S" if total >= 8500 else "A" if total >= 6000 else "B" if total >= 4500 else "C" if total >= 3000 else "D"
-	return { "total": total, "speed": speed, "survival": survival, "damage": damage, "grade": grade, "par": par }
+	var cfg: Dictionary = FQData.SCORING
+	var tier := fight_tier(enc)
+	var fight = null
+	for id in FQData.encounters:
+		if FQU.same(FQData.encounters[id], enc):
+			fight = cfg.fights.get(id)
+			break
+	if fight == null:
+		var hp := 0.0
+		for w in enc.get("waves", []):
+			for id in w:
+				var def = FQData.enemies.get(id)
+				hp += float(def.stats.hp) if def != null else 0.0
+		fight = { "par": float(enc.par) if enc.get("par") else maxf(8.0, FQU.round_js(hp / 120.0)), "low": cfg.defaultLow }
+	var n := maxf(1.0, state.allies.size())   # the team: the mean of its members' pace (geometric) and guard
+	var pace := 0.0
+	var guard := 0.0
+	for a in state.allies:
+		pace += log(float(FQB.g(cfg.pace, a.name, 1.0)))
+		guard += float(FQB.g(cfg.guard, a.name, 0.0))
+	var par := FQU.round_js(fight.par * exp(pace / n))
+	var keep := maxf(0.05, minf(0.9, fight.low + guard / n))   # what this team usually keeps at its lowest
+	var m := score_inputs(state)
+	var ratio := par / maxf(1.0, float(st.actions))
+	var tempo := FQU.round_js(cfg.parts.tempo * clampf((ratio - cfg.tempoFloor) / (cfg.tempoFull - cfg.tempoFloor), 0.0, 1.0))
+	var safety := FQU.round_js(cfg.parts.safety * clampf(cfg.safetyAt + (m.low - cfg.fallCost * m.falls - keep) / cfg.safetySpan, 0.0, 1.0))
+	var parts := []
+	if m.threats:
+		parts.append(float(m.threatsOk) / m.threats)
+	if m.windows:
+		parts.append(float(m.windowsUsed) / m.windows)
+	if m.spGained >= 3:
+		parts.append(clampf(1.0 - 2.0 * m.spWasted / m.spGained, 0.0, 1.0))
+	if m.shatters + m.cataclysms:
+		parts.append(float(m.shatters) / (m.shatters + m.cataclysms))
+	var sum := 0.0
+	for x in parts:
+		sum += x
+	var mastery := FQU.round_js(cfg.parts.mastery * (sum / parts.size() if parts.size() else 1.0))
+	var total := tempo + safety + mastery
+	var gr: Array = cfg.grades[tier]
+	var grade := "S" if total >= gr[0] else "A" if total >= gr[1] else "B" if total >= gr[2] else "C" if total >= gr[3] else "D"
+	return { "total": total, "tempo": tempo, "safety": safety, "mastery": mastery, "grade": grade, "par": par, "keep": keep, "tier": tier, "inputs": m }

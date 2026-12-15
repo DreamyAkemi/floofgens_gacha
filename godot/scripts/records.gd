@@ -21,6 +21,13 @@ static func best(enc: Dictionary) -> float:
 	return float(_file().get_value("best", stage_key(enc), 0))
 
 
+## The best to beat: 0 when it was set under an older score formula (FQData.SCORE_VERSION), so the next win replaces it.
+## best() still returns it: the stage stays marked as cleared.
+static func best_to_beat(enc: Dictionary) -> float:
+	var rec := record(enc)
+	return best(enc) if not rec.is_empty() and rec.get("v", 1.0) == FQData.SCORE_VERSION else 0.0
+
+
 ## The record team and score for a stage, or {} (shown on the stage screen).
 static func record(enc: Dictionary) -> Dictionary:
 	return _file().get_value("record", stage_key(enc), {})
@@ -30,7 +37,7 @@ static func record(enc: Dictionary) -> Dictionary:
 static func save_best(enc: Dictionary, score: Dictionary, team: Array, actions: float) -> void:
 	var f := _file()
 	f.set_value("best", stage_key(enc), score.total)
-	f.set_value("record", stage_key(enc), { "score": score.total, "grade": score.grade, "team": team, "actions": actions,
+	f.set_value("record", stage_key(enc), { "v": FQData.SCORE_VERSION, "score": score.total, "grade": score.grade, "team": team, "actions": actions,
 		"at": Time.get_datetime_string_from_system(true) })
 	f.save(PATH)
 

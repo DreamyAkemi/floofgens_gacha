@@ -783,7 +783,7 @@
   },
   "passive": {
    "name": "Fueled by Taurine",
-   "description": "At the start of each wave, implants a random [Weakness] on the boss if there is one (and it can take one), otherwise on a random enemy. Whenever Mlem debuffs an enemy, he gains [Monsterized]. While [Monsterized] is active, every enemy Mlem damages has a 70% chance to be inflicted with ATK -10%, MATK -10% or SPD -10% for 3T, at random.",
+   "description": "At the start of each wave, implants a random [Weakness] on the boss if there is one (and it can take one), otherwise on a random enemy. Whenever Mlem debuffs an enemy, he gains [Monsterized]. While [Monsterized] is active, every enemy Mlem damages has a 70% chance to have its stronger attack stat (ATK or MATK) lowered by 10% for 3T.",
    "hook": "whiteEnergyDrink",
    "aura": "monsterized",
    "definitions": [
@@ -937,9 +937,9 @@
    "name": "Trick Shot",
    "vfx": "polarTrickShot",
    "approach": "ranged",
-   "description": "Deals (90% ATK, Single) Wind Physical damage to one enemy target. Gains 1 [Flourish].",
+   "description": "Deals (60% ATK, Single) Wind Physical damage to one enemy target. Gains 1 [Flourish].",
    "damageType": "physical",
-   "power": 90,
+   "power": 60,
    "target": "enemy",
    "spGain": 1,
    "effects": [
@@ -1024,7 +1024,7 @@
   },
   "passive": {
    "name": "Showoff",
-   "description": "Polar has a 10% chance to dodge enemy attacks, area attacks included, plus 10% per [Flourish] (70% at most). A dodged attack deals no damage and is not a hit. Each dodge gives 1 [Flourish] and 10 energy, and Polar ripostes, dealing (50% ATK, Single) Wind Physical damage to the attacker. Each hit he takes costs 2 [Flourish]. After 2 hits in a row, he dodges the next attack for sure.",
+   "description": "Polar has a 10% chance to dodge enemy attacks, plus 10% per [Flourish] (70% at most); area attacks at half that chance, and telegraphed heavy hits cannot be dodged. A dodged attack deals no damage and is not a hit. Each dodge gives 1 [Flourish] and 10 energy, and Polar ripostes, dealing (50% ATK, Single) Wind Physical damage to the attacker. Each hit he takes costs 2 [Flourish]. After 2 hits in a row, he dodges the next attack for sure.",
    "hook": "showoff",
    "charge": "flourish",
    "chargeStart": 0,
@@ -1034,6 +1034,8 @@
    "pity": 2,
    "hitLoss": 2,
    "aoeTaken": 0.75,
+   "aoeDodge": 0.5,
+   "heavyDodge": 0,
    "energy": 10,
    "riposte": {
     "name": "Riposte",

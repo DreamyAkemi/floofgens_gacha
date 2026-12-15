@@ -266,7 +266,7 @@ func _stages(page: MarginContainer) -> void:
 			if n > 1:
 				var c := FQMenu.text("×%d" % n, "display", 14, FQMenu.MUTED)
 				stack.add_child(c)
-			stack.add_child(_foe(id, enc))
+			stack.add_child(_foe(id, enc, i))
 	var foot := HBoxContainer.new()
 	var go := FQMenu.button("Choose your team →", true, 15, 40)
 	go.pressed.connect(func(): show_screen("team"))
@@ -533,9 +533,11 @@ func _guide(enc: Dictionary, guide: Dictionary) -> Control:
 
 ## One enemy on the briefing (foeEntry): portrait (and Boss tag), name and weaknesses, stats with the fight's
 ## scale, the Hard note, every move in order and the enraged moves.
-func _foe(id: String, enc: Dictionary) -> Control:
+func _foe(id: String, enc: Dictionary, wave := 0) -> Control:
 	var def: Dictionary = FQData.enemies[id]
 	var sc: Dictionary = enc.get("scale", {})
+	if enc.get("waveScale") and enc.waveScale[wave]:   # a Chaos boost on the orb's wave only
+		sc = enc.waveScale[wave]
 	var hp := FQU.round_js(def.stats.hp * sc.get("hp", 1.0))
 	var atk := func(k): return FQU.round_js(def.stats[k] * sc.get("atk", 1.0))
 	var dfn := func(k): return FQU.round_js(def.stats[k] * sc.get("def", 1.0))
@@ -568,11 +570,12 @@ func _foe(id: String, enc: Dictionary) -> Control:
 	main.add_theme_constant_override("separation", 4)
 	row.add_child(main)
 	var top := HBoxContainer.new()
-	var nm := FQMenu.text(def.name, "display", 18, FQMenu.INK)
+	var nm := FQMenu.text(FQUi.full_name(def), "display", 18, FQMenu.INK, true)
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(nm)
 	var weak := HBoxContainer.new()
 	weak.add_theme_constant_override("separation", 4)
+	weak.size_flags_vertical = Control.SIZE_SHRINK_BEGIN   # a long title may take two lines
 	weak.add_child(FQMenu.text("Weak:", "body", 13, FQMenu.INK))
 	for w in def.weaknesses:
 		weak.add_child(FQMenu.element_badge(w, 22))
@@ -582,6 +585,8 @@ func _foe(id: String, enc: Dictionary) -> Control:
 	for st in [["HP", hp], ["ATK", atk.call("atk")], ["MATK", atk.call("matk")], ["DEF", dfn.call("def")], ["MDEF", dfn.call("mdef")], ["SPD", spd]]:
 		parts.append("[color=#6b5233]%s[/color] [b]%s[/b]" % [st[0], FQU.n(st[1])])
 	main.add_child(FQMenu.rich("     ".join(parts), 13))
+	if def.get("trait"):
+		main.add_child(FQMenu.rich("[color=#a8323a][b]Trait:[/b][/color] %s" % FQUi._esc(def.trait), 13))
 	if def.get("hardNote"):
 		var hn := FQMenu.rich("[color=#a8323a][b]Hard:[/b][/color] %s" % FQUi._esc(def.hardNote), 13)
 		main.add_child(hn)

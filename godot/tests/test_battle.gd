@@ -26,6 +26,10 @@ static func replay(f: Dictionary) -> String:
 		return "%s: %d events, js has %d" % [where, state.events.size(), f.events.size()]
 	if state.result != f.result or state.actionCount != f.actionCount:
 		return "%s: result %s after %d actions, js %s after %d" % [where, state.result, state.actionCount, f.result, f.actionCount]
+	if f.has("score"):
+		var score := FQAuto.battle_score(state, FQAuto.battle_stats(state))
+		if not FQU.deep_eq(f.score, score):
+			return "%s: score\n         js:    %s\n         godot: %s" % [where, JSON.stringify(f.score), JSON.stringify(score)]
 	return ""
 
 

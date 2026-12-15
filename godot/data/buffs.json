@@ -75,6 +75,73 @@
     }
    ]
   },
+  "frozen": {
+   "name": "Frozen",
+   "good": false,
+   "icon": "sleep",
+   "generic": true,
+   "description": "Loses its turns until it thaws. Rime Shatter deals double damage to it and breaks the ice",
+   "effects": [
+    {
+     "type": "freeze"
+    }
+   ]
+  },
+  "mirageVeil": {
+   "name": "Mirage Veil",
+   "good": true,
+   "icon": "guard",
+   "generic": true,
+   "description": "Sends 50% of single-target damage back at the attacker (never lethal). An area attack breaks it",
+   "effects": [
+    {
+     "type": "reflect",
+     "value": 0.5
+    }
+   ]
+  },
+  "chilled": {
+   "name": "Chilled",
+   "good": false,
+   "icon": "spd",
+   "generic": true,
+   "fades": true,
+   "description": "SPD -10%, and Rime Shatter deals 50% more to this ally. Ends if whoever chilled them falls",
+   "effects": [
+    {
+     "type": "statMod",
+     "stat": "spd",
+     "value": -0.1
+    }
+   ]
+  },
+  "spotted": {
+   "name": "Spotted",
+   "good": false,
+   "icon": "mark",
+   "generic": true,
+   "fades": true,
+   "description": "Captain Thistle aims at this ally, and Deadeye Shot deals 20% more to them. Ends if the Archer falls",
+   "effects": [
+    {
+     "type": "spotted"
+    }
+   ]
+  },
+  "vanity": {
+   "name": "Vanity",
+   "good": true,
+   "icon": "dmg",
+   "generic": true,
+   "fades": true,
+   "description": "DMG +10%, but it counts as a buff for Nine-Tail Blaze. Ends if the Wraith falls",
+   "effects": [
+    {
+     "type": "damageDealt",
+     "value": 0.1
+    }
+   ]
+  },
   "asleep": {
    "name": "Asleep",
    "good": false,
@@ -204,8 +271,7 @@
      "chance": 70,
      "stats": [
       "atk",
-      "matk",
-      "spd"
+      "matk"
      ],
      "value": -0.1,
      "duration": 3
@@ -363,6 +429,15 @@
    },
    "line": "Max 7 stacks. While it has any, MATK -30% and MDEF -10%. Each stack raises Godking's lifesteal on this enemy by 8%. Never runs out by time",
    "description": "{n} {stacks}. MATK -30% and MDEF -10%. Each stack raises Godking's lifesteal on this enemy by 8%."
+  },
+  "heat": {
+   "name": "Heat",
+   "icon": "dmg",
+   "max": 5,
+   "good": true,
+   "dealtPerStack": 0.15,
+   "line": "Max 5 stacks. Each stack raises the holder's damage by 15%. Never runs out by time",
+   "description": "{n} {stacks}. Each stack raises damage dealt by 15%."
   },
   "rats": {
    "name": "Rats",

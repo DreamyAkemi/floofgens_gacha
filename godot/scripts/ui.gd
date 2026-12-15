@@ -135,7 +135,7 @@ static func art_of(unit: Dictionary) -> Texture2D:
 	return tex("assets/ui/icon-enemy.svg")
 
 
-# Additional Godot portraits use the shared name across difficulty variants.
+# Additional Godot portraits use the shared name across difficulty variants (a named boss: its `species`).
 const EXTRA_PORTRAITS := {
 	"Briar Bandit": "assets/enemies/briarBandit.webp",
 	"Briar Archer": "assets/enemies/briarArcher.webp",
@@ -161,7 +161,10 @@ static func painted_path(unit: Dictionary):
 	if unit.side != "enemy":
 		return null
 	var def: Dictionary = FQData.enemies[unit.defId]
-	var p = def.get("image") if def.get("image") else FQData.ENEMY_ART.get(def.name, EXTRA_PORTRAITS.get(def.name))
+	var p = def.get("image")
+	for key in [def.name, def.get("species")]:
+		if not p:
+			p = FQData.ENEMY_ART.get(key, EXTRA_PORTRAITS.get(key))
 	return p if p != null and ResourceLoader.exists("res://" + str(p)) else null
 
 
@@ -209,6 +212,11 @@ static func frame_kind(unit: Dictionary) -> String:
 	if sk == null:
 		return ""
 	return "chaos" if sk.get("chaos") else "ascended" if sk.get("ascended") else ""
+
+
+## "Kragga, the Grudge-Bull": a boss with its title (an enemy definition or a unit); others just their name.
+static func full_name(u: Dictionary) -> String:
+	return "%s, %s" % [u.name, u.title] if u.get("title") else str(u.name)
 
 
 static func is_boss(unit: Dictionary) -> bool:

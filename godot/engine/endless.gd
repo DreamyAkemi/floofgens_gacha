@@ -405,7 +405,7 @@ static func check_round(state: Dictionary) -> bool:
 		if fresh.boss:
 			en.bossesIn += 1
 		FQB.log_line(state, "%s drops in" % fresh.name)
-		FQB.emit(state, { "type": "reinforce", "slot": slot, "id": fresh.id, "name": fresh.name, "boss": fresh.boss, "mini": FQU.truthy(fresh.get("mini")), "left": en.queue.size() })
+		FQB.emit(state, { "type": "reinforce", "slot": slot, "id": fresh.id, "name": fresh.name, "title": fresh.get("title"), "boss": fresh.boss, "mini": FQU.truthy(fresh.get("mini")), "left": en.queue.size() })
 		FQB.plan_intent(state, fresh)
 		item_hooks(state, "enemyArrives", [fresh])
 		if float(g(en, "dropsPending", 0.0)) > 0:

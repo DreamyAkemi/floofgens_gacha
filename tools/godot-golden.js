@@ -24,18 +24,18 @@ const TEAMS = [["DRLa", "Jello", "Erlyn"], ["Knotanother", "Mlem", "Oarebt"], ["
 const byName = n => FG.characters.find(c => c.name === n);
 const fights = [];
 let k = 0;
-for (const base of ["alphaEasy", "alphaHard", "desert", "frost", "briar"]) for (const tier of ["", "Hard", "Chaos"]) for (let j = 0; j < 2; j++) {
+for (const base of ["alphaEasy", "alphaHard", "desert", "frost", "briar", "sakura", "volcano"]) for (const tier of ["", "Hard", "Chaos"]) for (let j = 0; j < 2; j++) {
   const team = TEAMS[k % TEAMS.length], encounter = base + tier, seed = 1000 + 37 * k;
   k++;
   const s = FG.autoFight(team.map(byName), FG.encounters[encounter], seed);
-  fights.push({ team, encounter, seed, result: s.result, actionCount: s.actionCount, sp: s.sp, log: s.log, events: s.events });
+  fights.push({ team, encounter, seed, result: s.result, actionCount: s.actionCount, sp: s.sp, log: s.log, events: s.events, score: FG.battleScore(s, FG.battleStats(s)) });
 }
 write("battles.json", fights);
 console.log(`${fights.length} battles: ${fights.filter(f => f.result === "won").length} won`);
 
 // the lookahead player (the in-game Auto): fewer fights, it is slow
 const smart = [];
-[["alphaEasy", 0], ["desertHard", 2], ["frostChaos", 5], ["briar", 3], ["alphaHardChaos", 1], ["briarChaos", 4]].forEach(([encounter, t], i) => {
+[["alphaEasy", 0], ["desertHard", 2], ["frostChaos", 5], ["briar", 3], ["alphaHardChaos", 1], ["briarChaos", 4], ["sakuraHard", 6], ["volcanoChaos", 2]].forEach(([encounter, t], i) => {
   const team = TEAMS[t], seed = 500 + 11 * i;
   const s = FG.autoFight(team.map(byName), FG.encounters[encounter], seed, { smart: true });
   smart.push({ team, encounter, seed, smart: true, result: s.result, actionCount: s.actionCount, sp: s.sp, log: s.log, events: s.events });

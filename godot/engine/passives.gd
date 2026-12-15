@@ -131,7 +131,10 @@ static func mlem_damage_dealt(state, owner, caster, target, _amount, _p) -> void
 	var sap = FQB.find_effect(owner, "sapOnHit")
 	if sap == null or state.rng.next() * 100.0 >= sap.chance:
 		return
-	var stat = rand_of(state, sap.stats)
+	var stat = sap.stats[0]   # its stronger attack stat as it stands now; a tie picks the first (ATK)
+	for s in sap.stats:
+		if FQB.current_stat(target, s) > FQB.current_stat(target, stat):
+			stat = s
 	FQB.apply_effect(state, owner, target, { "type": "statMod", "stat": stat, "value": sap.value, "duration": sap.duration })
 
 
@@ -225,7 +228,7 @@ static func knot_wave_start(state, owner, p) -> void:
 static func knot_unit_hit(state, owner, target, attacker, _amount, p) -> void:
 	if not attacker.alive or (not FQU.same(target, owner) and not (target.side == "ally" and attacker.side == "enemy" and tw(state, owner, "counterAnyAlly", false))):
 		return
-	if FQB.has_effect(owner, "sleep"):
+	if FQB.is_disabled(owner):   # a sleeping or frozen Knot cannot counter
 		return
 	var power = FQU.round_js(tw(state, owner, "counterPower", p.counterPower) * max(0.0, 1.0 + FQB.effect_sum(owner, "counterBoost")))
 	var times = 2 if FQB.has_effect(owner, "doubleCounter") else 1
@@ -423,7 +426,13 @@ static func polar_dodge_chance(state, owner, ability, p) -> Dictionary:
 	var cap = FQEndless.tweak(state, owner, "maxDodge", p.maxDodge) if state != null and state.endless else p.maxDodge
 	var chance: float = min(cap, p.baseDodge + p.perFlourish * n + FQB.effect_sum(owner, "dodgeBonus"))
 	var area: bool = FQU.truthy(ability.get("aoe")) or ability.get("target") == "allEnemies"
-	return { "chance": chance, "sure": float(FQB.g(owner, "hitStreak", 0.0)) >= p.pity,
+	var heavy: bool = FQU.truthy(ability.get("heavy"))
+	if area and p.get("aoeDodge") != null:   # area attacks are harder to slip
+		chance *= p.aoeDodge
+	if heavy and p.get("heavyDodge") != null:   # telegraphed heavy hits too
+		chance *= p.heavyDodge
+	var undodgeable: bool = heavy and p.get("heavyDodge") == 0.0   # a telegraphed heavy hit lands whatever his streak
+	return { "chance": chance, "sure": not undodgeable and float(FQB.g(owner, "hitStreak", 0.0)) >= p.pity,
 		"taken": p.aoeTaken if area and owner.get("stack") and n >= owner.stack.max else 1.0 }
 
 

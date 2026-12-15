@@ -9,6 +9,10 @@ static var ELEMENTS: Dictionary
 static var WEAKNESS_ELEMENTS: Array
 static var ROLES: Dictionary
 static var PLACEHOLDER_KITS: Dictionary
+static var SCORING: Dictionary        # what the final score is measured against (FQAuto.battle_score)
+static var SCORE_VERSION := 1.0       # saved bests from another version are replaced by the next win
+static var HABITS: Dictionary         # enemy targeting habits: name and text per id
+static var ORB_FAMILIES: Dictionary   # what cracks a Chaos Orb: name and text per id
 static var NAMED_BUFFS: Dictionary
 static var STACK_TYPES: Dictionary
 static var CHARGE_TYPES: Dictionary
@@ -46,6 +50,10 @@ static func ensure() -> void:
 	WEAKNESS_ELEMENTS = b.WEAKNESS_ELEMENTS
 	ROLES = b.ROLES
 	PLACEHOLDER_KITS = b.PLACEHOLDER_KITS
+	SCORING = b.SCORING
+	SCORE_VERSION = b.SCORE_VERSION
+	HABITS = b.HABITS
+	ORB_FAMILIES = b.ORB_FAMILIES
 	var f: Dictionary = read("buffs")
 	NAMED_BUFFS = f.NAMED_BUFFS
 	STACK_TYPES = f.STACK_TYPES

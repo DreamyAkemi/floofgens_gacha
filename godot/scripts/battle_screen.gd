@@ -207,8 +207,9 @@ func _orb_tip() -> String:
 	var o = fight.state.get("orb")
 	if o == null or not o.has("carrierId"):
 		return ""
+	var how := FQB.orb_crack_text(fight.state.encounter.get("orb"))   # which hits crack it; else the fight's tip
 	return "[b]Chaos Orb[/b]: %s in %d action%s. Crack %d / %d.\n%s" % [o.name, o.count, "" if o.count == 1 else "s",
-		min(o.crackMax, round(o.crack)), o.crackMax, FQUi._esc(str(fight.state.encounter.get("tip", "")))]
+		min(o.crackMax, round(o.crack)), o.crackMax, FQUi._esc(how if how != "" else str(fight.state.encounter.get("tip", "")))]
 
 
 func _corner_buttons() -> void:
@@ -688,6 +689,9 @@ func play_event(ev: Dictionary) -> void:
 				_float(c, str(ev.label), "good" if ev.get("good") else "bad")
 				await fight.wait(0.08)
 		"wave":
+			var bosses: Array = fight.state.enemies.filter(func(e): return FQUi.is_boss(e) and e.get("title"))
+			if not bosses.is_empty():
+				_banner("Wave %d" % (ev.index + 1), "  ·  ".join(bosses.map(FQUi.full_name)))
 			await fight.wait(0.6)
 		"reinforce":   # Gauntlet: the next enemy drops into the spot of the one that fell
 			await fight.wait(0.38)
@@ -698,7 +702,7 @@ func play_event(ev: Dictionary) -> void:
 			if fresh != null:
 				_drop_in(int(ev.slot), fresh)
 			if ev.get("boss"):
-				_banner(str(ev.name), "Boss")
+				_banner(str(ev.name), str(ev.title) if ev.get("title") else "Boss")
 			elif ev.get("mini"):
 				_banner(str(ev.name), "Mini-boss, carrying a perk")
 			await fight.wait(0.52)
@@ -719,10 +723,10 @@ func play_event(ev: Dictionary) -> void:
 		"revive":
 			if c != null:
 				c.rise()
-		"skip":   # asleep, paralyzed or staggered: the turn is lost
+		"skip":   # asleep, frozen, paralyzed or staggered: the turn is lost
 			if c != null:
 				var why: String = ev.get("reason", "")
-				_float(c, "Staggered!" if why == "staggered" else "Paralyzed!" if why == "paralyzed" else "Zzz...", "bad")
+				_float(c, "Staggered!" if why == "staggered" else "Paralyzed!" if why == "paralyzed" else "Frozen!" if why == "frozen" else "Zzz...", "bad")
 				if why == "paralyzed":
 					c.hit(Vector2(1, 0), 0.4)
 				await fight.wait(0.7)

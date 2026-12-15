@@ -11,8 +11,16 @@ func run() -> void:
 	fight.enc_id = "alphaEasyChaos"
 	fight.start(7, false)
 	await process_frame
+	# the orb arrives with the boss, on the last wave
+	assert(fight.state.orb == null)
+	while not fight.state.orb and fight.state.phase == "player":
+		for e in fight.state.enemies:   # the first wave falls to one hit each
+			e.hp = 1.0
+		fight.skip(1)
+	await process_frame
+	board.redraw()
 	# the orb sits on its carrier's card, as in the browser
-	assert(board.cards.values().any(func(c): return is_instance_valid(c) and c.orb != null) and board.orb_bar.text.contains("Stampede Hum"))
+	assert(board.cards.values().any(func(c): return is_instance_valid(c) and c.orb != null) and board.orb_bar.text.contains(fight.state.encounter.orb.cataclysm.name))
 	assert(fight.choose("basic", true) == "pending")
 	var old = board.cards.values()[0]
 	fight.enc_id = "alphaEasy"

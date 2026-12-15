@@ -4,16 +4,16 @@ What the browser game (`index.html`, `js/`) has, and where the Godot version (`g
 **parity first, then polish** (the creator). VFX and audio are deliberately left for later. Keep this file current: tick
 items as they land, and add anything found missing.
 
-Last checked: 2026-12-13 by Claude Code, against the repository's browser code (newer than the deployed v0.5.1).
+Last checked: 2026-12-15 by Claude Code, against the repository's browser code (newer than the deployed v0.5.1).
 
 ## How it was checked
 
 - Engine: `godot --headless --path godot -s res://tests/run_tests.gd` (golden records written by the browser engine:
   same seeds and choices give the same fights). All pass.
 - Screens: `tests/battle_screen_smoke.gd` (6/6) and `tests/menu_smoke.gd` (4/4).
-- **Every fight, every tier, in the real game:** `tests/all_fights_run.gd` plays all 5 open fights on Easy, Hard and
-  Chaos with two teams (30 fights) through the menus and the battle board on Auto, every event replayed, to the result
-  screen. 30/30 finish, no script errors. (Auto losing most Hard and Chaos fights is expected: Hard is tuned for about a
+- **Every fight, every tier, in the real game:** `tests/all_fights_run.gd` plays all 7 open fights on Easy, Hard and
+  Chaos with two teams (42 fights) through the menus and the battle board on Auto, every event replayed, to the result
+  screen. 42/42 finish, no script errors. (Auto losing most Hard and Chaos fights is expected: Hard is tuned for about a
   60% win with good play, Chaos needs real skill.)
 
 ## Status
@@ -25,7 +25,7 @@ Legend: **Done**, **Partial** (works, pieces missing), **Missing**, **Later** (V
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Battle rules, passives, statuses, Auto, Smart Auto, texts | Done | Line-for-line port, golden records. |
-| All 5 open fights on Easy / Hard / Chaos, waves, enrage, burrow, Chaos Orb rules | Done | All 30 runs end cleanly. |
+| All 7 open fights on Easy / Hard / Chaos, waves, enrage, burrow, Chaos Orb rules | Done | All 42 runs end cleanly. Boss identities, habits, orb families and scoring v2 included. |
 | Gauntlet (Endless) rules and perks | Done | Engine and screens. |
 | Ascension rules | Done | Engine and screens. |
 | Relics | n/a | Disabled in the browser too. |
@@ -38,7 +38,7 @@ Legend: **Done**, **Partial** (works, pieces missing), **Missing**, **Later** (V
 | Casual Battle: stage list and briefing | Done | Tiers, best score with its team, how to win, recommended team, foes and moves. |
 | Choose your team | Done | |
 | Battle board, desktop and phone | Done | Browser-style bottom bar, ten turns, intents, hover / long-press info, keys. |
-| Result screen | Done | Stats table and awards, score, grade, best, Play again, Change party, Export log. |
+| Result screen | Done | Stats table and awards, score with its three parts, grade, best, Play again, Change party, Export log. |
 | Character profile (in battle) | Done | Mix profile with elemental headers, status details, meters and live stats. |
 | **Characters** screen (roster grid, filters, sort, profile) | Done | `game.gd _characters`, `ui/char_profile.gd` and `ui/hero_sheet.gd`. The roster profile can now add and remove party members. Ascended halo and particles on a worn Ascended / Chaos portrait wait for the VFX pass (the ring around the roster card is there). |
 | **Skins**: picker in the profile, remembered choice | Done | `scripts/skins.gd` (FQSkins), saved in `user://skins.cfg`; worn skins show on the roster, team select and battle cards. Ascension skins stay hidden while `ASCENSIONS_ON` is false, as in the browser. |
@@ -58,7 +58,7 @@ The state is always right (the board redraws from it); these are about showing t
 | Speech bubbles (voice lines) | Partial | Godot speaks on skills, ultimates and knockouts; the browser's rules (`js/voice.js`) cover more events. |
 | Chaos Orb | Done | The painted orb sits on its carrier's card: countdown, crack ring, red pulse at 3 or fewer, shudder on a crack, shards and a "Shattered!" stamp. |
 | Cataclysm (the orb runs out) | Done | Banner, board shake, the blow on the carrier. |
-| Asleep / paralyzed / staggered: a lost turn (`skip`) | Done | "Zzz..." / "Paralyzed!" / "Staggered!"; drifting Zs while asleep. |
+| Asleep / frozen / paralyzed / staggered: a lost turn (`skip`) | Done | "Zzz..." / "Frozen!" / "Paralyzed!" / "Staggered!"; drifting Zs while asleep. |
 | HP paid for a skill (`hpCost`, Godking) | Done | The HP loss on the card. |
 | Burrow (Dune Tyrant goes under / comes up) | Done | The card sinks into a sand mound and bursts back out ("Surfaces!"). |
 | Enrage (boss below half HP) | Done | Banner, jolt, pulsing red rim that stays. |

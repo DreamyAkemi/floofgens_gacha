@@ -147,7 +147,11 @@ static func calc_damage(caster: Dictionary, ability: Dictionary, target: Diction
 	var attack = current_stat(caster, g(ability, "scale", "matk" if magic else "atk"))
 	var defence = effective_defence(caster, target, "mdef" if magic else "def")
 	var element = ability_element(caster, ability)
-	var dealt: float = max(B().dealtFloor, 1.0 + effect_sum(caster, "damageDealt", func(e): return not g(e, "element") or e.element == element) + low_hp_bonus(caster) \
+	var stack_dealt = 0.0   # [Heat]
+	for e in caster.effects:
+		if e.type == "stacks" and FQData.STACK_TYPES.has(e.id) and g(FQData.STACK_TYPES[e.id], "dealtPerStack"):
+			stack_dealt += FQData.STACK_TYPES[e.id].dealtPerStack * e.count
+	var dealt: float = max(B().dealtFloor, 1.0 + effect_sum(caster, "damageDealt", func(e): return not g(e, "element") or e.element == element) + low_hp_bonus(caster) + stack_dealt \
 		+ (FQEndless.dealt_bonus(caster, ability, target, element) if caster.get("mods") else 0.0))
 	var implant = 0.0
 	for e in target.effects:
@@ -348,8 +352,12 @@ static func create_enemy(id: String, slot: int, wave := 0, scale = null) -> Dict
 		"weaknesses": def.weaknesses.duplicate(), "role": "Enemy", "boss": FQU.truthy(def.get("boss")),
 		"stats": stats, "hp": float(stats.hp), "maxHp": float(stats.hp),
 		"alive": true, "energy": 0.0, "effects": [], "dist": float(B().turnDistance), "moves": def.moves, "moveIndex": 0, "intent": null }
+	if def.get("title"):
+		u.title = def.title
 	if def.get("enrage"):
 		u.enrage = def.enrage
+	if def.get("habit"):   # targeting habit (see habit_pick)
+		u.habit = def.habit
 	return u
 
 
@@ -366,7 +374,9 @@ static func start_battle(characters: Array, encounter: Dictionary, seed := 1, op
 		"sp": float(B().startSp), "active": 0, "actionCount": 0, "autoEnemies": opts.get("autoEnemies") != false,
 		"time": 0.0, "current": null, "activeEnemy": null, "phase": "player", "result": null, "log": [],
 		"summons": [], "summonSeq": 0, "events": [], "endless": null, "orb": null, "queuedHits": null, "actionHits": null,
-		"actingUnit": null, "started": false,
+		"actingUnit": null, "started": false, "dealtBy": {}, "orbCredit": {},
+		# what the score reads (FQAuto.battle_score): lowest party HP share, allies down, telegraphed heavy hits, enemy exposed windows, SP
+		"track": { "low": 1.0, "falls": 0.0, "threats": {}, "windows": [], "spGained": 0.0, "spWasted": 0.0 },
 	}
 	for a in allies:
 		a.squad = allies
@@ -385,9 +395,12 @@ static func start_battle(characters: Array, encounter: Dictionary, seed := 1, op
 
 static func spawn_wave(state: Dictionary) -> void:
 	var ids: Array = state.encounter.waves[state.waveIndex]
+	var scale = state.encounter.get("scale")
+	if state.encounter.get("waveScale") and at(state.encounter.waveScale, state.waveIndex):   # per-wave scales (a Chaos boost on the orb's wave only)
+		scale = state.encounter.waveScale[state.waveIndex]
 	var list = []
 	for i in ids.size():
-		list.append(create_enemy(ids[i], i, state.waveIndex, state.encounter.get("scale")))
+		list.append(create_enemy(ids[i], i, state.waveIndex, scale))
 	state.enemies = list
 	log_line(state, "Wave %d: %s" % [state.waveIndex + 1, ", ".join(list.map(func(e): return e.name))])
 	emit(state, { "type": "wave", "index": state.waveIndex })
@@ -490,6 +503,9 @@ static func act(state: Dictionary, key: String, target_id = null) -> void:
 		if per:
 			gain_energy(unit, per * (sp_raw - max_sp(state)))
 			FQEndless.flash(state, "overflow", "+%s energy" % FQU.n(per * (sp_raw - max_sp(state))))
+	if g(entry.ability, "spGain"):   # SP a basic attack could not bank
+		state.track.spGained += entry.ability.spGain
+		state.track.spWasted += max(0.0, min(entry.ability.spGain, sp_raw - max_sp(state)))
 	state.sp = min(sp_raw, max_sp(state))
 	var ability: Dictionary = entry.ability
 	if key == "ultimate" and ability.get("pyre"):
@@ -518,6 +534,11 @@ static func act(state: Dictionary, key: String, target_id = null) -> void:
 			gain_pyre(state, unit, FQU.round_js(ability.pyreSpent * back))
 	var hits = FQU.uniq(state.actionHits)
 	state.actionHits = null
+	for w in state.track.windows:   # an exposed window: did this action go for it?
+		if w.open:
+			w.acts += 1.0
+			if hits.any(func(h): return h.id == w.id):
+				w.hits += 1.0
 	run_hooks(state, "allyActionEnd", [unit, entry.ability, hits])
 	if entry.ability.get("costCycle"):
 		if not unit.get("casts"):
@@ -768,7 +789,7 @@ static func cover_redirect(state: Dictionary, targets: Array, consume := false) 
 
 ## Returns null (no roll: this unit cannot dodge) or { dodged, taken, done: Callable }.
 static func dodge_roll(state: Dictionary, caster: Dictionary, ability: Dictionary, target: Dictionary):
-	if caster.side != "enemy" or target.side != "ally" or target.get("isSummon") or not target.alive or is_asleep(target):
+	if caster.side != "enemy" or target.side != "ally" or target.get("isSummon") or not target.alive or is_disabled(target):   # asleep or frozen: no dodging (and [Waltz] is kept)
 		return null
 	var p = passive_of(target)
 	var own = FQPassives.handler(p.get("hook")) if p != null and p.get("hook") else null
@@ -845,7 +866,7 @@ static func run_hooks(state: Dictionary, name: String, args: Array) -> void:
 		var handler = FQPassives.handler(p.get("hook")) if p != null and p.get("hook") else null
 		if handler == null or not handler.has(name):
 			continue
-		if REACTIONS.has(name) and is_asleep(owner) and not (name == "allyActionEnd" and FQU.same(args[0], owner)) and not handler.get("sleepless", []).has(name):
+		if REACTIONS.has(name) and is_disabled(owner) and not (name == "allyActionEnd" and FQU.same(args[0], owner)) and not handler.get("sleepless", []).has(name):
 			continue
 		handler[name].callv([state, owner] + args + [p])
 	if state.endless:
@@ -1051,7 +1072,69 @@ static func support_boost(state: Dictionary, caster: Dictionary, ability: Dictio
 	return out if out.size() > 0 else null
 
 
-## opts: mult (share of the damage), nonLethal (leave 1 HP), fromId (the summon that dealt it), fixed (a set amount), dot
+## Boss signatures that react to the party's hits (docs/BATTLE_DESIGN.md, "Boss identities"):
+##   Mirage Veil (`reflect` part): a single-target hit sends a share back at the attacker (never lethal, no reactions);
+##     an area hit breaks the Veil.
+##   Quench (def.quench { elements, stack }): a hit of those elements takes one stack off it, once per action.
+static func boss_signatures(state: Dictionary, caster: Dictionary, ability: Dictionary, target: Dictionary, remaining: float, element, opts: Dictionary) -> void:
+	if opts.get("reflected") or opts.get("dot"):
+		return
+	var area: bool = ability.get("target") == "allEnemies" or FQU.truthy(ability.get("aoe"))
+	var veil = effect_sum(target, "reflect")
+	if veil > 0 and area:
+		var name = g(find_effect(target, "reflect"), "name", "Mirage Veil")
+		remove_effects(target, func(e): return e.type == "reflect")
+		log_line(state, "  %s's %s breaks" % [target.name, name])
+		emit(state, { "type": "effect", "targetId": target.id, "label": "%s breaks" % name, "kind": "dispel", "name": name, "good": true })
+	elif veil > 0 and remaining > 0 and caster.alive and not caster.get("isSummon"):
+		deal_damage(state, target, { "name": "Mirage", "damageType": "magic", "element": "None", "target": "enemy" }, caster, { "fixed": FQU.round_js(remaining * veil), "reflected": true, "nonLethal": true })
+	var q = enemy_def(target).get("quench")
+	if q and q.elements.has(element) and target.get("_quenchedAt") != state.actionCount and stacks_of(target, q.stack) > 0:
+		target._quenchedAt = state.actionCount
+		for x in target.effects:
+			if x.type == "stacks" and x.id == q.stack:
+				if x.count <= 1:
+					take_stacks(target, q.stack)
+				else:
+					x.count -= 1
+				break
+		log_line(state, "  %s is quenched: %s x%s" % [target.name, FQData.STACK_TYPES[q.stack].name, FQU.n(stacks_of(target, q.stack))])
+		emit(state, { "type": "stacks", "targetId": target.id, "stackId": q.stack, "stackCount": stacks_of(target, q.stack), "consumed": 1.0 })
+
+
+static func enemy_def(unit: Dictionary) -> Dictionary:
+	return FQData.enemies.get(unit.get("defId"), {})
+
+
+## Damage multipliers of enemy signature moves, on top of calc_damage. Damage warnings use it too (expected_hit).
+##   shatter 1                  Rime Shatter: that much more to a Frozen target
+##   exploits { buff, value }   more to a target carrying that named buff (the Chilled, the Spotted)
+##   feedsOnBuffs 0.25          Nine-Tail Blaze: more per generic buff the target carries
+##   choir 0.2                  Void Nova: more per other enemy standing
+static func signature_mult(state: Dictionary, caster: Dictionary, ability: Dictionary, target: Dictionary) -> float:
+	var m = 1.0
+	var x = ability.get("exploits")
+	if g(ability, "shatter") and is_frozen(target):   # Frozen and Chilled do not add up
+		m *= 1.0 + ability.shatter
+	elif x and target.effects.any(func(e): return e.buffKey == x.buff):
+		m *= 1.0 + x.value
+	if g(ability, "feedsOnBuffs") and target.side == "ally":
+		m *= 1.0 + ability.feedsOnBuffs * buff_list(target).filter(func(b): return b.good and not b.get("core")).size()
+	if g(ability, "choir"):
+		m *= 1.0 + ability.choir * FQU.without(living(side_of(state, caster)), caster).size()
+	return m
+
+
+## calc_damage with the enemy's signature multipliers: what a hit would really do now (before Shields).
+static func expected_hit(state: Dictionary, caster: Dictionary, ability: Dictionary, target: Dictionary) -> Dictionary:
+	var d = calc_damage(caster, ability, target)
+	var m = signature_mult(state, caster, ability, target)
+	if m != 1.0:
+		d.amount = max(1.0, FQU.round_js(d.amount * m))
+	return d
+
+
+## opts: reflected (Mirage Veil: no reactions), mult (share of the damage), nonLethal (leave 1 HP), fromId (the summon that dealt it), fixed (a set amount), dot
 static func deal_damage(state: Dictionary, caster: Dictionary, ability: Dictionary, target: Dictionary, opts := {}) -> void:
 	var r: Dictionary = { "amount": float(opts.fixed), "weak": false, "element": g(ability, "element", "None") } if opts.get("fixed") != null else calc_damage(caster, ability, target)
 	var amount: float = r.amount
@@ -1060,6 +1143,8 @@ static func deal_damage(state: Dictionary, caster: Dictionary, ability: Dictiona
 	var mult: float = opts.mult if opts.get("mult") != null else 1.0
 	if target.get("isSummon") and caster.side == "enemy" and ability.get("target") == "allEnemies":
 		mult *= B().summonAoeTaken
+	var shatters: bool = FQU.truthy(ability.get("shatter")) and is_frozen(target)   # Rime Shatter: more damage to a Frozen target, and the ice breaks
+	mult *= signature_mult(state, caster, ability, target)
 	var boost = support_boost(state, caster, ability, target, amount, mult) if caster.side == "ally" and target.side == "enemy" else null
 	if mult != 1.0:
 		amount = max(1.0, FQU.round_js(amount * mult))
@@ -1070,7 +1155,7 @@ static func deal_damage(state: Dictionary, caster: Dictionary, ability: Dictiona
 		if e.type == "shield" and e.value > 0:
 			had_shield = true
 	for e in target.effects:
-		if e.type != "shield":
+		if e.type != "shield" or g(ability, "pierce"):   # pierce: goes straight through Shields
 			continue
 		var soaked: float = min(e.value, remaining)
 		if soaked > 0 and g(e, "sourceId"):
@@ -1080,7 +1165,7 @@ static func deal_damage(state: Dictionary, caster: Dictionary, ability: Dictiona
 		e.value -= soaked
 		remaining -= soaked
 	remove_effects(target, func(e): return e.type == "shield" and e.value <= 0)
-	if target.side == "ally" and not target.get("isSummon") and caster.side == "enemy":
+	if target.side == "ally" and not target.get("isSummon") and caster.side == "enemy" and not opts.get("reflected"):
 		run_hooks(state, "allyHit", [target, caster, remaining, had_shield])
 	if opts.get("nonLethal"):
 		remaining = min(remaining, max(0.0, target.hp - 1))
@@ -1116,8 +1201,22 @@ static func deal_damage(state: Dictionary, caster: Dictionary, ability: Dictiona
 			state.actionHits.append(target)
 	if state.endless and not target.get("isSummon"):
 		FQEndless.item_hooks(state, "hit", [caster, target, remaining])
+	if caster.side == "ally" and target.side == "enemy" and not target.get("isSummon"):   # for enemy targeting habits: who hit it last, who dealt the most
+		var by = caster.ownerId if caster.get("isSummon") else caster.id
+		target.lastHitBy = by
+		state.dealtBy[by] = float(state.dealtBy.get(by, 0.0)) + remaining
+		add_grudge(target, by, remaining)   # the Grudge habit (Kragga): who has hurt THIS enemy most
+		if enemy_def(target).get("herd"):   # the Bolt Beetle: what hurts it also angers the grudge-holder
+			for u in living(state.enemies):
+				if not FQU.same(u, target) and u.get("habit") == "grudge":
+					add_grudge(u, by, remaining)
+		boss_signatures(state, caster, ability, target, remaining, element, opts)
+	if shatters and target.alive:
+		remove_effects(target, func(e): return e.type == "freeze")
+		log_line(state, "  %s's ice shatters" % target.name)
+		emit(state, { "type": "effect", "targetId": target.id, "label": "Shattered", "kind": "dispel", "name": "Frozen", "good": false })
 	if state.orb and caster.side == "ally" and target.id == state.orb.carrierId:
-		orb_damage(state, ability, amount, weak, element, opts)
+		orb_damage(state, ability, amount, weak, element, opts, boost)
 	if state.orb and caster.side == "enemy" and target.side == "ally" and amount > 0 and remaining == 0 and not target.get("isSummon"):
 		orb_deny(state, target)
 	if target.hp == 0:
@@ -1126,6 +1225,8 @@ static func deal_damage(state: Dictionary, caster: Dictionary, ability: Dictiona
 			return
 		run_hooks(state, "unitDown", [target])
 		target.alive = false
+		if target.side == "ally":
+			state.track.falls += 1.0
 		state.sp = min(state.sp, max_sp(state))
 		target.effects = []
 		log_line(state, "  %s is down" % target.name)
@@ -1135,6 +1236,19 @@ static func deal_damage(state: Dictionary, caster: Dictionary, ability: Dictiona
 			if u.effects.any(func(e): return e.type == "venom" and e.get("sourceId") == tid):
 				remove_effects(u, func(e): return e.type == "venom" and e.get("sourceId") == tid)
 				emit(state, { "type": "effect", "targetId": u.id, "label": "Venom fades", "kind": "dispel", "name": "Venom", "good": false })
+		for u in state.allies + state.enemies:   # named effects marked `fades` end with whoever gave them (Chilled, Spotted, Vanity)
+			var gone: Array = u.effects.filter(func(e): return e.get("sourceId") == tid and g(FQData.NAMED_BUFFS.get(e.buffKey), "fades"))
+			if gone.is_empty():
+				continue
+			remove_effects(u, func(e): return FQU.includes(gone, e))
+			for name in FQU.uniq_values(gone.map(func(e): return e.name)):
+				var good = gone.filter(func(e): return e.name == name)[0].good
+				emit(state, { "type": "effect", "targetId": u.id, "label": "%s fades" % name, "kind": "dispel", "name": name, "good": good })
+		var gasp = enemy_def(target).get("lastGasp")   # the Ember Imp: its fire goes into the boss when it falls
+		if gasp and target.side == "enemy":
+			for u in living(state.enemies):
+				if u.boss:
+					add_stacks(state, u, gasp.stack, gasp.count, target.id)
 		if target.side == "enemy":
 			if not living(state.enemies).is_empty() and reachable(state.enemies).is_empty():
 				for u in living(state.enemies):
@@ -1153,7 +1267,7 @@ static func deal_damage(state: Dictionary, caster: Dictionary, ability: Dictiona
 			FQEndless.item_hooks(state, "kill", [caster, target])
 	elif target.side == "enemy" and target.get("enrage") and not target.get("enraged") and target.hp <= target.maxHp * target.enrage.at:
 		enrage(state, target)
-	elif target.side == "ally" and not target.get("isSummon") and caster.side == "enemy":
+	elif target.side == "ally" and not target.get("isSummon") and caster.side == "enemy" and not opts.get("reflected"):   # a reflected hit draws no reaction
 		if state.queuedHits != null:
 			state.queuedHits.append([target, caster, remaining])
 		else:
@@ -1163,6 +1277,12 @@ static func deal_damage(state: Dictionary, caster: Dictionary, ability: Dictiona
 			state.queuedHits.append([target, caster, 0.0, "wake"])
 		else:
 			wake(state, target)
+
+
+static func add_grudge(enemy: Dictionary, by, amount: float) -> void:
+	if not enemy.has("grudge"):
+		enemy.grudge = {}
+	enemy.grudge[by] = float(enemy.grudge.get(by, 0.0)) + amount
 
 
 static func wake(state: Dictionary, unit: Dictionary) -> void:
@@ -1405,6 +1525,8 @@ static func apply_effect(state: Dictionary, caster, target: Dictionary, effect: 
 		effect = FQU.merged(effect, { "duration": max(1.0, FQEndless.tweak(state, target, "debuffTakenDuration", effect.duration)) })
 	if g(effect, "othersOnly") and FQU.same(target, caster):
 		return
+	if g(effect, "unlessShielded") and target.effects.any(func(e): return e.type == "shield" and e.value > 0):   # a Shield that held stops it (Deep Freeze)
+		return
 	if effect.get("chance") != null and effect.type != "stacks" and state.rng.next() * 100.0 >= effect.chance:
 		return
 	match effect.type:
@@ -1445,6 +1567,11 @@ static func apply_effect(state: Dictionary, caster, target: Dictionary, effect: 
 			if not mine.is_empty():
 				log_line(state, "  %s: debuffs +%sT" % [target.name, FQU.n(effect.turns)])
 				emit(state, { "type": "effect", "targetId": target.id, "label": "Debuffs +%sT" % FQU.n(effect.turns), "kind": "extend", "name": "Debuffs +%sT" % FQU.n(effect.turns), "good": false })
+		"detonateVenom":   # Sahrak's Eruption: the [Venom] on its target bursts right away
+			var venoms: Array = target.effects.filter(func(e): return e.type == "venom")
+			remove_effects(target, func(e): return e.type == "venom")
+			for v in venoms:
+				venom_burst(state, target, v)
 		"detonateBurn":
 			var burns: Array = target.effects.filter(func(e): return e.type == "burn")
 			if burns.is_empty():
@@ -1492,6 +1619,16 @@ static func apply_effect(state: Dictionary, caster, target: Dictionary, effect: 
 				remove_effects(target, func(e): return e.buffKey == key and not e.good)
 				log_line(state, "  %s: %s cleansed" % [target.name, name])
 				emit(state, { "type": "effect", "targetId": target.id, "label": "%s cleansed" % name, "kind": "dispel", "name": name, "good": false })
+		"dispel":   # strips the newest GENERIC buffs, `count` of them (named [buffs] and Shields stay)
+			for i in int(g(effect, "count", 1.0)):
+				var good: Array = target.effects.filter(func(e): return e.good and not e.get("aura") and not e.get("core") and e.type != "shield")
+				if good.is_empty():
+					break
+				var key = good[good.size() - 1].buffKey
+				var name = good[good.size() - 1].name
+				remove_effects(target, func(e): return e.buffKey == key and e.good)
+				log_line(state, "  %s: %s stripped" % [target.name, name])
+				emit(state, { "type": "effect", "targetId": target.id, "label": "%s stripped" % name, "kind": "dispel", "name": name, "good": true })
 		"energy":
 			if target.get("kit") == null or target.kit.ultimate == null:
 				return
@@ -1605,6 +1742,15 @@ static func is_asleep(u: Dictionary) -> bool:
 	return has_effect(u, "sleep")
 
 
+## [Frozen]: loses its turns like sleep, but a hit does not wake it.
+static func is_frozen(u: Dictionary) -> bool:
+	return has_effect(u, "freeze")
+
+
+static func is_disabled(u: Dictionary) -> bool:
+	return is_asleep(u) or is_frozen(u)
+
+
 ## Run the clock up to the next unit to act and make it the current one.
 static func next_turn(state: Dictionary) -> void:
 	while true:
@@ -1639,9 +1785,9 @@ static func next_turn(state: Dictionary) -> void:
 			state.started = true
 			state.time = 0.0
 		var stunned = has_effect(actor, "stun")
-		var para = find_effect(actor, "paralyze") if not stunned and not is_asleep(actor) else null
-		if stunned or is_asleep(actor) or (para != null and state.rng.next() * 100.0 < para.chance):
-			var reason = "staggered" if stunned else "paralyzed" if para != null else "sleep"
+		var para = find_effect(actor, "paralyze") if not stunned and not is_disabled(actor) else null
+		if stunned or is_disabled(actor) or (para != null and state.rng.next() * 100.0 < para.chance):
+			var reason = "staggered" if stunned else "frozen" if is_frozen(actor) else "paralyzed" if para != null else "sleep"
 			log_line(state, "%s is %s" % [actor.name, "asleep" if reason == "sleep" else reason])
 			emit(state, { "type": "skip", "targetId": actor.id, "reason": reason })
 			actor.onMovedTurn = false
@@ -1709,10 +1855,29 @@ static func ally_reaction(state: Dictionary, unit: Dictionary, ability: Dictiona
 	run_hooks(state, "allyActionEnd", [unit, ability, hits])
 
 
+## Score tracking: the lowest the party's total HP share has been, after any action.
+static func track_party(state: Dictionary) -> void:
+	var mx = 0.0
+	var now = 0.0
+	for a in state.allies:
+		mx += a.maxHp
+		now += a.hp if a.alive else 0.0
+	if mx:
+		state.track.low = min(state.track.low, now / mx)
+
+
+## A telegraphed heavy hit, keyed by enemy and cycle position: "open" once announced, then "ok" if it put nobody down or
+## under 25% HP when it landed, "hit" if it did.
+static func threat_key(enemy: Dictionary) -> String:
+	return "%s:%d:%d" % [enemy.id, 1 if enemy.get("enraged") else 0, int(enemy.moveIndex)]
+
+
 static func after_action(state: Dictionary) -> void:
+	track_party(state)
 	orb_tick(state)
 	if check_outcome(state):
 		return
+	refresh_habits(state)
 	next_turn(state)
 
 
@@ -1772,11 +1937,40 @@ static func move_orb(state: Dictionary) -> void:
 	orb_event(state, "move")
 
 
+## What cracks it is the fight's `crackBy` (default: hits on the carrier's weaknesses). `families` (FQData.ORB_FAMILIES;
+## docs/BATTLE_DESIGN.md, section 4) lists the fight's two; `fallback` (default 0.25 with families): every other hit cracks
+## at that share. Older single rules still work: weak, elements + elementMult, dot, rats, reaction, deny.
 static func orb_rules(state: Dictionary) -> Dictionary:
-	return g(state.encounter.orb, "crackBy", { "weak": 1.0 })
+	var r: Dictionary = g(state.encounter.orb, "crackBy", { "weak": 1.0 })
+	if not r.get("families"):
+		return r
+	var f: Array = r.families
+	var out = { "fallback": r.fallback if r.get("fallback") != null else 0.25 }
+	if f.has("reactions"):
+		out.reaction = 1.0
+	if f.has("afflictions"):
+		out.dot = 1.0
+		out.rats = 1.0
+		out.stacks = 1.0
+	if f.has("exploits"):
+		out.weak = 1.0
+	if f.has("teamwork"):
+		out.teamwork = 1.0
+	if f.has("defiance"):
+		out.deny = r.deny if r.get("deny") != null else 0.06
+	return out
 
 
-static func orb_damage(state: Dictionary, ability: Dictionary, amount: float, weak: bool, element, opts: Dictionary) -> void:
+## One sentence for the UI: what cracks this orb by family ("" with the older rules: use the fight's crackText).
+static func orb_crack_text(cfg) -> String:
+	var r = g(cfg, "crackBy", {})
+	if not r.get("families"):
+		return ""
+	var parts: Array = r.families.map(func(f): return "%s (%s)" % [FQData.ORB_FAMILIES[f].name, FQData.ORB_FAMILIES[f].text])
+	return "%s crack it fully; every other hit cracks it at %s%%." % [" and ".join(parts), FQU.n(FQU.round_js((r.fallback if r.get("fallback") != null else 0.25) * 100.0))]
+
+
+static func orb_damage(state: Dictionary, ability: Dictionary, amount: float, weak: bool, element, opts: Dictionary, boost = null) -> void:
 	var r = orb_rules(state)
 	var n = 0.0
 	if g(r, "weak") and weak:
@@ -1785,11 +1979,19 @@ static func orb_damage(state: Dictionary, ability: Dictionary, amount: float, we
 		n = max(n, float(g(r, "elementMult", 1.0)))
 	if g(r, "dot") and opts.get("dot"):
 		n = max(n, r.dot)
-	if g(r, "rats") and ability.get("rats"):
+	if g(r, "rats") and (ability.get("rats") or ability.get("perStack")):
 		n = max(n, r.rats)
+	if g(r, "stacks") and ability.get("stackBonus"):
+		n = max(n, r.stacks)
 	if g(r, "reaction") and ability.get("reaction"):
 		n = max(n, r.reaction)
+	if g(r, "teamwork") and boost != null:
+		n = max(n, r.teamwork)
+	var kind = "family" if n else "fallback"
+	if not n and g(r, "fallback"):
+		n = r.fallback
 	if n > 0:
+		state.orbCredit[kind] = float(state.orbCredit.get(kind, 0.0)) + amount * n   # for the balance tools
 		crack_orb(state, amount * n)
 
 
@@ -1872,7 +2074,7 @@ static func cataclysm(state: Dictionary, carrier: Dictionary) -> void:
 		use_ability(state, carrier, move, pick_enemy_targets(state, carrier, move, true, true))
 	for a in bare:
 		if a.alive:
-			apply_effect(state, carrier, a, { "type": "buff", "id": "asleep", "duration": 1.0 })
+			apply_effect(state, carrier, a, { "type": "buff", "id": "frozen", "duration": 1.0 })   # Absolute Zero: the unshielded freeze
 
 
 ## Returns true if the battle just ended. A cleared wave that is not the last brings in the next one.
@@ -1915,10 +2117,25 @@ static func step_enemy(state: Dictionary) -> void:
 		after_action(state)
 		return
 	var move = move_for(state, enemy)
+	var key = threat_key(enemy)
+	for w in state.track.windows:   # its exposed window closes: did most of the party's actions go for it?
+		if w.id == enemy.id and w.open:
+			w.open = false
+			w.used = w.acts > 0 and w.hits * 2 >= w.acts
+	var before = state.allies.map(func(a): return a.alive and a.hp >= 0.25 * a.maxHp) if g(move, "heavy") else null
 	enemy.moveIndex += 1
 	var targets = choose_enemy_targets(state, enemy, move)
 	state.actionCount += 1
 	use_ability(state, enemy, move, targets)
+	if before != null and g(move, "damageType"):
+		var hurt = false
+		for i in state.allies.size():
+			var a: Dictionary = state.allies[i]
+			if before[i] and (not a.alive or a.hp < 0.25 * a.maxHp):
+				hurt = true
+		state.track.threats[key] = "hit" if hurt else "ok"
+	if enemy.alive and g(move, "effects", []).any(func(e): return e.type == "damageTaken" and e.value > 0 and (e.get("to") == "self" or move.get("target") == "self")):
+		state.track.windows.append({ "id": enemy.id, "open": true, "acts": 0.0, "hits": 0.0 })   # Lower Horns, Gathering Tails, Stoke...: a window to burst it
 	tick_effects(state, enemy)
 	enemy.dist = float(B().turnDistance)
 	plan_intent(state, enemy)
@@ -1975,6 +2192,9 @@ static func pick_enemy_targets(state: Dictionary, enemy: Dictionary, move: Dicti
 	var taunter = enemy_taunter(state, enemy)
 	if taunter != null:
 		return [taunter]
+	var habitual = habit_pick(state, enemy)
+	if habitual != null:
+		return cover_redirect(state, [habitual], consume) if redirect else [habitual]
 	var weights: Array = pool.map(func(a): return B().summonTargetWeight if a.get("isSummon") else 1.5 if a.get("weakness") == move.get("element") else 1.0)
 	var total = 0.0
 	for w in weights:
@@ -1987,6 +2207,60 @@ static func pick_enemy_targets(state: Dictionary, enemy: Dictionary, move: Dicti
 	return cover_redirect(state, [pool[pool.size() - 1]], consume) if redirect else [pool[pool.size() - 1]]
 
 
+## Targeting habits (docs/BATTLE_DESIGN.md, P6; names and texts in FQData.HABITS): an enemy with `habit` aims its
+## single-target moves by a rule the player can read on its card. Provoke and taunts still win, and Cover still redirects.
+##   brawler   the ally who hit it last              hunter    the ally with the lowest share of HP
+##   grudge    the ally who has hurt it most         marksman  the ally who has dealt the most damage this fight
+##   hexer     the ally carrying the most buffs (Shields count as one)
+## With nobody to point at it picks at random as usual (null). Ties keep the announced target, else the first in party order.
+static func habit_pick(state: Dictionary, enemy: Dictionary):
+	var allies = living(state.allies)
+	if not enemy.get("habit") or allies.is_empty():
+		return null
+	var seeks = enemy_def(enemy).get("seeks")   # Captain Thistle aims at the ally his Archer Spotted
+	if seeks:
+		for a in allies:
+			if a.effects.any(func(e): return e.buffKey == seeks):
+				return a
+	var score: Callable
+	match enemy.habit:
+		"brawler":
+			return find_unit(allies, enemy.get("lastHitBy"))
+		"hunter":
+			score = func(a): return -a.hp / a.maxHp
+		"marksman":
+			score = func(a): return float(state.dealtBy.get(a.id, 0.0))
+		"grudge":
+			score = func(a): return float(enemy.get("grudge", {}).get(a.id, 0.0))
+		"hexer":
+			score = func(a): return buff_list(a).filter(func(b): return b.good).size() + (1.0 if a.effects.any(func(e): return e.type == "shield" and e.value > 0) else 0.0)
+		_:
+			return null
+	var scores: Array = allies.map(score)
+	var top: float = scores.max()
+	if enemy.habit != "hunter" and top <= 0:
+		return null
+	var tied = []
+	for i in allies.size():
+		if scores[i] == top:
+			tied.append(allies[i])
+	if enemy.intent != null and enemy.intent.targetIds.size() == 1:
+		var announced = find_unit(tied, enemy.intent.targetIds[0])
+		if announced != null:
+			return announced
+	return tied[0]
+
+
+## The habit is re-read after every action, so the intent always shows who it will hit now.
+static func refresh_habits(state: Dictionary) -> void:
+	for e in living(state.enemies):
+		if not e.get("habit") or e.intent == null or e.intent.move.get("target") != "enemy" or enemy_taunter(state, e) != null:
+			continue
+		var t = habit_pick(state, e)
+		if t != null and not (e.intent.targetIds.size() == 1 and e.intent.targetIds[0] == t.id):
+			e.intent = FQU.merged(e.intent, { "targetIds": [t.id] })
+
+
 ## The enemy's next move in its cycle (`alone`: swapped when no other enemy is standing).
 static func move_for(state: Dictionary, enemy: Dictionary) -> Dictionary:
 	var move: Dictionary = enemy.moves[int(enemy.moveIndex) % enemy.moves.size()]
@@ -1997,6 +2271,8 @@ static func plan_intent(state: Dictionary, enemy: Dictionary) -> void:
 	var move = move_for(state, enemy)
 	var targets = pick_enemy_targets(state, enemy, move, false)
 	enemy.intent = { "move": move, "targetIds": targets.map(func(t): return t.id) }
+	if g(move, "heavy") and g(move, "damageType") and not state.track.threats.has(threat_key(enemy)):
+		state.track.threats[threat_key(enemy)] = "open"
 
 
 static func plan_intents(state: Dictionary) -> void:
