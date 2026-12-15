@@ -48,10 +48,11 @@ const foeEntry = (id, enc, wave = 0) => {
       ${def.boss ? `<span class="bf-boss">Boss</span>` : ""}
     </div>
     <div class="bf-foe-main">
-      <div class="bf-foe-top"><span class="nm">${FG.escapeText(def.name)}</span>
+      <div class="bf-foe-top"><span class="nm">${FG.escapeText(def.title ? `${def.name}, ${def.title}` : def.name)}</span>
         <span class="bf-weak" title="Weak to ${def.weaknesses.join(", ")}">Weak: ${def.weaknesses.map(w => `<i title="${w}">${FG.elementIcon(w)}</i>`).join("")}</span></div>
       <div class="bf-stats"><span>HP <b>${hp}</b></span><span>ATK <b>${atk("atk")}</b></span><span>MATK <b>${atk("matk")}</b></span><span>DEF <b>${dfn("def")}</b></span><span>MDEF <b>${dfn("mdef")}</b></span><span>SPD <b>${spd}</b></span></div>
       ${def.hardNote ? `<div class="bf-hardnote"><b>Hard:</b> ${FG.escapeText(def.hardNote)}</div>` : ""}
+      ${def.trait ? `<div class="bf-hardnote"><b>Trait:</b> ${FG.escapeText(def.trait)}</div>` : ""}
       <div class="bf-moves-label">Moves, in order (they loop)</div>
       <div class="bf-moves">${uniq(def.moves).map(moveRow).join("")}</div>
       ${def.enrage ? `<div class="bf-moves-label rage">Below ${Math.round(def.enrage.at * 100)}% HP: enraged (faster, stronger, new cycle)</div>

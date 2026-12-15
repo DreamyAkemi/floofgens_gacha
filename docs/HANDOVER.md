@@ -199,11 +199,14 @@ Checked desktop and portrait renders. Sigil texture and mapping tests, mix, filt
 - **Built after the commit:** Mlem's Monsterized (stronger attack stat), Pierce on Deadeye Shot and the Dune Tyrant's
   Eruption, and `FG.lingering` in the lookahead bot; scoring recalibrated. Oarebt and Mlem are still the weakest
   (docs/CHARACTER_IDENTITY.md, "Built"): kit options come next, for the creator's approval.
-- **Boss identity pass (uncommitted):** the Thunderhorn holds a Grudge (charges whoever hurt it most, Winded after the
+- **Boss identity pass (committed, 1888546):** the Thunderhorn holds a Grudge (charges whoever hurt it most, Winded after the
   Stampede), the Rime Matron Freezes and Shatters (new `frozen` status, no more sleep), the Petal Kitsune has a Mirage
   Veil (reflects single-target hits, broken by area hits) and a Blaze that feeds on buffs, and the Magma Wyrm is
   quenched by Water and Earth hits. Tips, blurbs and tests updated; four fights retuned; scoring recalibrated.
   docs/BATTLE_DESIGN.md, "Boss identities". Godot needs the same engine pieces when the battle work is ported.
+- **The bosses' company (2026-12-15):** one regular enemy per boss wave now sets up its boss (Beetle and
+  grudge, Void Spawn and Nova, Cobra Venom and Eruption, Chilled, Spotted, Vanity, Last Ember). The damage warnings now
+  include signature multipliers (`FG.expectedHit`). docs/BATTLE_DESIGN.md, "The bosses' company". Not in Godot.
 - **Boss names (creator approved):** Kragga, the Grudge-Bull; Nul, the Hollow Colossus; Sahrak, Tyrant Beneath the
   Sands; Ysolde, Who Shatters the Still; Captain Thistle, the Deadeye of Briar Pass; Kohana, Mirage of Nine Tails;
   Cindrax, Heart of the Caldera. Definitions carry `title` and `species`. **Godot finds enemy portraits by name**:

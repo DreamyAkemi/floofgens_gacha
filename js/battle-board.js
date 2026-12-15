@@ -489,7 +489,7 @@
   const heavyShare = (e, targets) => {
     const { move } = e.intent;
     const hit = (targets ? FG.coverRedirect(S, targets) : S.allies.filter(a => a.alive));
-    return { hit, share: Math.max(0, ...hit.map(t => FG.calcDamage(e, move, t).amount / t.maxHp)) };
+    return { hit, share: Math.max(0, ...hit.map(t => FG.expectedHit(S, e, move, t).amount / t.maxHp)) };
   };
   const warnedHeavy = new Set();   // heavy intents already announced in the chat (enemy, cycle position, wave)
   const drawIntents = () => {
@@ -634,15 +634,16 @@
     const list = targets ? targets : S.allies.filter(a => a.alive);
     const rows = move.damageType ? list.map(t => {   // damage is worked out on whoever really takes the hit (the protector, for a single target)
       const real = move.target === "allEnemies" ? t : FG.coverRedirect(S, [t])[0];
-      return dmgLine(real === t ? t.name : `${t.name} (covered: ${real.name} takes it)`, FG.calcDamage(enemy, move, real));
+      return dmgLine(real === t ? t.name : `${t.name} (covered: ${real.name} takes it)`, FG.expectedHit(S, enemy, move, real));
     }).join("") : "";
     const forced = targets && FG.provoker(S, enemy) ? `<div class="pop-note">Provoked: it must target ${FG.escapeText(FG.provoker(S, enemy).name)}.</div>`
       : targets && FG.findTaunter(S, enemy) ? '<div class="pop-note">A taunt is forcing this target.</div>'
       : enemy.habit && FG.HABITS[enemy.habit] && move.target === "enemy" ? `<div class="pop-note">${FG.HABITS[enemy.habit].name}: ${FG.HABITS[enemy.habit].text}</div>` : "";   // targeting habit (docs/BATTLE_DESIGN.md P6)
+    const trait = (FG.enemies[enemy.defId] || {}).trait;
     return `<div class="pop-title">${FG.escapeText(move.name)}</div>
       <div class="pop-meta">${FG.escapeText(enemy.name)} · ${move.damageType ? `${move.damageType === "magic" ? "Magic" : "Physical"} · ${FG.elementIcon(move.element)} ${move.element}` : "Support"}</div>
       <div class="desc">${FG.richText(FG.describeAbility(move, "enemy"))}</div>
-      ${move.damageType ? `<div class="pop-sub">Estimated damage to ${targets ? "its target" : "each of you"}</div>${rows}${forced}` : ""}`;
+      ${move.damageType ? `<div class="pop-sub">Estimated damage to ${targets ? "its target" : "each of you"}</div>${rows}${forced}` : ""}${trait ? `<div class="pop-note">${FG.escapeText(trait)}</div>` : ""}`;
   };
 
   const orbInfo = () => {   // the Chaos Orb: what its Cataclysm does, when, and how far it is cracked

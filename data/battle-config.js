@@ -48,9 +48,9 @@ FG.SCORING = {
   defaultLow: 0.45,                   // fights not measured (Ascension, tutorials)
 };
 // <score-calibration> written by tools/score-calibrate.js --write
-FG.SCORING.fights = {alphaEasy: {par: 62, low: 0.72}, alphaEasyHard: {par: 78, low: 0.56}, alphaEasyChaos: {par: 76, low: 0.37}, alphaHard: {par: 65, low: 0.73}, alphaHardHard: {par: 85, low: 0.5}, alphaHardChaos: {par: 76, low: 0.45}, desert: {par: 66, low: 0.78}, desertHard: {par: 89, low: 0.51}, desertChaos: {par: 73, low: 0.46}, frost: {par: 61, low: 0.79}, frostHard: {par: 82, low: 0.6}, frostChaos: {par: 70, low: 0.42}, briar: {par: 65, low: 0.76}, briarHard: {par: 84, low: 0.61}, briarChaos: {par: 80, low: 0.62}, sakura: {par: 60, low: 0.75}, sakuraHard: {par: 73, low: 0.57}, sakuraChaos: {par: 79, low: 0.42}, volcano: {par: 67, low: 0.72}, volcanoHard: {par: 87, low: 0.53}, volcanoChaos: {par: 77, low: 0.41}};
-FG.SCORING.pace = {Knotanother: 1.12, Jello: 0.64, Mlem: 0.82, Oarebt: 1.26, DRLa: 0.61, Soloko: 0.94, Erlyn: 1.59, Godking: 1.18, Saffra: 0.57, Polar: 1.59};
-FG.SCORING.guard = {Knotanother: 0.038, Jello: -0.123, Mlem: -0.19, Oarebt: -0.12, DRLa: -0.057, Soloko: 0.203, Erlyn: 0.207, Godking: 0.002, Saffra: -0.123, Polar: 0.028};
-FG.SCORING.grades = {Easy: [6900, 5450, 4300, 3050], Hard: [7850, 6550, 5150, 3500], Chaos: [9000, 7700, 5550, 3750]};
+FG.SCORING.fights = {alphaEasy: {par: 62, low: 0.73}, alphaEasyHard: {par: 77, low: 0.55}, alphaEasyChaos: {par: 71, low: 0.41}, alphaHard: {par: 65, low: 0.74}, alphaHardHard: {par: 85, low: 0.54}, alphaHardChaos: {par: 73, low: 0.47}, desert: {par: 66, low: 0.78}, desertHard: {par: 90, low: 0.51}, desertChaos: {par: 74, low: 0.48}, frost: {par: 60, low: 0.8}, frostHard: {par: 83, low: 0.55}, frostChaos: {par: 72, low: 0.46}, briar: {par: 65, low: 0.76}, briarHard: {par: 83, low: 0.66}, briarChaos: {par: 78, low: 0.65}, sakura: {par: 60, low: 0.77}, sakuraHard: {par: 77, low: 0.5}, sakuraChaos: {par: 80, low: 0.4}, volcano: {par: 67, low: 0.72}, volcanoHard: {par: 86, low: 0.52}, volcanoChaos: {par: 78, low: 0.41}};
+FG.SCORING.pace = {Knotanother: 1.13, Jello: 0.65, Mlem: 0.81, Oarebt: 1.26, DRLa: 0.61, Soloko: 0.95, Erlyn: 1.58, Godking: 1.16, Saffra: 0.57, Polar: 1.57};
+FG.SCORING.guard = {Knotanother: 0.034, Jello: -0.145, Mlem: -0.211, Oarebt: -0.11, DRLa: -0.062, Soloko: 0.236, Erlyn: 0.231, Godking: -0.005, Saffra: -0.111, Polar: 0.014};
+FG.SCORING.grades = {Easy: [6900, 5500, 4300, 3150], Hard: [7850, 6500, 5000, 3700], Chaos: [8950, 7700, 5500, 3850]};
 // </score-calibration>
 

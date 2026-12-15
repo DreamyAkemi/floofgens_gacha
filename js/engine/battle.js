@@ -610,14 +610,30 @@ const bossSignatures = (state, caster, ability, target, remaining, element, opts
     emit(state, { type: "stacks", targetId: target.id, stackId: q.stack, stackCount: FG.stacksOf(target, q.stack), consumed: 1 });
   }
 };
+// Damage multipliers of enemy signature moves, on top of calcDamage. The board's damage warnings use it too (FG.expectedHit).
+//   shatter 1                     Rime Shatter: that much more to a Frozen target
+//   exploits { buff, value }      more to a target carrying that named buff (Rime Shatter on the Chilled, Deadeye Shot on the Spotted)
+//   feedsOnBuffs 0.25             Nine-Tail Blaze: more per generic buff the target carries
+//   choir 0.2                     Void Nova: more per other enemy standing
+const signatureMult = (state, caster, ability, target) => {
+  let m = 1;
+  const x = ability.exploits;
+  if (ability.shatter && isFrozen(target)) m *= 1 + ability.shatter;   // Frozen and Chilled do not add up
+  else if (x && target.effects.some(e => e.buffKey === x.buff)) m *= 1 + x.value;
+  if (ability.feedsOnBuffs && target.side === "ally") m *= 1 + ability.feedsOnBuffs * FG.buffList(target).filter(b => b.good && !b.core && !b.aura).length;
+  if (ability.choir) m *= 1 + ability.choir * living(sideOf(state, caster)).filter(u => u !== caster).length;
+  return m;
+};
+FG.expectedHit = (state, caster, ability, target) => {
+  const d = FG.calcDamage(caster, ability, target), m = signatureMult(state, caster, ability, target);
+  return m === 1 ? d : { ...d, amount: Math.max(1, Math.round(d.amount * m)) };
+};
 const dealDamage = (state, caster, ability, target, opts = {}) => {
   let { amount, weak, element } = opts.fixed != null ? { amount: opts.fixed, weak: false, element: ability.element || "None" } : FG.calcDamage(caster, ability, target);   // fixed: a set amount (Gauntlet: Thorny Mittens)
   let mult = opts.mult ?? 1;
   if (target.isSummon && caster.side === "enemy" && ability.target === "allEnemies") mult *= B().summonAoeTaken;
   const shatters = ability.shatter && isFrozen(target);   // Rime Shatter: more damage to a Frozen target, and the ice breaks
-  if (shatters) mult *= 1 + ability.shatter;
-  if (ability.feedsOnBuffs && target.side === "ally")      // Nine-Tail Blaze: more damage per generic buff the target carries
-    mult *= 1 + ability.feedsOnBuffs * FG.buffList(target).filter(b => b.good && !b.core && !b.aura).length;
+  mult *= signatureMult(state, caster, ability, target);
   const boost = caster.side === "ally" && target.side === "enemy" ? supportBoost(state, caster, ability, target, amount, mult) : null;
   if (mult !== 1) amount = Math.max(1, Math.round(amount * mult));
   let remaining = amount, shielded = null;
@@ -655,6 +671,8 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
     dealt[by] = (dealt[by] || 0) + remaining;
     const grudge = target.grudge || (target.grudge = {});   // the Grudge habit (Thunderhorn): who has hurt THIS enemy most
     grudge[by] = (grudge[by] || 0) + remaining;
+    if ((FG.enemies[target.defId] || {}).herd)   // the Bolt Beetle: what hurts it also angers the grudge-holder (Kragga)
+      for (const u of living(state.enemies)) if (u !== target && u.habit === "grudge") (u.grudge || (u.grudge = {}))[by] = (u.grudge[by] || 0) + remaining;
     bossSignatures(state, caster, ability, target, remaining, element, opts);
   }
   if (shatters && target.alive) {
@@ -677,6 +695,14 @@ const dealDamage = (state, caster, ability, target, opts = {}) => {
       u.effects = u.effects.filter(e => !(e.type === "venom" && e.sourceId === target.id));
       emit(state, { type: "effect", targetId: u.id, label: "Venom fades", kind: "dispel", name: "Venom", good: false });
     }
+    for (const u of state.allies.concat(state.enemies)) {   // named effects marked `fades` end with whoever gave them (Chilled, Spotted, Vanity)
+      const gone = u.effects.filter(e => e.sourceId === target.id && (FG.NAMED_BUFFS[e.buffKey] || {}).fades);
+      if (!gone.length) continue;
+      u.effects = u.effects.filter(e => !gone.includes(e));
+      for (const name of new Set(gone.map(e => e.name))) emit(state, { type: "effect", targetId: u.id, label: `${name} fades`, kind: "dispel", name, good: gone.find(e => e.name === name).good });
+    }
+    const gasp = (FG.enemies[target.defId] || {}).lastGasp;   // the Ember Imp: its fire goes into the boss when it falls
+    if (gasp && target.side === "enemy") for (const u of living(state.enemies)) if (u.boss) addStacks(state, u, gasp.stack, gasp.count, target.id);
     if (target.side === "enemy") {
       if (living(state.enemies).length && !reachable(state.enemies).length) for (const u of living(state.enemies)) surface(state, u);   // never leave the party with nothing to hit
       for (const u of living(state.enemies)) if (u.intent && u.intent.move !== moveFor(state, u)) planIntent(state, u);   // an announced Burrow with nobody left to hide behind becomes its `alone` move
@@ -947,6 +973,10 @@ const applyEffect = (state, caster, target, effect) => {
       log(state, `  ${target.name}: debuffs +${effect.turns}T`);
       emit(state, { type: "effect", targetId: target.id, label: `Debuffs +${effect.turns}T`, kind: "extend", name: `Debuffs +${effect.turns}T`, good: false });
     }
+  } else if (effect.type === "detonateVenom") {   // Sahrak's Eruption: the [Venom] on its target bursts right away
+    const venoms = target.effects.filter(e => e.type === "venom");
+    target.effects = target.effects.filter(e => e.type !== "venom");
+    for (const v of venoms) venomBurst(state, target, v);
   } else if (effect.type === "detonateBurn") {   // Saffra's Ashfall: every Burn on the target deals all its remaining ticks at once, then is gone
     const burns = target.effects.filter(e => e.type === "burn");
     if (!burns.length) return;
@@ -1404,6 +1434,8 @@ FG.HABITS = {
 const habitPick = (state, enemy) => {
   const allies = living(state.allies);
   if (!enemy.habit || !allies.length) return null;
+  const spotted = (FG.enemies[enemy.defId] || {}).seeks && allies.find(a => a.effects.some(e => e.buffKey === FG.enemies[enemy.defId].seeks));   // Captain Thistle aims at the ally his Archer Spotted
+  if (spotted) return spotted;
   let score;
   if (enemy.habit === "brawler") return allies.find(a => a.id === enemy.lastHitBy) || null;
   if (enemy.habit === "hunter") score = a => -a.hp / a.maxHp;

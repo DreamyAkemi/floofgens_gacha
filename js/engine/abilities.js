@@ -125,6 +125,10 @@ const partText = p => ({
   burn: () => `Takes (${p.power}% MATK) ${p.element || "Fire"} Magic damage from the inflicter at the start of each of its turns`,
   pyreWard: () => `An enemy that hits this ally takes (${p.power}% MATK) ${p.element || "Fire"} Magic damage from the caster and is inflicted with Burn for 2T. HP this ally loses gives double [Pyre]`,
   paralyze: () => `${p.chance}% chance to lose each turn`,
+  stun: () => "Loses its next turn",
+  freeze: () => "Loses its turns until it thaws (a cleanse or Rime Shatter breaks the ice)",
+  reflect: () => `Sends ${Math.round(p.value * 100)}% of single-target damage back at the attacker (never lethal). An area attack breaks it`,
+  spotted: () => "Captain Thistle's single-target attacks aim at this ally",
   dodgeBonus: () => `Dodge chance +${p.value}% (up to 70%), each dodge gives 2 [Flourish] instead of 1`,
   dodge: () => `${p.value}% chance to dodge enemy attacks, area attacks included`,
   sureDodge: () => "The next enemy attack that would hit this ally misses, area attacks included (then it ends)",
@@ -202,7 +206,7 @@ FG.describeAbility = (a, side = "ally", element = null) => {
     const amount = a.perStack ? `${a.perStack.power}% ${stat} per [${FG.STACK_TYPES[a.perStack.id].name}] stack` : `${a.power}% ${stat}`;
     const el = element || a.element;
     const kind = a.damageType === "magic" ? "Magic" : "Physical";
-    parts.push(`Deals (${amount}, ${shape}) ${el ? (el === "None" ? "Neutral" : el) + " " : ""}${kind} damage to ${who}${a.pierce ? ". Pierces Shields" : ""}${a.shatter ? `. Deals ${Math.round(a.shatter * 100)}% more to Frozen targets and breaks the ice` : ""}${a.feedsOnBuffs ? `. ${Math.round(a.feedsOnBuffs * 100)}% more per buff each target carries` : ""}`);
+    parts.push(`Deals (${amount}, ${shape}) ${el ? (el === "None" ? "Neutral" : el) + " " : ""}${kind} damage to ${who}${a.pierce ? ". Pierces Shields" : ""}${a.shatter ? `. Deals ${Math.round(a.shatter * 100)}% more to Frozen targets and breaks the ice` : ""}${a.feedsOnBuffs ? `. ${Math.round(a.feedsOnBuffs * 100)}% more per buff each target carries` : ""}${a.exploits ? `. Deals ${Math.round(a.exploits.value * 100)}% more to ${FG.NAMED_BUFFS[a.exploits.buff].name} targets` : ""}${a.choir ? `. Deals ${Math.round(a.choir * 100)}% more for each other enemy standing` : ""}`);
   }
   // buffs on allies / self read "Gains" or "Grants ... to", debuffs read "Inflicts ... on"
   const apply = (e, text, good) => {
@@ -233,6 +237,7 @@ FG.describeAbility = (a, side = "ally", element = null) => {
     else if (e.type === "provoke") parts.push(apply(e, `${FG.PROVOKE.name} for ${e.duration}T`, false));
     else if (e.type === "cover") parts.push(apply(e, `[${FG.COVER.name}]`, true));
     else if (e.type === "venom") parts.push(apply(e, `[Venom] for ${e.duration}T`, false) + ` ([Venom] : ${partText(e)})` + (e.replace ? " It replaces any [Venom] already there." : ""));
+    else if (e.type === "detonateVenom") parts.push("Any [Venom] on the target bursts at once");
     else if (e.type === "burrow") parts.push("Burrows underground: it cannot be targeted or hit until its next turn");
     else if (e.type === "setCharge") parts.push(e.add != null ? `Gains ${e.add} [${FG.CHARGE_TYPES[e.id].name}] stacks` : `Sets [${FG.CHARGE_TYPES[e.id].name}] to ${e.count} stacks`);
     else if (e.type === "stacks") {

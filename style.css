@@ -290,7 +290,7 @@ body:has(#battle-board:not([hidden])) #options-panel{right:calc(var(--stage-r,0p
 .bf-stats b{color:var(--ink)}
 .bf-moves-label{font:small-caps 700 12px var(--display);color:#6b5233;margin:4px 0 3px}
 .bf-moves-label.rage{color:#b5482e}
-.bf-moves{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px}
+.bf-moves{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:6px}
 .bf-move{background:#fff6;border:1px solid #a0805a66;border-radius:3px;padding:5px 8px}
 .bf-mv-head{display:flex;justify-content:space-between;gap:6px;font-size:13px}
 .bf-mv-head span{font-size:10.5px;text-transform:uppercase;color:#6b5233;white-space:nowrap}

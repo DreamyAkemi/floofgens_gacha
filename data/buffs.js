@@ -112,7 +112,6 @@ FG.NAMED_BUFFS = {
     description: "SPD -10% and a 40% chance to lose each turn",
     effects: [{ type: "statMod", stat: "spd", value: -0.1 }, { type: "paralyze", chance: 40 }],
   },
-  // Asleep: skips its next turn; cannot dodge or react (counters, Riposte, follow-ups...); any hit (not Burn or Venom) wakes it
   // The Rime Matron's Deep Freeze (unless a Shield holds). Like sleep it costs the holder its turns, but a hit does not end it:
   // Rime Shatter (`shatter` on a move) deals extra damage to a Frozen target and breaks the ice. A cleanse thaws it.
   frozen: {
@@ -127,6 +126,23 @@ FG.NAMED_BUFFS = {
     description: "Sends 50% of single-target damage back at the attacker (never lethal). An area attack breaks it",
     effects: [{ type: "reflect", value: 0.5 }],
   },
+  // `fades: true`: the effect ends when whoever gave it falls (killing the giver is always an answer).
+  chilled: {   // Icicle Bats and Frost Mites: sets up Ysolde's Rime Shatter (`exploits` on the move)
+    name: "Chilled", good: false, icon: "spd", generic: true, fades: true,
+    description: "SPD -10%, and Rime Shatter deals 50% more to this ally. Ends if whoever chilled them falls",
+    effects: [{ type: "statMod", stat: "spd", value: -0.1 }],
+  },
+  spotted: {   // Briar Archers: Captain Thistle aims at the Spotted ally (`seeks` on his definition)
+    name: "Spotted", good: false, icon: "mark", generic: true, fades: true,
+    description: "Captain Thistle aims at this ally, and Deadeye Shot deals 20% more to them. Ends if the Archer falls",
+    effects: [{ type: "spotted" }],
+  },
+  vanity: {   // Shade Wraiths: a real buff on your party that feeds Kohana's Nine-Tail Blaze
+    name: "Vanity", good: true, icon: "dmg", generic: true, fades: true,
+    description: "DMG +10%, but it counts as a buff for Nine-Tail Blaze. Ends if the Wraith falls",
+    effects: [{ type: "damageDealt", value: 0.1 }],
+  },
+  // Asleep: skips its next turn; cannot dodge or react (counters, Riposte, follow-ups...); any hit (not Burn or Venom) wakes it
   asleep: {
     name: "Asleep", good: false, icon: "sleep", generic: true,
     effects: [{ type: "sleep" }],

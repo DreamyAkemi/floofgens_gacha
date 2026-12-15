@@ -959,7 +959,7 @@ test("Venom is a unique debuff; Provoke, Paralyzed and Asleep are generic and wr
   enemyAct(s, s.enemies[0], sting(), a);
   const v = a.effects.find(e => e.type === "venom");
   assert.ok(v && v.core, "Venom takes a unique slot");
-  assert.strictEqual(JSON.stringify(FG.genericNames().sort()), JSON.stringify(["Asleep", "Burn", "Frozen", "Mirage Veil", "Paralyzed", "Provoke", "Staggered"]));
+  assert.strictEqual(JSON.stringify(FG.genericNames().sort()), JSON.stringify(["Asleep", "Burn", "Chilled", "Frozen", "Mirage Veil", "Paralyzed", "Provoke", "Spotted", "Staggered", "Vanity"]));
   assert.ok(FG.provokeLine(2).startsWith("Provoke : "));
   assert.ok(FG.buffLine("paralyzed", 1).startsWith("Paralyzed : "));
   assert.ok(FG.lintAbility({ name: "x", description: "Inflicts [Provoke] on every enemy for 2T.", effects: [{ type: "provoke", duration: 2 }] }).some(m => m.includes("without brackets")));
@@ -1143,6 +1143,90 @@ test("Magma Wyrm: Water and Earth hits quench one Heat stack, once per action", 
   hit("Water"); assert.strictEqual(FG.stacksOf(wyrm, "heat"), 2, "Water quenches one");
   hit("Earth"); assert.strictEqual(FG.stacksOf(wyrm, "heat"), 2, "once per action");
   t.actionCount += 1; hit("Earth"); assert.strictEqual(FG.stacksOf(wyrm, "heat"), 1, "next action, again");
+});
+
+// The regular enemies set up their boss (docs/BATTLE_DESIGN.md, "The bosses' company")
+const bossWave = (id, team) => { const t = start(team.map(char), { ...FG.encounters[id], waves: [FG.encounters[id].waves[1]] }, 2); for (const a of t.allies) { a.effects = []; a.hp = a.maxHp; } return t; };
+const mv = (u, name) => u.moves.find(m => m.name === name);
+const water = (power, el = "Water") => ({ name: "x", damageType: "physical", element: el, power, target: "enemy" });
+const give = (t, from, to, move) => { for (const e of move.effects) FG.engine.applyEffect(t, from, to, e); };
+const fell = (t, by, foe) => { foe.hp = 1; foe.effects = []; FG.engine.dealDamage(t, by, water(300), foe, {}); assert.ok(!foe.alive); };
+
+test("every enemy move and named buff has a written description (the fight briefing shows them all)", () => {
+  for (const [id, def] of Object.entries(FG.enemies)) for (const m of [...def.moves, ...(def.enrage ? def.enrage.moves : [])]) {
+    const text = FG.describeAbility(m, "enemy");
+    assert.ok(text && !/undefined|NaN/.test(text), `${id}: ${m.name}: ${text}`);
+  }
+  for (const id of Object.keys(FG.NAMED_BUFFS)) assert.ok(!/undefined|NaN/.test(FG.buffLine(id, 2)), id);
+});
+
+test("Bolt Beetle: damage to it feeds Kragga's grudge", () => {
+  const t = bossWave("alphaEasy", ["Knotanother", "DRLa", "Erlyn"]);
+  const bull = t.enemies.find(e => e.boss), beetle = t.enemies.find(e => !e.boss), [knot, drla] = t.allies;
+  bull.grudge = {}; beetle.hp = beetle.maxHp;
+  FG.engine.dealDamage(t, drla, water(20), bull, {}); FG.engine.dealDamage(t, knot, water(200), beetle, {});
+  assert.ok(bull.grudge[knot.id] > bull.grudge[drla.id]);
+  bull.moveIndex = bull.moves.findIndex(m => m.name === "Stampede"); FG.planIntents(t);
+  assert.strictEqual(bull.intent.targetIds.join(), knot.id, "the Stampede goes to whoever broke the Beetle");
+});
+
+test("Void Nova: 20% more per Void Spawn standing, and the board's warning says so", () => {
+  const t = bossWave("alphaHard", ["Knotanother", "DRLa", "Erlyn"]);
+  const nul = t.enemies.find(e => e.boss), ally = t.allies[2], nova = mv(nul, "Void Nova"), base = FG.calcDamage(nul, nova, ally).amount;
+  assert.strictEqual(FG.expectedHit(t, nul, nova, ally).amount, Math.round(base * 1.4));
+  t.enemies.filter(e => !e.boss).forEach(e => { e.alive = false; });
+  assert.strictEqual(FG.expectedHit(t, nul, nova, ally).amount, base);
+});
+
+test("Eruption: the Venom on its target bursts at once", () => {
+  const t = bossWave("desert", ["Knotanother", "DRLa", "Erlyn"]);
+  const cobra = t.enemies.find(e => e.defId === "mirageCobra"), sahrak = t.enemies.find(e => e.boss), knot = t.allies[0];
+  give(t, cobra, knot, mv(cobra, "Venom Spit")); assert.ok(knot.effects.some(e => e.type === "venom"));
+  const hp = knot.hp; give(t, sahrak, knot, mv(sahrak, "Eruption"));
+  assert.ok(knot.hp < hp && !knot.effects.some(e => e.type === "venom"), "burst and gone");
+});
+
+test("Chilled: Rime Shatter deals 50% more (not on top of Frozen); it ends when the Bat falls", () => {
+  const t = bossWave("frost", ["Saffra", "DRLa", "Erlyn"]);
+  const bat = t.enemies.find(e => !e.boss), ysolde = t.enemies.find(e => e.boss), [saffra, drla] = t.allies, shatter = mv(ysolde, "Rime Shatter");
+  const base = FG.calcDamage(ysolde, shatter, saffra).amount;
+  give(t, bat, saffra, mv(bat, "Icicle Dive"));
+  assert.strictEqual(FG.expectedHit(t, ysolde, shatter, saffra).amount, Math.round(base * 1.5));
+  give(t, ysolde, saffra, mv(ysolde, "Deep Freeze"));
+  assert.strictEqual(FG.expectedHit(t, ysolde, shatter, saffra).amount, base * 2);
+  fell(t, drla, bat);
+  assert.ok(!saffra.effects.some(e => e.buffKey === "chilled") && FG.isFrozen(saffra), "the chill goes with the Bat, Ysolde's ice stays");
+});
+
+test("Spotted: Captain Thistle aims at the Spotted ally, 20% harder; it ends when the Archer falls", () => {
+  const t = bossWave("briar", ["Knotanother", "DRLa", "Erlyn"]);
+  const archer = t.enemies.find(e => e.defId === "briarArcher"), cap = t.enemies.find(e => e.boss), [knot, drla] = t.allies;
+  t.dealtBy = { [drla.id]: 5000 }; cap.moveIndex = cap.moves.findIndex(m => m.name === "Deadeye Shot"); FG.planIntents(t);
+  assert.strictEqual(cap.intent.targetIds.join(), drla.id, "his own pick: the best damage dealer");
+  give(t, archer, knot, mv(archer, "Spotting Arrow")); FG.planIntents(t);
+  assert.strictEqual(cap.intent.targetIds.join(), knot.id);
+  const shot = mv(cap, "Deadeye Shot");
+  assert.strictEqual(FG.expectedHit(t, cap, shot, knot).amount, Math.round(FG.calcDamage(cap, shot, knot).amount * 1.2));
+  fell(t, drla, archer); FG.planIntents(t);
+  assert.strictEqual(cap.intent.targetIds.join(), drla.id);
+});
+
+test("Vanity: a real damage buff that feeds Nine-Tail Blaze; it ends when the Wraith falls", () => {
+  const t = bossWave("sakura", ["DRLa", "Saffra", "Erlyn"]);
+  const wraith = t.enemies.find(e => !e.boss), fox = t.enemies.find(e => e.boss), drla = t.allies[0], blaze = mv(fox, "Nine-Tail Blaze");
+  const out = FG.calcDamage(drla, water(100), fox).amount, taken = FG.expectedHit(t, fox, blaze, drla).amount;
+  give(t, wraith, drla, mv(wraith, "Flattering Whisper"));
+  assert.ok(FG.calcDamage(drla, water(100), fox).amount > out, "hits harder");
+  assert.ok(Math.abs(FG.expectedHit(t, fox, blaze, drla).amount - taken * 1.25) <= 1, "and takes more from the Blaze");
+  fell(t, drla, wraith);
+  assert.ok(!drla.effects.some(e => e.buffKey === "vanity"));
+});
+
+test("Ember Imp: its fall gives Cindrax a Heat stack", () => {
+  const t = bossWave("volcano", ["DRLa", "Knotanother", "Erlyn"]);
+  const imp = t.enemies.find(e => !e.boss), wyrm = t.enemies.find(e => e.boss), before = FG.stacksOf(wyrm, "heat");
+  fell(t, t.allies[0], imp);
+  assert.strictEqual(FG.stacksOf(wyrm, "heat"), before + 1);
 });
 
 test("lookahead bot: the party's lasting buffs and debuffs are worth something past its horizon", () => {

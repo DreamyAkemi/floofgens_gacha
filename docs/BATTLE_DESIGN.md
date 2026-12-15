@@ -561,3 +561,41 @@ Chaos tuning: Meadow's boss wave has more HP (hp 1.4, atk 1.25) and its cataclys
 is 17 actions. Raising attack alone changed nothing, because these fights are decided by the cataclysm. Meadow Hard
 naive is two points over its band; Meadow and Caldera Chaos naive one or two over. Left as they are: noise at this size.
 
+## The bosses' company (2026-12-15, Opus; asked for by the creator)
+
+Each boss wave now has one regular enemy that sets up the boss's signature. One idea per fight, always with an answer.
+
+| Fight | Enemy | What it does | Answers |
+|---|---|---|---|
+| Meadow | Bolt Beetle | **Herd**: damage dealt to it also feeds Kragga's grudge | Let the tank break the Beetle, and the Stampede goes to the tank |
+| Titan | Void Spawn | **Choir**: each other enemy standing makes Void Nova 20% stronger (base power lowered 15% to make room) | Thin them out before Gather Void |
+| Dunes | Mirage Cobra | Its Venom bursts at once when Sahrak's Eruption lands on the same ally | Keep the poisoned ally from hitting Sahrak last; cleanse is no help (Venom is unique), killing the Cobra is |
+| Frost | Icicle Bats, Frost Mites | **Chilled** (SPD -10%): Rime Shatter deals 50% more. Does not add to Frozen | Cleanse, or bring down whoever chilled them |
+| Briar | Briar Archer | **Spotted**: Captain Thistle aims at that ally, and Deadeye Shot deals 20% more | Cover the arrow (the tank gets Spotted), dodge, cleanse, kill the Archer |
+| Sakura | Shade Wraith | **Vanity**: DMG +10% for the whole party, which feeds Nine-Tail Blaze. Replaces its second Soul Drain | Use it, then kill the Wraith before the Blaze |
+| Caldera | Ember Imp | **Last Ember**: its fall gives Cindrax a [Heat] stack | Time the kill, then quench |
+
+Chilled, Spotted and Vanity end when whoever gave them falls (`fades` on the named buff). Data keys: `herd`, `lastGasp`,
+`seeks` and `trait` (one line of text) on an enemy; `choir` and `exploits` on a move; the `detonateVenom` effect.
+The trait shows on the fight briefing and in the intent popover.
+
+**Fixed along the way:** the board's damage warnings ignored signature multipliers, so Rime Shatter on a Frozen ally and
+the Blaze on a buffed one were under-reported. They now use `FG.expectedHit`. The Sakura and Frost fight briefings crashed
+in commit 1888546 (no text for the Mirage Veil and Frozen effects); fixed, and a test now writes out every enemy move and
+named buff. The briefing shows boss titles, and its move cards fit on phones.
+
+**Difficulty:** compared with the previous version on the same 60 teams (Hard, lookahead), every fight moved by 4 points
+or less. Sakura came out easier because Vanity helps the party, so its Hard ATK scale went from 1.5 to 1.6.
+
+| Fight | Easy, naive | Hard, naive | Hard, lookahead (before) | Chaos, naive | Chaos, lookahead |
+|---|---|---|---|---|---|
+| Meadow | 92% | 51% | 73% (72%) | 12% | 48% |
+| Titan | 95% | 48% | 85% (85%) | 5% | 55% |
+| Dunes | 94% | 29% | 75% (77%) | 8% | 52% |
+| Frost | 93% | 43% | 77% (80%) | 9% | 52% |
+| Briar | 90% | 46% | 77% (73%) | 7% | 42% |
+| Sakura | 94% | 49% | 82% (85%) | 8% | 53% |
+| Caldera | 92% | 46% | 77% (77%) | 11% | 50% |
+
+Side effect: Ascension and the Gauntlet share Nul's, Sahrak's, Ysolde's and the Captain's definitions, so they get these
+moves too. Nul without Void Spawn beside it has a Void Nova 15% weaker than before.
