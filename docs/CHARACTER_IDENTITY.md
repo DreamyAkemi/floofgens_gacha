@@ -231,3 +231,57 @@ is Polar as Vanguard, which fits him worse (he has no self-sustain).
 - **Bot check:** the lookahead bot now values lasting buffs and debuffs. Oarebt and Mlem stay last on Hard (-22, -27
   points of win rate) and low on Chaos (-18, -13), and Oarebt's winning teams are slower than average, not faster. The
   gap is in their kits: next is the SP angle for supports, measured before anything is applied.
+
+## Correction: supports are judged by what they enable (2026-12-15)
+
+The creator challenged "Oarebt and Mlem are the weakest", rightly. That came from averages over all 120 teams, which
+include many teams nobody would build. Their question is: is the support better than a second damage dealer in that slot?
+
+Test (`tools/slot-test.js`): tank + damage dealer + third slot, lookahead bot, 4 tanks x 3 damage dealers x 14 fights x 3
+seeds. Win rate by third slot:
+
+| Damage dealer's element | Tier | Oarebt | Mlem | Second copy of the damage dealer |
+|---|---|---|---|---|
+| Hits a weakness in the fight | Hard | 93% | 87% | 92% |
+| | Chaos | 77% | 63% | 76% |
+| Hits no weakness | Hard | 78% | 73% | 66% |
+| | Chaos | 47% | 52% | 30% |
+
+- **Oarebt** matches a second damage dealer on the right element and clearly beats one on the wrong element.
+- **Mlem** does what he is for: Jello with no Light weakness wins 81% on Chaos with Mlem, 33% with a second Jello. Less
+  with Saffra (33% against 8%) and hardly at all with DRLa (45% against 42%).
+- **Open:** Zero-Day picks at random among the party's elements, so it can miss the damage dealer it should enable.
+- Limits: one bot, about 12 games per fight and pairing.
+- **Rule for the kit pass:** never rank a support by its average over all teams. Compare it with the alternative for its
+  slot, in its niche, then let the creator's play decide.
+
+### Speed, score and SP: Oarebt against a second damage dealer
+
+Creator's expectation: with turn manipulation and buffs, one damage dealer + Oarebt should win **clearly faster** than two
+of the same damage dealer, with an easier SP economy. Measured with `tools/slot-test.js --slot Oarebt,CLONE,Mlem --seeds 5`
+and `tools/slot-report.js` (same tank, fight and seed, only games both teams won; right element; Oarebt vs second copy):
+
+| Damage dealer | Hard: actions | Hard: score | Chaos: actions | Chaos: score |
+|---|---|---|---|---|
+| Jello | 59.3 vs 52.4 (slower) | 6391 vs 6143 | 56.5 vs 54.0 (slower) | 7553 vs 6717 |
+| DRLa | 47.2 vs 50.7 (faster) | 8899 vs 7925 | 45.1 vs 50.4 (faster) | 9133 vs 7515 |
+| Saffra | 53.5 vs 46.5 (slower) | 7277 vs 7545 | 51.8 vs 46.5 (slower) | 8222 vs 8097 |
+
+- **SP works as intended:** average SP held 2.8 vs 1.9, turns started at 0 SP 14% vs 22%, skills 56% vs 39% of party turns,
+  basics 26% vs 43% (her own turns included).
+- **Speed does not, except with DRLa.** Her team takes about 30% more party turns on Hard, yet needs as many actions or
+  more: the extra turns are not turned into enough damage for Jello and Saffra.
+- **The score flatters her a little:** par is adjusted per character (`FG.SCORING.pace`: Oarebt 1.11, Jello 0.7), so her
+  teams get a longer par than two Jellos. Compare actions, not only score.
+- **To check in the kit pass:** why DRLa profits and the mages do not (ideas, unproven: DRLa's follow-ups feed on allies'
+  extra turns; two Jellos stack [Rats] twice as fast; MATK and ATK buffs are equal at +35%), how much of the extra SP
+  reaches the damage dealer's own skills, and whether the bot times Baton Pass well.
+
+### Targets for the kit pass
+
+1. **Oarebt:** on the right element, one damage dealer + her should beat two of them in actions by a clear margin for every
+   damage dealer, not only DRLa, and keep her SP advantage. Win rate there is already fine: do not simply add survival.
+2. **Mlem:** he should make a favourite of the wrong element playable. Look at some control over which element Zero-Day
+   implants. Creator agrees; details open.
+3. Always report **win rate, actions, score and SP** together, per niche, against the alternative for the slot. Include
+   fights and allies that do not exist yet (duplicate a character to imagine a second one of that element).

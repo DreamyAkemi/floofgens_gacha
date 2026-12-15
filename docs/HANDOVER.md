@@ -186,7 +186,8 @@ Checked desktop and portrait renders. Sigil texture and mapping tests, mix, filt
 - **Opus's next steps, in order (creator approved):** (1) the shared keyword list in code and its test; (2) the other six
   kits in the new format, shown to the creator; (3) the new text into the game once approved; (4) a kit pass on the
   allies: free rein to **propose** remakes and rebalancing (numbers and mechanics), as was done for the enemies. Nothing
-  in (4) is built before the creator approves it. Start from docs/CHARACTER_IDENTITY.md and tools/balance-audit.js.
+  in (4) is built before the creator approves it. Start from the Correction and Targets at the end of docs/CHARACTER_IDENTITY.md
+  (supports are judged in their niche on win rate, actions, score and SP), with tools/slot-test.js and tools/slot-report.js.
 - **Next (creator):** visuals first; balance and mechanics get a final pass at the end.
 
 ### Opus, battle design: philosophy, foundations and the Meadow pilot (2026-12-14)
@@ -224,7 +225,7 @@ Checked desktop and portrait renders. Sigil texture and mapping tests, mix, filt
 - **Roles and subroles** (creator's draft plus Opus's Challenger tank, approved): docs/CHARACTER_IDENTITY.md. Jello is
   an Arcanist, Saffra an Invoker, Knotanother and Polar Challengers.
 - **Built after the commit:** Mlem's Monsterized (stronger attack stat), Pierce on Deadeye Shot and the Dune Tyrant's
-  Eruption, and `FG.lingering` in the lookahead bot; scoring recalibrated. Oarebt and Mlem are still the weakest
+  Eruption, and `FG.lingering` in the lookahead bot; scoring recalibrated. Oarebt and Mlem have the lowest averages (not the weakest: see the Correction there)
   (docs/CHARACTER_IDENTITY.md, "Built"): kit options come next, for the creator's approval.
 - **Boss identity pass (committed, 1888546):** the Thunderhorn holds a Grudge (charges whoever hurt it most, Winded after the
   Stampede), the Rime Matron Freezes and Shatters (new `frozen` status, no more sleep), the Petal Kitsune has a Mirage
